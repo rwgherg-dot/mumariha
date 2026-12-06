@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=context-action"></script>
+  <script type="module" src="./03-game.js?v=touch-repair"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -85,6 +85,7 @@
         <button id="resume" class="button button-orange" type="button">Продолжить</button>
         <button class="button button-ghost" type="button" data-rooms>Комната с друзьями</button>
         <button id="settings" class="button button-ghost" type="button">Настройки</button>
+        <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
         <button id="journal" class="button button-ghost" type="button">Дневник рыбака</button>
         <button id="finish" class="button button-ghost" type="button">Завершить сессию</button>
       </section>
@@ -177,6 +178,7 @@
 
       <section id="actions-screen" class="menu-card" hidden aria-labelledby="actions-title">
         <h2 id="actions-title">На льду</h2>
+        <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто / убрать пакет <kbd>Q</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyV">Сменить наживку <kbd>V</kbd></button>

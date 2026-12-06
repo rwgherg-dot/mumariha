@@ -8,7 +8,7 @@ import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=shore-market';
-import { createUI, bindTouch } from './js/15-ui.js?v=context-action';
+import { createUI, bindTouch } from './js/15-ui.js?v=touch-repair';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -466,6 +466,7 @@ find('again').addEventListener('click', () => newSession(true));
 find('pause').addEventListener('click', () => changeScreen('pause'));
 find('resume').addEventListener('click', () => changeScreen('playing'));
 find('settings').addEventListener('click', () => changeScreen('settings'));
+find('pause-actions').addEventListener('click', () => changeScreen('actions'));
 find('journal').addEventListener('click', () => openJournal('pause'));
 find('catch-journal').addEventListener('click', () => openJournal('catch'));
 find('journal-back').addEventListener('click', () => changeScreen(journalReturn));
