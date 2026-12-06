@@ -17,7 +17,12 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="./02-style.css?v=shore-market">
   <script type="importmap">
-  { "imports": { "three": "./assets/vendor/three.module.min.js" } }
+ {
+    "imports": {
+      "three": "./assets/vendor/three.module.min.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
   </script>
   <script type="module" src="./03-game.js?v=shore-market"></script>
 </head>
