@@ -530,15 +530,14 @@ function frame(now) {
       const hint = transport.hint();
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);
-      audio.setWind(.27 + (weather?.storm || 0) * .59);
-      if (walk?.stepped) {
-        audio.play('step');
-        if (world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
-          audio.play('ice');
-          game.iceSoundAt = now + 4400 + Math.random() * 5700;
-        }
+    audio.setWind(.27 + (weather?.storm || 0) * .59);
+      audio.setMovementSound(!mode && walk?.moving ? (walk.running ? 'run' : 'walk') : null);
+      if (walk?.stepped && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
+        audio.play('ice');
+        game.iceSoundAt = now + 4400 + Math.random() * 5700;
       }
     } else {
+      audio.setMovementSound(null);
       world.update(0, camera);
     }
     const networkPhase = mode === 'driver' ? 'vehicle' : ['drilling', 'seated', 'waiting', 'bite', 'reeling'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
