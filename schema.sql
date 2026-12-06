@@ -1,0 +1,40 @@
+-- Account data and records for the game server.
+CREATE TABLE IF NOT EXISTS players (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (char_length(name) BETWEEN 2 AND 24)
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sessions_player_id_idx ON sessions (player_id);
+
+CREATE TABLE IF NOT EXISTS catches (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  species_id TEXT NOT NULL,
+  species_name TEXT NOT NULL,
+  weight_kg NUMERIC(8, 3) NOT NULL CHECK (weight_kg > 0),
+  tackle TEXT NOT NULL,
+  bait TEXT NOT NULL,
+  method TEXT NOT NULL,
+  caught_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS catches_species_weight_idx ON catches (species_id, weight_kg DESC, caught_at, id);
+CREATE INDEX IF NOT EXISTS catches_caught_at_idx ON catches (caught_at DESC);
+
+CREATE TABLE IF NOT EXISTS weekly_record_rewards (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  species_id TEXT NOT NULL,
+  catch_id BIGINT NOT NULL UNIQUE REFERENCES catches(id),
+  player_id BIGINT NOT NULL REFERENCES players(id),
+  amount INTEGER NOT NULL DEFAULT 1000 CHECK (amount > 0),
+  awarded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
