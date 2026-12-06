@@ -578,8 +578,8 @@ export function createPlayer(scene, camera, canvas) {
   const focus = new THREE.Vector3();
   const center = new THREE.Vector3();
   const rodPull = new THREE.Vector3(0, -1, 0);
-  const touchMove = new THREE.Vector2();
-  const stepResult = { stepped: false, running: false };
+const touchMove = new THREE.Vector2();
+  const stepResult = { stepped: false, running: false, moving: false };
   let pose = 'idle';
   let hasTarget = false;
   let poseTime = 0;
