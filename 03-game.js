@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=touch-20261206';
 import { createMultiplayer } from './js/13-multiplayer.js';
-import { createTransport } from './js/11-transport.js';
+import { createTransport } from './js/11-transport.js?v=context-20261206';
 import { createFishing, createFishModel } from './js/06-fishing.js';
 import { createEquipment } from './js/10-equipment.js';
 import { createNPCs } from './js/09-fishermen.js?v=no-fishermen-20261206';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=touch-20261206';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=context-20261206';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);
@@ -252,6 +252,39 @@ function offerOrDrink(offer) {
   changeScreen('playing');
 }
 
+function touchContextAction(state, mode, player, forward, equipment, transport) {
+  if (mode === 'driver') return { code: 'KeyM', label: 'Слезть' };
+  if (mode === 'passenger') return { code: 'KeyX', label: 'Выйти' };
+  if (state.phase === 'drilling') return { code: 'DrillTurn', label: 'Бурить' };
+  if (state.phase === 'holding') return { code: 'KeyE', label: 'В ведро' };
+  if (state.phase === 'bite' || state.phase === 'reeling') return { code: 'Space', label: state.phase === 'bite' ? 'Подсечь' : 'Подматывать' };
+  if (state.phase === 'waiting') return { code: 'KeyC', label: 'Играть' };
+  if (state.phase !== 'idle' && state.phase !== 'seated') return { code: 'KeyE', label: 'Действие' };
+  const candidates = [];
+  function add(point, code, label, allowed = true) {
+    if (!point || !allowed) return;
+    const dx = point.x - player.position.x;
+    const dz = point.z - player.position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > 0.2 && (dx * forward.x + dz * forward.z) / distance < 0.55) return;
+    candidates.push({ code, label, distance });
+  }
+  const vehicle = transport.touchTarget(forward);
+  if (vehicle) candidates.push(vehicle);
+  const sled = equipment.state;
+  add(sled, 'KeyG', sled.tow === 'hand' ? 'Отпустить' : 'Взять верёвку', equipment.canAccess(player.position) && sled.tow !== 'vehicle');
+  const hole = state.nearHole;
+  if (hole) {
+    if (state.nearTipUp?.ready || state.nearTipUp?.biting) add(hole.position, 'KeyT', 'Жерлица');
+    else if (state.snowBlocked) add(hole.position, 'KeyE', 'Расчистить');
+    else add(hole.position, 'KeyF', 'Рыбачить');
+  }
+  candidates.sort((a, b) => a.distance - b.distance);
+  if (candidates.length) return candidates[0];
+  if (state.phase === 'seated') return { code: 'KeyR', label: 'Встать' };
+  return equipment.state.inventory.drill ? { code: 'KeyE', label: 'Бурить' } : { code: 'KeyQ', label: 'Взять снасти' };
+}
+
 function interact() {
   const { fishing, player, forward } = game;
   if (fishing.state.phase === 'holding') {
@@ -492,6 +525,7 @@ function frame(now) {
         nearNpc: npc.nearby(player.position),
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
+        touchAction: touchContextAction(currentFishing, mode, player, forward, equipment, transport),
       });
       const hint = transport.hint();
       if (travelHint.textContent !== hint) travelHint.textContent = hint;

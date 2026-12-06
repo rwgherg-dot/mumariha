@@ -106,6 +106,25 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   return {
     mode,
     getVehicleSpeed() { return vehicle.speed; },
+    touchTarget(forward) {
+      const candidates = [];
+      function add(point, code, label) {
+        const dx = point.x - player.position.x;
+        const dz = point.z - player.position.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance > 0.2 && (dx * forward.x + dz * forward.z) / distance < 0.55) return;
+        candidates.push({ code, label, distance });
+      }
+      if (vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
+      const owner = nearestSeat();
+      const sled = owner && models.get(owner.id)?.sled;
+      if (sled) {
+        sled.getSeatPosition(seat);
+        add(seat, 'KeyX', 'Сесть в корыто');
+      }
+      candidates.sort((a, b) => a.distance - b.distance);
+      return candidates[0] || null;
+    },
     setRoster(values, id) { roster = values; localId = id ?? null; },
     setPassenger,
     setBrake(active) { braking = active; },

@@ -37,6 +37,7 @@ export function createUI(document) {
   let noticeUntil = 0;
   let lastPhase = '';
   let lastTravel = null;
+  let lastTouchAction = '';
 
   let jigPanel = find('jig-panel');
   if (!jigPanel) {
@@ -172,21 +173,23 @@ export function createUI(document) {
       text(jigHint, fishing.jigHint || 'Подъём C: 0.3–0.5с');
     }
 
-    if (lastPhase !== phase || lastTravel !== context.travelMode) {
+    const touchActionKey = context.touchAction ? context.touchAction.code + ':' + context.touchAction.label : '';
+    if (lastPhase !== phase || lastTravel !== context.travelMode || lastTouchAction !== touchActionKey) {
+      lastTouchAction = touchActionKey;
       lastPhase = phase;
       lastTravel = context.travelMode;
       action.dataset.phase = phase;
       hud.classList.toggle('riding', Boolean(lastTravel));
       const driver = lastTravel === 'driver';
       const jiggingPhase = !lastTravel && (phase === 'waiting' || phase === 'bite');
-      touchUse.dataset.action = driver ? 'KeyM' : lastTravel ? 'KeyX' : 'KeyE';
+      touchUse.dataset.action = context.touchAction?.code || (driver ? 'KeyM' : lastTravel ? 'KeyX' : 'KeyE');
       touchRod.dataset.action = driver ? 'KeyG' : 'KeyF';
       touchRod.hidden = lastTravel === 'passenger';
       touchGear.hidden = Boolean(lastTravel);
       touchGear.dataset.action = jiggingPhase ? 'KeyC' : 'KeyQ';
       touchBeat.hidden = lastTravel === 'passenger';
       touchBeat.dataset.action = !lastTravel && phase === 'drilling' ? 'DrillTurn' : 'Space';
-      text(touchUse, driver ? 'Слезть' : lastTravel ? 'Выйти' : phase === 'holding' ? 'В ведро' : 'Действие');
+      text(touchUse, context.touchAction?.label || (driver ? 'Слезть' : lastTravel ? 'Выйти' : phase === 'holding' ? 'В ведро' : 'Действие'));
       text(touchRod, driver ? 'Верёвка' : 'Удочка');
       text(touchGear, jiggingPhase ? 'Играть' : 'Корыто');
       text(touchBeat, driver ? 'Тормоз' : phase === 'drilling' ? 'Бурить' : phase === 'reeling' ? 'Подматывать' : 'Подсечь');
