@@ -618,12 +618,12 @@ const touchMove = new THREE.Vector2();
     };
   }
 
-  function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor }) {
+function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor }) {
     if (anchor) {
       position.copy(anchor);
       velocity.set(0, 0, 0);
       stride = 0;
-      stepResult.stepped = stepResult.running = false;
+      stepResult.stepped = stepResult.running = stepResult.moving = false;
       return;
     }
     const active = !busy && (pose === 'idle' || pose === 'walk' || pose === 'holding');
