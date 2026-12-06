@@ -660,8 +660,9 @@ export function createPlayer(scene, camera, canvas) {
     stride = THREE.MathUtils.damp(stride, Math.min(actualSpeed / 2.65, 1.45), 11, dt);
     const previousPhase = phase;
     phase += travelled * (running ? 2.9 : 3.8);
-    stepResult.stepped = actualSpeed > 0.38 && Math.floor(phase / Math.PI) !== Math.floor(previousPhase / Math.PI);
-    stepResult.running = running && actualSpeed > 2.7;
+   stepResult.moving = active && actualSpeed > 0.38;
+    stepResult.stepped = stepResult.moving && Math.floor(phase / Math.PI) !== Math.floor(previousPhase / Math.PI);
+    stepResult.running = stepResult.moving && running && actualSpeed > 2.7;
   }
 
   function followCamera(dt, eyeHeight, eyeRoll = 0) {
