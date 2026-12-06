@@ -1,9 +1,8 @@
-const MAX_ANGULAR_SPEED = 17;
-const ICE_CUT_RADIANS = 23;
+const MAX_ANGULAR_SPEED = 14;
+// Фиксированное время бурения в секундах (быстрее или медленнее не зависит от силы кручения)
+const DRILL_DURATION = 6;
 
-// Each wheel movement supplies a finite amount of rotation. When it runs out,
-// the auger stops cutting. Cutting speed varies with depth and blade resistance.
-export function createDrillMinigame() {
+export function createDrillMinigame({ audio } = {}) {
   let pending = 0;
   let angle = 0;
   let speed = 0;
@@ -11,38 +10,78 @@ export function createDrillMinigame() {
   let force = 0.38;
   let sinceTap = Infinity;
   let finishTime = 0;
+  let drillingSoundActive = false;
+
+  function setDrillSound(active) {
+    if (!audio) return;
+    if (active && !drillingSoundActive) {
+      audio.startDrill?.({ intensity: 0.9, rate: 1 });
+      drillingSoundActive = true;
+    } else if (!active && drillingSoundActive) {
+      audio.stopDrill?.();
+      drillingSoundActive = false;
+    }
+  }
 
   return {
     reset() {
       pending = angle = speed = progress = finishTime = 0;
       force = 0.38;
       sinceTap = Infinity;
+      setDrillSound(false);
     },
     tap(amount) {
       if (!Number.isFinite(amount) || amount <= 0 || progress >= 1) return false;
-      pending = Math.min(8, pending + Math.min(1.65, amount) * 1.65);
+      // Любой прокрут просто даёт запас "хода" бура, но на скорость прохода не влияет
+      pending = Math.min(2, pending + 0.35);
       sinceTap = 0;
       return true;
     },
     update(dt) {
       if (dt <= 0) return;
       sinceTap += dt;
+
       if (progress >= 1) {
         finishTime += dt;
         speed = 0;
+        pending = 0;
+        setDrillSound(false);
         return;
       }
-      const targetSpeed = Math.min(MAX_ANGULAR_SPEED, pending * 14);
-      speed += (targetSpeed - speed) * (1 - Math.exp(-18 * dt));
-      const rotation = Math.min(pending, speed * dt);
-      pending -= rotation;
-      angle += rotation;
-      force = (0.46 + Math.sin(progress * 13) * 0.15) * (1 - 0.62 * Math.max(0, (progress - .83) / .17));
-      progress = Math.min(1, progress + rotation * (1.22 - force * .46) / ICE_CUT_RADIANS);
-      if (pending < .002) { pending = 0; speed = 0; }
+
+      const isActive = pending > 0.002;
+      if (!isActive) {
+        pending = 0;
+        speed = 0;
+        setDrillSound(false);
+        return;
+      }
+
+      // Фиксированная скорость вращения и фиксированный прирост прогресса за 6 секунд
+      speed = MAX_ANGULAR_SPEED;
+      const step = Math.min(dt, pending);
+      pending -= step;
+      angle += speed * step;
+      progress = Math.min(1, progress + step / DRILL_DURATION);
+      force = 0.46 + Math.sin(progress * Math.PI * 2) * 0.1;
+
+      setDrillSound(progress < 1);
+      if (progress >= 1) {
+        speed = 0;
+        pending = 0;
+        setDrillSound(false);
+      }
     },
     get state() {
-      return { progress, force, angle, speed, sinceTap, quality: .86, done: progress >= 1 && finishTime >= .2 };
+      return {
+        progress,
+        force,
+        angle,
+        speed,
+        sinceTap,
+        quality: 0.86,
+        done: progress >= 1 && finishTime >= 0.2,
+      };
     },
   };
 }
