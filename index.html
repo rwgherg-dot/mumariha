@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=game-menu-records">
+  <link rel="stylesheet" href="./02-style.css?v=bag-menu-fix">
   <script type="importmap">
  {
     "imports": {
@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=game-menu-records"></script>
+  <script type="module" src="./03-game.js?v=bag-menu-fix"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -82,16 +82,31 @@
         <button class="button button-ghost" type="button" data-records>Рекорды</button>
       </section>
 
-      <section id="pause-screen" class="menu-card" hidden aria-labelledby="pause-title">
-        <h2 id="pause-title">Меню</h2>
-        <button id="resume" class="button button-orange" type="button">Продолжить</button>
-        <button class="button button-ghost" type="button" data-rooms>Комната с друзьями</button>
-        <button class="button button-ghost" type="button" data-account>Профиль</button>
-        <button class="button button-ghost" type="button" data-records>Рекорды</button>
-        <button id="settings" class="button button-ghost" type="button">Настройки</button>
-        <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
-        <button id="journal" class="button button-ghost" type="button">Дневник рыбака</button>
-        <button id="finish" class="button button-ghost" type="button">Завершить сессию</button>
+      <section id="pause-screen" class="menu-card fullscreen-menu" hidden aria-labelledby="pause-title">
+        <div class="menu-inner">
+          <header class="menu-heading">
+            <h2 id="pause-title">Меню</h2>
+            <button id="resume" class="button button-orange" type="button">Продолжить</button>
+          </header>
+          <div class="menu-sections">
+            <section class="menu-section" aria-labelledby="menu-player-title">
+              <h3 id="menu-player-title">Рыбак</h3>
+              <button class="button button-ghost" type="button" data-account>Профиль</button>
+              <button class="button button-ghost" type="button" data-records>Рекорды</button>
+              <button id="journal" class="button button-ghost" type="button">Дневник рыбака</button>
+            </section>
+            <section class="menu-section" aria-labelledby="menu-game-title">
+              <h3 id="menu-game-title">Игра</h3>
+              <button class="button button-ghost" type="button" data-rooms>Комната с друзьями</button>
+              <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
+              <button id="finish" class="button button-ghost" type="button">Завершить сессию</button>
+            </section>
+            <section class="menu-section" aria-labelledby="menu-settings-title">
+              <h3 id="menu-settings-title">Настройки</h3>
+              <button id="settings" class="button button-ghost" type="button">Настройки игры</button>
+            </section>
+          </div>
+        </div>
       </section>
 
       <section id="account-screen" class="menu-card" hidden aria-labelledby="account-title">

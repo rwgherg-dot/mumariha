@@ -380,6 +380,13 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     return { ok: true, attached: true };
   }
 
+  function putAwayBag() {
+    if (!inventory.bag) return false;
+    inventory.bag = false;
+    items.bag.visible = true;
+    return true;
+  }
+
   function interact(item, position) {
     if (!canAccess(position)) return { ok: false, item, reason: 'distance' };
     if (item === 'all') {
@@ -473,6 +480,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     toggle,
     toggleVehicle,
     detachVehicle() { if (tow === 'vehicle') setTow('none'); },
+    putAwayBag,
     interact,
     get state() {
       return { ...sledPose(root), speed: velocity.length(), tow, attached: tow !== 'none', inventory: { ...inventory } };

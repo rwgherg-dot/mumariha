@@ -4,7 +4,7 @@ import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fish-hand
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=touch-snowmobile';
 import { createFishing } from './js/06-fishing.js?v=profiles-records';
-import { createEquipment } from './js/10-equipment.js?v=winter-village';
+import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=profiles-records';
@@ -322,7 +322,9 @@ function touchAction(state, trader) {
   if (phase === 'bite') return { code: 'Space', label: 'Подсечь' };
   if (phase === 'reeling') return { code: 'Space', label: 'Подматывать' };
   if (phase === 'waiting') return { code: 'KeyC', label: 'Играть' };
-  if (equipment.state.inventory.bag) return { code: 'KeyE', label: 'В пакет' };
+  if (equipment.state.inventory.bag) return state.nearIceFish
+    ? { code: 'KeyE', label: 'В пакет' }
+    : { code: 'KeyQ', label: 'Убрать пакет' };
   if (phase === 'idle' && state.nearIceFish) return { code: 'KeyE', label: 'Взять рыбу' };
 
   const position = player.position;
@@ -419,7 +421,10 @@ const actions = {
   },
   KeyH: () => changeScreen('drink'),
   KeyB: say,
-  KeyQ: () => changeScreen('gear'),
+  KeyQ: () => {
+    if (game.equipment.putAwayBag()) ui.toast('Пакет убран');
+    else changeScreen('gear');
+  },
   KeyG: () => { if (game.fishing.state.phase === 'idle') toggleRope(); },
   KeyM: () => {
     if (game.fishing.state.phase === 'idle') game.transport.useVehicle();
@@ -444,8 +449,8 @@ function press(code) {
   const mode = game.transport.mode();
   if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'Space'))) return;
   if (hasBagInHands() && code !== 'KeyE' && code !== 'KeyQ' && code !== 'Tab') {
-    ui.toast('В руках пакет — можно только собирать рыбу (E) или убрать его в корыто (Q)');
-    return;
+    game.equipment.putAwayBag();
+    ui.toast('Пакет убран');
   }
   game.audio.unlock();
   actions[code]();
