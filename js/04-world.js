@@ -139,6 +139,33 @@ function makeIceTexture() {
     crack(x, y, rng() * TAU, 5 + Math.floor(rng() * 16), 0.38 + rng() * 0.62);
   }
 
+  // Air bubbles and tiny windblown snow crystals give the ice a finer scale.
+  for (let i = 0; i < 900; i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const radius = 0.4 + rng() * 1.8;
+    ctx.fillStyle = 'rgba(231, 247, 255, 0.20)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * 1.6, radius * 0.65, -0.35, 0, TAU);
+    ctx.fill();
+    if (radius > 1.4) {
+      ctx.strokeStyle = 'rgba(62, 115, 140, 0.14)';
+      ctx.lineWidth = 0.45;
+      ctx.stroke();
+    }
+  }
+  ctx.lineWidth = 0.65;
+  for (let i = 0; i < 160; i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const length = 5 + rng() * 22;
+    ctx.strokeStyle = 'rgba(247, 253, 255, 0.13)';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + length, y - length * 0.18);
+    ctx.stroke();
+  }
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
