@@ -114,15 +114,16 @@ export function createGameAudio() {
     moveSource = null;
     moveGain = null;
 
-    const now = context.currentTime;
+ const now = context.currentTime;
     g.gain.cancelScheduledValues(now);
     g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
     g.gain.setTargetAtTime(0.0001, now, 0.02);
 
+    try { src.stop(now + 0.06); } catch {}
     setTimeout(() => {
       try { src.stop(); } catch {}
       try { src.disconnect(); g.disconnect(); } catch {}
-    }, 60);
+    }, 65);
   }
 
   async function startMoveNode(mode, token) {
