@@ -648,8 +648,8 @@ export function createPlayer(scene, camera, canvas) {
     if (fishing) {
       const castLift = pose === 'fishing' && poseTime < 0.54
         ? Math.sin(Math.PI * poseTime / 0.54) : 0;
-      const tug = pose === 'bite' ? Math.sin(poseTime * 19) * Math.exp(-0.65 * poseTime) : 0;
-      const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045 : 0;
+     const tug = pose === 'bite' ? Math.sin(poseTime * 19) * Math.exp(-0.65 * poseTime) : 0;
+      const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045 : jigLift * 0.085;
       firstPersonRod.position.set(0.205, -0.255 + castLift * 0.10 + lift, -0.66);
 
       // Aim forward with a fixed upright basis so moving the camera cannot flip the reel around the grip.
@@ -661,7 +661,7 @@ export function createPlayer(scene, camera, canvas) {
       }
       gripAim.set(
         THREE.MathUtils.clamp(gripAim.x, -0.67, 0.24),
-        THREE.MathUtils.clamp(gripAim.y, -0.29, 0.18) + castLift * 0.42 - tug * 0.055,
+        THREE.MathUtils.clamp(gripAim.y, -0.29, 0.18) + castLift * 0.42 + jigLift * 0.24 - tug * 0.055,
         Math.min(gripAim.z, -0.66),
       ).normalize();
       gripRight.crossVectors(UP, gripAim).normalize();
@@ -675,7 +675,7 @@ export function createPlayer(scene, camera, canvas) {
       gripHand.position.copy(firstPersonRod.position);
       gripHand.quaternion.copy(firstPersonRod.quaternion);
       wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
-      const nod = pose === 'bite' ? .47 + tug * .72 : Math.sin(poseTime * 3.8) * .045;
+      const nod = pose === 'bite' ? .47 + tug * .72 : jigNod + Math.sin(poseTime * 3.8) * .025;
       firstPersonTackle.flex(0.12 + tension * 1.1, rodPull, nod);
       if (reelHeld) firstPersonTackle.crank.rotation.x -= dt * 7;
     } else {
