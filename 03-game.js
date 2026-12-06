@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=touch-20261206';
+import { createPlayer, createRemotePlayers } from './js/08-player.js';
 import { createMultiplayer } from './js/13-multiplayer.js';
-import { createTransport } from './js/11-transport.js?v=context-20261206';
+import { createTransport } from './js/11-transport.js';
 import { createFishing, createFishModel } from './js/06-fishing.js';
 import { createEquipment } from './js/10-equipment.js';
-import { createNPCs } from './js/09-fishermen.js?v=no-fishermen-20261206';
+import { createNPCs } from './js/09-fishermen.js';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=jig-position-20261206';
+import { createUI, bindTouch } from './js/15-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);
@@ -46,7 +46,6 @@ function resize() {
 function stopControls() {
   touchDrilling = false;
   spaceDrilling = false;
-  game?.audio.setMovementSound?.(null);
   game?.player.resetInput();
   game?.fishing.setReeling(false);
   game?.fishing.setJigging?.(false);
@@ -116,6 +115,7 @@ function buildGame() {
   const fishing = createFishing(scene, {
     canDrill: (x, z) => world.canDrill(x, z) && !npc.isOccupied(x, z),
     depthAt: world.depthAt,
+    surfaceHeight: world.surfaceHeight,
     audio,
     onEvent(event) {
       if (event.type === 'hole') game?.network.shareHole(event.hole);
@@ -211,6 +211,10 @@ function newSession(reset) {
   changeScreen('playing');
 }
 
+function hasBagInHands() {
+  return Boolean(game?.equipment.state.inventory.bag);
+}
+
 function updateGear() {
   ui.updateGear(game.equipment.state, game.equipment.canAccess(game.player.position), game.fishing.state.phase !== 'idle');
 }
@@ -252,43 +256,21 @@ function offerOrDrink(offer) {
   changeScreen('playing');
 }
 
-function touchContextAction(state, mode, player, forward, equipment, transport) {
-  if (mode === 'driver') return { code: 'KeyM', label: 'Слезть' };
-  if (mode === 'passenger') return { code: 'KeyX', label: 'Выйти' };
-  if (state.phase === 'drilling') return { code: 'DrillTurn', label: 'Бурить' };
-  if (state.phase === 'holding') return { code: 'KeyE', label: 'В ведро' };
-  if (state.phase === 'bite' || state.phase === 'reeling') return { code: 'Space', label: state.phase === 'bite' ? 'Подсечь' : 'Подматывать' };
-  if (state.phase === 'waiting') return { code: 'KeyC', label: 'Играть' };
-  if (state.phase !== 'idle' && state.phase !== 'seated') return { code: 'KeyE', label: 'Действие' };
-  const candidates = [];
-  function add(point, code, label, allowed = true) {
-    if (!point || !allowed) return;
-    const dx = point.x - player.position.x;
-    const dz = point.z - player.position.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance > 0.2 && (dx * forward.x + dz * forward.z) / distance < 0.55) return;
-    candidates.push({ code, label, distance });
-  }
-  const vehicle = transport.touchTarget(forward);
-  if (vehicle) candidates.push(vehicle);
-  const sled = equipment.state;
-  add(sled, 'KeyG', sled.tow === 'hand' ? 'Отпустить' : 'Взять верёвку', equipment.canAccess(player.position) && sled.tow !== 'vehicle');
-  const hole = state.nearHole;
-  if (hole) {
-    if (state.nearTipUp?.ready || state.nearTipUp?.biting) add(hole.position, 'KeyT', 'Жерлица');
-    else if (state.snowBlocked) add(hole.position, 'KeyE', 'Расчистить');
-    else add(hole.position, 'KeyF', 'Рыбачить');
-  }
-  candidates.sort((a, b) => a.distance - b.distance);
-  if (candidates.length) return candidates[0];
-  if (state.phase === 'seated') return { code: 'KeyR', label: 'Встать' };
-  return equipment.state.inventory.drill ? { code: 'KeyE', label: 'Бурить' } : { code: 'KeyQ', label: 'Взять снасти' };
-}
-
 function interact() {
   const { fishing, player, forward } = game;
+  if (hasBagInHands()) {
+    const collected = fishing.collectFish ? fishing.collectFish(player.position) : false;
+    if (!collected) ui.toast('Подойди ближе к рыбе на льду');
+    return;
+  }
   if (fishing.state.phase === 'holding') {
-    fishing.stowCatch();
+    if (fishing.state.seated) {
+      ui.toast('Сначала встань со стула · R');
+      return;
+    }
+    player.getForward(forward);
+    if (fishing.dropCatch) fishing.dropCatch(player.position, forward);
+    else fishing.stowCatch?.();
     return;
   }
   if (fishing.clearSnow(player.position)) return;
@@ -302,8 +284,8 @@ function cast() {
     return;
   }
   const inventory = game.equipment.state.inventory;
-  if (!inventory.rod || !inventory.bucket || !inventory.chair) {
-    ui.toast('Для рыбалки возьми стул, удочку и ведро · Q');
+  if (!inventory.rod || !inventory.chair) {
+    ui.toast('Для рыбалки возьми стул и удочку · Q');
     return;
   }
   fishing.cast(game.player.position);
@@ -317,11 +299,17 @@ function say() {
 const actions = {
   KeyE: interact,
   KeyF: cast,
-  KeyR: () => withGear('chair', 'Возьми стул из корыта · Q', () => game.fishing.toggleSeat(game.player.position)),
-  KeyT: () => withGear('bucket', 'Возьми ведро из корыта · Q', () => game.fishing.toggleTipUp(game.player.position)),
- KeyC: () => {
+  KeyR: () => {
+    if (game.fishing.state.phase === 'holding') {
+      game.fishing.toggleSeat(game.player.position);
+      return;
+    }
+    withGear('chair', 'Возьми стул из корыта · Q', () => game.fishing.toggleSeat(game.player.position));
+  },
+  KeyT: () => game.fishing.toggleTipUp(game.player.position),
+  KeyC: () => {
     const phase = game.fishing.state.phase;
-    if (phase === 'waiting' || phase === 'bite') game.fishing.setJigging(true);
+    if (phase === 'waiting' || phase === 'bite') game.fishing.setJigging?.(true);
     else game.fishing.feed(game.player.position);
   },
   KeyV: () => {
@@ -355,6 +343,10 @@ function press(code) {
   if (screen !== 'playing' || !actions[code]) return;
   const mode = game.transport.mode();
   if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'Space'))) return;
+  if (hasBagInHands() && code !== 'KeyE' && code !== 'KeyQ' && code !== 'Tab') {
+    ui.toast('В руках пакет — можно только собирать рыбу (E) или убрать его в корыто (Q)');
+    return;
+  }
   game.audio.unlock();
   actions[code]();
 }
@@ -417,7 +409,11 @@ find('journal').addEventListener('click', () => openJournal('pause'));
 find('catch-journal').addEventListener('click', () => openJournal('catch'));
 find('journal-back').addEventListener('click', () => changeScreen(journalReturn));
 find('finish').addEventListener('click', () => {
-  if (game.fishing.state.phase === 'holding') game.fishing.stowCatch();
+  if (game.fishing.state.phase === 'holding') {
+    game.player.getForward(game.forward);
+    if (game.fishing.dropCatch) game.fishing.dropCatch(game.player.position, game.forward);
+    else game.fishing.stowCatch?.();
+  }
   changeScreen('catch');
 });
 find('rope').addEventListener('click', toggleRope);
@@ -426,12 +422,18 @@ find('offer').addEventListener('click', () => offerOrDrink(true));
 find('take-all').addEventListener('click', () => {
   const result = game.equipment.interact('all', game.player.position);
   if (!result.ok) return;
+  if (game.equipment.state.inventory.bag) game.equipment.interact('bag', game.player.position);
   changeScreen('playing');
   ui.toast('Снасти при тебе');
 });
 for (const button of document.querySelectorAll('[data-item]')) button.addEventListener('click', () => {
-  game.equipment.interact(button.dataset.item, game.player.position);
+  const item = button.dataset.item;
+  game.equipment.interact(item, game.player.position);
   updateGear();
+  if (item === 'bag' && game.equipment.state.inventory.bag) {
+    changeScreen('playing');
+    ui.toast('Пакет в руках · подойди к рыбе и нажми E');
+  }
 });
 for (const button of document.querySelectorAll('[data-pause]')) button.addEventListener('click', () => changeScreen('pause'));
 for (const button of document.querySelectorAll('[data-resume]')) button.addEventListener('click', () => changeScreen('playing'));
@@ -488,18 +490,16 @@ function frame(now) {
     const ride = transport.update(dt, playing);
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
-    player.setEquipment(equipment.state.inventory);
+    player.setEquipment(equipment.state.inventory, state.catchCount || 0);
     player.setPose(phase, state.activeHole?.position, state);
-    const prevX = player.position.x;
-    const prevZ = player.position.z;
+    const canWalkNow = state.phase === 'idle' || (state.phase === 'holding' && !state.seated);
     const walk = player.update(step, {
       canWalk: world.canWalk,
       surfaceHeight: world.surfaceHeight,
-      busy: !playing || state.phase !== 'idle',
+      busy: !playing || !canWalkNow,
       speedFactor: 0.58 + session.warmth * 0.42,
       ...ride,
     });
-    const moveSpeed = step > 0 ? Math.hypot(player.position.x - prevX, player.position.z - prevZ) / step : 0;
     player.getForward(forward);
     player.getRodTip(rodTip);
     if (playing) {
@@ -525,28 +525,19 @@ function frame(now) {
         nearNpc: npc.nearby(player.position),
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
-        touchAction: touchContextAction(currentFishing, mode, player, forward, equipment, transport),
       });
       const hint = transport.hint();
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);
       audio.setWind(.27 + (weather?.storm || 0) * .59);
-      if (world.canDrill(player.position.x, player.position.z)) {
-        game.lakeIceTimer = (game.lakeIceTimer ?? 240) - dt;
-        if (game.lakeIceTimer <= 0) {
-          audio.play('lake-ice-long-' + (1 + Math.floor(Math.random() * 3)), 0.65 + Math.random() * 0.25);
-          game.lakeIceTimer = 240;
+      if (walk?.stepped) {
+        audio.play('step');
+        if (world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
+          audio.play('ice');
+          game.iceSoundAt = now + 4400 + Math.random() * 5700;
         }
       }
-      const isMoving = !mode && state.phase === 'idle' && moveSpeed > 0.38;
-      const isSprinting = isMoving && Boolean(player.travelInput().sprint);
-      audio.setMovementSound?.(isMoving ? (isSprinting ? 'run' : 'walk') : null);
-      if (isMoving && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
-        audio.play('ice');
-        game.iceSoundAt = now + 4400 + Math.random() * 5700;
-      }
     } else {
-      audio.setMovementSound?.(null);
       world.update(0, camera);
     }
     const networkPhase = mode === 'driver' ? 'vehicle' : ['drilling', 'seated', 'waiting', 'bite', 'reeling'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
