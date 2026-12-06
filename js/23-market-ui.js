@@ -1,0 +1,194 @@
+import * as THREE from 'three';
+import { ITEMS, TACKLE, SLOT_NAMES, fishPrice } from './20-tackle.js';
+import { createTackleModel } from './21-tackle-models.js';
+
+const rubles = new Intl.NumberFormat('ru-RU');
+const price = value => rubles.format(value) + ' ₽';
+const mass = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+
+function createPreview(canvas) {
+  let renderer, unavailable = false, current, active = false, gesture;
+  let yaw = .60;
+  const cache = new Map();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 2, .015, 30);
+  const sun = new THREE.DirectionalLight(0xffead6,2.2);
+  sun.position.set(3,4,2);
+  scene.add(sun, new THREE.HemisphereLight(0xe5edfc,0x6d6358,1.6));
+
+  function draw() {
+    if (!active || !current || !renderer) return;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    renderer.setSize(width,height,false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    const { radius } = current;
+    const length = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov/2)) * (1.10 / Math.min(1,camera.aspect));
+    camera.position.set(Math.cos(yaw)*length,.52*length,Math.sin(yaw)*length);
+    camera.lookAt(0,0,0);
+    renderer.render(scene,camera);
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    gesture = event.clientX;
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (gesture === undefined) return;
+    yaw -= (event.clientX-gesture)*.012;
+    gesture = event.clientX;
+    draw();
+  });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    canvas.addEventListener(event, () => { gesture = undefined; });
+  }
+  canvas.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    yaw += event.key === 'ArrowRight' ? .23 : -.23;
+    draw();
+  });
+  const observer = new ResizeObserver(draw);
+  observer.observe(canvas);
+
+  return item => {
+    active = Boolean(item);
+    canvas.hidden = !active || unavailable;
+    if (!active || unavailable) return;
+    if (!renderer) {
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1,1.5));
+      } catch {
+        unavailable = true;
+        canvas.hidden = true;
+        return;
+      }
+    }
+    if (!cache.has(item.id)) {
+      const mesh = createTackleModel(item);
+      const bounds = new THREE.Box3().setFromObject(mesh);
+      const rig = new THREE.Group();
+      mesh.position.sub(bounds.getCenter(new THREE.Vector3()));
+      rig.add(mesh);
+      cache.set(item.id,{ rig, radius: Math.max(.02,bounds.getBoundingSphere(new THREE.Sphere()).radius) });
+    }
+    current?.rig.removeFromParent();
+    current = cache.get(item.id);
+    scene.add(current.rig);
+    draw();
+  };
+}
+
+export function createMarketUI(document, storage, close) {
+  const screen = document.getElementById('market-screen');
+  const title = screen.querySelector('h2');
+  const wallet = screen.querySelector('[data-wallet]');
+  const filters = screen.querySelector('[data-filters]');
+  const list = screen.querySelector('[data-list]');
+  const detail = screen.querySelector('[data-detail]');
+  const status = screen.querySelector('[role="status"]');
+  const canvas = screen.querySelector('canvas');
+  const preview = createPreview(canvas);
+  const market = storage.state.market;
+  let kind, slot, selected;
+
+  screen.querySelector('[data-close]').addEventListener('click', close);
+  const node = (tag, str, parent) => {
+    const element = document.createElement(tag);
+    element.textContent = str;
+    parent.append(element);
+    return element;
+  };
+  function button(parent, label, action, disabled = false) {
+    const result = node('button',label,parent);
+    result.type = 'button';
+    result.disabled = disabled;
+    result.addEventListener('click',action);
+    return result;
+  }
+  function announce(message) {
+    render();
+    status.textContent = message;
+    if (!screen.contains(document.activeElement)) screen.querySelector('[data-close]').focus();
+  }
+
+  function render() {
+    screen.dataset.market = kind;
+    title.textContent = kind === 'fish' ? 'Приём рыбы · Газель' : kind === 'rig' ? 'Оснастка' : 'Зимние снасти · УАЗ';
+    wallet.textContent = 'Баланс ' + price(market.cash);
+    filters.replaceChildren();
+    list.replaceChildren();
+    detail.replaceChildren();
+    if (kind === 'fish') {
+      preview(null);
+      if (!market.unsold.length) {
+        node('p','Улов на продажу пока пуст. Подбери рыбу со льда в пакет.',list);
+        return;
+      }
+      const total = market.unsold.reduce((sum,fish) => sum+fishPrice(fish),0);
+      button(filters,'Продать весь улов · '+price(total),() => {
+        announce('Получено '+price(storage.sell()));
+      });
+      for (const fish of market.unsold) {
+        button(list,fish.name+' · '+mass.format(fish.massKg)+' кг · Продать за '+price(fishPrice(fish)),() => {
+          announce('Получено '+price(storage.sell(fish.saleId)));
+        });
+      }
+      return;
+    }
+    const owned = id => !ITEMS[id].price || market.owned.includes(id);
+    for (const [key,label] of Object.entries(SLOT_NAMES)) {
+      const tab = button(filters,label,() => {
+        slot = key;
+        selected = null;
+        render();
+        filters.querySelector('[aria-pressed="true"]').focus();
+      });
+      tab.setAttribute('aria-pressed',key === slot);
+    }
+    const visible = TACKLE.filter(item => item.slot === slot && (kind !== 'rig' || slot === 'supply' || owned(item.id)));
+    const item = visible.find(item => item.id === selected) ?? visible[0];
+    selected = item.id;
+    for (const entry of visible) {
+      const side = entry.slot === 'supply'
+        ? kind === 'rig' ? market.supplies[entry.id]+' шт.' : price(entry.price)
+        : market.equipped[entry.slot] === entry.id ? 'выбрано' : owned(entry.id) ? 'куплено' : price(entry.price);
+      const row = button(list,entry.name+' · '+side,() => {
+        selected = entry.id;
+        render();
+        list.querySelector('[aria-pressed="true"]').focus();
+      });
+      row.setAttribute('aria-pressed',entry.id === selected);
+    }
+    canvas.setAttribute('aria-label','3D-модель '+item.name+'. Поворот стрелками или перетаскиванием.');
+    preview(item);
+    node('h3',item.name,detail);
+    node('p',item.description,detail);
+    if (item.slot === 'supply') node('p','В запасе '+market.supplies[item.id]+' шт.',detail);
+    if (kind === 'shop' && (item.slot === 'supply' || !owned(item.id))) {
+      button(detail,'Купить · '+price(item.price),() => {
+        if (storage.buy(item.id)) announce('Куплено: '+item.name);
+      },market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id]+item.quantity > 9999));
+    }
+    if (item.slot !== 'supply' && owned(item.id)) {
+      const equipped = market.equipped[item.slot] === item.id;
+      button(detail,equipped ? 'Выбрано' : 'Выбрать',() => {
+        if (storage.equip(item.id)) announce('Выбрано: '+item.name);
+      },equipped);
+    }
+  }
+
+  return {
+    open(type) {
+      kind = type;
+      slot = 'rod';
+      selected = kind === 'rig' ? market.equipped.rod : null;
+      status.textContent = '';
+      render();
+    },
+    hide() { preview(null); },
+  };
+}

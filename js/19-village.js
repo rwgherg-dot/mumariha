@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createMarketVan, createTrader } from './22-market-scene.js';
 
 // Centers, dimensions and road bends were traced from the wide satellite
 // reference. The origin is the same point on the bay used by 18-shoreline.js.
@@ -474,6 +475,24 @@ function addShoreParking(scene, height, collisions) {
   }
 
   for (const [i, [u, v]] of carLocations.entries()) {
+    if (i === 1 || i === 4) {
+      const supplies = i === 4;
+      const [x, z] = worldPoint(u, v);
+      const van = createMarketVan(supplies);
+      van.position.set(x,height(x,z),z);
+      van.rotation.y = .10;
+      parking.add(van);
+      collisions.add(x,z,1.26,supplies ? 2.23 : 2.90,van.rotation.y);
+
+      const trader = createTrader(supplies);
+      const [tx,tz] = worldPoint(u+.75,v+3.1);
+      trader.position.set(tx,height(tx,tz),tz);
+      trader.rotation.y = .45;
+      trader.name = supplies ? 'tackle-trader' : 'fish-trader';
+      parking.add(trader);
+      collisions.add(tx,tz,.29,.23,trader.rotation.y);
+      continue;
+    }
     const car = model(), body = paint[i % paint.length];
     const wagon = i % 3 !== 1;
     const rubber = 0x292d2e, rim = 0x899294, glass = 0x445b65;

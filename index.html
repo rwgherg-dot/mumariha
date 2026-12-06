@@ -15,11 +15,11 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=touch-20261206">
+  <link rel="stylesheet" href="./02-style.css?v=shore-market">
   <script type="importmap">
   { "imports": { "three": "./assets/vendor/three.module.min.js" } }
   </script>
-  <script type="module" src="./03-game.js?v=winter-village"></script>
+  <script type="module" src="./03-game.js?v=shore-market"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -128,9 +128,26 @@
         <button id="journal-back" class="button button-ghost" type="button">Назад</button>
       </section>
 
+      <section id="market-screen" class="menu-card market-card" hidden aria-labelledby="market-title">
+        <div class="market-heading">
+          <h2 id="market-title"></h2>
+          <span data-wallet></span>
+          <button type="button" data-close>Назад</button>
+        </div>
+        <div class="market-filters" data-filters></div>
+        <div class="market-content">
+          <div class="market-list" data-list></div>
+          <div class="market-inspect">
+            <canvas class="market-preview" tabindex="0" hidden></canvas>
+            <div data-detail></div>
+          </div>
+        </div>
+        <p class="market-status" role="status"></p>
+      </section>
       <section id="gear-screen" class="menu-card" hidden aria-labelledby="gear-title">
         <h2 id="gear-title">Корыто</h2>
         <p id="gear-detail"></p>
+        <button type="button" id="rig-open" class="menu-button">Оснастка и запас наживки</button>
         <div id="gear-items" class="gear-items">
           <button class="button button-ghost" type="button" data-item="drill">Ледобур</button>
           <button class="button button-ghost" type="button" data-item="chair">Стул</button>

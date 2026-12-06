@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=winter-village';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=winter-village';
+import { createWorld } from './js/04-world.js?v=shore-market';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=shore-market';
 import { createMultiplayer } from './js/13-multiplayer.js';
 import { createTransport } from './js/11-transport.js?v=winter-village';
-import { createFishing, createFishModel } from './js/06-fishing.js?v=winter-village';
+import { createFishing, createFishModel } from './js/06-fishing.js?v=shore-market';
 import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js';
 import { createGameAudio } from './js/16-audio.js';
-import { createStorage } from './js/17-storage.js';
-import { createUI, bindTouch } from './js/15-ui.js?v=winter-village';
+import { createStorage } from './js/17-storage.js?v=shore-market';
+import { createUI, bindTouch } from './js/15-ui.js?v=shore-market';
+import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);
@@ -16,6 +17,8 @@ const canvas = find('viewport');
 const root = find('game');
 const ui = createUI(document);
 const storage = createStorage();
+const marketUI = createMarketUI(document,storage,closeMarket);
+let marketReturn = 'playing';
 const volume = find('volume');
 const sensitivity = find('sensitivity');
 const travelHint = find('travel-hint');
@@ -55,6 +58,7 @@ function stopControls() {
 }
 
 function changeScreen(next) {
+  if (screen === 'market' && next !== 'market') marketUI.hide();
   if (screen === 'playing' && next !== 'playing') stopControls();
   screen = next;
   ui.show(next);
@@ -117,6 +121,7 @@ function buildGame() {
     canDrill: (x, z) => world.canDrill(x, z) && !npc.isOccupied(x, z),
     depthAt: world.depthAt,
     surfaceHeight: world.surfaceHeight,
+    loadout: storage,
     audio,
     onEvent(event) {
       if (event.type === 'hole') game?.network.shareHole(event.hole);
@@ -154,6 +159,10 @@ function buildGame() {
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, audio, player, equipment, npc, fishing, session, spawn, network, transport,
+    traders: [
+      { kind: 'fish', model: scene.getObjectByName('fish-trader') },
+      { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
+    ],
     rodTip: new THREE.Vector3(),
     forward: new THREE.Vector3(),
     previousTime: null,
@@ -257,8 +266,36 @@ function offerOrDrink(offer) {
   changeScreen('playing');
 }
 
+function aimedTrader(phase = game.fishing.state.phase) {
+  if (game.transport.mode() || phase !== 'idle') return '';
+  const { x,z } = game.player.position;
+  const direction = game.player.getForward(game.forward);
+  let closest = 4.1;
+  let kind = '';
+  for (const stand of game.traders) {
+    if (!stand.model) continue;
+    const dx = stand.model.position.x-x;
+    const dz = stand.model.position.z-z;
+    const distance = Math.hypot(dx,dz);
+    if (distance >= closest || direction.x*dx+direction.z*dz < distance*.73) continue;
+    closest = distance;
+    kind = stand.kind;
+  }
+  return kind;
+}
+
+function closeMarket() { changeScreen(marketReturn); }
+
+function openMarket(kind, from) {
+  marketReturn = from;
+  marketUI.open(kind);
+  changeScreen('market');
+}
+
 function interact() {
   const { fishing, player, forward } = game;
+  const trader = aimedTrader();
+  if (trader) { openMarket(trader,'playing'); return; }
   if (hasBagInHands()) {
     const collected = fishing.collectFish ? fishing.collectFish(player.position) : false;
     if (!collected) ui.toast('Подойди ближе к рыбе на льду');
@@ -368,7 +405,8 @@ function openJournal(from) {
 }
 
 function escape() {
-  if (screen === 'playing') changeScreen('pause');
+  if (screen === 'market') closeMarket();
+  else if (screen === 'playing') changeScreen('pause');
   else if (screen === 'settings') changeScreen('pause');
   else if (screen === 'journal') changeScreen(journalReturn);
   else if (screen === 'rooms') changeScreen(roomsReturn);
@@ -416,6 +454,10 @@ find('finish').addEventListener('click', () => {
     else game.fishing.stowCatch?.();
   }
   changeScreen('catch');
+});
+find('rig-open').addEventListener('click', () => {
+  if (game.fishing.state.phase !== 'idle') return;
+  openMarket('rig','gear');
 });
 find('rope').addEventListener('click', toggleRope);
 find('drink').addEventListener('click', () => offerOrDrink(false));
@@ -492,6 +534,8 @@ function frame(now) {
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
     player.setEquipment(equipment.state.inventory, state.catchCount || 0);
+    const rig = storage.getRig();
+    player.setTackle(rig.rod,rig.nod);
     player.setPose(phase, state.activeHole?.position, state);
    const isSeatedNow = Boolean(state.seated ?? state.isSeated);
     const canWalkNow = state.phase === 'idle' || (state.phase === 'holding' && !isSeatedNow);
@@ -525,6 +569,7 @@ function frame(now) {
       ui.draw(currentFishing, session.warmth, weather, {
         inventory: equipment.state.inventory,
         nearNpc: npc.nearby(player.position),
+        trader: aimedTrader(currentFishing.phase),
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
       });

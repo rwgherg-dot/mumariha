@@ -1,8 +1,12 @@
-﻿const KEY = 'mumarikha.journal.v1';
+import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js';
+
+const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
 
 function fresh() {
-  return { settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0 };
+  return { settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0,
+    market: { cash: 0, unsold: [], owned: [], equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
+  };
 }
 
 function clamp(value, min, max, fallback) {
@@ -19,6 +23,30 @@ export function createStorage() {
       state.catches = Array.isArray(saved.catches) ? saved.catches.filter(validCatch).slice(0, MAX_HISTORY) : [];
       state.fishCount = Math.floor(clamp(saved.fishCount, 0, 100000000, state.catches.length));
       state.totalWeight = clamp(saved.totalWeight, 0, 100000000, state.catches.reduce((sum, fish) => sum + fish.massKg, 0));
+      const oldMarket = saved.market;
+      if (oldMarket && typeof oldMarket === 'object') {
+        const market = state.market;
+        market.cash = Math.floor(clamp(oldMarket.cash, 0, 1e12, 0));
+        const known = new Set();
+        if (Array.isArray(oldMarket.unsold)) {
+          market.unsold = oldMarket.unsold.filter(fish => {
+            if (!validCatch(fish) || !Number.isSafeInteger(fish.saleId) || fish.saleId < 1 || known.has(fish.saleId)) return false;
+            known.add(fish.saleId);
+            return true;
+          });
+        }
+        if (Array.isArray(oldMarket.owned)) {
+          market.owned = [...new Set(oldMarket.owned.filter(id => Object.hasOwn(ITEMS,id) && ITEMS[id].price && ITEMS[id].slot !== 'supply'))];
+        }
+        for (const slot of Object.keys(STARTER)) {
+          const item = ITEMS[oldMarket.equipped?.[slot]];
+          if (item?.slot === slot && (!item.price || market.owned.includes(item.id))) market.equipped[slot] = item.id;
+        }
+        for (const id of Object.keys(SUPPLIES)) {
+          market.supplies[id] = Math.floor(clamp(oldMarket.supplies?.[id],0,9999,SUPPLIES[id]));
+        }
+        for (const fish of market.unsold) state.fishCount = Math.max(state.fishCount,fish.saleId);
+      }
       for (const item of Object.values(saved.species || {})) {
         if (!validCatch(item)) continue;
         state.species[item.id] = { ...item, count: Math.floor(clamp(item.count, 1, 100000000, 1)) };
@@ -41,6 +69,7 @@ export function createStorage() {
     if (state.catches.length > MAX_HISTORY) state.catches.pop();
     state.fishCount++;
     state.totalWeight += fish.massKg;
+    state.market.unsold.push({ ...fish, saleId: state.fishCount });
     save();
     return fish;
   }
@@ -52,7 +81,54 @@ export function createStorage() {
     save();
   }
 
-  return { state, addCatch, setSetting };
+  const market = state.market;
+
+  function sell(saleId) {
+    const batch = saleId === undefined ? market.unsold : market.unsold.filter(fish => fish.saleId === saleId);
+    if (!batch.length) return 0;
+    const amount = batch.reduce((sum, fish) => sum + fishPrice(fish),0);
+    market.unsold = saleId === undefined ? [] : market.unsold.filter(fish => fish.saleId !== saleId);
+    market.cash += amount;
+    save();
+    return amount;
+  }
+
+  function buy(id) {
+    if (!Object.hasOwn(ITEMS,id)) return false;
+    const item = ITEMS[id];
+    if (!item.price || market.cash < item.price || market.owned.includes(id)) return false;
+    if (item.slot === 'supply') {
+      if (market.supplies[id]+item.quantity > 9999) return false;
+      market.supplies[id] += item.quantity;
+    } else market.owned.push(id);
+    market.cash -= item.price;
+    save();
+    return true;
+  }
+
+  function equip(id) {
+    if (!Object.hasOwn(ITEMS,id)) return false;
+    const item = ITEMS[id];
+    if (item.slot === 'supply' || (item.price && !market.owned.includes(id))) return false;
+    market.equipped[item.slot] = id;
+    save();
+    return true;
+  }
+
+  function consumeSupply(id) {
+    if (!Object.hasOwn(SUPPLIES,id) || market.supplies[id] <= 0) return false;
+    market.supplies[id]--;
+    save();
+    return true;
+  }
+
+  const rig = Object.fromEntries(Object.entries(STARTER).map(([slot,id]) => [slot,ITEMS[id]]));
+  function getRig() {
+    for (const [slot,id] of Object.entries(market.equipped)) rig[slot] = ITEMS[id];
+    return rig;
+  }
+
+  return { state, addCatch, setSetting, sell, buy, equip, consumeSupply, getRig };
 }
 
 function validCatch(fish) {

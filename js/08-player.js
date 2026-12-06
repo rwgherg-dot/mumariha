@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRodHandle } from './21-tackle-models.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ROD_AXIS = new THREE.Vector3(0, 0, 1);
@@ -172,18 +173,20 @@ function makeAuger(root, m, castShadow = true) {
 
 function makeRod(parent, m) {
   const rod = new THREE.Group();
+  const stockHandle = new THREE.Group();
+  rod.add(stockHandle);
   rod.visible = false;
   parent.add(rod);
-  bar(rod, m.lining, [0, 0, -0.094], [0, 0, 0.098], 0.028);
-  oval(rod, m.rubber, 0, 0, -0.095, 0.032, 0.031, 0.015);
-  bar(rod, m.rubber, [0, 0, 0.073], [0, 0, 0.123], 0.027);
-  bar(rod, m.amber, [0, 0, 0.106], [0, 0, 0.120], 0.0275);
+  bar(stockHandle, m.lining, [0, 0, -0.094], [0, 0, 0.098], 0.028);
+  oval(stockHandle, m.rubber, 0, 0, -0.095, 0.032, 0.031, 0.015);
+  bar(stockHandle, m.rubber, [0, 0, 0.073], [0, 0, 0.123], 0.027);
+  bar(stockHandle, m.amber, [0, 0, 0.106], [0, 0, 0.120], 0.0275);
 
-  bar(rod, m.steel, [0, -0.018, 0.075], [0, -0.058, 0.076], 0.014);
-  bar(rod, m.rubber, [-0.034, -0.055, 0.076], [0.035, -0.055, 0.076], 0.043);
+  bar(stockHandle, m.steel, [0, -0.018, 0.075], [0, -0.058, 0.076], 0.014);
+  bar(stockHandle, m.rubber, [-0.034, -0.055, 0.076], [0.035, -0.055, 0.076], 0.043);
   const spool = new THREE.Group();
   spool.position.set(0.036, -0.055, 0.076);
-  rod.add(spool);
+  stockHandle.add(spool);
   bar(spool, m.steel, [0, 0, 0], [0.012, 0, 0], 0.037);
   bar(spool, m.pack, [0.012, 0, 0], [0.016, 0, 0], 0.031);
   for (const offset of [-1, 1]) {
@@ -200,7 +203,10 @@ function makeRod(parent, m) {
   const sections = 20;
   const springStart = 14;
   const sides = 8;
-  const arcLength = 0.365;
+  let arcLength = 0.365;
+  let bendScale = 1, nodScale = 1;
+  let activeRod, activeNod, activeCrank;
+  const handles = new Map();
   const positions = new Float32Array((sections + 1) * sides * 3);
   const normals = new Float32Array(positions.length);
   const indices = [];
@@ -234,7 +240,28 @@ function makeRod(parent, m) {
   const tubeSide = new THREE.Vector3();
   const center = new THREE.Vector3();
 
+  function configure(item, indicator) {
+    if (activeRod !== item) {
+      handles.get(activeRod)?.removeFromParent();
+      activeRod = item;
+      if (!handles.has(item)) handles.set(item,createRodHandle(item));
+      const handle = handles.get(item);
+      activeCrank = handle.getObjectByName('crank');
+      rod.add(handle);
+      stockHandle.visible = false;
+      arcLength = item.length * .78;
+      bendScale = item.flex;
+    }
+    if (activeNod !== indicator) {
+      activeNod = indicator;
+      nodScale = indicator.flex;
+      springFinish.color.setHex(indicator.color);
+    }
+  }
+
   function flex(bend, direction, nod = 0) {
+    bend *= bendScale;
+    nod *= nodScale;
     const sectionAngle = (index) => {
       const tail = Math.max(0, (index - springStart) / (sections - springStart));
       return bend * (index / sections) ** 1.8 * 0.63 + (0.13 + bend * 0.29 + nod) * tail ** 1.55;
@@ -281,7 +308,10 @@ function makeRod(parent, m) {
   }
 
   flex(0.08, new THREE.Vector3(0, -1, 0));
-  return { rod, tip, crank: spool, flex };
+  return { rod, tip, crank: spool, flex, configure, turnHandle(dt) {
+    const reel = activeRod ? activeCrank : spool;
+    if (reel) reel.rotation.x -= dt*7;
+  } };
 }
 
 function addControls(canvas) {
@@ -730,7 +760,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
       const nod = pose === 'bite' ? .47 + tug * .72 : jigNod + Math.sin(poseTime * 3.8) * .025;
       firstPersonTackle.flex(0.12 + tension * 1.1, rodPull, nod);
-      if (reelHeld) firstPersonTackle.crank.rotation.x -= dt * 7;
+      if (reelHeld) firstPersonTackle.turnHandle(dt);
     } else if (carryingBag) {
       gripReady = false;
       const swayX = Math.sin(phase) * stride * 0.016;
@@ -945,6 +975,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     getForward(out = new THREE.Vector3()) {
       return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
     },
+    setTackle(rod, nod) { firstPersonTackle.configure(rod,nod); },
     getRodTip(out = new THREE.Vector3()) {
       return firstPersonTackle.tip.getWorldPosition(out);
     },

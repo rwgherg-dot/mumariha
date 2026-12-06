@@ -1,4 +1,4 @@
-﻿const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
 const ITEMS = { drill: 'Ледобур', chair: 'Стул', rod: 'Удочка', bag: 'Большой пакет' };
@@ -32,13 +32,14 @@ export function createUI(document) {
   const touchGear = find('touch-controls').querySelector('[data-action="KeyQ"]');
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
-  const screens = new Map(['loading', 'start', 'pause', 'settings', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms']
+  const screens = new Map(['loading', 'start', 'pause', 'settings', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market']
     .map((name) => [name, find(name === 'loading' ? name : name + '-screen')]));
   let noticeUntil = 0;
   let lastPhase = '';
   let lastTravel = null;
   let lastSeated = false;
   let lastBag = false;
+  let lastTrader = '';
 
   let jigPanel = find('jig-panel');
   if (!jigPanel) {
@@ -109,6 +110,10 @@ export function createUI(document) {
       label = context.travelMode === 'driver' ? 'M' : 'X';
       headline = context.travelMode === 'driver' ? 'Снегоход' : 'Пассажир';
       hint = context.travelStatus;
+    } else if (context.trader) {
+      label = 'E';
+      headline = context.trader === 'fish' ? 'Продать рыбу' : 'Купить снасти';
+      hint = context.trader === 'fish' ? 'Приёмщик у Газели' : 'Продавец у зелёного УАЗа';
     } else if (phase === 'drilling') {
       label = isTouch ? '' : 'Пробел';
       headline = 'Бурим лёд';
@@ -194,11 +199,12 @@ export function createUI(document) {
       text(jigHint, fishing.jigHint || 'Подъём C: 0.3–0.5с');
     }
 
-    if (lastPhase !== phase || lastTravel !== context.travelMode || lastSeated !== seated || lastBag !== hasBag) {
+    if (lastPhase !== phase || lastTravel !== context.travelMode || lastSeated !== seated || lastBag !== hasBag || lastTrader !== context.trader) {
       lastPhase = phase;
       lastTravel = context.travelMode;
       lastSeated = seated;
       lastBag = hasBag;
+      lastTrader = context.trader;
       action.dataset.phase = phase;
       hud.classList.toggle('riding', Boolean(lastTravel));
       const driver = lastTravel === 'driver';
@@ -219,6 +225,8 @@ export function createUI(document) {
         lastTravel ? 'Слезть'
           : holdingSeated ? 'Встать'
           : holdingStanding ? 'На лёд'
+          : lastTrader === 'fish' ? 'Продать'
+          : lastTrader === 'shop' ? 'Магазин'
           : hasBag ? 'В пакет'
           : 'Действие',
       );

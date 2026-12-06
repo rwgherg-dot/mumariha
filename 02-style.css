@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   color-scheme: light;
   --paper: #edf1ef;
   --ink: #15303a;
@@ -193,3 +193,31 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
 #rooms-screen label { display: block; text-align: left; font-size: .85rem; }
 #rooms-screen { max-height: 90vh; overflow-y: auto; }
 #actions-screen { max-height: 90dvh; overflow-y: auto; }
+
+.market-card.menu-card { width: min(900px, 100%); max-height: 92dvh; overflow: auto; text-align: left; }
+.market-heading { display: flex; flex-wrap: wrap; gap: .65rem 1rem; justify-content: space-between; align-items: center; }
+.market-heading h2 { margin: 0; }
+.market-heading [data-wallet] { color: #f6d591; font-weight: 700; white-space: nowrap; }
+.market-filters { display: flex; gap: .45rem; overflow-x: auto; padding: .8rem 0; }
+.market-filters button { flex: 0 0 auto; }
+.market-content { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .9rem; }
+.market-list { display: grid; align-content: start; gap: .35rem; max-height: 47dvh; overflow: auto; }
+.market-list button { text-align: left; }
+.market-card button { padding: .55rem .7rem; min-height: 42px; border: 1px solid #657788; border-radius: .4rem; color: #f0f6f9; background: #2a3d4a; font: inherit; cursor: pointer; }
+.market-card button[aria-pressed="true"] { border-color: #dfbc78; background: #414c4d; }
+.market-card button:disabled { cursor: default; opacity: .59; }
+.market-card button:focus-visible, .market-preview:focus-visible { outline: 2px solid #f1cf89; outline-offset: -2px; }
+.market-preview { display: block; width: 100%; height: clamp(110px, 26dvh, 220px); background: radial-gradient(ellipse at center, #6d8087, #283840); border-radius: .45rem; touch-action: none; cursor: grab; }
+.market-preview[hidden] { display: none; }
+.market-inspect h3 { margin: .6rem 0 .3rem; }
+.market-inspect p { margin: .45rem 0; }
+.market-status { margin: .55rem 0 0; color: #f6d591; }
+@media (max-width: 550px) {
+  .market-card.menu-card { max-height: 90dvh; }
+  .market-content { grid-template-columns: 1fr; gap: .6rem; }
+  .market-list { max-height: 25dvh; }
+  .market-preview { height: 19dvh; }
+}
+.market-card[data-market="fish"] .market-content { grid-template-columns: 1fr; }
+.market-card[data-market="fish"] .market-inspect { display: none; }
+#rig-open { margin-bottom: .65rem; }
