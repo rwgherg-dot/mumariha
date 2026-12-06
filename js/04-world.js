@@ -479,13 +479,7 @@ function addSky(scene) {
         float cloud = noise(cloudPlane) * .47 + noise(cloudPlane * 2.14) * .26
                     + noise(cloudPlane * 4.37) * .16 + noise(cloudPlane * 8.15) * .11;
         float coverage = smoothstep(.34, .70, cloud * .74 + broad * .26) * smoothstep(.01, .18, elevation);
-        float cloudDetail = noise(cloudPlane * 5.8 + vec2(7.1, 2.4));
-        float cloudDepth = smoothstep(.30, .76, cloud * .7 + broad * .3);
-        vec3 cloudShadow = bank * vec3(.62, .69, .78);
-        vec3 cloudLight = bank * vec3(1.16, 1.14, 1.10);
-        vec3 cloudColor = mix(cloudShadow, cloudLight, clamp(broad * .65 + cloudDetail * .35, 0.0, 1.0));
-        sky = mix(sky, cloudColor, coverage * (1.0 - weather * .83));
-        sky = mix(sky, cloudShadow, cloudDepth * coverage * .10 * (1.0 - weather));
+        sky = mix(sky, bank * mix(.54, 1.23, broad), coverage * (1.0 - weather * .83));
         float glow = max(0.0, dot(ray, normalize(vec3(-0.63, 0.39, -0.62))));
         float litCloud = mix(.48, 1.0, 1.0 - coverage);
         sky += vec3(.30, .203, .124) * pow(glow, 11.0) * glowStrength * litCloud * smoothstep(.0, .08, elevation);
