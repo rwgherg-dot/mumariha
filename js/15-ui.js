@@ -50,18 +50,25 @@ export function createUI(document) {
     jigPanel.hidden = true;
     jigPanel.innerHTML = `
       <div class="jig-title">Игра приманкой</div>
-      <p id="jig-hint">Удерживай кнопку</p>
-      <div class="jig-time" aria-hidden="true">
-        <span id="jig-window"></span>
-        <span id="jig-marker"></span>
+      <div class="jig-body">
+        <div class="jig-track">
+          <div class="jig-mark" style="bottom: 82%"></div>
+          <div class="jig-mark" style="bottom: 25%"></div>
+          <div id="jig-fill"></div>
+        </div>
+        <div class="jig-labels">
+          <span data-level="ideal">100% · Топ</span>
+          <span data-level="medium">60% · Средне</span>
+          <span data-level="idle">5% · Мин</span>
+        </div>
       </div>
-      <strong id="jig-status">Слабая игра</strong>
+      <strong id="jig-status">Минимум · 5%</strong>
+      <p id="jig-hint">Подъём C: 0.3–0.5с</p>
     `;
     hud.appendChild(jigPanel);
   }
   const jigStatus = find('jig-status');
-  const jigWindow = find('jig-window');
-  const jigMarker = find('jig-marker');
+  const jigFill = find('jig-fill');
   const jigHint = find('jig-hint');
 
   function showSite() {
@@ -195,25 +202,17 @@ export function createUI(document) {
       hint = context.nearNpc ? 'B · Поговорить с рыбаком' : 'Найди свободное место на льду';
     }
 
-    const timing = fishing.jigTiming;
-    const showJigPanel = !context.travelMode && !hasBag && phase === 'waiting' && Boolean(timing);
+    const showJigPanel = !context.travelMode && !hasBag && (phase === 'waiting' || phase === 'bite');
     jigPanel.hidden = !showJigPanel;
     if (showJigPanel) {
-      const { start, end, time, held, paused, move } = timing;
-      const ready = time >= start && time <= end;
-      const late = time > end;
-      const button = isTouch ? '«Играть»' : 'C';
-      const step = paused
-        ? late ? 'Пауза затянулась. Нажми ' + button : ready ? 'Нажми ' + button : 'Подожди'
-        : !held ? 'Удерживай ' + button : late ? 'Слишком долго. Отпусти' : ready ? 'Отпусти сейчас' : 'Удерживай';
-      const range = end * 1.3;
-      text(jigHint, (paused ? 'Пауза' : move) + ' · ' + step);
-      jigWindow.style.left = (start / range * 100) + '%';
-      jigWindow.style.width = ((end - start) / range * 100) + '%';
-      jigMarker.style.left = (Math.min(time / range, 1) * 100) + '%';
-      jigPanel.dataset.tier = fishing.jigTier;
-      const quality = { ideal: 'Точный ритм', medium: 'Средний ритм', idle: 'Слабая игра' };
-      text(jigStatus, quality[fishing.jigTier] || quality.idle);
+      const quality = Math.max(0, Math.min(1, fishing.jigQuality ?? 0));
+      const tier = fishing.jigTier || (quality >= 0.82 ? 'ideal' : quality >= 0.25 ? 'medium' : 'idle');
+      const rate = fishing.jigRate ?? (tier === 'ideal' ? 100 : tier === 'medium' ? 60 : 5);
+      const tierText = fishing.jigLabel || (tier === 'ideal' ? 'Топ · Идеал' : tier === 'medium' ? 'Средняя игра' : 'Минимум');
+      jigPanel.dataset.tier = tier;
+      text(jigStatus, `${tierText} · ${rate}%`);
+      jigFill.style.transform = 'scaleY(' + Math.max(0.06, quality) + ')';
+      text(jigHint, fishing.jigHint || 'Подъём C: 0.3–0.5с');
     }
 
     const targetKey = context.touchTarget ? context.touchTarget.code + ':' + context.touchTarget.label : '';
@@ -396,26 +395,62 @@ export function bindTouch(document, { move, look, press, release, active }) {
       text-transform: uppercase;
       color: rgba(235, 244, 248, 0.85);
     }
-    .jig-time {
+    .jig-body {
+      display: flex;
+      align-items: stretch;
+      gap: 11px;
+      height: 116px;
+    }
+    #hud.is-touch .jig-body {
+      height: 88px;
+    }
+    .jig-track {
       position: relative;
-      height: 9px;
-      border-radius: 5px;
-      background: #41525a;
+      width: 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      flex-shrink: 0;
     }
-    #jig-window {
+    .jig-mark {
       position: absolute;
-      inset-block: 0;
-      border-radius: 3px;
-      background: #70cc91;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.32);
+      z-index: 2;
     }
-    #jig-marker {
+    #jig-fill {
       position: absolute;
-      top: -2px;
-      bottom: -2px;
-      width: 3px;
-      background: #fff;
-      border-radius: 2px;
-      transform: translateX(-50%);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 100%;
+      transform-origin: bottom center;
+      transform: scaleY(0.06);
+      background: #8da3b0;
+      transition: transform 0.08s linear, background-color 0.2s ease;
+    }
+    .jig-panel[data-tier="medium"] #jig-fill { background: #f5b841; }
+    .jig-panel[data-tier="ideal"] #jig-fill { background: #3ce38a; }
+    .jig-labels {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 11px;
+      color: rgba(225, 236, 242, 0.48);
+    }
+    .jig-panel[data-tier="ideal"] .jig-labels [data-level="ideal"] {
+      color: #54f09d;
+      font-weight: 700;
+    }
+    .jig-panel[data-tier="medium"] .jig-labels [data-level="medium"] {
+      color: #ffd06b;
+      font-weight: 700;
+    }
+    .jig-panel[data-tier="idle"] .jig-labels [data-level="idle"] {
+      color: #ffffff;
+      font-weight: 700;
     }
     .interaction[data-strain="low"] #action-fill { background: #e5bb71; }
     #jig-status {

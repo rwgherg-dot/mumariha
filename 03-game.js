@@ -3,12 +3,12 @@ import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fish-hand';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=touch-snowmobile';
-import { createFishing } from './js/06-fishing.js?v=fish-hand';
+import { createFishing } from './js/06-fishing.js?v=original-jig';
 import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=shore-market';
-import { createUI, bindTouch } from './js/15-ui.js?v=fish-hand';
+import { createUI, bindTouch } from './js/15-ui.js?v=original-jig';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 

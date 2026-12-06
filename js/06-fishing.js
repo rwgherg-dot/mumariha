@@ -17,7 +17,6 @@ const TIP_UP_LIMIT = 3;
 const FEED_DURATION = 32;
 const ICE_FLOP_SECONDS = 60;
 const TOSS_SECONDS = 0.38;
-const JIG_TIMING = { lift: [0.28, 0.54], nod: [0.08, 0.23], pause1: [0.75, 1.58], pause2: [0.75, 1.58] };
 const BAIT = [
   { id: 'bloodworm', name: 'Мотыль', stock: 14, delay: 0.91, preference: [1.5, 1.70, 0.55, 0.83] },
   { id: 'worm', name: 'Червь', stock: 9, delay: 0.99, preference: [1.05, 1.33, 0.63, 1.60] },
@@ -466,6 +465,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   let jigQuality = 0;
   let jigLift = 0;
   let jigNod = 0;
+  let jigHint = 'Подъём C: 0.3–0.5с';
   let biteAccum = 0;
   let biteTargetIdeal = 40;
   let biteTargetMedium = 55;
@@ -491,6 +491,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     jigQuality = 0;
     jigLift = 0;
     jigNod = 0;
+    jigHint = 'Подъём C: 0.3–0.5с';
     biteAccum = 0;
   }
 
@@ -505,20 +506,24 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (next) {
       jigHeld = true;
       if (jigStage === 'pause1') {
-        if (jigIdleTime >= JIG_TIMING[jigStage][0] && jigIdleTime <= JIG_TIMING[jigStage][1]) {
+        if (jigIdleTime >= 0.75 && jigIdleTime <= 1.58) {
           jigQuality = Math.min(1, jigQuality + 0.14);
           jigStage = 'nod';
+          jigHint = 'Кивок C: 0.1–0.2с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.12 : Math.max(jigQuality, 0.56), 0.52, 0.68);
           jigStage = 'nod';
+          jigHint = jigIdleTime < 0.75 ? 'Рано! Кивок: 0.1–0.2с' : 'Долгая пауза · Кивок: 0.1–0.2с';
         }
       } else if (jigStage === 'pause2') {
-        if (jigIdleTime >= JIG_TIMING[jigStage][0] && jigIdleTime <= JIG_TIMING[jigStage][1]) {
+        if (jigIdleTime >= 0.75 && jigIdleTime <= 1.58) {
           jigQuality = Math.min(1, jigQuality + 0.14);
           jigStage = 'lift';
+          jigHint = 'Идеал! Подъём C: 0.3–0.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.12 : Math.max(jigQuality, 0.56), 0.52, 0.68);
           jigStage = 'lift';
+          jigHint = 'Сбился ритм · Подъём: 0.3–0.5с';
         }
       }
       jigHoldTime = 0;
@@ -531,24 +536,29 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       if (heldDuration < 0.03) return;
 
       if (jigStage === 'lift') {
-        if (heldDuration >= JIG_TIMING.lift[0] && heldDuration <= JIG_TIMING.lift[1]) {
+        if (heldDuration >= 0.28 && heldDuration <= 0.54) {
           jigQuality = Math.min(1, Math.max(0.55, jigQuality) + 0.22);
           jigStage = 'pause1';
+          jigHint = 'Пауза: 0.8–1.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.18, 0.56), 0.52, 0.68);
           jigStage = 'pause1';
+          jigHint = heldDuration < 0.28 ? 'Коротко для подъёма · Пауза 0.8–1.5с' : 'Передержал подъём · Пауза 0.8–1.5с';
         }
       } else if (jigStage === 'nod') {
-        if (heldDuration >= JIG_TIMING.nod[0] && heldDuration <= JIG_TIMING.nod[1]) {
+        if (heldDuration >= 0.08 && heldDuration <= 0.23) {
           jigQuality = Math.min(1, Math.max(0.65, jigQuality) + 0.25);
           jigStage = 'pause2';
+          jigHint = 'Топ! Пауза: 0.8–1.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.16, 0.56), 0.52, 0.68);
           jigStage = 'pause1';
+          jigHint = 'Слишком длинный кивок · Пауза 0.8–1.5с';
         }
       } else {
         jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.15, 0.55), 0.52, 0.66);
         jigStage = 'pause1';
+        jigHint = 'Пауза: 0.8–1.5с';
       }
     }
   }
@@ -568,22 +578,42 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
 
     if (jigHeld) {
       jigHoldTime += dt;
-      if (jigHoldTime > 1.2) jigQuality = THREE.MathUtils.damp(jigQuality, 0.45, 3, dt);
+      if (jigStage === 'lift') {
+        jigHint = `Подъём: ${jigHoldTime.toFixed(2)}с (надо 0.3–0.5с)`;
+      } else if (jigStage === 'nod') {
+        jigHint = `Кивок: ${jigHoldTime.toFixed(2)}с (надо 0.1–0.2с)`;
+      }
+      if (jigHoldTime > 1.2) {
+        jigQuality = THREE.MathUtils.damp(jigQuality, 0.45, 3, dt);
+      }
     } else {
       jigIdleTime += dt;
-      if (jigIdleTime > 2.2) jigQuality = Math.max(0, jigQuality - dt * 0.24);
-      if (jigIdleTime > 3.2) jigStage = 'lift';
-    }
-  }
+      if (jigStage === 'pause1') {
+        if (jigIdleTime < 0.75) {
+          jigHint = `Пауза: ${jigIdleTime.toFixed(1)}с (жди 0.8–1.5с)`;
+        } else if (jigIdleTime <= 1.58) {
+          jigHint = `Жми кивок C (0.1–0.2с)!`;
+        } else {
+          jigHint = 'Пауза затянулась · Подъём C: 0.3–0.5с';
+        }
+      } else if (jigStage === 'pause2') {
+        if (jigIdleTime < 0.75) {
+          jigHint = `Пауза: ${jigIdleTime.toFixed(1)}с (жди 0.8–1.5с)`;
+        } else if (jigIdleTime <= 1.58) {
+          jigHint = `Повтор! Подъём C (0.3–0.5с)`;
+        } else {
+          jigHint = 'Пауза затянулась · Подъём C: 0.3–0.5с';
+        }
+      }
 
-  function jigTiming() {
-    const [start, end] = JIG_TIMING[jigStage];
-    const paused = jigStage === 'pause1' || jigStage === 'pause2';
-    const time = paused ? jigIdleTime : jigHeld ? jigHoldTime : 0;
-    return {
-      start, end, time, paused, held: jigHeld,
-      move: jigStage === 'nod' || jigStage === 'pause1' ? 'Кивок' : 'Подъём',
-    };
+      if (jigIdleTime > 2.2) {
+        jigQuality = Math.max(0, jigQuality - dt * 0.24);
+        if (jigIdleTime > 3.2) {
+          jigStage = 'lift';
+          jigHint = 'Нет игры · Подъём C: 0.3–0.5с';
+        }
+      }
+    }
   }
 
   function jigInfo() {
@@ -1387,7 +1417,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         jigTier: jig.tier,
         jigLabel: jig.label,
         jigRate: jig.rate,
-        jigTiming: jigTiming(),
+        jigHint,
         jigLift,
         jigNod,
         nearHole,
