@@ -36,9 +36,9 @@ const buildings = [
   [211, 418, 5, 5, 19, 'shed'], [198, 426, 5, 8, 16],
   [187, 414, 6, 7, 13], [173, 424, 7, 8, 18],
   // Sheds on the headland and along the approach to the shore.
-  [487, 189, 8, 13, 2, 'hall'], [501, 204, 5, 6, -9, 'shed'],
-  [514, 188, 6, 7, -15], [527, 191, 5, 5, 8, 'shed'],
-  [541, 216, 5, 8, 18, 'shed'], [552, 199, 5, 5, 18, 'shed'],
+  [487, 189, 8, 13, 2, 'hall'], [501, 204, 5, 6, -9, 'cabin'],
+  [514, 188, 6, 7, -15, 'cabin'], [527, 191, 5, 5, 8, 'cabin'],
+  [541, 216, 5, 8, 18, 'cabin'], [552, 199, 5, 5, 18, 'cabin'],
   [472, 355, 5, 14, 12, 'hall'], [475, 384, 5, 10, 12, 'shed'],
 ];
 
@@ -267,10 +267,11 @@ function addBuildings(scene, height, collisions) {
     }
     const foundation = Math.min(...heights) - .26;
     const floor = Math.max(...heights) + .20;
-    const h = type === 'house' ? 2.9 + (i % 3) * .32 : type === 'shed' ? 2.6 : 4.4;
+    const h = type === 'house' ? 2.9 + (i % 3) * .32 : type === 'shed' || type === 'cabin' ? 2.6 : 4.4;
     const eaves = floor + h;
     const rise = Math.min(3.35, w * (type === 'house' ? .30 : .17));
-    const [wood, roof, trim] = palette[i % palette.length];
+    const [wood, paletteRoof, trim] = palette[i % palette.length];
+    const roof = type === 'cabin' ? 0x29668f : paletteRoof;
     const facade = type === 'boiler' ? 0x886a5c : type === 'hall' ? 0x7c8586 : wood;
     p.solid(0, 0, w + .13, d + .13);
     p.box(0x7a8389, 0, (foundation + floor) / 2, 0, w + .12, floor - foundation, d + .12);
@@ -284,10 +285,10 @@ function addBuildings(scene, height, collisions) {
     const slope = Math.hypot(run, roofFall);
     for (const side of [-1, 1]) {
       p.box(roof, side * run / 2, eaves + rise - roofFall / 2, 0, slope, .22, d + .70, -side * roofAngle);
-      p.box(snow, side * run / 2, eaves + rise - roofFall / 2 + .18, 0, slope * .98, .15, d + .62, -side * roofAngle);
+      p.box(snow, side * run / 2, eaves + rise - roofFall / 2 + .18, 0, slope * (type === 'cabin' ? .79 : .98), .15, d + .62, -side * roofAngle);
     }
-    const doorWidth = type === 'house' ? 1.1 : type === 'shed' ? 1.8 : 3.1;
-    const doorHeight = type === 'house' ? 2.08 : type === 'shed' ? 2.12 : 2.86;
+    const doorWidth = type === 'house' || type === 'cabin' ? 1.1 : type === 'shed' ? 1.8 : 3.1;
+    const doorHeight = type === 'house' || type === 'cabin' ? 2.08 : type === 'shed' ? 2.12 : 2.86;
     p.box(trim, 0, floor + doorHeight / 2, d / 2 + .035, doorWidth + .17, doorHeight + .15, .10);
     p.box(roof, 0, floor + doorHeight / 2, d / 2 + .097, doorWidth, doorHeight, .045);
     if (type !== 'shed') {
@@ -347,10 +348,77 @@ function addBuildings(scene, height, collisions) {
   }
 }
 
+function addShoreParking(scene, height, collisions) {
+  const parking = new THREE.Group();
+  parking.name = 'Береговая стоянка';
+  scene.add(parking);
+  const material = (color, roughness = .8) => new THREE.MeshStandardMaterial({ color, roughness });
+  const white = material(0xdce5e7);
+  const dark = material(0x27343b);
+  const glass = material(0x526b75, .35);
+  const snowCap = material(snow);
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const colors = [0x6b767b, 0x656c71, 0x8c5145, 0x425667, 0xd0d6d4, 0x45504e];
+  const carLocations = [[520, 226], [523, 226], [526, 226], [529, 226], [532, 226], [535, 226],
+    [521, 232], [524, 232], [527, 232], [530, 232], [533, 232], [536, 232]];
+  const boatLocations = [[548, 228], [551, 228], [554, 228], [548, 233], [551, 233], [554, 233],
+    [548, 238], [551, 238], [554, 238], [550, 243], [553, 243]];
+
+  function block(group, surface, x, y, z, width, tall, depth) {
+    const mesh = new THREE.Mesh(box, surface);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(width, tall, depth);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+
+  for (const [i, [u, v]] of carLocations.entries()) {
+    const [x, z] = worldPoint(u, v);
+    const yaw = THREE.MathUtils.degToRad(i < 6 ? 10 : -12);
+    const root = new THREE.Group();
+    root.position.set(x, height(x, z), z);
+    root.rotation.y = yaw;
+    const body = material(colors[i % colors.length], .62);
+    block(root, body, 0, .69, 0, 1.85, .63, 4.15);
+    block(root, glass, 0, 1.26, -.12, 1.55, .55, 2.15);
+    block(root, snowCap, 0, 1.57, -.12, 1.59, .11, 2.17);
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) block(root, dark, side * .91, .30, end * 1.34, .22, .48, .72);
+    }
+    block(root, white, 0, .81, 2.08, 1.45, .15, .05);
+    collisions.add(x, z, .97, 2.16, yaw);
+    parking.add(root);
+  }
+
+  // Boats pulled ashore rest upside down on supports for the winter.
+  const hull = new THREE.CylinderGeometry(.52, .8, 3.55, 8);
+  for (const [i, [u, v]] of boatLocations.entries()) {
+    const [x, z] = worldPoint(u, v);
+    const yaw = THREE.MathUtils.degToRad(-12 + (i % 3) * 5);
+    const root = new THREE.Group();
+    root.position.set(x, height(x, z), z);
+    root.rotation.y = yaw;
+    const boat = new THREE.Mesh(hull, i % 3 === 0 ? dark : white);
+    boat.rotation.x = Math.PI / 2;
+    boat.position.y = .76;
+    boat.scale.x = 1.2;
+    boat.scale.z = .55;
+    boat.castShadow = true;
+    boat.receiveShadow = true;
+    root.add(boat);
+    block(root, snowCap, 0, 1.17, 0, 1.08, .13, 3.15);
+    for (const end of [-1, 1]) block(root, dark, 0, .19, end * 1.10, 1.10, .28, .16);
+    collisions.add(x, z, .92, 1.84, yaw);
+    parking.add(root);
+  }
+}
+
 export function createVillage(scene, surfaceHeight, terrainHeight) {
   const collisions = createCollisionGrid();
   const verge = addRoads(scene, terrainHeight, roadCurves());
   addBuildings(scene, surfaceHeight, collisions);
+  addShoreParking(scene, surfaceHeight, collisions);
 
   return {
     blocks: collisions.blocks,
@@ -365,3 +433,4 @@ export function createVillage(scene, surfaceHeight, terrainHeight) {
     },
   };
 }
+
