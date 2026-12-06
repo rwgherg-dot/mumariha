@@ -46,6 +46,7 @@ function resize() {
 function stopControls() {
   touchDrilling = false;
   spaceDrilling = false;
+  game?.audio.setMovementSound?.(null);
   game?.player.resetInput();
   game?.fishing.setReeling(false);
   game?.transport.setBrake(false);
