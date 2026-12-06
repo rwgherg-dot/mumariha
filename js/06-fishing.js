@@ -356,7 +356,7 @@ function makeTipUp() {
 
 export function createFishing(scene, { canDrill, depthAt, audio = createGameAudio(), onEvent = () => {} }) {
   const sound = audio;
-  const drillGame = createDrillMinigame();
+  const drillGame = createDrillMinigame({ audio: sound });
   const holes = [];
   const tipUps = new Set();
   const catches = [];
