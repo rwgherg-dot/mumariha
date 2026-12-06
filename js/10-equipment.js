@@ -4,7 +4,7 @@ export const EQUIPMENT = Object.freeze([
   { id: 'drill', label: 'Ледобур' },
   { id: 'chair', label: 'Складной стул' },
   { id: 'rod', label: 'Удочки' },
-  { id: 'bucket', label: 'Ведро' },
+  { id: 'bag', label: 'Большой пакет' },
 ]);
 
 const CONTACT_DISTANCE = 2.95;
@@ -61,7 +61,6 @@ function tube(parent, points, radius, material, segments = 18) {
 }
 
 function makeHull() {
-  // Each ring goes around the same rounded footprint, from the skids up over the lip and down into the tub.
   const profiles = [
     [0.42, 0.79, 0.015, 0.12], [0.49, 0.87, 0.083, 0.17], [0.56, 1.02, 0.395, 0.20],
     [0.567, 1.028, 0.43, 0.20], [0.535, 1.001, 0.446, 0.19], [0.512, 0.974, 0.417, 0.18],
@@ -179,20 +178,38 @@ function makeRod(parent) {
   return rods;
 }
 
-function makeBucket(parent) {
-  const bucket = new THREE.Group();
-  bucket.position.set(0.155, 0.203, -0.36);
-  const zinc = new THREE.MeshStandardMaterial({ color: 0x6e909e, roughness: 0.56, metalness: 0.30 });
-  const profile = [[0, 0], [0.105, 0], [0.115, 0.012], [0.153, 0.233], [0.153, 0.248], [0.144, 0.248], [0.137, 0.224], [0.104, 0.025], [0, 0.021]];
-  bucket.add(new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 20), zinc));
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.150, 0.007, 6, 20), STEEL);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.247;
-  bucket.add(rim);
-  tube(bucket, [[-0.145, 0.201, 0], [-0.115, 0.290, 0.065], [0, 0.338, 0.10], [0.115, 0.290, 0.065], [0.145, 0.201, 0]], 0.006, STEEL);
-  bar(bucket, [-0.043, 0.335, 0.096], [0.043, 0.335, 0.096], 0.014, IRON);
-  parent.add(bucket);
-  return bucket;
+function makeBag(parent) {
+  const bag = new THREE.Group();
+  bag.position.set(0.14, 0.15, 0.36);
+  bag.rotation.y = -0.25;
+  const sack = new THREE.MeshStandardMaterial({ color: 0xdfe9ee, roughness: 0.52, metalness: 0.04 });
+  const stripe = new THREE.MeshStandardMaterial({ color: 0x2d6b8e, roughness: 0.55 });
+  const handle = new THREE.MeshStandardMaterial({ color: 0x245674, roughness: 0.6 });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 12), sack);
+  body.scale.set(1.05, 0.85, 1.25);
+  body.position.y = 0.11;
+  body.castShadow = true;
+  bag.add(body);
+
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.168, 0.06, 16), stripe);
+  band.scale.set(1.05, 1, 1.24);
+  band.position.y = 0.12;
+  bag.add(band);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.125, 0.065, 14), sack);
+  neck.position.y = 0.23;
+  bag.add(neck);
+
+  for (const side of [-1, 1]) {
+    tube(bag, [
+      [side * 0.055, 0.24, -0.04],
+      [side * 0.085, 0.32, 0],
+      [side * 0.055, 0.24, 0.04],
+    ], 0.011, handle, 10);
+  }
+  parent.add(bag);
+  return bag;
 }
 
 function createRig(scene) {
@@ -224,9 +241,8 @@ function createRig(scene) {
   const coil = tube(root, coilPath, 0.009, CORD, 44);
   tube(root, [[-0.28, 0.36, 0.92], [-0.16, 0.36, 1.04], [0, 0.35, TOW_EYE],
     [0.16, 0.36, 1.04], [0.28, 0.36, 0.92]], 0.016, CORD);
-  const items = { drill: makeDrill(root), chair: makeChair(root), rod: makeRod(root), bucket: makeBucket(root) };
+  const items = { drill: makeDrill(root), chair: makeChair(root), rod: makeRod(root), bag: makeBag(root) };
   items.chair.position.set(-0.14, 0.14, 0.29);
-  items.bucket.position.set(0.14, 0.12, 0.38);
   items.rod.position.set(-0.36, 0.16, 0.35);
   items.drill.position.set(0.34, 0.195, 0.28);
   scene.add(root);
@@ -290,7 +306,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   const lastAnchor = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   const anchorSpeed = new THREE.Vector3();
-  const inventory = { drill: false, chair: false, rod: false, bucket: false };
+  const inventory = { drill: false, chair: false, rod: false, bag: false };
   const height = world.surfaceHeight;
   let tow = 'none';
   let anchorReady = false;
@@ -364,8 +380,12 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   function interact(item, position) {
     if (!canAccess(position)) return { ok: false, item, reason: 'distance' };
     if (item === 'all') {
-      for (const { id } of EQUIPMENT) inventory[id] = true;
+      if (inventory.bag) return { ok: false, item, reason: 'bag' };
+      inventory.drill = true;
+      inventory.chair = true;
+      inventory.rod = true;
     } else if (Object.hasOwn(inventory, item)) {
+      if (item !== 'bag' && inventory.bag) return { ok: false, item, reason: 'bag' };
       inventory[item] = !inventory[item];
     } else {
       return { ok: false, item, reason: 'item' };
@@ -387,7 +407,6 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     angularSpeed *= Math.exp(-2.25 * dt);
 
     if (ropeLength > 0) {
-      // The force is applied at the bow. A pull to either side creates a torque as well as forward motion.
       const offsetX = sin * TOW_EYE;
       const offsetZ = cos * TOW_EYE;
       const dx = anchor.x - sx - offsetX;
@@ -408,7 +427,6 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
       }
     }
 
-    // Clamping motion by axis lets a sled slide along the edge of the playable ice instead of stopping dead.
     const x = sx + velocity.x * dt;
     const z = sz + velocity.y * dt;
     if (world.canWalk(x, sz)) sx = x;
