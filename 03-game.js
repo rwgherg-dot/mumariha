@@ -49,6 +49,7 @@ function stopControls() {
   game?.audio.setMovementSound?.(null);
   game?.player.resetInput();
   game?.fishing.setReeling(false);
+  game?.fishing.setJigging?.(false);
   game?.transport.setBrake(false);
   resetTouch();
 }
