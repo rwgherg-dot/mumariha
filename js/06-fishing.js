@@ -103,6 +103,56 @@ const FORMS = {
   },
 };
 const fishTemplates = new Map();
+const gltfFishTemplates = new Map();
+const gltfLoader = new GLTFLoader();
+const TARGET_LENGTH = { perch: 0.31, bream: 0.34, pike: 0.48, burbot: 0.43 };
+
+function normalizeGltfFish(root, speciesId) {
+  const wrapper = new THREE.Group();
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const axes = [
+    { axis: 'x', len: size.x },
+    { axis: 'y', len: size.y },
+    { axis: 'z', len: size.z },
+  ].sort((a, b) => b.len - a.len);
+
+  if (axes[0].axis === 'z') root.rotation.y = Math.PI / 2;
+  else if (axes[0].axis === 'y') root.rotation.z = -Math.PI / 2;
+
+  root.updateMatrixWorld(true);
+  const alignedBox = new THREE.Box3().setFromObject(root);
+  const alignedSize = alignedBox.getSize(new THREE.Vector3());
+  const center = alignedBox.getCenter(new THREE.Vector3());
+  root.position.sub(center);
+
+  const targetLen = TARGET_LENGTH[speciesId] || 0.35;
+  root.scale.multiplyScalar(targetLen / Math.max(0.001, alignedSize.x));
+
+  root.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+
+  wrapper.add(root);
+  return wrapper;
+}
+
+for (const species of FISH) {
+  const url = new URL(`../assets/models/${species.id}.glb`, import.meta.url).href;
+  gltfLoader.load(
+    url,
+    (gltf) => {
+      gltfFishTemplates.set(species.id, normalizeGltfFish(gltf.scene, species.id));
+    },
+    undefined,
+    () => {
+      // Если модель не загрузилась, останется обычная модель
+    },
+  );
+}
 let scales;
 
 function fishScales() {
