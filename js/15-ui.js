@@ -330,3 +330,19 @@ export function bindTouch(document, { move, look, press, release, active }) {
       release(code);
     });
     button.addEventListener('click', (event) => {
+      if (event.detail === 0 && active()) {
+        press(button.dataset.action);
+        release(button.dataset.action);
+      }
+    });
+  }
+
+  return () => {
+    movePointer = null;
+    lookPointer = null;
+    move(0, 0);
+    stick.style.transform = '';
+    for (const code of held.values()) release(code);
+    held.clear();
+  };
+}
