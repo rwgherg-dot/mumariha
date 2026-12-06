@@ -27,9 +27,6 @@ export function createUI(document) {
   const heat = find('warmth');
   const weatherLabel = find('weather-label');
   const touchUse = find('touch-controls').querySelector('[data-action="KeyE"]');
-  const touchBeat = find('touch-controls').querySelector('[data-action="Space"]');
-  const touchRod = find('touch-controls').querySelector('[data-action="KeyF"]');
-  const touchGear = find('touch-controls').querySelector('[data-action="KeyQ"]');
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
   const screens = new Map(['loading', 'start', 'pause', 'settings', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market']
@@ -225,18 +222,10 @@ export function createUI(document) {
       lastTouchAction = targetKey;
       action.dataset.phase = phase;
       hud.classList.toggle('riding', Boolean(lastTravel));
-      const driver = lastTravel === 'driver';
-      const jiggingPhase = !lastTravel && !hasBag && (phase === 'waiting' || phase === 'bite');
       const holdingSeated = !lastTravel && phase === 'holding' && seated;
       const holdingStanding = !lastTravel && phase === 'holding' && !seated;
 
       touchUse.dataset.action = driver ? 'KeyM' : lastTravel ? 'KeyX' : context.touchTarget?.code || (holdingSeated ? 'KeyR' : 'KeyE');
-      touchRod.dataset.action = driver ? 'KeyG' : 'KeyF';
-      touchRod.hidden = lastTravel === 'passenger' || hasBag || phase === 'holding';
-      touchGear.hidden = Boolean(lastTravel) || phase === 'holding';
-      touchGear.dataset.action = jiggingPhase ? 'KeyC' : 'KeyQ';
-      touchBeat.hidden = lastTravel === 'passenger' || hasBag || phase === 'holding';
-      touchBeat.dataset.action = !lastTravel && phase === 'drilling' ? 'DrillTurn' : 'Space';
 
       text(
         touchUse,
@@ -249,9 +238,6 @@ export function createUI(document) {
           : hasBag ? 'В пакет'
           : 'Действие',
       );
-      text(touchRod, driver ? 'Верёвка' : 'Удочка');
-      text(touchGear, jiggingPhase ? 'Играть' : 'Корыто');
-      text(touchBeat, driver ? 'Тормоз' : phase === 'drilling' ? 'Бурить' : phase === 'reeling' ? 'Подматывать' : 'Подсечь');
     }
 
     key.hidden = !label || isTouch;
