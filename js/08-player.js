@@ -852,9 +852,11 @@ export function createPlayer(scene, camera, canvas) {
       pose = next;
       hasTarget = Boolean(nextTarget);
       if (nextTarget) target.copy(nextTarget);
-      tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
+     tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
       reelProgress = THREE.MathUtils.clamp(mechanics.reelProgress ?? 0, 0, 1);
       reelHeld = Boolean(mechanics.reelHeld);
+      jigLift = THREE.MathUtils.clamp(mechanics.jigLift ?? 0, 0, 1);
+      jigNod = mechanics.jigNod ?? 0;
       drillAngle = mechanics.drillAngle ?? 0;
       drillDepth = THREE.MathUtils.clamp(mechanics.progress ?? 0, 0, 1);
       drillSpeed = mechanics.drillSpeed ?? 0;
