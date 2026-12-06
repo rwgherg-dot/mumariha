@@ -5,10 +5,10 @@ import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=touch-snowmobile';
 import { createFishing } from './js/06-fishing.js?v=original-jig';
 import { createEquipment } from './js/10-equipment.js?v=winter-village';
-import { createNPCs } from './js/09-fishermen.js';
+import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=shore-market';
-import { createUI, bindTouch } from './js/15-ui.js?v=touch-repair';
+import { createUI, bindTouch } from './js/15-ui.js?v=tutorial-animations';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -27,6 +27,15 @@ let screen = 'site';
 let resumeScreen = 'start';
 let journalReturn = 'pause';
 let roomsReturn = 'start';
+const tutorialKey = 'mumarikha.tutorial.complete';
+const tutorialSteps = [
+  'Двигайся джойстиком, а для обзора проводи пальцем по экрану. На компьютере используй WASD и мышь. Кнопка действия меняется, когда ты смотришь на предмет.',
+  'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, играй приманкой и подсекай при поклёвке.',
+  'После вываживания брось рыбу на лёд, возьми пакет из корыта и подбери рыбу. Продать улов можно у приёмщика возле Газели на берегу. Посмотри на него и нажми кнопку действия или E. Выбери рыбу или продай весь улов — деньги попадут на баланс.',
+  'За снастями подойди к продавцу у зелёного УАЗа. Открой магазин кнопкой действия или E, выбери категорию и товар, затем нажми «Купить». Купленные снасти можно выбрать в оснастке корыта. Дополнительные действия находятся в меню паузы.',
+];
+let tutorialIndex = 0;
+let tutorialReturn = 'playing';
 let touchDrilling = false;
 let spaceDrilling = false;
 let roomState = { phase: 'offline', peers: [] };
@@ -181,6 +190,24 @@ function applySettings(player, audio) {
   audio?.setVolume(level);
 }
 
+function showTutorial(from) {
+  tutorialReturn = from;
+  tutorialIndex = 0;
+  updateTutorial();
+  changeScreen('tutorial');
+}
+
+function updateTutorial() {
+  find('tutorial-step').textContent = `${tutorialIndex + 1} / ${tutorialSteps.length}`;
+  find('tutorial-text').textContent = tutorialSteps[tutorialIndex];
+  find('tutorial-next').textContent = tutorialIndex === tutorialSteps.length - 1 ? 'Готово' : 'Далее';
+}
+
+function finishTutorial() {
+  try { localStorage.setItem(tutorialKey, '1'); } catch {}
+  changeScreen(tutorialReturn);
+}
+
 function newSession(reset) {
   if (!game) return;
   game.audio.unlock();
@@ -196,7 +223,10 @@ function newSession(reset) {
     game.session.warmth = .85;
     game.session.servings = 5;
   }
-  changeScreen('playing');
+  let seenTutorial = false;
+  try { seenTutorial = localStorage.getItem(tutorialKey) === '1'; } catch {}
+  if (seenTutorial) changeScreen('playing');
+  else showTutorial('playing');
 }
 
 function hasBagInHands() {
@@ -430,6 +460,7 @@ function escape() {
   if (screen === 'market') closeMarket();
   else if (screen === 'playing') changeScreen('pause');
   else if (screen === 'settings') changeScreen('pause');
+  else if (screen === 'tutorial') finishTutorial();
   else if (screen === 'journal') changeScreen(journalReturn);
   else if (screen === 'rooms') changeScreen(roomsReturn);
   else if (['gear', 'drink', 'actions', 'pause'].includes(screen)) changeScreen('playing');
@@ -466,6 +497,12 @@ find('again').addEventListener('click', () => newSession(true));
 find('pause').addEventListener('click', () => changeScreen('pause'));
 find('resume').addEventListener('click', () => changeScreen('playing'));
 find('settings').addEventListener('click', () => changeScreen('settings'));
+find('tutorial-open').addEventListener('click', () => showTutorial('settings'));
+find('tutorial-skip').addEventListener('click', finishTutorial);
+find('tutorial-next').addEventListener('click', () => {
+  if (tutorialIndex === tutorialSteps.length - 1) finishTutorial();
+  else { tutorialIndex++; updateTutorial(); }
+});
 find('pause-actions').addEventListener('click', () => changeScreen('actions'));
 find('journal').addEventListener('click', () => openJournal('pause'));
 find('catch-journal').addEventListener('click', () => openJournal('catch'));

@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=touch-repair"></script>
+  <script type="module" src="./03-game.js?v=tutorial-animations"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -119,7 +119,16 @@
           <p>R — сесть или встать, T — жерлица, V — сменить наживку, C — прикормить или играть приманкой, H — термос, B — поговорить.</p>
           <p>M — снегоход, G — верёвка, X — сесть в корыто или выйти, J — дневник, Tab — дополнительные действия. Shift или пробел — тормоз.</p>
         </details>
+        <button id="tutorial-open" class="button button-ghost" type="button">Обучение</button>
         <button class="button button-ghost" type="button" data-pause>Назад</button>
+      </section>
+
+      <section id="tutorial-screen" class="menu-card" hidden aria-labelledby="tutorial-title">
+        <h2 id="tutorial-title">Обучение</h2>
+        <p id="tutorial-step" aria-live="polite"></p>
+        <p id="tutorial-text"></p>
+        <button id="tutorial-next" class="button button-orange" type="button">Далее</button>
+        <button id="tutorial-skip" class="button button-ghost" type="button">Пропустить</button>
       </section>
 
       <section id="catch-screen" class="menu-card results" hidden aria-labelledby="catch-title">

@@ -285,9 +285,11 @@ export function createNPCs(scene, world, spawn = [0, 0]) {
       for (const [index, npc] of group.entries()) {
         npc.elapsed += dt;
         const t = npc.elapsed + index * 2.04;
-        npc.body.rotation.z = 0.019 * Math.sin(t * 0.93);
-        npc.body.rotation.x = 0.017 * Math.cos(t * 0.66);
-        npc.fishingArm.rotation.x = 0.06 + 0.062 * Math.sin(t * 1.43) + Math.pow(Math.max(0, Math.cos(t * 0.71)), 14) * -0.16;
+        const activity = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 0.17 + index));
+        const occasionalPull = Math.pow(Math.max(0, Math.sin(t * 0.39 + Math.sin(t * 0.11))), 18);
+        npc.body.rotation.z = 0.013 * Math.sin(t * 0.61) + 0.008 * Math.sin(t * 1.13 + index);
+        npc.body.rotation.x = 0.012 * Math.cos(t * 0.46) - occasionalPull * 0.035;
+        npc.fishingArm.rotation.x = 0.06 + activity * (0.045 * Math.sin(t * 1.43) + 0.025 * Math.sin(t * 2.11 + index)) - occasionalPull * 0.19;
         npc.teaArm.rotation.x = THREE.MathUtils.damp(npc.teaArm.rotation.x, clock < npc.teaUntil ? -1.1 : 0, 6, dt);
         npc.mug.visible = clock < npc.teaUntil || npc.teaArm.rotation.x < -0.07;
         npc.bubble.mesh.visible = clock < npc.visibleUntil;
