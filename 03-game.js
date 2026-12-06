@@ -286,7 +286,11 @@ const actions = {
   KeyF: cast,
   KeyR: () => withGear('chair', 'Возьми стул из корыта · Q', () => game.fishing.toggleSeat(game.player.position)),
   KeyT: () => withGear('bucket', 'Возьми ведро из корыта · Q', () => game.fishing.toggleTipUp(game.player.position)),
-  KeyC: () => game.fishing.feed(game.player.position),
+ KeyC: () => {
+    const phase = game.fishing.state.phase;
+    if (phase === 'waiting' || phase === 'bite') game.fishing.setJigging(true);
+    else game.fishing.feed(game.player.position);
+  },
   KeyV: () => {
     game.fishing.cycleBait();
     const bait = game.fishing.state.bait;
