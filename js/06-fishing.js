@@ -1138,12 +1138,12 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
           item.yaw,
           wiggle * impulse * energy * 0.35
         );
-        item.tail.rotation.y = wiggle * (0.25 + energy * 0.55);
+      if (item.tail) item.tail.rotation.y = wiggle * (0.25 + energy * 0.55);
       } else {
         item.model.rotation.order = 'YXZ';
         item.model.position.y = groundY + item.restHeight;
         item.model.rotation.set((Math.PI / 2) * item.rollSide, item.yaw, 0);
-        item.tail.rotation.y = 0;
+        if (item.tail) item.tail.rotation.y = 0;
       }
     }
   }
