@@ -23,6 +23,7 @@ export function createStorage() {
       state.catches = Array.isArray(saved.catches) ? saved.catches.filter(validCatch).slice(0, MAX_HISTORY) : [];
       state.fishCount = Math.floor(clamp(saved.fishCount, 0, 100000000, state.catches.length));
       state.totalWeight = clamp(saved.totalWeight, 0, 100000000, state.catches.reduce((sum, fish) => sum + fish.massKg, 0));
+      state.rewardCredits = Math.floor(clamp(saved.rewardCredits, 0, 1e12, 0));
       const oldMarket = saved.market;
       if (oldMarket && typeof oldMarket === 'object') {
         const market = state.market;
@@ -56,8 +57,10 @@ export function createStorage() {
     // A fresh diary remains available when storage is disabled or corrupt.
   }
 
+  let onSave = null;
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    onSave?.(state);
   }
 
   function addCatch(specimen) {
@@ -128,7 +131,15 @@ export function createStorage() {
     return rig;
   }
 
-  return { state, addCatch, setSetting, sell, buy, equip, consumeSupply, getRig };
+  function applyRemote(remote) {
+    if (!remote || typeof remote !== 'object' || !remote.market || !remote.settings) return false;
+    Object.assign(market, remote.market);
+    Object.assign(state, remote, { market });
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    return true;
+  }
+
+  return { state, addCatch, setSetting, sell, buy, equip, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

@@ -1009,6 +1009,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
 
   function beginFight(bait, tackle = rig) {
     const species = rollFish(bait, darkness);
+    species.recordDetails = { method: tackle ? 'Зимняя удочка' : 'Жерлица', tackle: tackle?.rod?.name || 'Жерлица', bait: bait.name };
     const lakeDepth = depthAt?.(activeHole.position.x, activeHole.position.z);
     const depth = Number.isFinite(lakeDepth) ? Math.min(species.depth, Math.max(0.9, lakeDepth - 0.3)) : species.depth;
     const model = instantiateFish(species, true);

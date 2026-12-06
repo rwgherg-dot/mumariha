@@ -1,0 +1,205 @@
+const API = 'https://mumariha-rwgherg-7qfs.onreza.app/api/';
+const ACCOUNT_KEY = 'mumarikha.account.v1';
+const GAME_KEY = 'mumarikha.journal.v1';
+const GUEST_KEY = 'mumarikha.guest.v1';
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+  return value;
+}
+
+function loadAccount() {
+  try { return JSON.parse(localStorage.getItem(ACCOUNT_KEY)) || null; } catch { return null; }
+}
+
+export function createAccount(document, storage) {
+  let account = loadAccount();
+  let saving = false;
+  let conflict = false;
+  let needsLogin = false;
+  let period = 'week';
+  const find = id => document.getElementById(id);
+  const status = message => { find('account-status').textContent = message; };
+  function persist() {
+    if (account) localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    else localStorage.removeItem(ACCOUNT_KEY);
+  }
+  async function call(path, options = {}) {
+    const response = await fetch(API + path, {
+      method: options.body ? 'POST' : 'GET',
+      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(account?.token ? { Authorization: 'Bearer ' + account.token } : {}) },
+      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    });
+    const body = await response.json();
+    if (!response.ok) { const error = new Error(body.error || 'Ошибка подключения'); error.status = response.status; throw error; }
+    return body;
+  }
+  function updateView() {
+    find('account-form').hidden = Boolean(account) && !needsLogin;
+    find('account-register').hidden = needsLogin;
+    if (needsLogin) find('account-name').value = account.name;
+    find('account-logout').hidden = !account;
+    find('account-conflict').hidden = !conflict;
+    status(needsLogin ? 'Сессия закончилась. Войди снова, чтобы сохранить изменения.' : account ? (conflict ? 'Профиль изменён на другом устройстве. Локальные изменения сохранены на этом устройстве.' : 'Игрок: ' + account.name) : 'Войди или зарегистрируйся, чтобы сохранить профиль и участвовать в рекордах.');
+  }
+  async function flush() {
+    if (!account || saving || conflict) return;
+    saving = true;
+    try {
+      while (account?.dirty) {
+        const snapshot = JSON.stringify(storage.state);
+        const result = await call('profile', { body: { revision: account.revision, state: JSON.parse(snapshot) } });
+        account.revision = Number(result.revision);
+        account.dirty = snapshot !== JSON.stringify(storage.state);
+        persist();
+      }
+      while (account?.pending?.length) {
+        await call('catches', { body: account.pending[0] });
+        account.pending.shift();
+        persist();
+      }
+      updateView();
+    } catch (error) {
+      if (error.status === 401) needsLogin = true;
+      if (error.status === 409) {
+        try {
+          const remote = await call('profile');
+          if (JSON.stringify(canonical(remote.profile?.state)) === JSON.stringify(canonical(storage.state))) {
+            account.revision = Number(remote.profile.revision);
+            account.dirty = false;
+            persist();
+          } else conflict = true;
+        } catch {}
+      }
+      if (conflict || needsLogin) updateView();
+      else status('Не удалось сохранить профиль. Повторим при подключении.');
+    } finally { saving = false; }
+  }
+  storage.onSave(() => {
+    if (!account) return;
+    account.dirty = true;
+    persist();
+    void flush();
+  });
+  async function signIn(register) {
+    const name = find('account-name').value;
+    const password = find('account-password').value;
+    try {
+      const result = await call(register ? 'register' : 'login', { body: { name, password } });
+      if (needsLogin && account) {
+        if (String(result.player.id) !== String(account.playerId)) throw new Error('Войди под прежним именем, чтобы сохранить изменения.');
+        account.token = result.token;
+        needsLogin = false;
+        persist();
+        await flush();
+        await refresh();
+        updateView();
+        return;
+      }
+      account = { token: result.token, name: result.player.name, playerId: result.player.id, revision: 0, dirty: false, pending: [] };
+      const remote = await call('profile');
+      const existing = localStorage.getItem(GAME_KEY);
+      if (existing) localStorage.setItem(GUEST_KEY, existing);
+      if (remote.profile) {
+        account.revision = Number(remote.profile.revision);
+        localStorage.setItem(GAME_KEY, JSON.stringify(remote.profile.state));
+      } else if (register) {
+        const saved = await call('profile', { body: { revision: 0, state: storage.state } });
+        account.revision = Number(saved.revision);
+      } else {
+        localStorage.removeItem(GAME_KEY);
+      }
+      persist();
+      location.reload();
+    } catch (error) { account = loadAccount(); status(error.message); }
+    finally { find('account-password').value = ''; }
+  }
+  async function resolveConflict(useServer) {
+    try {
+      const remote = await call('profile');
+      if (!remote.profile) throw new Error('Не найден серверный профиль');
+      localStorage.setItem('mumarikha.profile.backup.v1', JSON.stringify(storage.state));
+      account.revision = Number(remote.profile.revision);
+      conflict = false;
+      if (useServer) {
+        localStorage.setItem(GAME_KEY, JSON.stringify(remote.profile.state));
+        account.dirty = false;
+        persist();
+        location.reload();
+      } else {
+        const serverCredits = Number(remote.profile.state.rewardCredits || 0);
+        const localCredits = Number(storage.state.rewardCredits || 0);
+        if (serverCredits > localCredits) {
+          storage.state.market.cash += serverCredits - localCredits;
+          storage.state.rewardCredits = serverCredits;
+          localStorage.setItem(GAME_KEY, JSON.stringify(storage.state));
+        }
+        account.dirty = true;
+        persist();
+        await flush();
+        updateView();
+      }
+    } catch (error) { status(error.message); }
+  }
+  find('account-use-server').addEventListener('click', () => void resolveConflict(true));
+  find('account-use-local').addEventListener('click', () => void resolveConflict(false));
+  find('account-login').addEventListener('click', () => void signIn(false));
+  find('account-register').addEventListener('click', () => void signIn(true));
+  find('account-logout').addEventListener('click', async () => {
+    await flush();
+    if (account?.dirty || account?.pending?.length) { status('Сначала дождись сохранения профиля.'); return; }
+    try { await call('logout', { body: {} }); } catch { status('Не удалось выйти. Проверь подключение.'); return; }
+    account = null;
+    persist();
+    const guest = localStorage.getItem(GUEST_KEY);
+    if (guest) localStorage.setItem(GAME_KEY, guest); else localStorage.removeItem(GAME_KEY);
+    location.reload();
+  });
+  async function records() {
+    const list = find('account-records');
+    list.replaceChildren();
+    try {
+      const data = await call('records?period=' + period);
+      if (!data.records.length) { const li = document.createElement('li'); li.textContent = 'Пока нет рекордов'; list.append(li); }
+      for (const item of data.records) {
+        const li = document.createElement('li');
+        li.textContent = `${item.name} — ${item.species_name}, ${Number(item.weight_kg).toFixed(2)} кг · ${item.method} · ${item.tackle} · ${item.bait}`;
+        list.append(li);
+      }
+    } catch { const li = document.createElement('li'); li.textContent = 'Не удалось загрузить рекорды'; list.append(li); }
+  }
+  for (const button of document.querySelectorAll('[data-record-period]')) button.addEventListener('click', () => { period = button.dataset.recordPeriod; void records(); });
+  window.addEventListener('online', () => void flush());
+  setInterval(() => { if (account?.dirty || account?.pending?.length) void flush(); }, 30000);
+  async function refresh() {
+    if (!account || account.dirty || saving || conflict) return;
+    try {
+      const remote = await call('profile');
+      if (remote.profile && Number(remote.profile.revision) !== account.revision && !account.dirty && !saving) {
+        if (!storage.applyRemote(remote.profile.state)) throw new Error('Не удалось загрузить профиль');
+        account.revision = Number(remote.profile.revision);
+        persist();
+        window.dispatchEvent(new Event('account-profile-updated'));
+        status('Профиль обновлён с сервера.');
+      }
+    } catch (error) {
+      if (error.status === 401) { needsLogin = true; updateView(); }
+      else status('Нет связи с сервером профиля.');
+    }
+  }
+  if (account) {
+    if (account.dirty || account.pending?.length) void flush();
+    else void refresh();
+  }
+  return {
+    show() { updateView(); void refresh(); void records(); },
+    record(fish) {
+      if (!account || !fish.recordDetails) return;
+      account.pending ||= [];
+      account.pending.push({ eventId: crypto.randomUUID(), speciesId: fish.id, speciesName: fish.name, weightKg: fish.massKg, ...fish.recordDetails });
+      persist();
+      void flush();
+    },
+  };
+}

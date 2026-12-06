@@ -3,12 +3,13 @@ import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fish-hand';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=touch-snowmobile';
-import { createFishing } from './js/06-fishing.js?v=original-jig';
+import { createFishing } from './js/06-fishing.js?v=profiles-records';
 import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js';
-import { createStorage } from './js/17-storage.js?v=shore-market';
-import { createUI, bindTouch } from './js/15-ui.js?v=tutorial-animations';
+import { createStorage } from './js/17-storage.js?v=profiles-records';
+import { createAccount } from './js/24-account.js?v=1';
+import { createUI, bindTouch } from './js/15-ui.js?v=profiles-records';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -17,6 +18,7 @@ const canvas = find('viewport');
 const root = find('game');
 const ui = createUI(document);
 const storage = createStorage();
+const account = createAccount(document, storage);
 const marketUI = createMarketUI(document,storage,closeMarket);
 let marketReturn = 'playing';
 const volume = find('volume');
@@ -26,6 +28,7 @@ let game;
 let screen = 'site';
 let resumeScreen = 'start';
 let journalReturn = 'pause';
+let accountReturn = 'start';
 let roomsReturn = 'start';
 const tutorialKey = 'mumarikha.tutorial.complete';
 const tutorialSteps = [
@@ -138,6 +141,7 @@ function buildGame() {
       if (event.type === 'hole-cleared') game?.network.shareSnowClear(event.hole);
       if (event.type === 'catch' && event.fish) {
         const saved = storage.addCatch(event.fish);
+        if (saved) account.record(event.fish);
         if (saved) session.catches.push(saved);
       }
       if (event.message) ui.toast(event.message, event.type === 'catch' ? 4700 : 3000);
@@ -460,6 +464,7 @@ function escape() {
   if (screen === 'market') closeMarket();
   else if (screen === 'playing') changeScreen('pause');
   else if (screen === 'settings') changeScreen('pause');
+  else if (screen === 'account') changeScreen(accountReturn);
   else if (screen === 'tutorial') finishTutorial();
   else if (screen === 'journal') changeScreen(journalReturn);
   else if (screen === 'rooms') changeScreen(roomsReturn);
@@ -479,6 +484,12 @@ for (const button of document.querySelectorAll('[data-rooms]')) button.addEventL
   roomsReturn = screen === 'start' ? 'start' : 'pause';
   changeScreen('rooms');
 });
+for (const button of document.querySelectorAll('[data-account]')) button.addEventListener('click', () => {
+  accountReturn = screen === 'start' ? 'start' : 'pause';
+  changeScreen('account');
+  account.show();
+});
+find('account-back').addEventListener('click', () => changeScreen(accountReturn));
 find('room-back').addEventListener('click', () => changeScreen(roomsReturn));
 find('room-create').addEventListener('click', () => game.network.create(find('room-name').value));
 find('room-join').addEventListener('click', () => game.network.join(find('room-name').value, roomInvite.value));
@@ -550,6 +561,7 @@ for (const input of [volume, sensitivity]) input.addEventListener('input', () =>
 });
 applySettings();
 
+window.addEventListener('account-profile-updated', () => applySettings(game?.player, game?.audio));
 window.addEventListener('resize', resize);
 window.addEventListener('blur', stopControls);
 let mouseCaptured = false;

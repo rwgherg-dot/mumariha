@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=shore-market">
+  <link rel="stylesheet" href="./02-style.css?v=profiles-records">
   <script type="importmap">
  {
     "imports": {
@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=tutorial-animations"></script>
+  <script type="module" src="./03-game.js?v=profiles-records"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -78,16 +78,46 @@
         <p>Возьми снасти из корыта, согрейся чаем и найди свою лунку.</p>
         <button id="start" class="button button-orange" type="button">Начать</button>
         <button class="button button-ghost" type="button" data-rooms>Играть с друзьями</button>
+        <button class="button button-ghost" type="button" data-account>Профиль и рекорды</button>
       </section>
 
       <section id="pause-screen" class="menu-card" hidden aria-labelledby="pause-title">
         <h2 id="pause-title">Пауза</h2>
         <button id="resume" class="button button-orange" type="button">Продолжить</button>
         <button class="button button-ghost" type="button" data-rooms>Комната с друзьями</button>
+        <button class="button button-ghost" type="button" data-account>Профиль и рекорды</button>
         <button id="settings" class="button button-ghost" type="button">Настройки</button>
         <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
         <button id="journal" class="button button-ghost" type="button">Дневник рыбака</button>
         <button id="finish" class="button button-ghost" type="button">Завершить сессию</button>
+      </section>
+
+      <section id="account-screen" class="menu-card" hidden aria-labelledby="account-title">
+        <h2 id="account-title">Профиль</h2>
+        <p id="account-status" role="status"></p>
+        <div id="account-form">
+          <label for="account-name">Имя рыбака</label>
+          <input id="account-name" maxlength="24" autocomplete="username">
+          <label for="account-password">Пароль</label>
+          <input id="account-password" type="password" maxlength="128" autocomplete="current-password">
+          <button id="account-login" class="button button-orange" type="button">Войти</button>
+          <button id="account-register" class="button button-ghost" type="button">Зарегистрироваться</button>
+        </div>
+        <button id="account-logout" class="button button-ghost" type="button" hidden>Выйти из профиля</button>
+        <div id="account-conflict" hidden>
+          <p>Профиль изменился на другом устройстве. Выбери, какую версию продолжить. Локальная копия будет сохранена в этом браузере.</p>
+          <button id="account-use-server" class="button button-ghost" type="button">Загрузить серверную версию</button>
+          <button id="account-use-local" class="button button-ghost" type="button">Сохранить эту версию</button>
+        </div>
+        <h3>Рекорды рыбаков</h3>
+        <div class="account-periods">
+          <button type="button" data-record-period="day">24 часа</button>
+          <button type="button" data-record-period="week">Неделя</button>
+          <button type="button" data-record-period="all">Всё время</button>
+        </div>
+        <p>1000 ₽ за первое место по виду рыбы, удержанное 7 дней.</p>
+        <ol id="account-records"></ol>
+        <button id="account-back" class="button button-ghost" type="button">Назад</button>
       </section>
 
       <section id="rooms-screen" class="menu-card" hidden aria-labelledby="rooms-title">
