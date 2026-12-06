@@ -94,7 +94,8 @@ function makeIceTexture() {
       const powder = noise(u * 35 - v * 12, v * 24 + 16);
       const frost = THREE.MathUtils.smoothstep(sheet * 0.60 + powder * 0.40, 0.33, 0.74);
       const mix = frost * 0.92;
-      const grain = (rng() - 0.5) * 13 + (streak - 0.5) * 15;
+      const microFrost = noise(u * 115 + 8, v * 98 - 4);
+      const grain = (rng() - 0.5) * 9 + (streak - 0.5) * 12 + (microFrost - 0.5) * 13;
       const index = (y * size + x) * 4;
       image.data[index] = 112 + 128 * mix + grain;
       image.data[index + 1] = 157 + 85 * mix + grain;
@@ -207,6 +208,35 @@ function addLake(scene, texture) {
   return accumulation;
 }
 
+function makeSnowTexture() {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(size, size);
+  const rng = randomSequence(927);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const drift = noise(u * 17 + v * 5, v * 52) * 0.6 + noise(u * 41 - v * 8, v * 90) * 0.4;
+      const grain = (rng() - 0.5) * 9;
+      const shade = 220 + drift * 28 + grain;
+      const i = (y * size + x) * 4;
+      image.data[i] = shade;
+      image.data[i + 1] = shade + 2;
+      image.data[i + 2] = shade + 5;
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+  return texture;
+}
+
 function addTerrain(scene, texture) {
   const width = area.east - area.west;
   const length = area.south - area.north;
@@ -233,7 +263,7 @@ function addTerrain(scene, texture) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
   const snow = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.94, bumpMap: texture, bumpScale: 0.045,
+    vertexColors: true, map: texture, roughness: 0.94, bumpMap: texture, bumpScale: 0.032,
   }));
   snow.receiveShadow = true;
   scene.add(snow);
@@ -648,7 +678,7 @@ export function createWorld(scene) {
 
   addSkyReflections(scene);
   const frostTexture = makeIceTexture();
-  addTerrain(scene, frostTexture);
+  addTerrain(scene, makeSnowTexture());
   const snowCover = addLake(scene, frostTexture);
   addForest(scene);
   addShoreDetails(scene);
