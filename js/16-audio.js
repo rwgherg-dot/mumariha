@@ -40,7 +40,7 @@ export function createGameAudio() {
   let master;
   let windGain;
   let windSource;
-  let engineSources;
+  const engineSources = [null, null];
   let engineStarting = false;
   let windStrength = 0;
 
@@ -181,12 +181,19 @@ export function createGameAudio() {
   }
 
   async function startEngine() {
-    if (engineStarting || engineSources) return;
+    if (engineStarting || engineSources.every(Boolean)) return;
     engineStarting = true;
     try {
       const [idle, rev] = await Promise.all([load('snowmobile-idle'), load('snowmobile-rev')]);
-      if (!idle || !rev || engineSources) return;
-      engineSources = [[idle, 0, 8, 0.35], [rev, 0, 2.3, 0.3]].map(([buffer, start, end, fade]) => {
+      for (const [name, buffer] of [['snowmobile-idle', idle], ['snowmobile-rev', rev]]) {
+        if (buffer) continue;
+        sounds.delete(name);
+        files.set(name, fetch(new URL(`../assets/audio/${SOUND_FILES[name]}`, import.meta.url))
+          .then((response) => response.ok ? response.arrayBuffer() : null)
+          .catch(() => null));
+      }
+      for (const [index, buffer, start, end, fade] of [[0, idle, 0, 8, 0.35], [1, rev, 0, 2.3, 0.3]]) {
+        if (!buffer || engineSources[index]) continue;
         const source = context.createBufferSource();
         const gain = context.createGain();
         source.buffer = makeEngineLoop(buffer, start, end, fade);
@@ -194,24 +201,28 @@ export function createGameAudio() {
         gain.gain.value = 0;
         source.connect(gain).connect(master);
         source.start();
-        return { source, gain };
-      });
+        engineSources[index] = { source, gain };
+      }
     } finally {
       engineStarting = false;
     }
   }
 
   function setEngine(active, speed, throttle) {
-    if (!engineSources) return;
+    if (!context || !engineSources.some(Boolean)) return;
     const movement = Math.min(1, Math.abs(speed) / 15);
     const revs = Math.min(1, movement * 0.65 + Math.abs(throttle) * 0.35);
     const mix = Math.max(0, Math.min(1, (revs - 0.12) / 0.65));
     const now = context.currentTime;
     const [idle, rev] = engineSources;
-    idle.gain.gain.setTargetAtTime(active ? 0.8 * (1 - mix * 0.8) : 0, now, 0.22);
-    rev.gain.gain.setTargetAtTime(active ? mix * 0.38 : 0, now, 0.22);
-    idle.source.playbackRate.setTargetAtTime(0.95 + revs * 0.35, now, 0.35);
-    rev.source.playbackRate.setTargetAtTime(0.85 + revs * 0.3, now, 0.35);
+    if (idle) {
+      idle.gain.gain.setTargetAtTime(active ? 0.8 * (1 - (rev ? mix * 0.8 : 0)) : 0, now, 0.22);
+      idle.source.playbackRate.setTargetAtTime(0.95 + revs * 0.35, now, 0.35);
+    }
+    if (rev) {
+      rev.gain.gain.setTargetAtTime(active ? (idle ? mix : 1) * 0.38 : 0, now, 0.22);
+      rev.source.playbackRate.setTargetAtTime(0.85 + revs * 0.3, now, 0.35);
+    }
   }
 
   return {
@@ -227,8 +238,8 @@ export function createGameAudio() {
         windGain.gain.value = windStrength * 0.58;
         windGain.connect(master);
         for (const name of files.keys()) load(name);
-        startEngine().catch(() => {});
       }
+      startEngine().catch((error) => console.warn('[audio] Не удалось запустить двигатель:', error));
       if (context.state !== 'running') context.resume().then(startWind).catch(() => {});
       else if (!windSource) startWind();
     },
