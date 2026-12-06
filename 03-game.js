@@ -500,7 +500,7 @@ function frame(now) {
       if (world.canDrill(player.position.x, player.position.z)) {
         game.lakeIceTimer = (game.lakeIceTimer ?? 240) - dt;
         if (game.lakeIceTimer <= 0) {
-          audio.play('lake-ice-' + (1 + Math.floor(Math.random() * 4)), 0.65 + Math.random() * 0.25);
+          audio.play('lake-ice-long-' + (1 + Math.floor(Math.random() * 3)), 0.65 + Math.random() * 0.25);
           game.lakeIceTimer = 240;
         }
       }
