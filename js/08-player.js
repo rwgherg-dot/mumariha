@@ -558,14 +558,14 @@ export function createPlayer(scene, camera, canvas) {
   const isSitting = () => localSeatedPhases.has(pose);
   const isGearPose = () => pose === 'placing' || pose === 'retrieving';
 
-  function travelInput() {
+ function travelInput() {
     return {
       steer: THREE.MathUtils.clamp(Number(pressed.has('KeyD')) - Number(pressed.has('KeyA')) + touchMove.x, -1, 1),
       throttle: THREE.MathUtils.clamp(Number(pressed.has('KeyW')) - Number(pressed.has('KeyS')) + touchMove.y, -1, 1),
-      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight'),
+      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight') || touchMove.lengthSq() > 0.64,
     };
   }
-
+  
   function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor }) {
     if (anchor) {
       position.copy(anchor);
