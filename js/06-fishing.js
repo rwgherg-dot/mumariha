@@ -1044,24 +1044,26 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         const impulse = Math.max(0, burstWave) ** 2.4;
         const wiggle = Math.sin(item.flopTime * 19 + item.seed);
 
-        const hop = impulse * energy * 0.095;
-        const rollFlip = Math.sin(item.flopTime * 6.5 + item.seed) * impulse * energy * 2.4;
+       const hop = impulse * energy * 0.095;
+        const rollFlip = Math.sin(item.flopTime * 6.5 + item.seed) * impulse * energy * 1.15;
         item.yaw += wiggle * impulse * energy * dt * 5.5;
 
         const slideDist = Math.min(0.42, item.flopTime * 0.008 * energy);
         const slideX = item.baseX + Math.cos(item.yaw + item.seed) * slideDist * impulse;
         const slideZ = item.baseZ + Math.sin(item.yaw + item.seed) * slideDist * impulse;
 
-        item.model.position.set(slideX, groundY + 0.032 + hop, slideZ);
+        item.model.rotation.order = 'YXZ';
+        item.model.position.set(slideX, groundY + item.restHeight + hop, slideZ);
         item.model.rotation.set(
-          wiggle * impulse * energy * 0.35,
+          (Math.PI / 2) * item.rollSide + rollFlip,
           item.yaw,
-          (Math.PI / 2) * item.rollSide + rollFlip
+          wiggle * impulse * energy * 0.35
         );
         item.tail.rotation.y = wiggle * (0.25 + energy * 0.55);
       } else {
-        item.model.position.y = groundY + 0.028;
-        item.model.rotation.set(0, item.yaw, (Math.PI / 2) * item.rollSide);
+        item.model.rotation.order = 'YXZ';
+        item.model.position.y = groundY + item.restHeight;
+        item.model.rotation.set((Math.PI / 2) * item.rollSide, item.yaw, 0);
         item.tail.rotation.y = 0;
       }
     }
