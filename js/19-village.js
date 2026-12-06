@@ -374,8 +374,6 @@ function addShoreParking(scene, height, collisions) {
   const wheel = new THREE.CylinderGeometry(1, 1, 1, 20).rotateZ(Math.PI / 2).toNonIndexed();
   const carLocations = [[520, 226], [523, 226], [526, 226], [529, 226], [532, 226], [535, 226],
     [521, 232], [524, 232], [527, 232], [530, 232], [533, 232], [536, 232]];
-  const boatLocations = [[548, 228], [551, 228], [554, 228], [548, 233], [551, 233], [554, 233],
-    [548, 238], [551, 238], [554, 238], [550, 243], [553, 243]];
 
   // Bake the coloured parts into one mesh per parked object.
   function model() {
@@ -408,7 +406,7 @@ function addShoreParking(scene, height, collisions) {
         vertex(x + dx*cos + dz*sin, y + pos.getY(i)*h, z - dx*sin + dz*cos);
       }
     }
-    // Rings run from stern to bow (or rear to bonnet), counterclockwise in XY.
+    // Rings run from the rear to the bonnet, counterclockwise in XY.
     function shell(rings, sides) {
       const last = rings.length - 1;
       for (let j = 0; j < last; j++) {
@@ -545,75 +543,6 @@ function addShoreParking(scene, height, collisions) {
     for (const y of [.697,.737,.777]) car.part(box,0x777e7e,0,y,2.101,.595,.012,.015);
     for (const z of [-2.127,2.118]) car.part(box,0xc9ccc3,0,.554,z,.441,.112,.017);
     car.place(u,v,(i < 6 ? 10 : -12) + (i*7%9)-4,.97,2.16);
-  }
-
-  // An inverted dinghy has a broad transom, curved chines and a raised keel.
-  const hullPaint = [0x788a89,0x83949b,0x787e70,0x586c7b,0xa39d89];
-  for (const [i, [u,v]] of boatLocations.entries()) {
-    const boat = model(), wall = hullPaint[i % hullPaint.length];
-    const length = 1 - (i%4)*.025;
-    const upright = i%3 !== 1;
-    const stations = [[-1.8,.59],[-1.5,.72],[-.8,.80],[.05,.81],
-      [.72,.71],[1.25,.51],[1.59,.28],[1.8,.035]];
-    const sections = stations.map(([z,w]) => {
-      const lift = .07*z*z + .06*Math.max(z,0);
-      const chine = .41 + lift*.42;
-      const rail = .79 + lift;
-      const keel = .27 + lift*.62;
-      const section = [[0,keel],[w*.75,chine],[w,rail-.06],[w,rail],
-        [w-.027,rail+.008],[Math.max(.001,w-.05),rail-.055],
-        [w*.70,chine+.065],[0,keel+.072],[-w*.70,chine+.065],
-        [-Math.max(.001,w-.05),rail-.055],[-w+.027,rail+.008],[-w,rail],
-        [-w,rail-.06],[-w*.75,chine]];
-      return section.map(([x,y])=>[x,upright ? y : 1.22-y,z*length]);
-    });
-    const skin = [wall,wall,0x646f71,0xa3acab,0xb6bfc0,0x899698,0xa1a9a7,
-      0xa1a9a7,0x899698,0xb6bfc0,0xa3acab,0x646f71,wall,wall];
-    // The transom is closed separately. A triangle fan cannot cap a hollow section.
-    function strip(a,b,c,d,tone) {
-      if (upright) { boat.triangle(a,b,c,tone); boat.triangle(a,c,d,tone); }
-      else { boat.triangle(c,b,a,tone); boat.triangle(d,c,a,tone); }
-    }
-    for (let j=1;j<sections.length;j++) {
-      const a=sections[j-1], b=sections[j];
-      for (let k=0;k<a.length;k++) {
-        const next=(k+1)%a.length;
-        strip(a[k],a[next],b[next],b[k],upright || (k!==0 && k!==13) ? skin[k] : snow);
-      }
-
-    }
-    for (const j of [0,sections.length-1]) {
-      const face=sections[j];
-      const mid=[0,face[3][1],face[0][2]];
-      // The two sides of the stern board are visible from outside and inside.
-      for (const side of [[0,1,3],[0,3,mid],[0,mid,11],[0,11,13]]) {
-        const [a,b,c]=side.map(v=>typeof v==='number'?face[v]:v);
-        boat.triangle(a,b,c,wall); boat.triangle(c,b,a,wall);
-      }
-    }
-    if (upright) {
-      for (const z of [-1.07,-.13,.76]) {
-        const width = z>.5 ? 1.10 : z<-.5 ? 1.19 : 1.34;
-        for (const dz of [-.072,.072]) {
-          boat.part(box,0x92795c,0,.69,z*length+dz,width,.058,.134);
-        }
-        for(const side of [-1,1]) boat.part(box,0x738082,side*width*.40,.567,z*length,.046,.21,.19);
-      }
-      // Oars lie across the thwarts. The blades taper into long ash shafts.
-      for (const sign of [-1,1]) {
-        const yaw = sign*.145;
-        const shaftX = sign*.20;
-        boat.part(box,0xaf8d64,shaftX,.754,-.19,.035,.036,1.84,yaw);
-        const blade = (offset,z) => [shaftX+offset*Math.cos(yaw)+(z+.19)*Math.sin(yaw),
-          .771,-offset*Math.sin(yaw)+(z+.19)*Math.cos(yaw)-.19];
-        const corners = [blade(-.017,.72),blade(.017,.72),blade(.083,.90),blade(.079,1.28),
-          blade(0,1.34),blade(-.079,1.28),blade(-.083,.90)];
-        for(let j=1;j<corners.length-1;j++) boat.triangle(corners[0],corners[j+1],corners[j],0xa78963);
-      }
-      for (const x of [-.27,-.135,0,.135,.27]) boat.part(box,0x877963,x,.455,-.22,.12,.032,2.46*length);
-    }
-    for (const z of [-1.06,.94]) boat.part(box,0x776653,0,upright?.16:.195,z,1.65,upright?.30:.37,.17);
-    boat.place(u,v,-12 + (i%3)*5 + (i%2)*3,.92,1.84);
   }
 }
 
