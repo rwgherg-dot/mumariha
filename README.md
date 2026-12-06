@@ -22,6 +22,8 @@
 
 Звуки снегохода: «Skidoo Skandik engine» — SoundsLikeYukon ([Freesound](https://freesound.org/people/SoundsLikeYukon/sounds/726286/)); «snowmobile start, pull away fast speed nice detail +cough, spit» — kyles ([Freesound](https://freesound.org/people/kyles/sounds/450950/)). Оба звука распространяются по лицензии CC0.
 
+Звук корыта: «2024-01-01-plastic-toy-sled-pulled-002» — ilmari_freesound ([Freesound](https://freesound.org/people/ilmari_freesound/sounds/718116/), CC0).
+
 ## Запуск на компьютере
 
 Открой терминал в этой папке и запусти `npx serve .`. Затем открой адрес, который напечатает сервер. В браузере нужны WebGL 2 и поддержка JavaScript-модулей.

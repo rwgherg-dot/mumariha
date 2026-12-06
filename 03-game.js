@@ -462,6 +462,7 @@ function frame(now) {
     if (playing) {
       world.update(dt, camera);
       transport.updateSled(dt, forward);
+      audio.setSled(equipment.state.speed);
       npc.update(dt, player.position);
       fishing.setWeather(weather);
       if (touchDrilling) {

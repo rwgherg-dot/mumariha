@@ -1,4 +1,5 @@
 const SOUND_FILES = {
+  sled: 'sled-snow.wav',
   'snowmobile-idle': 'snowmobile-idle-short.wav',
   'snowmobile-rev': 'snowmobile-rev-short.wav',
   drill: 'drill.wav',
@@ -42,6 +43,9 @@ export function createGameAudio() {
   let windSource;
   const engineSources = [null, null];
   let engineStarting = false;
+  let sledSource;
+  let sledGain;
+  let sledStarting = false;
   let windStrength = 0;
 
   let drillSource = null;
@@ -225,6 +229,31 @@ export function createGameAudio() {
     }
   }
 
+  async function startSled() {
+    if (sledStarting || sledSource) return;
+    sledStarting = true;
+    try {
+      const buffer = await load('sled');
+      if (!buffer || sledSource) return;
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = makeEngineLoop(buffer, 0, 8, 0.35);
+      source.loop = true;
+      gain.gain.value = 0;
+      source.connect(gain).connect(master);
+      source.start();
+      sledSource = source;
+      sledGain = gain;
+    } finally { sledStarting = false; }
+  }
+
+  function setSled(speed) {
+    if (!sledSource) return;
+    const motion = Math.max(0, Math.min(1, (Number(speed) - 0.12) / 4));
+    sledGain.gain.setTargetAtTime(motion * 0.85, context.currentTime, 0.18);
+    sledSource.playbackRate.setTargetAtTime(0.8 + motion * 0.4, context.currentTime, 0.25);
+  }
+
   return {
     unlock() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -240,11 +269,12 @@ export function createGameAudio() {
         for (const name of files.keys()) load(name);
       }
       startEngine().catch((error) => console.warn('[audio] Не удалось запустить двигатель:', error));
+      startSled().catch((error) => console.warn('[audio] Не удалось запустить звук корыта:', error));
       if (context.state !== 'running') context.resume().then(startWind).catch(() => {});
       else if (!windSource) startWind();
     },
     async play(name, intensity = 1) {
-      if (!context || muted || !files.has(name) || name === 'wind' || name.startsWith('snowmobile-')) return;
+      if (!context || muted || !files.has(name) || name === 'wind' || name === 'sled' || name.startsWith('snowmobile-')) return;
       const buffer = await load(name);
       if (!buffer || muted || context.state !== 'running') return;
       const source = context.createBufferSource();
@@ -270,6 +300,7 @@ export function createGameAudio() {
     },
     setWind,
     setEngine,
+    setSled,
   };
 }
 
