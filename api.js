@@ -11,7 +11,7 @@ const attempts = new Map();
 const species = { perch: { name: 'Окунь', max: 0.68 }, bream: { name: 'Лещ', max: 1.65 }, pike: { name: 'Щука', max: 3.05 }, burbot: { name: 'Налим', max: 2.22 } };
 
 async function initialize() {
-  if (!pool) throw new Error('DATABASE_URL is missing');
+  if (!pool) { const error = new Error('DATABASE_URL is missing'); error.code = 'DATABASE_URL_MISSING'; throw error; }
   if (!initialization) initialization = readFile(new URL('./schema.sql', import.meta.url), 'utf8')
     .then(sql => pool.query(sql)).then(() => checkRewards(pool))
     .catch(error => { initialization = null; throw error; });
@@ -29,6 +29,13 @@ export async function api(request, ip) {
     'Access-Control-Allow-Origin': allowedOrigin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600',
   }});
+  if (url.pathname === '/api/health' && request.method === 'GET') {
+    try { await initialize(); return reply({ database: 'ready' }); }
+    catch (error) {
+      const code = typeof error.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code) ? error.code : 'DATABASE_ERROR';
+      return reply({ database: 'unavailable', code }, 503);
+    }
+  }
   try {
     await initialize();
     if (request.method === 'POST' && ['/api/register', '/api/login'].includes(url.pathname)) {
