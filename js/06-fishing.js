@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGameAudio } from './16-audio.js';
 import { tackleTiming } from './20-tackle.js';
 import { createDrillMinigame } from './07-drilling.js';
@@ -17,6 +16,8 @@ const CLEAR_SECONDS = 1.2;
 const TIP_UP_LIMIT = 3;
 const FEED_DURATION = 32;
 const ICE_FLOP_SECONDS = 60;
+const TOSS_SECONDS = 0.38;
+const JIG_TIMING = { lift: [0.28, 0.54], nod: [0.08, 0.23], pause1: [0.75, 1.58], pause2: [0.75, 1.58] };
 const BAIT = [
   { id: 'bloodworm', name: 'Мотыль', stock: 14, delay: 0.91, preference: [1.5, 1.70, 0.55, 0.83] },
   { id: 'worm', name: 'Червь', stock: 9, delay: 0.99, preference: [1.05, 1.33, 0.63, 1.60] },
@@ -104,7 +105,6 @@ const FORMS = {
 };
 const fishTemplates = new Map();
 const gltfFishTemplates = new Map();
-const gltfLoader = new GLTFLoader();
 const TARGET_LENGTH = { perch: 0.31, bream: 0.34, pike: 0.48, burbot: 0.43 };
 
 function normalizeGltfFish(root, speciesId) {
@@ -117,17 +117,15 @@ function normalizeGltfFish(root, speciesId) {
     { axis: 'z', len: size.z },
   ].sort((a, b) => b.len - a.len);
 
-  if (axes[0].axis === 'z') root.rotation.y = Math.PI / 2;
-  else if (axes[0].axis === 'y') root.rotation.z = -Math.PI / 2;
+  const aligned = new THREE.Group();
+  aligned.add(root);
+  if (axes[0].axis === 'z') aligned.rotation.y = Math.PI / 2;
+  else if (axes[0].axis === 'y') aligned.rotation.z = -Math.PI / 2;
 
-  root.updateMatrixWorld(true);
-  const alignedBox = new THREE.Box3().setFromObject(root);
-  const alignedSize = alignedBox.getSize(new THREE.Vector3());
-  const center = alignedBox.getCenter(new THREE.Vector3());
-  root.position.sub(center);
-
-  const targetLen = TARGET_LENGTH[speciesId] || 0.35;
-  root.scale.multiplyScalar(targetLen / Math.max(0.001, alignedSize.x));
+  const alignedBox = new THREE.Box3().setFromObject(aligned, true);
+  const factor = (TARGET_LENGTH[speciesId] || 0.35) / Math.max(0.001, alignedBox.max.x - alignedBox.min.x);
+  aligned.scale.setScalar(factor);
+  aligned.position.copy(alignedBox.getCenter(new THREE.Vector3())).multiplyScalar(-factor);
 
   root.traverse((obj) => {
     if (obj.isMesh) {
@@ -136,23 +134,19 @@ function normalizeGltfFish(root, speciesId) {
     }
   });
 
-  wrapper.add(root);
+  wrapper.add(aligned);
   return wrapper;
 }
 
-for (const species of FISH) {
-  const url = new URL(`../assets/models/${species.id}.glb`, import.meta.url).href;
-  gltfLoader.load(
-    url,
-    (gltf) => {
-      gltfFishTemplates.set(species.id, normalizeGltfFish(gltf.scene, species.id));
-    },
-    undefined,
-    () => {
-      // Если модель не загрузилась, останется обычная модель
-    },
-  );
-}
+import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+  const loader = new GLTFLoader();
+  for (const species of FISH) {
+    const url = new URL(`../assets/models/${species.id}.glb`, import.meta.url).href;
+    loader.load(url, ({ scene }) => {
+      gltfFishTemplates.set(species.id, normalizeGltfFish(scene, species.id));
+    }, undefined, () => {});
+  }
+}).catch(() => {});
 let scales;
 
 function fishScales() {
@@ -382,7 +376,7 @@ function makeTipUp(round = false) {
   return model;
 }
 
-export function createFishing(scene, { canDrill, depthAt, audio = createGameAudio(), onEvent = () => {}, loadout }) {
+export function createFishing(scene, { canDrill, depthAt, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
   const sound = audio;
   const drillGame = createDrillMinigame({ audio: sound });
   const holes = [];
@@ -472,7 +466,6 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   let jigQuality = 0;
   let jigLift = 0;
   let jigNod = 0;
-  let jigHint = 'Подъём C: 0.3–0.5с';
   let biteAccum = 0;
   let biteTargetIdeal = 40;
   let biteTargetMedium = 55;
@@ -480,6 +473,11 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
 
   const drillDirection = new THREE.Vector3();
   const castPoint = new THREE.Vector3();
+  const handPoint = new THREE.Vector3();
+  const handRotation = new THREE.Quaternion();
+  const localUp = new THREE.Vector3();
+  const iceRotation = new THREE.Euler(0, 0, 0, 'YXZ');
+  const iceQuaternion = new THREE.Quaternion();
 
   function announce(type, message, fish) {
     onEvent({ type, message, fish });
@@ -493,7 +491,6 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     jigQuality = 0;
     jigLift = 0;
     jigNod = 0;
-    jigHint = 'Подъём C: 0.3–0.5с';
     biteAccum = 0;
   }
 
@@ -508,24 +505,20 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (next) {
       jigHeld = true;
       if (jigStage === 'pause1') {
-        if (jigIdleTime >= 0.75 && jigIdleTime <= 1.58) {
+        if (jigIdleTime >= JIG_TIMING[jigStage][0] && jigIdleTime <= JIG_TIMING[jigStage][1]) {
           jigQuality = Math.min(1, jigQuality + 0.14);
           jigStage = 'nod';
-          jigHint = 'Кивок C: 0.1–0.2с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.12 : Math.max(jigQuality, 0.56), 0.52, 0.68);
           jigStage = 'nod';
-          jigHint = jigIdleTime < 0.75 ? 'Рано! Кивок: 0.1–0.2с' : 'Долгая пауза · Кивок: 0.1–0.2с';
         }
       } else if (jigStage === 'pause2') {
-        if (jigIdleTime >= 0.75 && jigIdleTime <= 1.58) {
+        if (jigIdleTime >= JIG_TIMING[jigStage][0] && jigIdleTime <= JIG_TIMING[jigStage][1]) {
           jigQuality = Math.min(1, jigQuality + 0.14);
           jigStage = 'lift';
-          jigHint = 'Идеал! Подъём C: 0.3–0.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.12 : Math.max(jigQuality, 0.56), 0.52, 0.68);
           jigStage = 'lift';
-          jigHint = 'Сбился ритм · Подъём: 0.3–0.5с';
         }
       }
       jigHoldTime = 0;
@@ -538,29 +531,24 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       if (heldDuration < 0.03) return;
 
       if (jigStage === 'lift') {
-        if (heldDuration >= 0.28 && heldDuration <= 0.54) {
+        if (heldDuration >= JIG_TIMING.lift[0] && heldDuration <= JIG_TIMING.lift[1]) {
           jigQuality = Math.min(1, Math.max(0.55, jigQuality) + 0.22);
           jigStage = 'pause1';
-          jigHint = 'Пауза: 0.8–1.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.18, 0.56), 0.52, 0.68);
           jigStage = 'pause1';
-          jigHint = heldDuration < 0.28 ? 'Коротко для подъёма · Пауза 0.8–1.5с' : 'Передержал подъём · Пауза 0.8–1.5с';
         }
       } else if (jigStage === 'nod') {
-        if (heldDuration >= 0.08 && heldDuration <= 0.23) {
+        if (heldDuration >= JIG_TIMING.nod[0] && heldDuration <= JIG_TIMING.nod[1]) {
           jigQuality = Math.min(1, Math.max(0.65, jigQuality) + 0.25);
           jigStage = 'pause2';
-          jigHint = 'Топ! Пауза: 0.8–1.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.16, 0.56), 0.52, 0.68);
           jigStage = 'pause1';
-          jigHint = 'Слишком длинный кивок · Пауза 0.8–1.5с';
         }
       } else {
         jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.15, 0.55), 0.52, 0.66);
         jigStage = 'pause1';
-        jigHint = 'Пауза: 0.8–1.5с';
       }
     }
   }
@@ -580,42 +568,22 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
 
     if (jigHeld) {
       jigHoldTime += dt;
-      if (jigStage === 'lift') {
-        jigHint = `Подъём: ${jigHoldTime.toFixed(2)}с (надо 0.3–0.5с)`;
-      } else if (jigStage === 'nod') {
-        jigHint = `Кивок: ${jigHoldTime.toFixed(2)}с (надо 0.1–0.2с)`;
-      }
-      if (jigHoldTime > 1.2) {
-        jigQuality = THREE.MathUtils.damp(jigQuality, 0.45, 3, dt);
-      }
+      if (jigHoldTime > 1.2) jigQuality = THREE.MathUtils.damp(jigQuality, 0.45, 3, dt);
     } else {
       jigIdleTime += dt;
-      if (jigStage === 'pause1') {
-        if (jigIdleTime < 0.75) {
-          jigHint = `Пауза: ${jigIdleTime.toFixed(1)}с (жди 0.8–1.5с)`;
-        } else if (jigIdleTime <= 1.58) {
-          jigHint = `Жми кивок C (0.1–0.2с)!`;
-        } else {
-          jigHint = 'Пауза затянулась · Подъём C: 0.3–0.5с';
-        }
-      } else if (jigStage === 'pause2') {
-        if (jigIdleTime < 0.75) {
-          jigHint = `Пауза: ${jigIdleTime.toFixed(1)}с (жди 0.8–1.5с)`;
-        } else if (jigIdleTime <= 1.58) {
-          jigHint = `Повтор! Подъём C (0.3–0.5с)`;
-        } else {
-          jigHint = 'Пауза затянулась · Подъём C: 0.3–0.5с';
-        }
-      }
-
-      if (jigIdleTime > 2.2) {
-        jigQuality = Math.max(0, jigQuality - dt * 0.24);
-        if (jigIdleTime > 3.2) {
-          jigStage = 'lift';
-          jigHint = 'Нет игры · Подъём C: 0.3–0.5с';
-        }
-      }
+      if (jigIdleTime > 2.2) jigQuality = Math.max(0, jigQuality - dt * 0.24);
+      if (jigIdleTime > 3.2) jigStage = 'lift';
     }
+  }
+
+  function jigTiming() {
+    const [start, end] = JIG_TIMING[jigStage];
+    const paused = jigStage === 'pause1' || jigStage === 'pause2';
+    const time = paused ? jigIdleTime : jigHeld ? jigHoldTime : 0;
+    return {
+      start, end, time, paused, held: jigHeld,
+      move: jigStage === 'nod' || jigStage === 'pause1' ? 'Кивок' : 'Подъём',
+    };
   }
 
   function jigInfo() {
@@ -754,6 +722,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (nearHole === hole) nearHole = null;
     if (activeHole === hole) {
       if (fight) scene.remove(fight.model);
+    heldCatch?.model.removeFromParent();
       fight = null;
       heldCatch = null;
       activeHole = null;
@@ -1013,13 +982,14 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     const lakeDepth = depthAt?.(activeHole.position.x, activeHole.position.z);
     const depth = Number.isFinite(lakeDepth) ? Math.min(species.depth, Math.max(0.9, lakeDepth - 0.3)) : species.depth;
     const model = instantiateFish(species, true);
+    const bounds = new THREE.Box3().setFromObject(model, true);
     model.position.copy(activeHole.position);
     model.position.y = -depth;
     scene.add(model);
     const cushion = (tackle?.rod.control || 0) + (tackle?.line.limit || 0)
       + (species.id === 'pike' && tackle?.leader.id === 'leader-steel' ? .035 : 0);
     fight = {
-      cushion, species, model, tail: model.getObjectByName('tail'), startDepth: depth, depth,
+      cushion, species, model, bounds, tail: model.getObjectByName('tail'), startDepth: depth, depth,
       tension: 0.43, overload: 0, slack: 0, swimAngle: Math.random() * Math.PI * 2,
       landingFrom: null, landingTime: 0,
     };
@@ -1039,13 +1009,37 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     announce('miss', message);
   }
 
-  function finishCatch() {
-    const { model, tail, species } = fight;
-    scene.remove(model);
-    heldCatch = { model, tail, species };
-    fight = null;
+  function holdCatch(item) {
+    heldCatch = item;
+    item.model.removeFromParent();
+    item.model.position.set(0, 0, 0);
+    item.model.rotation.set(0, 0, 0, 'XYZ');
+    heldFishAnchor?.add(item.model);
     changePhase('holding');
-    announce('held', `В руках ${species.name.toLowerCase()} · встань (R) и брось на лёд (E)`, species);
+    announce('held', `В руках ${item.species.name.toLowerCase()}`, item.species);
+  }
+
+  function finishCatch() {
+    const { model, tail, species, bounds } = fight;
+    fight = null;
+    holdCatch({ model, tail, species, bounds });
+  }
+
+  function takeIceFish(position) {
+    const target = findNearbyIceFish(position);
+    if (!target) return null;
+    iceFish.splice(iceFish.indexOf(target), 1);
+    target.model.removeFromParent();
+    if (nearIceFish === target) nearIceFish = null;
+    return target;
+  }
+
+  function pickUpFish(position) {
+    if (phase !== 'idle') return false;
+    const target = takeIceFish(position);
+    if (!target) return false;
+    holdCatch(target);
+    return true;
   }
 
   function dropCatch(position, forward, surfaceHeight) {
@@ -1054,55 +1048,41 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       announce('notice', 'Сначала встань со стула · R');
       return false;
     }
-    const { model, tail, species } = heldCatch;
+    const item = heldCatch;
     const dirX = forward?.x ?? 0;
     const dirZ = forward?.z ?? -1;
-    const rightX = -dirZ;
-    const rightZ = dirX;
-    const sideOffset = (Math.random() - 0.5) * 0.45;
-   const dropX = position.x + dirX * 0.72 + rightX * sideOffset;
-    const dropZ = position.z + dirZ * 0.72 + rightZ * sideOffset;
+    const dropX = position.x + dirX * 1.05;
+    const dropZ = position.z + dirZ * 1.05;
     const groundY = surfaceHeight ? surfaceHeight(dropX, dropZ) : position.y;
-    const maxHalfWidth = Math.max(...FORMS[species.id].profile.map((row) => row[4]));
-    const restHeight = maxHalfWidth * species.size * (species.scale ?? 1) + 0.004;
-    const yaw = Math.random() * Math.PI * 2;
-    const rollSide = Math.random() < 0.5 ? 1 : -1;
-
-    model.rotation.order = 'YXZ';
-    model.position.set(dropX, groundY + restHeight, dropZ);
-    model.rotation.set((Math.PI / 2) * rollSide, yaw, 0);
-    scene.add(model);
-
-    iceFish.push({
-      model,
-      tail,
-      species,
-      baseX: dropX,
-      baseZ: dropZ,
-      restHeight,
-      flopTime: 0,
-      seed: Math.random() * Math.PI * 2,
-      yaw,
-      rollSide,
+    const tossStart = heldFishAnchor
+      ? item.model.getWorldPosition(new THREE.Vector3())
+      : new THREE.Vector3(position.x, position.y + .85, position.z);
+    const tossRotation = item.model.getWorldQuaternion(new THREE.Quaternion());
+    Object.assign(item, {
+      baseX: dropX, baseZ: dropZ, flopTime: -TOSS_SECONDS,
+      tossStart, tossRotation, yaw: Math.atan2(-dirZ, dirX) + 0.35,
+      rollSide: Math.random() < 0.5 ? 1 : -1,
     });
+    scene.add(item.model);
+    item.model.position.copy(tossStart);
+    item.model.position.y = Math.max(groundY, tossStart.y);
+    item.tossStart.y = item.model.position.y;
+    item.model.quaternion.copy(tossRotation);
+    iceFish.push(item);
 
     heldCatch = null;
     changePhase('idle');
-    sound.play('splash', 0.45);
-    announce('drop', `${species.name} на льду · возьми пакет из корыта (Q)`);
+    announce('drop', `${item.species.name} на льду · собери в пакет`);
     return true;
   }
 
   function collectFish(position) {
-    const target = findNearbyIceFish(position);
+    if (phase !== 'idle') return false;
+    const target = takeIceFish(position);
     if (!target) {
       announce('notice', 'Подойди ближе к рыбе на льду');
       return false;
     }
-    const index = iceFish.indexOf(target);
-    if (index >= 0) iceFish.splice(index, 1);
-    scene.remove(target.model);
-    if (nearIceFish === target) nearIceFish = null;
 
     lastCatch = target.species;
     catches.push(target.species);
@@ -1112,61 +1092,69 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     return true;
   }
 
+  function iceHeight(bounds, rotation) {
+    // The support point of the mesh bounds in the direction of the ground.
+    localUp.set(0, 1, 0).applyQuaternion(handRotation.copy(rotation).invert());
+    return -(localUp.x * (localUp.x > 0 ? bounds.min.x : bounds.max.x)
+      + localUp.y * (localUp.y > 0 ? bounds.min.y : bounds.max.y)
+      + localUp.z * (localUp.z > 0 ? bounds.min.z : bounds.max.z)) + .004;
+  }
+
   function updateIceFish(dt, surfaceHeight) {
     for (const item of iceFish) {
+      const previous = item.flopTime;
       item.flopTime += dt;
-      const groundY = surfaceHeight ? surfaceHeight(item.model.position.x, item.model.position.z) : 0;
-
-      if (item.flopTime < ICE_FLOP_SECONDS) {
-        const energy = Math.max(0, 1 - item.flopTime / ICE_FLOP_SECONDS);
-        const burstWave = Math.sin(item.flopTime * (2.8 + energy * 1.6) + item.seed);
-        const impulse = Math.max(0, burstWave) ** 2.4;
-        const wiggle = Math.sin(item.flopTime * 19 + item.seed);
-
-       const hop = impulse * energy * 0.095;
-        const rollFlip = Math.sin(item.flopTime * 6.5 + item.seed) * impulse * energy * 1.15;
-        item.yaw += wiggle * impulse * energy * dt * 5.5;
-
-        const slideDist = Math.min(0.42, item.flopTime * 0.008 * energy);
-        const slideX = item.baseX + Math.cos(item.yaw + item.seed) * slideDist * impulse;
-        const slideZ = item.baseZ + Math.sin(item.yaw + item.seed) * slideDist * impulse;
-
-        item.model.rotation.order = 'YXZ';
-        item.model.position.set(slideX, groundY + item.restHeight + hop, slideZ);
-        item.model.rotation.set(
-          (Math.PI / 2) * item.rollSide + rollFlip,
-          item.yaw,
-          wiggle * impulse * energy * 0.35
-        );
-      if (item.tail) item.tail.rotation.y = wiggle * (0.25 + energy * 0.55);
+      const age = Math.max(0, item.flopTime);
+      const cycle = Math.min(ICE_FLOP_SECONDS / 1.3, age / 1.3);
+      const jump = Math.floor(cycle);
+      const step = THREE.MathUtils.clamp((cycle - jump) / .52, 0, 1);
+      const hop = Math.sin(Math.PI * step) ** 2;
+      const eased = THREE.MathUtils.smoothstep(step, 0, 1);
+      const energy = Math.max(0, 1 - age / ICE_FLOP_SECONDS) ** 2;
+      const rollSide = jump === 1 ? -item.rollSide : item.rollSide;
+      const roll = jump < 2 ? rollSide * Math.PI * (.5 - eased)
+        : rollSide * (Math.PI / 2 + .72 * hop * energy);
+      const yaw = item.yaw + .32 * Math.min(2, cycle) + Math.sin(cycle * 2.7) * .14 * hop * energy;
+      iceRotation.set(roll, yaw, Math.sin(step * Math.PI * 2) * hop * energy * .37);
+      iceQuaternion.setFromEuler(iceRotation);
+      const shift = .28 * (1 - Math.exp(-jump / 3)) + .28 * (Math.exp(-jump / 3) - Math.exp(-(jump + 1) / 3)) * eased;
+      const x = item.baseX + Math.cos(item.yaw) * shift;
+      const z = item.baseZ - Math.sin(item.yaw) * shift;
+      const ground = surfaceHeight?.(x, z) ?? 0;
+      const y = ground + iceHeight(item.bounds, iceQuaternion) + .135 * hop * energy;
+      if (item.flopTime < 0) {
+        const progress = 1 + item.flopTime / TOSS_SECONDS;
+        item.model.position.lerpVectors(item.tossStart, handPoint.set(x, y, z), progress);
+        item.model.position.y += .10 * Math.sin(Math.PI * progress);
+        item.model.quaternion.slerpQuaternions(item.tossRotation, iceQuaternion, progress);
       } else {
-        item.model.rotation.order = 'YXZ';
-        item.model.position.y = groundY + item.restHeight;
-        item.model.rotation.set((Math.PI / 2) * item.rollSide, item.yaw, 0);
-        if (item.tail) item.tail.rotation.y = 0;
+        item.model.position.set(x, y, z);
+        item.model.quaternion.copy(iceQuaternion);
+        if (previous < 0) sound.play('splash', .35);
       }
+      if (item.tail) item.tail.rotation.y = Math.sin(step * Math.PI * 4) * hop * energy * .8;
     }
   }
 
   function guideFishToHand(dt, position) {
     fight.landingTime += dt;
-    if (fight.landingTime >= LAND_SECONDS) {
-      finishCatch();
-      return;
+    const { model, tail, landingFrom, landingRotation, landingTime } = fight;
+    const t = Math.min(1, landingTime / LAND_SECONDS);
+    const lift = THREE.MathUtils.smoothstep(t, 0, .68);
+    const swing = THREE.MathUtils.smoothstep(t, .30, 1);
+    if (heldFishAnchor) {
+      heldFishAnchor.getWorldPosition(handPoint);
+      heldFishAnchor.getWorldQuaternion(handRotation);
+    } else {
+      handPoint.copy(position);
+      handPoint.y += .84;
+      handRotation.identity();
     }
-    const { model, tail, landingFrom, landingTime } = fight;
-    const t = landingTime / LAND_SECONDS;
-    const lift = THREE.MathUtils.smoothstep(t, 0, 0.69);
-    const swing = THREE.MathUtils.smoothstep(t, 0.37, 1);
-    const hand = position.clone().lerp(activeHole.position, 0.31);
-    model.position.lerpVectors(landingFrom, hand, swing);
-    model.position.y = THREE.MathUtils.lerp(landingFrom.y, 0.84, lift);
-    model.rotation.set(
-      Math.sin(t * Math.PI * 6) * 0.16,
-      swing * 1.6,
-      THREE.MathUtils.lerp(Math.PI * 0.41, 0.16, swing)
-    );
-   if (tail) tail.rotation.y = Math.sin(t * Math.PI * 13) * (0.42 - swing * 0.24);
+    model.position.lerpVectors(landingFrom, handPoint, swing);
+    model.position.y = THREE.MathUtils.lerp(landingFrom.y, handPoint.y, lift) + .10 * Math.sin(Math.PI * t);
+    model.quaternion.slerpQuaternions(landingRotation, handRotation, swing);
+    if (tail) tail.rotation.y = Math.sin(t * Math.PI * 14) * (1 - t) * .7;
+    if (t === 1) finishCatch();
   }
 
   function updateFight(dt, position) {
@@ -1214,6 +1202,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (fight.depth <= SURFACE_DEPTH) {
       fight.depth = 0;
       fight.landingFrom = model.position.clone();
+      fight.landingRotation = model.quaternion.clone();
       sound.play('splash');
     }
   }
@@ -1335,6 +1324,11 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       announce('miss', 'Рыба сорвалась');
     }
     if (phase === 'reeling') updateFight(dt, position);
+    if (heldCatch) {
+      const twitch = Math.sin(elapsed * 12) * Math.exp(-elapsed / 2.3);
+      heldCatch.model.rotation.x = .18 * twitch;
+      if (heldCatch.tail) heldCatch.tail.rotation.y = .46 * twitch;
+    }
     updateShavings(drillState);
     showWaterEffects();
     followLine(rodTip);
@@ -1382,6 +1376,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         snowBlocked: snow >= SNOW_BLOCK,
         biteProgress: phase === 'bite' ? Math.max(1 - elapsed / biteWindow, 0) : 0,
         tension: fight ? Math.min(1, fight.tension) : 0,
+        tensionLimits: { low: SLACK_TENSION, high: DANGER_TENSION + (fight?.cushion ?? 0) },
         reelProgress: fight ? Math.max(0, 1 - fight.depth / fight.startDepth) : 0,
         fishDepth: fight?.depth ?? 0,
         landing: Boolean(fight?.landingFrom),
@@ -1392,7 +1387,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         jigTier: jig.tier,
         jigLabel: jig.label,
         jigRate: jig.rate,
-        jigHint,
+        jigTiming: jigTiming(),
         jigLift,
         jigNod,
         nearHole,
@@ -1418,6 +1413,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     cast,
     hook,
     dropCatch,
+    pickUpFish,
     collectFish,
     setReeling,
     setJigging,

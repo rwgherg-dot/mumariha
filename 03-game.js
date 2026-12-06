@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shore-market';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=touch-snowmobile';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fish-hand';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=touch-snowmobile';
-import { createFishing, createFishModel } from './js/06-fishing.js?v=shore-market';
+import { createFishing } from './js/06-fishing.js?v=fish-hand';
 import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=shore-market';
-import { createUI, bindTouch } from './js/15-ui.js?v=touch-context-2';
+import { createUI, bindTouch } from './js/15-ui.js?v=fish-hand';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -116,12 +116,13 @@ function buildGame() {
   player.position.copy(spawn);
   const equipment = createEquipment(scene, world, spawn);
   const npc = createNPCs(scene, world, spawn);
-  const session = { catches: [], warmth: 0.85, servings: 5, holdingModel: null, heldSpecimen: null };
+  const session = { catches: [], warmth: 0.85, servings: 5 };
   const fishing = createFishing(scene, {
     canDrill: (x, z) => world.canDrill(x, z) && !npc.isOccupied(x, z),
     depthAt: world.depthAt,
     surfaceHeight: world.surfaceHeight,
     loadout: storage,
+    heldFishAnchor: player.getHeldFishAnchor(),
     audio,
     onEvent(event) {
       if (event.type === 'hole') game?.network.shareHole(event.hole);
@@ -180,28 +181,6 @@ function applySettings(player, audio) {
   audio?.setVolume(level);
 }
 
-function clearHeld(game) {
-  if (game.session.holdingModel) {
-    game.session.holdingModel.removeFromParent();
-    game.session.holdingModel.traverse((object) => {
-      object.geometry?.dispose();
-      for (const material of Array.isArray(object.material) ? object.material : [object.material]) material?.dispose();
-    });
-    game.session.holdingModel = null;
-  }
-  game.session.heldSpecimen = null;
-}
-
-function updateHeld(game, specimen) {
-  if (specimen === game.session.heldSpecimen) return;
-  clearHeld(game);
-  if (!specimen) return;
-  const mesh = createFishModel(specimen);
-  game.player.getHeldFishAnchor().add(mesh);
-  game.session.holdingModel = mesh;
-  game.session.heldSpecimen = specimen;
-}
-
 function newSession(reset) {
   if (!game) return;
   game.audio.unlock();
@@ -216,7 +195,6 @@ function newSession(reset) {
     game.session.catches = [];
     game.session.warmth = .85;
     game.session.servings = 5;
-    clearHeld(game);
   }
   changeScreen('playing');
 }
@@ -305,6 +283,7 @@ function touchAction(state, trader) {
   if (phase === 'reeling') return { code: 'Space', label: 'Подматывать' };
   if (phase === 'waiting') return { code: 'KeyC', label: 'Играть' };
   if (equipment.state.inventory.bag) return { code: 'KeyE', label: 'В пакет' };
+  if (phase === 'idle' && state.nearIceFish) return { code: 'KeyE', label: 'Взять рыбу' };
 
   const position = player.position;
   const forward = player.getForward(game.forward);
@@ -341,21 +320,20 @@ function interact() {
   const trader = aimedTrader();
   if (trader) { openMarket(trader,'playing'); return; }
   if (hasBagInHands()) {
-    const collected = fishing.collectFish ? fishing.collectFish(player.position) : false;
-    if (!collected) ui.toast('Подойди ближе к рыбе на льду');
+    fishing.collectFish(player.position);
     return;
   }
-if (fishing.state.phase === 'holding') {
-    if (fishing.state.seated || fishing.state.isSeated) {
+  const state = fishing.state;
+  if (state.phase === 'holding') {
+    if (state.seated) {
       ui.toast('Сначала встань со стула · R');
       return;
     }
     player.getForward(forward);
-    if (fishing.dropCatch) fishing.dropCatch(player.position, forward, game.world.surfaceHeight);
-    else fishing.stowCatch?.();
+    fishing.dropCatch(player.position, forward, game.world.surfaceHeight);
     return;
   }
-  if (fishing.clearSnow(player.position)) return;
+  if (fishing.pickUpFish(player.position) || fishing.clearSnow(player.position)) return;
   withGear('drill', 'Возьми ледобур из корыта · Q', () => fishing.drill(player.position, player.getForward(forward)));
 }
 
@@ -609,7 +587,6 @@ function frame(now) {
       fishing.update(dt, player.position, rodTip, world.surfaceHeight);
       currentFishing = fishing.state;
       session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
-      updateHeld(game, currentFishing.heldFish);
       const trader = aimedTrader(currentFishing.phase);
       const target = touchAction(currentFishing, trader);
       ui.draw(currentFishing, session.warmth, weather, {

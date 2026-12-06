@@ -593,6 +593,9 @@ export function createPlayer(scene, camera, canvas) {
   const cameraFish = new THREE.Group();
   cameraFish.position.set(0, -0.24, -0.72);
   camera.add(cameraFish);
+  const holdingRight = new THREE.Vector3(.12, -.059, .062);
+  const holdingLeft = new THREE.Vector3(-.11, -.076, .064);
+  const holdingWrist = new THREE.Vector3(.027, -.045, .045);
 
   const heldFish = new THREE.Group();
   heldFish.visible = false;
@@ -727,7 +730,12 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     cameraBag.visible = carryingBag;
     sleeve.visible = cuff.visible = fishing || holding || carryingBag;
     glove.visible = holding || carryingBag;
-    fishHand.visible = cameraFish.visible = holding;
+    fishHand.visible = holding;
+    const raise = holding ? THREE.MathUtils.smoothstep(poseTime, 0, .28) : 0;
+    const fishSway = Math.sin(phase) * stride * .010;
+    const reach = Math.max(.72, .46 / camera.aspect);
+    cameraFish.position.set(fishSway, -.26 + .07 * raise, -reach);
+    cameraFish.rotation.set(.12, -.32, .08 + fishSway);
 
     if (fishing) {
       const castLift = pose === 'fishing' && poseTime < 0.54
@@ -761,6 +769,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       const nod = pose === 'bite' ? .47 + tug * .72 : jigNod + Math.sin(poseTime * 3.8) * .025;
       firstPersonTackle.flex(0.12 + tension * 1.1, rodPull, nod);
       if (reelHeld) firstPersonTackle.turnHandle(dt);
+    } else if (holding) {
+      gripReady = false;
+      glove.position.copy(cameraFish.position).add(holdingRight);
+      fishHand.position.copy(cameraFish.position).add(holdingLeft);
+      wrist.copy(glove.position).add(holdingWrist);
     } else if (carryingBag) {
       gripReady = false;
       const swayX = Math.sin(phase) * stride * 0.016;
