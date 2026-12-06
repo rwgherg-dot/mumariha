@@ -1,4 +1,6 @@
 const SOUND_FILES = {
+  'snowmobile-idle': 'snowmobile-idle-short.wav',
+  'snowmobile-rev': 'snowmobile-rev-short.wav',
   drill: 'drill.wav',
   cast: 'cast.wav',
   bite: 'bite.wav',
@@ -38,6 +40,8 @@ export function createGameAudio() {
   let master;
   let windGain;
   let windSource;
+  let engineSources;
+  let engineStarting = false;
   let windStrength = 0;
 
   let drillSource = null;
@@ -154,6 +158,62 @@ export function createGameAudio() {
     }, 90);
   }
 
+  // Overlap the ends of each recording so its loop has no hard seam.
+  function makeEngineLoop(buffer, start, end, fade) {
+    const rate = buffer.sampleRate;
+    const first = Math.floor(start * rate);
+    const last = Math.min(buffer.length, Math.floor(end * rate));
+    const overlap = Math.floor(fade * rate);
+    const length = last - first - overlap;
+    const result = context.createBuffer(buffer.numberOfChannels, length, rate);
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const input = buffer.getChannelData(channel);
+      const output = result.getChannelData(channel);
+      for (let i = 0; i < length; i++) {
+        const position = first + overlap + i;
+        if (i >= length - overlap) {
+          const mix = (i - (length - overlap)) / overlap;
+          output[i] = input[position] * (1 - mix) + input[first + i - (length - overlap)] * mix;
+        } else output[i] = input[position];
+      }
+    }
+    return result;
+  }
+
+  async function startEngine() {
+    if (engineStarting || engineSources) return;
+    engineStarting = true;
+    try {
+      const [idle, rev] = await Promise.all([load('snowmobile-idle'), load('snowmobile-rev')]);
+      if (!idle || !rev || engineSources) return;
+      engineSources = [[idle, 0, 8, 0.35], [rev, 0, 2.3, 0.3]].map(([buffer, start, end, fade]) => {
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = makeEngineLoop(buffer, start, end, fade);
+        source.loop = true;
+        gain.gain.value = 0;
+        source.connect(gain).connect(master);
+        source.start();
+        return { source, gain };
+      });
+    } finally {
+      engineStarting = false;
+    }
+  }
+
+  function setEngine(active, speed, throttle) {
+    if (!engineSources) return;
+    const movement = Math.min(1, Math.abs(speed) / 15);
+    const revs = Math.min(1, movement * 0.65 + Math.abs(throttle) * 0.35);
+    const mix = Math.max(0, Math.min(1, (revs - 0.12) / 0.65));
+    const now = context.currentTime;
+    const [idle, rev] = engineSources;
+    idle.gain.gain.setTargetAtTime(active ? 0.8 * (1 - mix * 0.8) : 0, now, 0.22);
+    rev.gain.gain.setTargetAtTime(active ? mix * 0.38 : 0, now, 0.22);
+    idle.source.playbackRate.setTargetAtTime(0.95 + revs * 0.35, now, 0.35);
+    rev.source.playbackRate.setTargetAtTime(0.85 + revs * 0.3, now, 0.35);
+  }
+
   return {
     unlock() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -167,12 +227,13 @@ export function createGameAudio() {
         windGain.gain.value = windStrength * 0.58;
         windGain.connect(master);
         for (const name of files.keys()) load(name);
+        startEngine().catch(() => {});
       }
       if (context.state !== 'running') context.resume().then(startWind).catch(() => {});
       else if (!windSource) startWind();
     },
     async play(name, intensity = 1) {
-      if (!context || muted || !files.has(name) || name === 'wind') return;
+      if (!context || muted || !files.has(name) || name === 'wind' || name.startsWith('snowmobile-')) return;
       const buffer = await load(name);
       if (!buffer || muted || context.state !== 'running') return;
       const source = context.createBufferSource();
@@ -197,5 +258,7 @@ export function createGameAudio() {
       updateMaster();
     },
     setWind,
+    setEngine,
   };
 }
+
