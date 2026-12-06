@@ -8,7 +8,7 @@ import { createEquipment } from './js/10-equipment.js';
 import { createNPCs } from './js/09-fishermen.js';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js';
-import { createUI, bindTouch, weight } from './js/15-ui.js';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=ui-fixed-20261206';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);
