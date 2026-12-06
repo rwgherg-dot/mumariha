@@ -487,8 +487,8 @@ function frame(now) {
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);
       audio.setWind(.27 + (weather?.storm || 0) * .59);
-      if (walk?.stepped) {
-        audio.play('step');
+     if (walk?.stepped) {
+        audio.play(walk.running ? 'step2' : 'step');
         if (world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
           audio.play('ice');
           game.iceSoundAt = now + 4400 + Math.random() * 5700;
