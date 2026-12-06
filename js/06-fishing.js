@@ -323,6 +323,12 @@ function dorsalTone(species) {
 
 function instantiateFish(specimen, shared) {
   const species = FISH.find(({ id }) => id === (typeof specimen === 'string' ? specimen : specimen?.id)) ?? FISH[0];
+  const gltfModel = gltfFishTemplates.get(species.id);
+  if (gltfModel) {
+    const model = gltfModel.clone(true);
+    model.scale.setScalar(species.size * (specimen?.scale ?? 1));
+    return model;
+  }
   if (shared && !fishTemplates.has(species.id)) fishTemplates.set(species.id, makeFish(species));
   const model = shared ? fishTemplates.get(species.id).clone() : makeFish(species);
   model.scale.setScalar(species.size * (specimen?.scale ?? 1));
