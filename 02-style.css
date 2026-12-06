@@ -221,3 +221,6 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
 .market-card[data-market="fish"] .market-content { grid-template-columns: 1fr; }
 .market-card[data-market="fish"] .market-inspect { display: none; }
 #rig-open { margin-bottom: .65rem; }
+
+/* Control hints are available in settings. */
+.game-location, .desktop-controls, #travel-hint, #action-key, #action-detail, #jig-hint { display: none !important; }
