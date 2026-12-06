@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js';
-import { createPlayer, createRemotePlayers } from './js/08-player.js';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=touch-20261206';
 import { createMultiplayer } from './js/13-multiplayer.js';
 import { createTransport } from './js/11-transport.js';
 import { createFishing, createFishModel } from './js/06-fishing.js';
@@ -8,7 +8,7 @@ import { createEquipment } from './js/10-equipment.js';
 import { createNPCs } from './js/09-fishermen.js?v=no-fishermen-20261206';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=ui-fixed-20261206';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=touch-20261206';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);
@@ -505,7 +505,7 @@ function frame(now) {
         }
       }
       const isMoving = !mode && state.phase === 'idle' && moveSpeed > 0.38;
-      const isSprinting = isMoving && Boolean(player.travelInput().brake);
+      const isSprinting = isMoving && Boolean(player.travelInput().sprint);
       audio.setMovementSound?.(isMoving ? (isSprinting ? 'run' : 'walk') : null);
       if (isMoving && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
         audio.play('ice');

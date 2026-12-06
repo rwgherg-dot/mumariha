@@ -186,7 +186,7 @@ export function createUI(document) {
       touchGear.dataset.action = jiggingPhase ? 'KeyC' : 'KeyQ';
       touchBeat.hidden = lastTravel === 'passenger';
       touchBeat.dataset.action = !lastTravel && phase === 'drilling' ? 'DrillTurn' : 'Space';
-      text(touchUse, lastTravel ? 'Слезть' : phase === 'holding' ? 'В ведро' : 'Действие');
+      text(touchUse, driver ? 'Слезть' : lastTravel ? 'Выйти' : phase === 'holding' ? 'В ведро' : 'Действие');
       text(touchRod, driver ? 'Верёвка' : 'Удочка');
       text(touchGear, jiggingPhase ? 'Играть' : 'Корыто');
       text(touchBeat, driver ? 'Тормоз' : phase === 'drilling' ? 'Бурить' : phase === 'reeling' ? 'Подматывать' : 'Подсечь');
@@ -420,9 +420,10 @@ export function bindTouch(document, { move, look, press, release, active }) {
     const radius = Math.max(24, box.width * 0.36);
     const dx = event.clientX - (box.left + box.width / 2);
     const dy = event.clientY - (box.top + box.height / 2);
-    const distance = Math.max(radius, Math.hypot(dx, dy));
-    const x = dx / distance;
-    const y = dy / distance;
+    const distance = Math.hypot(dx, dy);
+    const strength = Math.max(0, Math.min(1, (distance / radius - 0.12) / 0.88));
+    const x = distance ? dx / distance * strength : 0;
+    const y = distance ? dy / distance * strength : 0;
     stick.style.transform = 'translate(' + x * radius + 'px,' + y * radius + 'px)';
     move(x, -y);
   }

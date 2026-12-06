@@ -36,7 +36,7 @@ h1, h2, h3 { margin: 0; }
   align-items: center;
   justify-content: center;
   gap: .65rem;
-  min-height: 44px;
+  min-height: 48px;
   padding: .5rem 1.25rem;
   border-radius: 8px;
   border: 1px solid transparent;
@@ -150,7 +150,7 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
   width: clamp(72px, 23vw, 110px); aspect-ratio: 1; border-radius: 50%; border: 1px solid #daf3ed70; background: #17354175;
 }
 #stick { width: 42%; aspect-ratio: 1; border-radius: 50%; background: #d4e8dfdb; box-shadow: 0 4px 16px #0b273457; }
-.touch-actions { position: absolute; display: grid; grid-template-columns: repeat(2, minmax(46px, auto)); justify-content: end; gap: 5px; bottom: max(15px, env(safe-area-inset-bottom)); right: max(10px, env(safe-area-inset-right)); }
+.touch-actions { position: absolute; display: grid; grid-template-columns: repeat(2, minmax(52px, auto)); justify-content: end; gap: 5px; bottom: max(15px, env(safe-area-inset-bottom)); right: max(10px, env(safe-area-inset-right)); }
 .touch-actions button {
   color: #e8f6f4; background: #13303be8; border: 1px solid #daf3ed65; min-height: 44px;
   border-radius: 8px; font-weight: 690; font-size: .72rem; padding: .45rem .55rem; pointer-events: auto; touch-action: none;

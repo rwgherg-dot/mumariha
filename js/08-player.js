@@ -564,7 +564,8 @@ export function createPlayer(scene, camera, canvas) {
     return {
       steer: THREE.MathUtils.clamp(Number(pressed.has('KeyD')) - Number(pressed.has('KeyA')) + touchMove.x, -1, 1),
       throttle: THREE.MathUtils.clamp(Number(pressed.has('KeyW')) - Number(pressed.has('KeyS')) + touchMove.y, -1, 1),
-      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight') || touchMove.lengthSq() > 0.64,
+      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight'),
+      sprint: pressed.has('ShiftLeft') || pressed.has('ShiftRight') || touchMove.lengthSq() > 0.64,
     };
   }
   
@@ -577,7 +578,7 @@ export function createPlayer(scene, camera, canvas) {
       return;
     }
     const active = !busy && (pose === 'idle' || pose === 'walk' || pose === 'holding');
-    const { steer: inputX, throttle: forward, brake: running } = travelInput();
+    const { steer: inputX, throttle: forward, sprint: running } = travelInput();
     const speed = (running ? 4.95 : 2.65) * THREE.MathUtils.clamp(speedFactor, 0, 2);
     const sin = Math.sin(cameraYaw);
     const cos = Math.cos(cameraYaw);
