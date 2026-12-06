@@ -105,6 +105,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
 
   return {
     mode,
+    getVehicleSpeed() { return vehicle.speed; },
     setRoster(values, id) { roster = values; localId = id ?? null; },
     setPassenger,
     setBrake(active) { braking = active; },
@@ -219,3 +220,4 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     },
   };
 }
+

@@ -1,4 +1,4 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
 import { createWorld } from './js/04-world.js';
 import { createPlayer, createRemotePlayers } from './js/08-player.js';
 import { createMultiplayer } from './js/13-multiplayer.js';
@@ -447,6 +447,7 @@ function frame(now) {
     const weather = world.state;
     const ride = transport.update(dt, playing);
     const mode = transport.mode();
+    audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
     player.setEquipment(equipment.state.inventory);
     player.setPose(phase, state.activeHole?.position, state);
     const walk = player.update(step, {
@@ -509,3 +510,4 @@ if (siteMode) {
 } else {
   launch();
 }
+

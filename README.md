@@ -20,6 +20,8 @@
 
 Локальные звуки, изображения и библиотека Three.js лежат в `assets/`.
 
+Звуки снегохода: «Skidoo Skandik engine» — SoundsLikeYukon ([Freesound](https://freesound.org/people/SoundsLikeYukon/sounds/726286/)); «snowmobile start, pull away fast speed nice detail +cough, spit» — kyles ([Freesound](https://freesound.org/people/kyles/sounds/450950/)). Оба звука распространяются по лицензии CC0.
+
 ## Запуск на компьютере
 
 Открой терминал в этой папке и запусти `npx serve .`. Затем открой адрес, который напечатает сервер. В браузере нужны WebGL 2 и поддержка JavaScript-модулей.
@@ -39,3 +41,4 @@
 - **Tab** — остальное управление, **Esc** — пауза.
 
 Для игры вдвоём открой страницу GitHub Pages, создай комнату через «Играть с друзьями» и поделись приглашением. Оба игрока должны открыть одну версию игры. Для комнат требуется доступ к внешнему сервису обмена сообщениями.
+
