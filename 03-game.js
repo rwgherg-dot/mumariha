@@ -493,7 +493,8 @@ function frame(now) {
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
     player.setEquipment(equipment.state.inventory, state.catchCount || 0);
     player.setPose(phase, state.activeHole?.position, state);
-    const canWalkNow = state.phase === 'idle' || (state.phase === 'holding' && !state.seated);
+   const isSeatedNow = Boolean(state.seated ?? state.isSeated);
+    const canWalkNow = state.phase === 'idle' || (state.phase === 'holding' && !isSeatedNow);
     const walk = player.update(step, {
       canWalk: world.canWalk,
       surfaceHeight: world.surfaceHeight,
@@ -517,7 +518,7 @@ function frame(now) {
         if (state.phase === 'drilling') fishing.drillTurn(dt * 6);
         else spaceDrilling = false;
       }
-      fishing.update(dt, player.position, rodTip);
+      fishing.update(dt, player.position, rodTip, world.surfaceHeight);
       currentFishing = fishing.state;
       session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
       updateHeld(game, currentFishing.heldFish);
