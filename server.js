@@ -1,3 +1,5 @@
+import { api } from './api.js';
+
 const peers = new Map();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const MAX_PACKET = 65536;
@@ -74,6 +76,7 @@ Bun.serve({
   port: Number(process.env.PORT) || 3000,
   fetch(request, server) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) return api(request, server.requestIP(request)?.address || 'unknown');
     if (url.pathname === '/health') return Response.json({ ok: true });
     if (url.pathname !== '/mqtt') return new Response('Mumarikha relay', { status: 200 });
     if (request.headers.get('sec-websocket-protocol')?.split(',').map(v => v.trim()).includes('mqtt') &&
