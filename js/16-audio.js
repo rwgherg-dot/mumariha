@@ -1,4 +1,6 @@
 const SOUND_FILES = {
+  'lake-ice-1': 'lake-ice-1.wav', 'lake-ice-2': 'lake-ice-2.wav',
+  'lake-ice-3': 'lake-ice-3.wav', 'lake-ice-4': 'lake-ice-4.wav',
   sled: 'sled-snow.wav',
   'snowmobile-idle': 'snowmobile-idle-short.wav',
   'snowmobile-rev': 'snowmobile-rev-short.wav',
@@ -15,6 +17,7 @@ const SOUND_FILES = {
 };
 
 const LEVELS = {
+  'lake-ice-1': 0.55, 'lake-ice-2': 0.55, 'lake-ice-3': 0.55, 'lake-ice-4': 0.55,
   drill: 0.74, cast: 0.67, bite: 0.55, catch: 0.62, miss: 0.38,
   step: 0.46, step2: 0.50, ice: 0.40, splash: 0.71, wind: 1,
 };

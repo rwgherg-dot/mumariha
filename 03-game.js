@@ -491,6 +491,13 @@ function frame(now) {
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);
       audio.setWind(.27 + (weather?.storm || 0) * .59);
+      if (world.canDrill(player.position.x, player.position.z)) {
+        game.lakeIceTimer = (game.lakeIceTimer ?? 240) - dt;
+        if (game.lakeIceTimer <= 0) {
+          audio.play('lake-ice-' + (1 + Math.floor(Math.random() * 4)), 0.65 + Math.random() * 0.25);
+          game.lakeIceTimer = 240;
+        }
+      }
       const isMoving = !mode && state.phase === 'idle' && moveSpeed > 0.38;
       const isSprinting = isMoving && Boolean(player.travelInput().brake);
       audio.setMovementSound?.(isMoving ? (isSprinting ? 'run' : 'walk') : null);
