@@ -640,11 +640,11 @@ const touchMove = new THREE.Vector2();
   const isSitting = () => localSeatedPhases.has(pose) || (pose === 'holding' && seatedPose);
   const isGearPose = () => pose === 'placing' || pose === 'retrieving';
 
-  function travelInput() {
+  function travelInput(touchRun = true) {
     return {
       steer: THREE.MathUtils.clamp(Number(pressed.has('KeyD')) - Number(pressed.has('KeyA')) + touchMove.x, -1, 1),
       throttle: THREE.MathUtils.clamp(Number(pressed.has('KeyW')) - Number(pressed.has('KeyS')) + touchMove.y, -1, 1),
-      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight') || touchMove.lengthSq() > 0.64,
+      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight') || (touchRun && touchMove.lengthSq() > 0.64),
     };
   }
 

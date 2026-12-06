@@ -189,7 +189,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       let eyeHeight;
       let eyeRoll;
       if (vehicle.riding) {
-        const input = player.travelInput();
+        const input = player.travelInput(false);
         vehicle.update(playing ? dt : 0, { ...input, brake: input.brake || braking });
         vehicle.getDriverPosition(anchor);
         yaw = vehicle.yaw;
