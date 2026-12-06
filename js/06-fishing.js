@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGameAudio } from './16-audio.js';
 import { tackleTiming } from './20-tackle.js';
 import { createDrillMinigame } from './07-drilling.js';
