@@ -50,6 +50,7 @@ function stopControls() {
   game?.fishing.setReeling(false);
   game?.fishing.setJigging?.(false);
   game?.transport.setBrake(false);
+  game?.audio.setMovementSound(null);
   resetTouch();
 }
 
