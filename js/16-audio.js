@@ -249,8 +249,8 @@ export function createGameAudio() {
 
   function setSled(speed) {
     if (!sledSource) return;
-    const motion = Math.max(0, Math.min(1, (Number(speed) - 0.12) / 4));
-    sledGain.gain.setTargetAtTime(motion * 0.85, context.currentTime, 0.18);
+    const motion = Math.max(0, Math.min(1, ((Number(speed) || 0) - 0.08) / 1.4));
+    sledGain.gain.setTargetAtTime(Math.sqrt(motion) * 1.6, context.currentTime, 0.18);
     sledSource.playbackRate.setTargetAtTime(0.8 + motion * 0.4, context.currentTime, 0.25);
   }
 
