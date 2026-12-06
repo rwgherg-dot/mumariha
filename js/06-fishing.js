@@ -1166,7 +1166,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       swing * 1.6,
       THREE.MathUtils.lerp(Math.PI * 0.41, 0.16, swing)
     );
-    tail.rotation.y = Math.sin(t * Math.PI * 13) * (0.42 - swing * 0.24);
+   if (tail) tail.rotation.y = Math.sin(t * Math.PI * 13) * (0.42 - swing * 0.24);
   }
 
   function updateFight(dt, position) {
