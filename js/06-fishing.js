@@ -981,12 +981,17 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     const rightX = -dirZ;
     const rightZ = dirX;
     const sideOffset = (Math.random() - 0.5) * 0.45;
-    const dropX = position.x + dirX * 0.72 + rightX * sideOffset;
+   const dropX = position.x + dirX * 0.72 + rightX * sideOffset;
     const dropZ = position.z + dirZ * 0.72 + rightZ * sideOffset;
     const groundY = surfaceHeight ? surfaceHeight(dropX, dropZ) : position.y;
+    const maxHalfWidth = Math.max(...FORMS[species.id].profile.map((row) => row[4]));
+    const restHeight = maxHalfWidth * species.size * (species.scale ?? 1) + 0.004;
+    const yaw = Math.random() * Math.PI * 2;
+    const rollSide = Math.random() < 0.5 ? 1 : -1;
 
-    model.position.set(dropX, groundY + 0.032, dropZ);
-    model.rotation.set(0, Math.random() * Math.PI * 2, Math.PI / 2);
+    model.rotation.order = 'YXZ';
+    model.position.set(dropX, groundY + restHeight, dropZ);
+    model.rotation.set((Math.PI / 2) * rollSide, yaw, 0);
     scene.add(model);
 
     iceFish.push({
@@ -995,10 +1000,11 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       species,
       baseX: dropX,
       baseZ: dropZ,
+      restHeight,
       flopTime: 0,
       seed: Math.random() * Math.PI * 2,
-      yaw: Math.random() * Math.PI * 2,
-      rollSide: Math.random() < 0.5 ? 1 : -1,
+      yaw,
+      rollSide,
     });
 
     heldCatch = null;
