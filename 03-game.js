@@ -448,9 +448,10 @@ function frame(now) {
     const weather = world.state;
     const ride = transport.update(dt, playing);
     const mode = transport.mode();
-    audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
     player.setEquipment(equipment.state.inventory);
     player.setPose(phase, state.activeHole?.position, state);
+    const prevX = player.position.x;
+    const prevZ = player.position.z;
     const walk = player.update(step, {
       canWalk: world.canWalk,
       surfaceHeight: world.surfaceHeight,
@@ -458,12 +459,12 @@ function frame(now) {
       speedFactor: 0.58 + session.warmth * 0.42,
       ...ride,
     });
+    const moveSpeed = step > 0 ? Math.hypot(player.position.x - prevX, player.position.z - prevZ) / step : 0;
     player.getForward(forward);
     player.getRodTip(rodTip);
     if (playing) {
       world.update(dt, camera);
       transport.updateSled(dt, forward);
-      audio.setSled(equipment.state.speed);
       npc.update(dt, player.position);
       fishing.setWeather(weather);
       if (touchDrilling) {
@@ -488,14 +489,15 @@ function frame(now) {
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);
       audio.setWind(.27 + (weather?.storm || 0) * .59);
-     if (walk?.stepped) {
-        audio.play(walk.running ? 'step2' : 'step');
-        if (world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
-          audio.play('ice');
-          game.iceSoundAt = now + 4400 + Math.random() * 5700;
-        }
+      const isMoving = !mode && state.phase === 'idle' && moveSpeed > 0.38;
+      const isSprinting = isMoving && Boolean(player.travelInput().brake);
+      audio.setMovementSound?.(isMoving ? (isSprinting ? 'run' : 'walk') : null);
+      if (isMoving && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
+        audio.play('ice');
+        game.iceSoundAt = now + 4400 + Math.random() * 5700;
       }
     } else {
+      audio.setMovementSound?.(null);
       world.update(0, camera);
     }
     const networkPhase = mode === 'driver' ? 'vehicle' : ['drilling', 'seated', 'waiting', 'bite', 'reeling'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
@@ -512,4 +514,3 @@ if (siteMode) {
 } else {
   launch();
 }
-
