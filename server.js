@@ -80,7 +80,7 @@ Bun.serve({
     if (url.pathname === '/health') return Response.json({ ok: true });
     if (url.pathname !== '/mqtt') return new Response('Mumarikha relay', { status: 200 });
     if (request.headers.get('sec-websocket-protocol')?.split(',').map(v => v.trim()).includes('mqtt') &&
-        server.upgrade(request, { data: { connected: false, topic: null }, headers: { 'Sec-WebSocket-Protocol': 'mqtt' } })) return;
+        server.upgrade(request, { data: { connected: false, topic: null } })) return;
     return new Response('WebSocket MQTT required', { status: 400 });
   },
   websocket: {

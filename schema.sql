@@ -48,3 +48,10 @@ CREATE TABLE IF NOT EXISTS player_profiles (
 
 ALTER TABLE catches ADD COLUMN IF NOT EXISTS client_event_id UUID;
 CREATE UNIQUE INDEX IF NOT EXISTS catches_player_event_idx ON catches (player_id, client_event_id);
+
+CREATE TABLE IF NOT EXISTS weekly_leaders (
+  species_id TEXT PRIMARY KEY,
+  catch_id BIGINT REFERENCES catches(id),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cycle_started_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

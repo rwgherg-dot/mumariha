@@ -1,17 +1,19 @@
 import pg from 'pg';
 import { readFile } from 'node:fs/promises';
 import { createAuth } from './auth.js';
+import { recordCatch, checkRewards } from './rewards.js';
 
 const allowedOrigin = 'https://rwgherg-dot.github.io';
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 }) : null;
 const auth = pool && createAuth(pool);
 let initialization;
 const attempts = new Map();
+const species = { perch: { name: 'Окунь', max: 0.68 }, bream: { name: 'Лещ', max: 1.65 }, pike: { name: 'Щука', max: 3.05 }, burbot: { name: 'Налим', max: 2.22 } };
 
 async function initialize() {
   if (!pool) throw new Error('DATABASE_URL is missing');
   if (!initialization) initialization = readFile(new URL('./schema.sql', import.meta.url), 'utf8')
-    .then(sql => pool.query(sql))
+    .then(sql => pool.query(sql)).then(() => checkRewards(pool))
     .catch(error => { initialization = null; throw error; });
   await initialization;
 }
@@ -52,8 +54,10 @@ export async function api(request, ip) {
       if (!Object.hasOwn(periods, period)) return reply({ error: 'Некорректный период.' }, 400);
       const result = await pool.query(`SELECT c.id, c.species_id, c.species_name, c.weight_kg, c.tackle, c.bait, c.method, c.caught_at, p.name
         FROM catches c JOIN players p ON p.id = c.player_id
+        LEFT JOIN weekly_leaders l ON l.species_id = c.species_id
         WHERE ($1::interval IS NULL OR c.caught_at >= now() - $1::interval)
-        ORDER BY c.weight_kg DESC, c.caught_at ASC, c.id ASC LIMIT 100`, [periods[period]]);
+          AND ($2 <> 'week' OR c.caught_at >= l.cycle_started_at)
+        ORDER BY c.weight_kg DESC, c.caught_at ASC, c.id ASC LIMIT 100`, [periods[period], period]);
       return reply({ records: result.rows });
     }
     if (url.pathname === '/api/catches' && request.method === 'POST') {
@@ -64,19 +68,18 @@ export async function api(request, ip) {
       const fish = JSON.parse(text);
       const fields = ['speciesId', 'speciesName', 'tackle', 'bait', 'method'];
       if (!fields.every(key => typeof fish[key] === 'string' && fish[key].length > 0 && fish[key].length <= 100)
-          || !/^[a-z][a-z0-9-]{0,30}$/.test(fish.speciesId)
+          || !Object.hasOwn(species, fish.speciesId) || fish.speciesName !== species[fish.speciesId].name
           || typeof fish.eventId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fish.eventId)
-          || typeof fish.weightKg !== 'number' || !Number.isFinite(fish.weightKg) || fish.weightKg <= 0 || fish.weightKg >= 100) {
+          || typeof fish.weightKg !== 'number' || !Number.isFinite(fish.weightKg) || fish.weightKg <= 0 || fish.weightKg > species[fish.speciesId].max) {
         return reply({ error: 'Некорректные данные улова.' }, 400);
       }
-      await pool.query(`INSERT INTO catches (player_id, species_id, species_name, weight_kg, tackle, bait, method, client_event_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (player_id, client_event_id) DO NOTHING`,
-        [player.id, fish.speciesId, fish.speciesName, fish.weightKg, fish.tackle, fish.bait, fish.method, fish.eventId]);
+      await recordCatch(pool, player.id, fish);
       return reply({ ok: true });
     }
     if (url.pathname === '/api/profile' && request.method === 'GET') {
       const player = await auth.current(token);
       if (!player) return reply({ error: 'Войдите в профиль.' }, 401);
+      await checkRewards(pool);
       const result = await pool.query('SELECT revision, state FROM player_profiles WHERE player_id = $1', [player.id]);
       return reply({ player, profile: result.rows[0] || null });
     }
@@ -86,7 +89,7 @@ export async function api(request, ip) {
       const text = await request.text();
       if (text.length > 250000) return reply({ error: 'Профиль слишком большой.' }, 413);
       const data = JSON.parse(text);
-      if (!data.state || typeof data.state !== 'object' || !Number.isSafeInteger(data.revision) || data.revision < 0) {
+      if (!data.state || typeof data.state !== 'object' || !data.state.market || !Number.isFinite(data.state.market.cash) || data.state.market.cash < 0 || data.state.market.cash > 1000000000000 || (data.state.rewardCredits !== undefined && (!Number.isSafeInteger(data.state.rewardCredits) || data.state.rewardCredits < 0 || data.state.rewardCredits > 1000000000000)) || !Number.isSafeInteger(data.revision) || data.revision < 0) {
         return reply({ error: 'Некорректный профиль.' }, 400);
       }
       const result = data.revision === 0
@@ -105,3 +108,5 @@ export async function api(request, ip) {
     return reply({ error: 'Сервис профилей временно недоступен.' }, 503);
   }
 }
+
+if (pool) setInterval(() => initialize().then(() => checkRewards(pool)).catch(error => console.error('Reward check:', error.message)), 60 * 1000).unref();
