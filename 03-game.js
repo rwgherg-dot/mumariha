@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js';
-import { createPlayer, createRemotePlayers } from './js/08-player.js';
+import { createWorld } from './js/04-world.js?v=winter-village';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=winter-village';
 import { createMultiplayer } from './js/13-multiplayer.js';
-import { createTransport } from './js/11-transport.js';
-import { createFishing, createFishModel } from './js/06-fishing.js';
-import { createEquipment } from './js/10-equipment.js';
+import { createTransport } from './js/11-transport.js?v=winter-village';
+import { createFishing, createFishModel } from './js/06-fishing.js?v=winter-village';
+import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js';
-import { createUI, bindTouch } from './js/15-ui.js';
+import { createUI, bindTouch } from './js/15-ui.js?v=winter-village';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);

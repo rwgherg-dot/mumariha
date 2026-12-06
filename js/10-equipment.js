@@ -11,6 +11,8 @@ const CONTACT_DISTANCE = 2.95;
 const HAND_ROPE = 1.95;
 const VEHICLE_ROPE = 3.25;
 const TOW_EYE = 1.11;
+const SLED_HALF_WIDTH = .65;
+const SLED_HALF_DEPTH = 1.18;
 const UP = new THREE.Vector3(0, 1, 0);
 const PAINT = new THREE.MeshStandardMaterial({ color: 0xa45536, roughness: 0.55 });
 const STEEL = new THREE.MeshStandardMaterial({ color: 0x728899, roughness: 0.41, metalness: 0.43 });
@@ -357,7 +359,8 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   }
 
   function canAccess(position) {
-    return Math.hypot(position.x - sx, position.z - sz) <= CONTACT_DISTANCE;
+    return Math.hypot(position.x - sx, position.z - sz) <= CONTACT_DISTANCE &&
+      world.canWalkPath(position.x, position.z, sx, sz);
   }
 
   function toggle(position) {
@@ -427,13 +430,19 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
       }
     }
 
-    const x = sx + velocity.x * dt;
-    const z = sz + velocity.y * dt;
-    if (world.canWalk(x, sz)) sx = x;
-    else velocity.x = 0;
-    if (world.canWalk(sx, z)) sz = z;
-    else velocity.y = 0;
-    yaw += angularSpeed * dt;
+    // Sweep each axis separately so the hull can slide alongside a fence.
+    const dx = velocity.x * dt;
+    const dz = velocity.y * dt;
+    const xTravel = world.advanceFootprint(sx, sz, sx + dx, sz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw);
+    sx += dx * xTravel;
+    if (xTravel < 1) velocity.x = 0;
+    const zTravel = world.advanceFootprint(sx, sz, sx, sz + dz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw);
+    sz += dz * zTravel;
+    if (zTravel < 1) velocity.y = 0;
+    const turn = angularSpeed * dt;
+    const turnTravel = world.advanceFootprint(sx, sz, sx, sz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw, turn);
+    yaw += turn * turnTravel;
+    if (turnTravel < 1) angularSpeed = 0;
     yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     const tilt = THREE.MathUtils.clamp(angularSpeed * along * 0.033 - sideways * 0.026, -0.19, 0.19);
     lean = THREE.MathUtils.damp(lean, tilt, 6, dt);
@@ -452,10 +461,9 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     const correction = (radius - distance) * (1 - Math.exp(-15 * dt));
     const x = sx + nx * correction;
     const z = sz + nz * correction;
-    if (world.canWalk(x, z)) {
-      sx = x;
-      sz = z;
-    }
+    const travel = world.advanceFootprint(sx, sz, x, z, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw);
+    sx += (x - sx) * travel;
+    sz += (z - sz) * travel;
   }
 
   reset();
@@ -480,9 +488,15 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
         ropeBack.copy(hitch);
         ropeLength = VEHICLE_ROPE;
       }
+      let snagged = false;
+      if (ropeLength && !world.canStretchRope(sx + Math.sin(yaw) * TOW_EYE, sz + Math.cos(yaw) * TOW_EYE, ropeBack.x, ropeBack.z)) {
+        setTow('none');
+        ropeLength = 0;
+        snagged = true;
+      }
       if (!ropeLength && velocity.lengthSq() < 0.0001 && Math.abs(angularSpeed) < 0.001 && Math.abs(lean) < 0.001) {
         if (rope.mesh.visible) rope.mesh.visible = false;
-        return;
+        return snagged;
       }
       if (!anchorReady) lastAnchor.copy(ropeBack);
       anchorSpeed.subVectors(ropeBack, lastAnchor).divideScalar(Math.max(0.001, time)).clampLength(0, 32);
@@ -495,8 +509,17 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
       lastAnchor.copy(ropeBack);
       anchorReady = ropeLength > 0;
       ground();
-      rope.mesh.visible = ropeLength > 0;
-      if (ropeLength) rope.draw(towEye(root, ropeFront), ropeBack, height, ropeLength);
+      if (ropeLength) {
+        towEye(root, ropeFront);
+        if (world.canStretchRope(ropeFront.x, ropeFront.z, ropeBack.x, ropeBack.z)) {
+          rope.draw(ropeFront, ropeBack, height, ropeLength);
+          rope.mesh.visible = true;
+        } else {
+          setTow('none');
+          snagged = true;
+        }
+      } else rope.mesh.visible = false;
+      return snagged;
     },
   };
 }
@@ -544,8 +567,9 @@ export function createRemoteSled(scene, world) {
       const mode = pose.tow ?? 'none';
       coil.visible = mode === 'none';
       for (const { id } of EQUIPMENT) items[id].visible = pose.inventory ? !pose.inventory[id] : false;
-      rope.mesh.visible = mode !== 'none' && !!hitch;
-      if (rope.mesh.visible) rope.draw(towEye(root, ropeFront), hitch, world.surfaceHeight, mode === 'vehicle' ? VEHICLE_ROPE : HAND_ROPE);
+      towEye(root, ropeFront);
+      rope.mesh.visible = mode !== 'none' && !!hitch && world.canStretchRope(ropeFront.x, ropeFront.z, hitch.x, hitch.z);
+      if (rope.mesh.visible) rope.draw(ropeFront, hitch, world.surfaceHeight, mode === 'vehicle' ? VEHICLE_ROPE : HAND_ROPE);
     },
     dispose() {
       scene.remove(root, rope.mesh);

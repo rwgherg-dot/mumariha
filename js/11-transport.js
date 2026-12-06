@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createRemoteSled } from './10-equipment.js';
-import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js';
+import { createRemoteSled } from './10-equipment.js?v=winter-village';
+import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=winter-village';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -33,9 +33,23 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (!playerData.sled || !sled || roster.some(friend => friend.riding === playerData.id)) continue;
       const point = sled.getSeatPosition(seat);
       const gap = Math.hypot(point.x - player.position.x, point.z - player.position.z);
-      if (gap < distance) { nearest = playerData; distance = gap; }
+      if (gap < distance && world.canWalkPath(player.position.x, player.position.z, point.x, point.z)) {
+        nearest = playerData;
+        distance = gap;
+      }
     }
     return nearest;
+  }
+
+  function findPassengerExit(sled) {
+    sled.getSeatPosition(seat);
+    const yaw = sled.state.yaw;
+    for (const [side, along] of [[1.08, 0], [-1.08, 0], [0, -1.32], [0, 1.92]]) {
+      const x = seat.x + Math.cos(yaw) * side + Math.sin(yaw) * along;
+      const z = seat.z - Math.sin(yaw) * side + Math.cos(yaw) * along;
+      if (world.canWalkPath(seat.x, seat.z, x, z)) return exit.set(x, world.surfaceHeight(x, z), z);
+    }
+    return null;
   }
 
   function setPassenger(owner) {
@@ -49,15 +63,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (sled) player.face(sled.state.yaw, 0.15);
       toast('Ты в корыте. X — выйти после остановки');
     } else if (formerSled) {
-      formerSled.getSeatPosition(seat);
-      const yaw = formerSled.state.yaw;
-      for (const side of [1, -1]) {
-        exit.set(seat.x + Math.cos(yaw) * side, 0, seat.z - Math.sin(yaw) * side);
-        if (!world.canWalk(exit.x, exit.z)) continue;
-        exit.y = world.surfaceHeight(exit.x, exit.z);
-        player.position.copy(exit);
-        break;
-      }
+      const spot = formerSled.state && findPassengerExit(formerSled);
+      if (spot) player.position.copy(spot);
     }
   }
 
@@ -148,6 +155,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
           rented = false;
           toast('Снегоход возвращён в прокат');
         } else toast('Снегоход припаркован');
+      } else if (result === 'blocked') {
+        toast('Подъедь к свободному месту, чтобы слезть');
       } else toast(result === 'moving' ? 'Остановись, прежде чем слезть' : 'Подойди к снегоходу у проката');
     },
     useRope() {
@@ -164,6 +173,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (passengerOf) {
         const speed = roster.find(data => data.id === passengerOf)?.sled?.speed ?? 0;
         if (Math.abs(speed) > 2.2) { toast('Подожди, пока корыто остановится'); return; }
+        const sled = models.get(passengerOf)?.sled;
+        if (sled?.state && !findPassengerExit(sled)) { toast('Рядом с корытом нет места для выхода'); return; }
         network.requestRide(null);
         return;
       }
@@ -199,7 +210,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     },
     updateSled(dt, forward) {
       const occupied = Boolean(localId && roster.some(data => data.riding === localId));
-      equipment.update(dt, player.position, forward, equipment.state.tow === 'vehicle' ? vehicle.hitch : null, occupied);
+      const snagged = equipment.update(dt, player.position, forward, equipment.state.tow === 'vehicle' ? vehicle.hitch : null, occupied);
+      if (snagged) toast('Верёвка зацепилась и отстегнулась');
     },
     drawAvatars(dt) {
       const poses = roster.map(data => {

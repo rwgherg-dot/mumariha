@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-import { waterOutline, westRoad } from './18-shoreline.js';
+import { waterOutline } from './18-shoreline.js';
+import { createVillage } from './19-village.js';
 
 const TAU = Math.PI * 2;
 const FOG = 0xbbcdd7;
@@ -240,7 +241,9 @@ function makeSnowTexture() {
 function addTerrain(scene, texture) {
   const width = area.east - area.west;
   const length = area.south - area.north;
-  const geometry = new THREE.PlaneGeometry(width, length, Math.min(200, Math.ceil(width / 5)), Math.min(230, Math.ceil(length / 5)));
+  const columns = Math.min(200, Math.ceil(width / 5));
+  const rows = Math.min(230, Math.ceil(length / 5));
+  const geometry = new THREE.PlaneGeometry(width, length, columns, rows);
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(area.west + width / 2, 0, area.north + length / 2);
   const points = geometry.attributes.position;
@@ -267,6 +270,23 @@ function addTerrain(scene, texture) {
   }));
   snow.receiveShadow = true;
   scene.add(snow);
+
+  // Roads follow the rendered triangles, including the height between grid vertices.
+  return (x, z) => {
+    const u = THREE.MathUtils.clamp((x - area.west) * columns / width, 0, columns);
+    const v = THREE.MathUtils.clamp((z - area.north) * rows / length, 0, rows);
+    const column = Math.min(columns - 1, Math.floor(u));
+    const row = Math.min(rows - 1, Math.floor(v));
+    const i = u - column;
+    const j = v - row;
+    const index = row * (columns + 1) + column;
+    const a = points.getY(index);
+    const b = points.getY(index + 1);
+    const c = points.getY(index + columns + 1);
+    const d = points.getY(index + columns + 2);
+    return i + j <= 1 ? a * (1 - i - j) + b * i + c * j
+      : d * (i + j - 1) + b * (1 - j) + c * (1 - i);
+  };
 }
 
 function makePineGeometry(snow, distant) {
@@ -337,7 +357,7 @@ function addPineGroup(scene, trees, distant, castShadow) {
   scene.add(pines, tops, trunks);
 }
 
-function addForest(scene) {
+function addForest(scene, village) {
   const rng = randomSequence(28);
   const trees = [[], []];
   const dark = new THREE.Color(0x253b39);
@@ -367,49 +387,21 @@ function addForest(scene) {
     });
   }
 
+  const outsideVillage = tree => !village.clearsTree(tree.x, tree.z, tree.height * tree.width * .24);
   const patches = new Map();
-  for (const tree of trees[0]) {
+  for (const tree of trees[0].filter(outsideVillage)) {
     const key = `${Math.floor(tree.x / 170)},${Math.floor(tree.z / 170)}`;
     if (!patches.has(key)) patches.set(key, []);
     patches.get(key).push(tree);
   }
   for (const patch of patches.values()) addPineGroup(scene, patch, false, true);
-  addPineGroup(scene, trees[1], true, false);
+  const distantTrees = trees[1].filter(outsideVillage);
+  if (distantTrees.length) addPineGroup(scene, distantTrees, true, false);
 }
 
-function addRoad(scene) {
-  const points = westRoad.map(([x, z]) => new THREE.Vector3(x, 0, z));
-  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
-  const steps = Math.ceil(curve.getLength() / 3);
-  const vertices = [];
-  const indices = [];
-  for (let i = 0; i <= steps; i++) {
-    const point = curve.getPointAt(i / steps);
-    const direction = curve.getTangentAt(i / steps);
-    for (const side of [-1, 1]) {
-      const x = point.x + side * 2.45 * direction.z;
-      const z = point.z - side * 2.45 * direction.x;
-      vertices.push(x, surfaceHeight(x, z) + 0.065, z);
-    }
-    const base = i * 2;
-    if (i < steps) indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const road = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    color: 0xb9b9ae,
-    roughness: 1,
-    side: THREE.DoubleSide,
-  }));
-  road.receiveShadow = true;
-  scene.add(road);
-}
-
-function addShoreDetails(scene) {
+function addShoreDetails(scene, village) {
   const rng = randomSequence(139);
-  const roots = [];
+  let roots = [];
   for (let i = 0; i < 9000 && roots.length < 840; i++) {
     const x = THREE.MathUtils.lerp(area.west, area.east, rng());
     const z = THREE.MathUtils.lerp(area.north, area.south, rng());
@@ -417,6 +409,7 @@ function addShoreDetails(scene) {
     if (distance < 0.5 || distance > 23 || noise(x * 0.11, z * 0.11) < 0.46) continue;
     roots.push([x, landHeight(x, z, distance), z]);
   }
+  roots = roots.filter(([x, , z]) => !village.clearsTree(x, z, .8));
   const reeds = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.008, 0.019, 1, 3, 1),
     new THREE.MeshStandardMaterial({ color: 0x8a775d, roughness: 1 }),
@@ -678,11 +671,11 @@ export function createWorld(scene) {
 
   addSkyReflections(scene);
   const frostTexture = makeIceTexture();
-  addTerrain(scene, makeSnowTexture());
+  const terrainHeight = addTerrain(scene, makeSnowTexture());
   const snowCover = addLake(scene, frostTexture);
-  addForest(scene);
-  addShoreDetails(scene);
-  addRoad(scene);
+  const village = createVillage(scene, surfaceHeight, terrainHeight);
+  addForest(scene, village);
+  addShoreDetails(scene, village);
   const updateSnow = addSnowfall(scene);
   const weatherRandom = randomSequence((Date.now() >>> 0) ^ 84508);
   const morning = new THREE.Color(0xcbd9eb);
@@ -765,6 +758,27 @@ export function createWorld(scene) {
     updateSnow(dt, camera, storm, snowfall, elapsed);
   }
 
+  function canFit(x, z, halfWidth, halfDepth = 0, yaw = 0) {
+    return x > area.west + 18 && x < area.east - 18 && z > area.north + 18 && z < area.south - 18 &&
+      !village.blocks(x, z, halfWidth, halfDepth, yaw);
+  }
+
+  function advanceFootprint(x, z, nextX, nextZ, halfWidth, halfDepth = 0, yaw = 0, turn = 0) {
+    const dx = nextX - x;
+    const dz = nextZ - z;
+    const sweep = Math.hypot(dx, dz) + Math.hypot(halfWidth, halfDepth) * Math.abs(turn);
+    const steps = Math.max(1, Math.ceil(sweep / .22));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (!canFit(x + dx * t, z + dz * t, halfWidth, halfDepth, yaw + turn * t)) return (i - 1) / steps;
+    }
+    return 1;
+  }
+
+  function canStretchRope(x, z, endX, endZ) {
+    return !village.blocksRope(x, z, endX, endZ);
+  }
+
   return {
     reset,
     get state() {
@@ -781,9 +795,11 @@ export function createWorld(scene) {
         time: Math.floor(time),
       };
     },
-    canWalk(x, z) {
-      return x > area.west + 18 && x < area.east - 18 && z > area.north + 18 && z < area.south - 18;
-    },
+    canWalk(x, z) { return canFit(x, z, .34); },
+    canWalkPath(x, z, nextX, nextZ) { return advanceFootprint(x, z, nextX, nextZ, .34) === 1; },
+    canFit,
+    advanceFootprint,
+    canStretchRope,
     canDrill(x, z) {
       return shoreDistance(x, z) < -0.65;
     },

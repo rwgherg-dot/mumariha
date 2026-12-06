@@ -3,6 +3,8 @@ import * as THREE from 'three';
 const UP = new THREE.Vector3(0, 1, 0);
 const PI2 = Math.PI * 2;
 const MOUNT_RANGE = 3.5;
+const VEHICLE_HALF_WIDTH = .94;
+const VEHICLE_HALF_DEPTH = 1.74;
 
 function surface(color, roughness = 0.65, metalness = 0.04) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -216,20 +218,22 @@ export function createSnowmobile(scene, world, spawn) {
   }
 
   function inRange(player) {
-    return Math.hypot(player.x - position.x, player.z - position.z) <= MOUNT_RANGE;
+    return Math.hypot(player.x - position.x, player.z - position.z) <= MOUNT_RANGE &&
+      world.canWalkPath(player.x, player.z, position.x, position.z);
   }
 
   function toggle(player) {
     if (riding) {
       if (velocity.lengthSq() > 2) return 'moving';
-      const lateralX = forward.z * 1.15;
-      const lateralZ = -forward.x * 1.15;
-      const side = world.canWalk(position.x + lateralX, position.z + lateralZ) ? 1 : -1;
-      const x = position.x + side * lateralX;
-      const z = position.z + side * lateralZ;
-      if (world.canWalk(x, z)) player.set(x, world.surfaceHeight(x, z), z);
-      riding = false;
-      return 'dismounted';
+      for (const [side, along] of [[1.40, -.47], [-1.40, -.47], [0, -2.16], [0, 2.16]]) {
+        const x = position.x + forward.z * side + forward.x * along;
+        const z = position.z - forward.x * side + forward.z * along;
+        if (!world.canWalkPath(position.x, position.z, x, z)) continue;
+        player.set(x, world.surfaceHeight(x, z), z);
+        riding = false;
+        return 'dismounted';
+      }
+      return 'blocked';
     }
     if (!inRange(player)) return 'far';
     riding = true;
@@ -251,9 +255,9 @@ export function createSnowmobile(scene, world, spawn) {
     speed = THREE.MathUtils.clamp(speed * Math.exp(-resistance * dt) + acceleration * dt, -4.1, 15);
     if (Math.abs(speed) < 0.025 && !throttle) speed = 0;
     const turn = steering * speed / (2.9 + 8.4 * speedRatio) * 1.28;
-    yaw -= turn * dt;
-    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-    forward.set(Math.sin(yaw), 0, Math.cos(yaw));
+    const headingChange = -turn * dt;
+    const nextYaw = yaw + headingChange;
+    forward.set(Math.sin(nextYaw), 0, Math.cos(nextYaw));
 
     // The track pushes along the chassis while side grip resolves the drift over time.
     const along = velocity.dot(forward);
@@ -262,10 +266,14 @@ export function createSnowmobile(scene, world, spawn) {
     if (velocity.lengthSq() < 0.0006) velocity.set(0, 0, 0);
     const x = position.x + velocity.x * dt;
     const z = position.z + velocity.z * dt;
-    if (world.canWalk(x, z)) {
-      position.x = x;
-      position.z = z;
-    } else {
+    const travel = world.advanceFootprint(position.x, position.z, x, z,
+      VEHICLE_HALF_WIDTH, VEHICLE_HALF_DEPTH, yaw, headingChange);
+    position.x = THREE.MathUtils.lerp(position.x, x, travel);
+    position.z = THREE.MathUtils.lerp(position.z, z, travel);
+    yaw += headingChange * travel;
+    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    forward.set(Math.sin(yaw), 0, Math.cos(yaw));
+    if (travel < 1) {
       speed = 0;
       velocity.set(0, 0, 0);
     }
