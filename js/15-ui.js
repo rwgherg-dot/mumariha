@@ -69,15 +69,16 @@ export function createUI(document) {
 
   function draw(fishing, warmth, weather, context) {
     const { phase, nearHole, tension = 0 } = fishing;
+    const isTouch = hud.classList.contains('is-touch');
     let label, headline, hint, amount = '', progress;
     if (context.travelMode) {
       label = context.travelMode === 'driver' ? 'M' : 'X';
       headline = context.travelMode === 'driver' ? 'Снегоход' : 'Пассажир';
       hint = context.travelStatus;
     } else if (phase === 'drilling') {
-      label = 'Колесо';
+      label = isTouch ? '' : 'Пробел';
       headline = 'Бурим лёд';
-      hint = matchMedia('(pointer: coarse)').matches ? 'Удерживай «Бурить». E — отмена' : 'Прокручивай колёсико. E — отмена';
+      hint = isTouch ? 'Удерживай «Бурить». Действие — отмена' : 'Удерживай Пробел. E — отмена';
       progress = fishing.progress;
       amount = Math.round(progress * 100) + '%';
     } else if (phase === 'clearing') {
@@ -99,13 +100,13 @@ export function createUI(document) {
       const danger = tension >= 0.76;
       label = fishing.landing ? '' : 'Пробел';
       headline = fishing.landing ? 'Рыба у лунки' : danger ? 'Ослабь леску' : 'Вываживание';
-      hint = fishing.landing ? 'Поднимаем рыбу' : danger ? 'Отпусти пробел' : 'Удерживай пробел и следи за натяжением';
+      hint = fishing.landing ? 'Поднимаем рыбу' : danger ? 'Отпусти кнопку' : 'Удерживай кнопку и следи за натяжением';
       amount = fishing.landing ? '' : (fishing.fishDepth || 0).toFixed(1).replace('.', ',') + ' м';
       progress = fishing.landing ? undefined : tension;
     } else if (phase === 'waiting' || phase === 'cast' || phase === 'casting') {
       label = 'F';
       headline = 'Ждём поклёвку';
-      hint = 'Следи за кивком удочки. F — поднять снасть';
+      hint = 'Следи за кивком удочки. Удочка — поднять снасть';
     } else if (fishing.snowBlocked) {
       label = 'E';
       headline = 'Лунку замело';
@@ -217,6 +218,8 @@ export function createUI(document) {
 }
 
 export function bindTouch(document, { move, look, press, release, active }) {
+  const hud = document.getElementById('hud');
+  const touchControls = document.getElementById('touch-controls');
   const joystick = document.getElementById('joystick');
   const stick = document.getElementById('stick');
   const viewport = document.getElementById('viewport');
@@ -226,9 +229,44 @@ export function bindTouch(document, { move, look, press, release, active }) {
   let lookY = 0;
   const held = new Map();
 
+  if (!document.getElementById('touch-controls-fix')) {
+    const style = document.createElement('style');
+    style.id = 'touch-controls-fix';
+    style.textContent = `
+      #viewport { touch-action: none; }
+      #hud:not(.is-touch) #touch-controls { display: none !important; }
+      #hud.is-touch .desktop-controls { display: none !important; }
+      #hud.is-touch #touch-controls { display: flex !important; }
+      #hud.is-touch #joystick,
+      #hud.is-touch .touch-actions,
+      #hud.is-touch [data-action] {
+        pointer-events: auto !important;
+        touch-action: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        -webkit-touch-callout: none !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function syncTouchMode() {
+    const isTouchDevice = 'ontouchstart' in window
+      || navigator.maxTouchPoints > 0
+      || matchMedia('(pointer: coarse)').matches;
+    if (isTouchDevice) hud.classList.add('is-touch');
+  }
+
+  syncTouchMode();
+  window.addEventListener('resize', syncTouchMode);
+  window.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') hud.classList.add('is-touch');
+  }, { passive: true });
+  touchControls.addEventListener('contextmenu', (event) => event.preventDefault());
+
   function updateStick(event) {
     const box = joystick.getBoundingClientRect();
-    const radius = box.width * .36;
+    const radius = Math.max(24, box.width * 0.36);
     const dx = event.clientX - (box.left + box.width / 2);
     const dy = event.clientY - (box.top + box.height / 2);
     const distance = Math.max(radius, Math.hypot(dx, dy));
@@ -241,6 +279,7 @@ export function bindTouch(document, { move, look, press, release, active }) {
   joystick.addEventListener('pointerdown', (event) => {
     if (!active() || movePointer !== null) return;
     event.preventDefault();
+    event.stopPropagation();
     movePointer = event.pointerId;
     joystick.setPointerCapture(event.pointerId);
     updateStick(event);
@@ -278,6 +317,7 @@ export function bindTouch(document, { move, look, press, release, active }) {
     button.addEventListener('pointerdown', (event) => {
       if (!active()) return;
       event.preventDefault();
+      event.stopPropagation();
       const code = button.dataset.action;
       button.setPointerCapture(event.pointerId);
       held.set(event.pointerId, code);
@@ -290,19 +330,3 @@ export function bindTouch(document, { move, look, press, release, active }) {
       release(code);
     });
     button.addEventListener('click', (event) => {
-      if (event.detail === 0 && active()) {
-        press(button.dataset.action);
-        release(button.dataset.action);
-      }
-    });
-  }
-
-  return () => {
-    movePointer = null;
-    lookPointer = null;
-    move(0, 0);
-    stick.style.transform = '';
-    for (const code of held.values()) release(code);
-    held.clear();
-  };
-}
