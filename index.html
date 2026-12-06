@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9eef1">
+  <title>Мумариха — зимняя 3D-рыбалка</title>
+  <meta name="description" content="Зимняя рыбалка на Чебоксарском водохранилище. Бурите лунки, ловите рыбу и ведите дневник улова прямо в браузере.">
+  <link rel="icon" type="image/png" href="./assets/images/favicon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Мумариха — зимняя рыбалка">
+  <meta property="og:description" content="Морозное утро на заливе, первый улов и компания на льду.">
+  <meta property="og:image" content="./assets/images/mumarikha-social.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="./02-style.css">
+  <script type="importmap">
+  { "imports": { "three": "./assets/vendor/three.module.min.js" } }
+  </script>
+  <script type="module" src="./03-game.js"></script>
+</head>
+<body>
+  <div id="site" hidden><button type="button" data-launch>Играть</button></div>
+  <main id="game" class="game" aria-label="Зимняя рыбалка" hidden>
+    <canvas id="viewport" tabindex="-1" aria-label="Игровое поле"></canvas>
+    <div class="game-vignette"></div>
+    <header class="game-header">
+      <div class="game-location"><strong>Мумариха</strong><span id="weather-label">Морозное утро</span></div>
+      <div class="game-nav">
+        <button id="pause" class="hud-button" type="button" disabled>Пауза</button>
+        <button id="back" class="hud-button" type="button" hidden>Назад на сайт</button>
+      </div>
+    </header>
+
+    <div id="hud" class="game-hud" hidden>
+      <section class="stats control-card" aria-label="Улов и тепло">
+        <div><span>Рыба</span><strong id="fish-count">0</strong></div>
+        <div><span>Улов</span><strong id="fish-weight">0,00 кг</strong></div>
+        <div class="warmth"><span>Тепло</span><meter id="warmth" min="0" max="1" value=".85">85%</meter></div>
+      </section>
+      <div class="game-bottom">
+        <p id="notice" class="notice" role="status" hidden></p>
+        <p id="travel-hint" class="notice" hidden></p>
+        <section class="interaction control-card" aria-label="Действие">
+          <kbd id="action-key">E</kbd>
+          <div><strong id="action-title">Пробурить лунку</strong><p id="action-detail"></p></div>
+          <strong id="action-value" class="action-value"></strong>
+          <div id="action-meter" class="action-meter" hidden aria-hidden="true">
+            <div id="action-fill"></div>
+          </div>
+          <progress id="drill-progress" max="1" value="0" aria-label="Прогресс бурения" hidden></progress>
+        </section>
+      </div>
+      <p class="desktop-controls"><kbd>E</kbd> Действие <kbd>F</kbd> Удочка <kbd>Пробел</kbd> Подсечка <kbd>Q</kbd> Корыто <kbd>Tab</kbd> Остальные клавиши</p>
+      <div id="touch-controls" aria-label="Тач-управление">
+        <div id="joystick" class="joystick" role="group" aria-label="Движение"><div id="stick"></div></div>
+        <div class="touch-actions">
+          <button type="button" data-action="KeyQ">Корыто</button>
+          <button type="button" data-action="KeyF">Удочка</button>
+          <button type="button" data-action="KeyE" class="touch-primary">Действие</button>
+          <button type="button" data-action="Space">Подсечь</button>
+          <button type="button" data-action="Tab" class="touch-more">Ещё</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <section id="loading" class="menu-card" aria-live="polite">
+        <p class="eyebrow">Мумариха</p><h2>Готовим снасти</h2><p id="loading-message">Загружаем зимний залив.</p>
+      </section>
+
+      <section id="start-screen" class="menu-card" hidden aria-labelledby="start-title">
+        <p class="eyebrow">Рыболовная сессия</p>
+        <h2 id="start-title">Выход на лёд</h2>
+        <p>Возьми снасти из корыта, согрейся чаем и найди свою лунку.</p>
+        <button id="start" class="button button-orange" type="button">Начать</button>
+        <button class="button button-ghost" type="button" data-rooms>Играть с друзьями</button>
+      </section>
+
+      <section id="pause-screen" class="menu-card" hidden aria-labelledby="pause-title">
+        <h2 id="pause-title">Пауза</h2>
+        <button id="resume" class="button button-orange" type="button">Продолжить</button>
+        <button class="button button-ghost" type="button" data-rooms>Комната с друзьями</button>
+        <button id="settings" class="button button-ghost" type="button">Настройки</button>
+        <button id="journal" class="button button-ghost" type="button">Дневник рыбака</button>
+        <button id="finish" class="button button-ghost" type="button">Завершить сессию</button>
+      </section>
+
+      <section id="rooms-screen" class="menu-card" hidden aria-labelledby="rooms-title">
+        <h2 id="rooms-title">Игра с друзьями</h2>
+        <p>Создай комнату и отправь ссылку другу. Оставь игру открытой.</p>
+        <label for="room-name">Твоё имя</label>
+        <input id="room-name" maxlength="22" value="Рыбак" autocomplete="nickname">
+        <label for="room-invite">Ссылка или код комнаты</label>
+        <input id="room-invite" autocomplete="off" placeholder="Вставь ссылку друга">
+        <button id="room-create" class="button button-orange" type="button">Создать комнату</button>
+        <button id="room-join" class="button button-ghost" type="button">Войти по ссылке</button>
+        <button id="room-copy" class="button button-ghost" type="button" hidden>Скопировать приглашение</button>
+        <button id="room-leave" class="button button-ghost" type="button" hidden>Выйти из комнаты</button>
+        <p id="room-status" role="status">Можно играть одному или с друзьями.</p>
+        <p id="room-players"></p>
+        <button id="room-back" class="button button-ghost" type="button">Назад</button>
+      </section>
+
+      <section id="settings-screen" class="menu-card" hidden aria-labelledby="settings-title">
+        <h2 id="settings-title">Настройки</h2>
+        <label class="slider" for="volume">Громкость <output id="volume-value" for="volume">60%</output></label>
+        <input id="volume" type="range" min="0" max="100" step="1" value="60">
+        <label class="slider" for="sensitivity">Чувствительность камеры <output id="sensitivity-value" for="sensitivity">100%</output></label>
+        <input id="sensitivity" type="range" min="25" max="200" step="5" value="100">
+        <button class="button button-ghost" type="button" data-pause>Назад</button>
+      </section>
+
+      <section id="catch-screen" class="menu-card results" hidden aria-labelledby="catch-title">
+        <h2 id="catch-title">Улов</h2>
+        <p id="session-total"></p>
+        <ul id="session-fish" class="result-list"></ul>
+        <button id="again" class="button button-orange" type="button">Новая сессия</button>
+        <button id="catch-journal" class="button button-ghost" type="button">Дневник рыбака</button>
+      </section>
+
+      <section id="journal-screen" class="menu-card results" hidden aria-labelledby="journal-title">
+        <h2 id="journal-title">Дневник рыбака</h2>
+        <p id="journal-summary"></p>
+        <ul id="journal-fish" class="result-list"></ul>
+        <button id="journal-back" class="button button-ghost" type="button">Назад</button>
+      </section>
+
+      <section id="gear-screen" class="menu-card" hidden aria-labelledby="gear-title">
+        <h2 id="gear-title">Корыто</h2>
+        <p id="gear-detail"></p>
+        <div id="gear-items" class="gear-items">
+          <button class="button button-ghost" type="button" data-item="drill">Ледобур</button>
+          <button class="button button-ghost" type="button" data-item="chair">Стул</button>
+          <button class="button button-ghost" type="button" data-item="rod">Удочка</button>
+          <button class="button button-ghost" type="button" data-item="bucket">Ведро</button>
+        </div>
+        <button id="take-all" class="button button-orange" type="button">Взять всё</button>
+        <button id="rope" class="button button-ghost" type="button">Взять верёвку</button>
+        <button class="button button-ghost" type="button" data-resume>Закрыть</button>
+      </section>
+
+      <section id="drink-screen" class="menu-card" hidden aria-labelledby="drink-title">
+        <h2 id="drink-title">Термос</h2>
+        <p id="thermos-detail"></p>
+        <button id="drink" class="button button-orange" type="button">Выпить чай</button>
+        <button id="offer" class="button button-ghost" type="button">Угостить рыбака</button>
+        <button class="button button-ghost" type="button" data-resume>Закрыть</button>
+      </section>
+
+      <section id="actions-screen" class="menu-card" hidden aria-labelledby="actions-title">
+        <h2 id="actions-title">На льду</h2>
+        <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyV">Сменить наживку <kbd>V</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyC">Прикормить <kbd>C</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyH">Термос <kbd>H</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyB">Поговорить <kbd>B</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyM">Прокат / снегоход <kbd>M</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyG">Взять / закрепить верёвку <kbd>G</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyX">Сесть в корыто друга / выйти <kbd>X</kbd></button>
+        <button class="button button-ghost" type="button" data-resume>Закрыть</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
