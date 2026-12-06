@@ -448,6 +448,7 @@ function frame(now) {
     const weather = world.state;
     const ride = transport.update(dt, playing);
     const mode = transport.mode();
+    audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
     player.setEquipment(equipment.state.inventory);
     player.setPose(phase, state.activeHole?.position, state);
     const prevX = player.position.x;
@@ -465,6 +466,7 @@ function frame(now) {
     if (playing) {
       world.update(dt, camera);
       transport.updateSled(dt, forward);
+      audio.setSled(equipment.state.speed);
       npc.update(dt, player.position);
       fishing.setWeather(weather);
       if (touchDrilling) {
