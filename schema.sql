@@ -38,3 +38,13 @@ CREATE TABLE IF NOT EXISTS weekly_record_rewards (
   amount INTEGER NOT NULL DEFAULT 1000 CHECK (amount > 0),
   awarded_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS player_profiles (
+  player_id BIGINT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  revision BIGINT NOT NULL DEFAULT 0,
+  state JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE catches ADD COLUMN IF NOT EXISTS client_event_id UUID;
+CREATE UNIQUE INDEX IF NOT EXISTS catches_player_event_idx ON catches (player_id, client_event_id);
