@@ -404,199 +404,33 @@ function addShoreParking(scene, height, collisions) {
   const parking = new THREE.Group();
   parking.name = 'Береговая стоянка';
   scene.add(parking);
-  const paint = [0x777e80, 0x637174, 0x874e41, 0x42596d, 0xc6cbc7, 0x505f56];
-  const surface = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 });
-  const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
-  const wheel = new THREE.CylinderGeometry(1, 1, 1, 20).rotateZ(Math.PI / 2).toNonIndexed();
-  const carLocations = [[520, 226], [523, 226], [526, 226], [529, 226], [532, 226], [535, 226],
-    [521, 232], [524, 232], [527, 232], [530, 232], [533, 232], [536, 232]];
 
-  // Bake the coloured parts into one mesh per parked object.
-  function model() {
-    const positions = [], colors = [], normals = [];
-    const tint = new THREE.Color();
-    const normal = new THREE.Vector3();
-    const vertex = (x, y, z) => {
-      positions.push(x, y, z);
-      colors.push(tint.r, tint.g, tint.b);
-      normals.push(normal.x, normal.y, normal.z);
-    };
-    function triangle(a, b, c, color, colorB = color, colorC = color) {
-      const ab = new THREE.Vector3().fromArray(b).sub(new THREE.Vector3().fromArray(a));
-      const ac = new THREE.Vector3().fromArray(c).sub(new THREE.Vector3().fromArray(a));
-      normal.crossVectors(ab, ac).normalize();
-      tint.setHex(color);
-      vertex(...a);
-      tint.setHex(colorB); vertex(...b);
-      tint.setHex(colorC); vertex(...c);
-    }
-    function part(shape, color, x, y, z, w, h, d, yaw = 0) {
-      const cos = Math.cos(yaw), sin = Math.sin(yaw);
-      tint.setHex(color);
-      const pos = shape.attributes.position, n = shape.attributes.normal;
-      for (let i = 0; i < pos.count; i++) {
-        normal.set(n.getX(i) / w, n.getY(i) / h, n.getZ(i) / d).normalize();
-        const nx = normal.x, nz = normal.z;
-        normal.set(nx*cos+nz*sin,normal.y,nz*cos-nx*sin);
-        const dx = pos.getX(i)*w, dz = pos.getZ(i)*d;
-        vertex(x + dx*cos + dz*sin, y + pos.getY(i)*h, z - dx*sin + dz*cos);
-      }
-    }
-    // Rings run from the rear to the bonnet, counterclockwise in XY.
-    function shell(rings, sides) {
-      const last = rings.length - 1;
-      for (let j = 0; j < last; j++) {
-        const back = rings[j], front = rings[j + 1];
-        for (let k = 0; k < back.length; k++) {
-          const next = (k + 1) % back.length;
-          triangle(back[k], back[next], front[next], sides[k]);
-          triangle(back[k], front[next], front[k], sides[k]);
-        }
-      }
-      for (let k = 1; k < rings[0].length - 1; k++) {
-        triangle(rings[0][0], rings[0][k + 1], rings[0][k], sides[1]);
-        triangle(rings[last][0], rings[last][k], rings[last][k + 1], sides[1]);
-      }
-    }
-    function place(u, v, degrees, halfWidth, halfDepth) {
-      const geometry = new THREE.BufferGeometry();
-      for (const [key, values] of [['position', positions], ['normal', normals], ['color', colors]]) {
-        geometry.setAttribute(key, new THREE.Float32BufferAttribute(values, 3));
-      }
-      const mesh = new THREE.Mesh(geometry, surface);
-      const [x, z] = worldPoint(u, v);
-      mesh.position.set(x, height(x, z), z);
-      mesh.rotation.y = THREE.MathUtils.degToRad(degrees);
-      mesh.castShadow = mesh.receiveShadow = true;
-      parking.add(mesh);
-      collisions.add(x, z, halfWidth, halfDepth, mesh.rotation.y);
-    }
-    return { shell, part, place, triangle };
-  }
+  const stands = [
+    { mapX: 523, supplies: false, depth: 2.90, traderName: 'fish-trader' },
+    { mapX: 532, supplies: true, depth: 2.23, traderName: 'tackle-trader' },
+  ];
+  const yaw = .10;
+  const side = 2.05;
+  const along = .75;
+  const sideX = side * Math.cos(yaw) + along * Math.sin(yaw);
+  const sideZ = -side * Math.sin(yaw) + along * Math.cos(yaw);
 
-  for (const [i, [u, v]] of carLocations.entries()) {
-    if (i === 1 || i === 4) {
-      const supplies = i === 4;
-      const [x, z] = worldPoint(u, v);
-      const van = createMarketVan(supplies);
-      van.position.set(x,height(x,z),z);
-      van.rotation.y = .10;
-      parking.add(van);
-      collisions.add(x,z,1.26,supplies ? 2.23 : 2.90,van.rotation.y);
+  for (const { mapX, supplies, depth, traderName } of stands) {
+    const [x, z] = worldPoint(mapX, 226);
+    const van = createMarketVan(supplies);
+    van.position.set(x, height(x, z), z);
+    van.rotation.y = yaw;
+    parking.add(van);
+    collisions.add(x, z, 1.26, depth, yaw);
 
-      const trader = createTrader(supplies);
-      const [tx,tz] = worldPoint(u+.75,v+3.1);
-      trader.position.set(tx,height(tx,tz),tz);
-      trader.rotation.y = .45;
-      trader.name = supplies ? 'tackle-trader' : 'fish-trader';
-      parking.add(trader);
-      collisions.add(tx,tz,.29,.23,trader.rotation.y);
-      continue;
-    }
-    const car = model(), body = paint[i % paint.length];
-    const wagon = i % 3 !== 1;
-    const rubber = 0x292d2e, rim = 0x899294, glass = 0x445b65;
-    const sections = [[-2.09,.72,.86],[-1.94,.83,.92],[-1.66,.876,.98],[-1.1,.892,1.01],
-      [.84,.892,1.02],[1.55,.864,.96],[1.91,.82,.90],[2.08,.73,.85]];
-    function bodyAt(z) {
-      const j = sections.findIndex((row,i) => i > 0 && z <= row[0]);
-      const [z0,w0,h0] = sections[j-1], [z1,w1,h1] = sections[j];
-      const t = (z-z0)/(z1-z0);
-      return [w0+(w1-w0)*t,h0+(h1-h0)*t];
-    }
-    const axles = [-1.34,1.30];
-    const stations = sections.map(row => row[0]);
-    for (const axle of axles) {
-      for (let j=0; j<=14; j++) stations.push(axle+.392*Math.cos(j*Math.PI/14));
-    }
-    const lower = stations.sort((a,b)=>a-b).map(z => {
-      const [w,h] = bodyAt(z);
-      const gap = Math.min(...axles.map(axle=>Math.abs(z-axle)));
-      const arch = gap < .393 ? Math.sqrt(Math.max(0,.392**2-gap**2)) : 0;
-      const sill = .31 + arch;
-      return [[-w+.085,sill,z],[w-.085,sill,z],[w-.012,sill+.036,z],
-        [w,sill+.076,z],[w,h-.088,z],[w-.026,h-.045,z],[w-.082,h,z],
-        [-w+.082,h,z],[-w+.026,h-.045,z],[-w,h-.088,z],[-w,sill+.076,z],[-w+.012,sill+.036,z]];
-    });
-    car.shell(lower,[rubber,0x424748,body,body,body,body,body,body,body,body,body,0x424748]);
-    const top = wagon ? 1.66 : 1.49;
-    const tail = wagon ? -1.79 : -1.49;
-    const cabin = [[tail,.73,1.015],[wagon ? -1.55 : -.95,.68,top-.04],
-      [-.52,.69,top],[.31,.67,top-.025],[1.00,.76,1.025]];
-    const rings = cabin.map(([z,w,h]) =>
-      [[-.80,.99,z],[.80,.99,z],[w,h,z],[-w,h,z]]);
-    // Keep the pillars body-coloured, with recessed-looking separate panes.
-    car.shell(rings, [body,body,body,body]);
-    for (let j = 0; j < rings.length-1; j++) {
-      const r = rings[j], t = rings[j+1];
-      function panel(k, l, color, offset) {
-        const corner = (along, up) => r[k].map((a,n) =>
-          (1-up)*((1-along)*a + along*t[k][n]) + up*((1-along)*r[l][n] + along*t[l][n]) + offset[n]);
-        const a = corner(.055,.095), b = corner(.055,.92);
-        const c = corner(.945,.92), d = corner(.945,.095);
-        if (color === glass) {
-          const shade = p => {
-            const t = THREE.MathUtils.clamp((p[1]-1)/(top-1),0,1);
-            return new THREE.Color(0x374349).lerp(new THREE.Color(0x92a6af), t*t).getHex();
-          };
-          car.triangle(a,b,c,shade(a),shade(b),shade(c));
-          car.triangle(a,c,d,shade(a),shade(c),shade(d));
-        } else {
-          car.triangle(a,b,c,color);
-          car.triangle(a,c,d,color);
-        }
-      }
-      if (j === 0 || j === rings.length-2) {
-        panel(2,3,glass,[0,.009,0]);
-        panel(1,2,glass,[.009,0,0]);
-        panel(3,0,glass,[-.009,0,0]);
-      } else {
-        panel(1,2,glass,[.009,0,0]);
-        panel(3,0,glass,[-.009,0,0]);
-        panel(2,3,0xc5d1d5,[0,.008,0]);
-      }
-    }
-    // Wiper blades follow the rake of the windscreen at its lower edge.
-    for (const left of [-.57,-.012]) {
-      const wiperPoint = (x,z) => [x,1.025+(.999-z)*(top-.025-1.025)/.69+.017,z];
-      const a=wiperPoint(left,.945), b=wiperPoint(left+.46,.886);
-      const c=wiperPoint(left+.46,.872), d=wiperPoint(left,.931);
-      car.triangle(a,b,c,rubber); car.triangle(a,c,d,rubber);
-    }
-    for (const side of [-1,1]) {
-      for (const z of axles) {
-        car.part(wheel,rubber,side*.804,.335,z,.202,.335,.335);
-        car.part(wheel,0x373b3c,side*.905,.335,z,.018,.274,.274);
-        car.part(wheel,rim,side*.917,.335,z,.023,.212,.212);
-        car.part(wheel,0x606668,side*.934,.335,z,.018,.093,.093);
-        for (let hole=0; hole<8; hole++) {
-          const angle=hole*Math.PI/4;
-          car.part(wheel,0x41494b,side*.931,.335+Math.cos(angle)*.152,
-            z+Math.sin(angle)*.152,.004,.026,.040);
-        }
-      }
-      for (const z of [-.78,-.06]) {
-        car.part(box,0x4c5150,side*.894,.88,z,.017,.038,.145);
-      }
-      for (const z of [-.53,.73]) {
-        car.part(box,0x575a59,side*.892,.665,z,.008,.51,.012);
-      }
-      car.part(box,0x51585a,side*.889,.465,-.04,.016,.042,1.70);
-      car.part(box,0x353c3e,side*.834,1.068,.61,.076,.046,.085);
-      car.part(box,body,side*.90,1.11,.61,.12,.103,.171);
-      car.part(box,0x858e91,side*.90,1.113,.522,.094,.068,.007);
-      car.part(box,0x484e50,side*.515,.747,2.081,.387,.147,.029);
-      car.part(box,0xd8d7c7,side*.494,.755,2.10,.28,.097,.012);
-      car.part(box,0xb28c62,side*.665,.75,2.101,.045,.099,.013);
-      car.part(box,0x813e39,side*.531,.748,-2.096,.292,.15,.024);
-      car.part(box,0xb9765a,side*.548,.77,-2.112,.235,.04,.009);
-    }
-    car.part(box,0x545a5b,0,.49,2.083,1.43,.112,.053);
-    car.part(box,0x555b5c,0,.49,-2.093,1.43,.115,.056);
-    car.part(box,0x303739,0,.742,2.086,.63,.144,.022);
-    for (const y of [.697,.737,.777]) car.part(box,0x777e7e,0,y,2.101,.595,.012,.015);
-    for (const z of [-2.127,2.118]) car.part(box,0xc9ccc3,0,.554,z,.441,.112,.017);
-    car.place(u,v,(i < 6 ? 10 : -12) + (i*7%9)-4,.97,2.16);
+    const tx = x + sideX;
+    const tz = z + sideZ;
+    const trader = createTrader(supplies);
+    trader.position.set(tx, height(tx, tz), tz);
+    trader.rotation.y = yaw;
+    trader.name = traderName;
+    parking.add(trader);
+    collisions.add(tx, tz, .29, .23, yaw);
   }
 }
 
