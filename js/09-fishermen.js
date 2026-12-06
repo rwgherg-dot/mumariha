@@ -227,12 +227,7 @@ function makePerson(scene, world, profile, x, z) {
 
 export function createNPCs(scene, world, spawn = [0, 0]) {
   const origin = Array.isArray(spawn) ? spawn : [spawn.x, spawn.z];
-  const group = people.map((profile, i) => {
-    const [dx, dz] = profile.offset;
-    const choices = [[dx, dz], [-dz, dx], [-dx, -dz], [dz, -dx]];
-    const offset = choices.find(([x, z]) => world.canDrill(origin[0] + x, origin[1] + z)) ?? [i * 5, -11];
-    return makePerson(scene, world, profile, origin[0] + offset[0], origin[1] + offset[1]);
-  });
+  const group = [];
   const tip = new THREE.Vector3();
   let clock = 0;
 
