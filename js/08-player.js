@@ -550,6 +550,8 @@ export function createPlayer(scene, camera, canvas) {
   let tension = 0;
   let reelProgress = 0;
   let reelHeld = false;
+  let jigLift = 0;
+  let jigNod = 0;
   let hasDrill = false;
   let gripReady = false;
   let drillAngle = 0;
