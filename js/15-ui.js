@@ -1,7 +1,7 @@
 ﻿const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
-const ITEMS = { drill: 'Ледобур', chair: 'Стул', rod: 'Удочка', bucket: 'Ведро' };
+const ITEMS = { drill: 'Ледобур', chair: 'Стул', rod: 'Удочка', bag: 'Большой пакет' };
 
 function text(element, value) {
   if (element.textContent !== value) element.textContent = value;
@@ -37,7 +37,8 @@ export function createUI(document) {
   let noticeUntil = 0;
   let lastPhase = '';
   let lastTravel = null;
-  let lastTouchAction = '';
+  let lastSeated = false;
+  let lastBag = false;
 
   let jigPanel = find('jig-panel');
   if (!jigPanel) {
@@ -99,8 +100,11 @@ export function createUI(document) {
 
   function draw(fishing, warmth, weather, context) {
     const { phase, nearHole, tension = 0 } = fishing;
+    const seated = Boolean(fishing.seated);
+    const hasBag = Boolean(context.inventory.bag);
     const isTouch = hud.classList.contains('is-touch');
     let label, headline, hint, amount = '', progress;
+
     if (context.travelMode) {
       label = context.travelMode === 'driver' ? 'M' : 'X';
       headline = context.travelMode === 'driver' ? 'Снегоход' : 'Пассажир';
@@ -117,10 +121,27 @@ export function createUI(document) {
       progress = fishing.progress;
       amount = Math.round(progress * 100) + '%';
     } else if (phase === 'holding') {
-      label = 'E';
-      headline = fishing.heldFish?.name || 'Рыба в руках';
-      hint = 'Убрать рыбу в ведро';
+      if (seated) {
+        label = 'R';
+        headline = fishing.heldFish?.name || 'Рыба в руках';
+        hint = 'Встань со стула, чтобы бросить рыбу на лёд';
+      } else {
+        label = 'E';
+        headline = fishing.heldFish?.name || 'Рыба в руках';
+        hint = 'Бросить рыбу на лёд';
+      }
       amount = weight(fishing.heldFish?.massKg);
+    } else if (hasBag) {
+      if (fishing.nearDroppedFish) {
+        label = 'E';
+        headline = fishing.nearDroppedFish.name || 'Рыба на льду';
+        hint = 'Убрать рыбу в пакет';
+        amount = weight(fishing.nearDroppedFish.massKg);
+      } else {
+        label = 'Q';
+        headline = 'Пакет в руках';
+        hint = 'Подойди к рыбе на льду (E) · Q — убрать пакет в корыто';
+      }
     } else if (phase === 'bite') {
       label = 'Пробел';
       headline = 'Поклёвка!';
@@ -160,7 +181,7 @@ export function createUI(document) {
       hint = context.nearNpc ? 'B · Поговорить с рыбаком' : 'Найди свободное место на льду';
     }
 
-    const showJigPanel = !context.travelMode && (phase === 'waiting' || phase === 'bite');
+    const showJigPanel = !context.travelMode && !hasBag && (phase === 'waiting' || phase === 'bite');
     jigPanel.hidden = !showJigPanel;
     if (showJigPanel) {
       const quality = Math.max(0, Math.min(1, fishing.jigQuality ?? 0));
@@ -173,27 +194,39 @@ export function createUI(document) {
       text(jigHint, fishing.jigHint || 'Подъём C: 0.3–0.5с');
     }
 
-    const touchActionKey = context.touchAction ? context.touchAction.code + ':' + context.touchAction.label : '';
-    if (lastPhase !== phase || lastTravel !== context.travelMode || lastTouchAction !== touchActionKey) {
-      lastTouchAction = touchActionKey;
+    if (lastPhase !== phase || lastTravel !== context.travelMode || lastSeated !== seated || lastBag !== hasBag) {
       lastPhase = phase;
       lastTravel = context.travelMode;
+      lastSeated = seated;
+      lastBag = hasBag;
       action.dataset.phase = phase;
       hud.classList.toggle('riding', Boolean(lastTravel));
       const driver = lastTravel === 'driver';
-      const jiggingPhase = !lastTravel && (phase === 'waiting' || phase === 'bite');
-      touchUse.dataset.action = context.touchAction?.code || (driver ? 'KeyM' : lastTravel ? 'KeyX' : 'KeyE');
+      const jiggingPhase = !lastTravel && !hasBag && (phase === 'waiting' || phase === 'bite');
+      const holdingSeated = !lastTravel && phase === 'holding' && seated;
+      const holdingStanding = !lastTravel && phase === 'holding' && !seated;
+
+      touchUse.dataset.action = driver ? 'KeyM' : lastTravel ? 'KeyX' : holdingSeated ? 'KeyR' : 'KeyE';
       touchRod.dataset.action = driver ? 'KeyG' : 'KeyF';
-      touchRod.hidden = lastTravel === 'passenger';
-      touchGear.hidden = Boolean(lastTravel);
+      touchRod.hidden = lastTravel === 'passenger' || hasBag || phase === 'holding';
+      touchGear.hidden = Boolean(lastTravel) || phase === 'holding';
       touchGear.dataset.action = jiggingPhase ? 'KeyC' : 'KeyQ';
-      touchBeat.hidden = lastTravel === 'passenger';
+      touchBeat.hidden = lastTravel === 'passenger' || hasBag || phase === 'holding';
       touchBeat.dataset.action = !lastTravel && phase === 'drilling' ? 'DrillTurn' : 'Space';
-      text(touchUse, context.touchAction?.label || (driver ? 'Слезть' : lastTravel ? 'Выйти' : phase === 'holding' ? 'В ведро' : 'Действие'));
+
+      text(
+        touchUse,
+        lastTravel ? 'Слезть'
+          : holdingSeated ? 'Встать'
+          : holdingStanding ? 'На лёд'
+          : hasBag ? 'В пакет'
+          : 'Действие',
+      );
       text(touchRod, driver ? 'Верёвка' : 'Удочка');
       text(touchGear, jiggingPhase ? 'Играть' : 'Корыто');
       text(touchBeat, driver ? 'Тормоз' : phase === 'drilling' ? 'Бурить' : phase === 'reeling' ? 'Подматывать' : 'Подсечь');
     }
+
     key.hidden = !label;
     text(key, label);
     text(title, headline);
@@ -220,11 +253,13 @@ export function createUI(document) {
     text(find('gear-detail'), busy ? 'Закончи рыбалку перед сменой снаряжения.' :
       near ? 'Нажми на предмет, чтобы взять его или положить обратно.' : 'Подойди к корыту, чтобы взять снасти.');
     for (const button of gearButtons) {
-      const item = button.dataset.item;
+      const raw = button.dataset.item;
+      const item = raw === 'bucket' ? 'bag' : raw;
+      button.dataset.item = item;
       button.disabled = !near || busy;
       const state = document.createElement('small');
       state.textContent = equipment.inventory[item] ? 'При себе' : 'В корыте';
-      button.replaceChildren(document.createTextNode(ITEMS[item]), state);
+      button.replaceChildren(document.createTextNode(ITEMS[item] || raw), state);
     }
     find('take-all').disabled = !near || busy || Object.values(equipment.inventory).every(Boolean);
     find('rope').disabled = busy || !near && !equipment.attached;
@@ -319,13 +354,12 @@ export function bindTouch(document, { move, look, press, release, active }) {
       gap: 9px;
     }
     #hud.is-touch .jig-panel {
-      top: max(8px, env(safe-area-inset-top));
-      left: 50%;
-      right: auto;
-      transform: translateX(-50%);
-      width: 132px;
-      padding: 7px 9px;
-      gap: 4px;
+      top: 68px;
+      right: 12px;
+      transform: none;
+      width: 156px;
+      padding: 10px 11px;
+      gap: 7px;
     }
     .jig-title {
       font-size: 12px;
@@ -341,7 +375,7 @@ export function bindTouch(document, { move, look, press, release, active }) {
       height: 116px;
     }
     #hud.is-touch .jig-body {
-      height: 54px;
+      height: 88px;
     }
     .jig-track {
       position: relative;
@@ -424,10 +458,9 @@ export function bindTouch(document, { move, look, press, release, active }) {
     const radius = Math.max(24, box.width * 0.36);
     const dx = event.clientX - (box.left + box.width / 2);
     const dy = event.clientY - (box.top + box.height / 2);
-    const distance = Math.hypot(dx, dy);
-    const strength = Math.max(0, Math.min(1, (distance / radius - 0.12) / 0.88));
-    const x = distance ? dx / distance * strength : 0;
-    const y = distance ? dy / distance * strength : 0;
+    const distance = Math.max(radius, Math.hypot(dx, dy));
+    const x = dx / distance;
+    const y = dy / distance;
     stick.style.transform = 'translate(' + x * radius + 'px,' + y * radius + 'px)';
     move(x, -y);
   }
