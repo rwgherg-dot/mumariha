@@ -160,7 +160,7 @@ export function createAccount(document, storage) {
     const list = find('account-records');
     list.replaceChildren();
     try {
-      const data = await call('records?period=' + period);
+      const data = await call('records?period=' + period + '&species=' + encodeURIComponent(find('record-species').value));
       if (!data.records.length) { const li = document.createElement('li'); li.textContent = 'Пока нет рекордов'; list.append(li); }
       for (const item of data.records) {
         const li = document.createElement('li');
@@ -170,6 +170,7 @@ export function createAccount(document, storage) {
     } catch { const li = document.createElement('li'); li.textContent = 'Не удалось загрузить рекорды'; list.append(li); }
   }
   for (const button of document.querySelectorAll('[data-record-period]')) button.addEventListener('click', () => { period = button.dataset.recordPeriod; void records(); });
+  find('record-species').addEventListener('change', () => void records());
   window.addEventListener('online', () => void flush());
   setInterval(() => { if (account?.dirty || account?.pending?.length) void flush(); }, 30000);
   async function refresh() {

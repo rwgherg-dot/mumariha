@@ -225,7 +225,7 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
 /* Control hints are available in settings. */
 .game-location, .desktop-controls, #travel-hint, #action-key, #action-detail, #jig-hint { display: none !important; }
 
-#account-screen input {
+#account-screen input, #account-screen select {
   width: 100%; min-height: 42px; padding: .55rem .7rem;
   color: #eef8f5; background: #173541; border: 1px solid #779399; border-radius: 7px;
   font: inherit;
