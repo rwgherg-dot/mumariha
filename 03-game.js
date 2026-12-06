@@ -8,7 +8,7 @@ import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=profiles-records';
-import { createAccount } from './js/24-account.js?v=1';
+import { createAccount } from './js/24-account.js?v=welcome-account';
 import { createUI, bindTouch } from './js/15-ui.js?v=profiles-records';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -92,7 +92,12 @@ function launch() {
   try {
     game = buildGame();
     resize();
-    changeScreen('start');
+    if (account.hasAccount()) changeScreen('start');
+    else {
+      accountReturn = 'start';
+      changeScreen('account');
+      account.show({ welcome: true });
+    }
     requestAnimationFrame(frame);
   } catch (error) {
     console.error(error);

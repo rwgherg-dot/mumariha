@@ -194,7 +194,14 @@ export function createAccount(document, storage) {
     else void refresh();
   }
   return {
-    show() { updateView(); void refresh(); void records(); },
+    hasAccount() { return Boolean(account?.token); },
+    show({ welcome = false } = {}) {
+      find('account-leaderboards').hidden = welcome;
+      find('account-back').textContent = welcome ? 'Играть без входа' : 'Назад';
+      updateView();
+      void refresh();
+      if (!welcome) void records();
+    },
     record(fish) {
       if (!account || !fish.recordDetails) return;
       account.pending ||= [];

@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=profiles-records"></script>
+  <script type="module" src="./03-game.js?v=welcome-account"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -109,6 +109,7 @@
           <button id="account-use-server" class="button button-ghost" type="button">Загрузить серверную версию</button>
           <button id="account-use-local" class="button button-ghost" type="button">Сохранить эту версию</button>
         </div>
+        <div id="account-leaderboards">
         <h3>Рекорды рыбаков</h3>
         <div class="account-periods">
           <button type="button" data-record-period="day">24 часа</button>
@@ -125,6 +126,7 @@
         </select>
         <p>1000 ₽ за первое место по виду рыбы, удержанное 7 дней.</p>
         <ol id="account-records"></ol>
+        </div>
         <button id="account-back" class="button button-ghost" type="button">Назад</button>
       </section>
 
