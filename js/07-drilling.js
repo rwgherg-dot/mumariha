@@ -1,5 +1,5 @@
 const MAX_ANGULAR_SPEED = 14;
-// Фиксированное время бурения в секундах (быстрее или медленнее не зависит от силы кручения)
+// Фиксированное время бурения в секундах
 const DRILL_DURATION = 6;
 
 export function createDrillMinigame({ audio } = {}) {
@@ -10,6 +10,7 @@ export function createDrillMinigame({ audio } = {}) {
   let force = 0.38;
   let sinceTap = Infinity;
   let finishTime = 0;
+  let holding = false;
   let drillingSoundActive = false;
 
   function setDrillSound(active) {
@@ -28,11 +29,22 @@ export function createDrillMinigame({ audio } = {}) {
       pending = angle = speed = progress = finishTime = 0;
       force = 0.38;
       sinceTap = Infinity;
+      holding = false;
       setDrillSound(false);
+    },
+    setHolding(isHolding) {
+      holding = Boolean(isHolding);
+      if (holding && progress < 1) {
+        pending = Math.max(pending, 0.25);
+        sinceTap = 0;
+      } else if (!holding) {
+        pending = 0;
+        speed = 0;
+        setDrillSound(false);
+      }
     },
     tap(amount) {
       if (!Number.isFinite(amount) || amount <= 0 || progress >= 1) return false;
-      // Любой прокрут просто даёт запас "хода" бура, но на скорость прохода не влияет
       pending = Math.min(2, pending + 0.35);
       sinceTap = 0;
       return true;
@@ -45,8 +57,14 @@ export function createDrillMinigame({ audio } = {}) {
         finishTime += dt;
         speed = 0;
         pending = 0;
+        holding = false;
         setDrillSound(false);
         return;
+      }
+
+      if (holding) {
+        pending = Math.max(pending, dt * 2);
+        sinceTap = 0;
       }
 
       const isActive = pending > 0.002;
@@ -57,7 +75,6 @@ export function createDrillMinigame({ audio } = {}) {
         return;
       }
 
-      // Фиксированная скорость вращения и фиксированный прирост прогресса за 6 секунд
       speed = MAX_ANGULAR_SPEED;
       const step = Math.min(dt, pending);
       pending -= step;
@@ -69,6 +86,7 @@ export function createDrillMinigame({ audio } = {}) {
       if (progress >= 1) {
         speed = 0;
         pending = 0;
+        holding = false;
         setDrillSound(false);
       }
     },
