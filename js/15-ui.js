@@ -29,7 +29,7 @@ export function createUI(document) {
   const touchUse = find('touch-controls').querySelector('[data-action="KeyE"]');
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
-  const screens = new Map(['loading', 'start', 'pause', 'settings', 'tutorial', 'account', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market']
+  const screens = new Map(['loading', 'start', 'pause', 'settings', 'tutorial', 'account', 'records', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market']
     .map((name) => [name, find(name === 'loading' ? name : name + '-screen')]));
   let noticeUntil = 0;
   let lastPhase = '';

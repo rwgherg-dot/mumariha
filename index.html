@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=profiles-records">
+  <link rel="stylesheet" href="./02-style.css?v=game-menu-records">
   <script type="importmap">
  {
     "imports": {
@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=welcome-account"></script>
+  <script type="module" src="./03-game.js?v=game-menu-records"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -34,7 +34,7 @@
     <header class="game-header">
       <div class="game-location"><strong>Мумариха</strong><span id="weather-label">Морозное утро</span></div>
       <div class="game-nav">
-        <button id="pause" class="hud-button" type="button" disabled>Пауза</button>
+        <button id="pause" class="hud-button" type="button" disabled>Меню</button>
         <button id="back" class="hud-button" type="button" hidden>Назад на сайт</button>
       </div>
     </header>
@@ -78,14 +78,16 @@
         <p>Возьми снасти из корыта, согрейся чаем и найди свою лунку.</p>
         <button id="start" class="button button-orange" type="button">Начать</button>
         <button class="button button-ghost" type="button" data-rooms>Играть с друзьями</button>
-        <button class="button button-ghost" type="button" data-account>Профиль и рекорды</button>
+        <button class="button button-ghost" type="button" data-account>Профиль</button>
+        <button class="button button-ghost" type="button" data-records>Рекорды</button>
       </section>
 
       <section id="pause-screen" class="menu-card" hidden aria-labelledby="pause-title">
-        <h2 id="pause-title">Пауза</h2>
+        <h2 id="pause-title">Меню</h2>
         <button id="resume" class="button button-orange" type="button">Продолжить</button>
         <button class="button button-ghost" type="button" data-rooms>Комната с друзьями</button>
-        <button class="button button-ghost" type="button" data-account>Профиль и рекорды</button>
+        <button class="button button-ghost" type="button" data-account>Профиль</button>
+        <button class="button button-ghost" type="button" data-records>Рекорды</button>
         <button id="settings" class="button button-ghost" type="button">Настройки</button>
         <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
         <button id="journal" class="button button-ghost" type="button">Дневник рыбака</button>
@@ -109,8 +111,11 @@
           <button id="account-use-server" class="button button-ghost" type="button">Загрузить серверную версию</button>
           <button id="account-use-local" class="button button-ghost" type="button">Сохранить эту версию</button>
         </div>
-        <div id="account-leaderboards">
-        <h3>Рекорды рыбаков</h3>
+        <button id="account-back" class="button button-ghost" type="button">Назад</button>
+      </section>
+
+      <section id="records-screen" class="menu-card records-card" hidden aria-labelledby="records-title">
+        <h2 id="records-title">Рекорды рыбаков</h2>
         <div class="account-periods">
           <button type="button" data-record-period="day">24 часа</button>
           <button type="button" data-record-period="week">Неделя</button>
@@ -126,8 +131,7 @@
         </select>
         <p>1000 ₽ за первое место по виду рыбы, удержанное 7 дней.</p>
         <ol id="account-records"></ol>
-        </div>
-        <button id="account-back" class="button button-ghost" type="button">Назад</button>
+        <button id="records-back" class="button button-ghost" type="button">Назад</button>
       </section>
 
       <section id="rooms-screen" class="menu-card" hidden aria-labelledby="rooms-title">
@@ -154,7 +158,7 @@
         <input id="sensitivity" type="range" min="25" max="200" step="5" value="100">
         <details>
           <summary class="button button-ghost">Назначение кнопок</summary>
-          <p>WASD — движение, мышь — обзор. Esc — пауза.</p>
+          <p>WASD — движение, мышь — обзор. Esc — меню.</p>
           <p>E — действие, F — удочка, пробел — бурение, подсечка и подмотка, Q — корыто.</p>
           <p>R — сесть или встать, T — жерлица, V — сменить наживку, C — прикормить или играть приманкой, H — термос, B — поговорить.</p>
           <p>M — снегоход, G — верёвка, X — сесть в корыто или выйти, J — дневник, Tab — дополнительные действия. Shift или пробел — тормоз.</p>

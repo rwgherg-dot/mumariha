@@ -8,8 +8,8 @@ import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=profiles-records';
-import { createAccount } from './js/24-account.js?v=welcome-account';
-import { createUI, bindTouch } from './js/15-ui.js?v=profiles-records';
+import { createAccount } from './js/24-account.js?v=game-menu-records';
+import { createUI, bindTouch } from './js/15-ui.js?v=game-menu-records';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -29,6 +29,7 @@ let screen = 'site';
 let resumeScreen = 'start';
 let journalReturn = 'pause';
 let accountReturn = 'start';
+let recordsReturn = 'start';
 let roomsReturn = 'start';
 const tutorialKey = 'mumarikha.tutorial.complete';
 const tutorialSteps = [
@@ -470,6 +471,7 @@ function escape() {
   else if (screen === 'playing') changeScreen('pause');
   else if (screen === 'settings') changeScreen('pause');
   else if (screen === 'account') changeScreen(accountReturn);
+  else if (screen === 'records') changeScreen(recordsReturn);
   else if (screen === 'tutorial') finishTutorial();
   else if (screen === 'journal') changeScreen(journalReturn);
   else if (screen === 'rooms') changeScreen(roomsReturn);
@@ -495,6 +497,12 @@ for (const button of document.querySelectorAll('[data-account]')) button.addEven
   account.show();
 });
 find('account-back').addEventListener('click', () => changeScreen(accountReturn));
+for (const button of document.querySelectorAll('[data-records]')) button.addEventListener('click', () => {
+  recordsReturn = screen === 'start' ? 'start' : 'pause';
+  changeScreen('records');
+  account.showRecords();
+});
+find('records-back').addEventListener('click', () => changeScreen(recordsReturn));
 find('room-back').addEventListener('click', () => changeScreen(roomsReturn));
 find('room-create').addEventListener('click', () => game.network.create(find('room-name').value));
 find('room-join').addEventListener('click', () => game.network.join(find('room-name').value, roomInvite.value));
@@ -602,12 +610,19 @@ function frame(now) {
   if (!root.hidden) {
     const { world, player, audio, npc, equipment, fishing, camera, renderer, scene, rodTip, forward, session, transport } = game;
     const playing = screen === 'playing';
+    const menuActive = screen === 'pause' || screen === 'settings'
+      || (screen === 'records' && recordsReturn === 'pause')
+      || (screen === 'account' && accountReturn === 'pause')
+      || (screen === 'journal' && journalReturn === 'pause')
+      || (screen === 'rooms' && roomsReturn === 'pause')
+      || (screen === 'tutorial' && tutorialReturn === 'settings');
+    const simulationActive = playing || menuActive;
     const state = fishing.state;
     let currentFishing = state;
-    const step = playing ? dt : 0;
+    const step = simulationActive ? dt : 0;
     const phase = state.phase === 'waiting' ? 'fishing' : state.phase;
     const weather = world.state;
-    const ride = transport.update(dt, playing);
+    const ride = transport.update(dt, simulationActive);
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
     player.setEquipment(equipment.state.inventory, state.catchCount || 0);
@@ -625,7 +640,7 @@ function frame(now) {
     });
     player.getForward(forward);
     player.getRodTip(rodTip);
-    if (playing) {
+    if (simulationActive) {
       world.update(dt, camera);
       transport.updateSled(dt, forward);
       audio.setSled(equipment.state.speed);
