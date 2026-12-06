@@ -1209,7 +1209,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     model.position.y = -fight.depth;
     const incline = reelHeld ? THREE.MathUtils.lerp(0.10, 1.0, 1 - Math.min(1, fight.depth * 1.55)) : -0.16;
     model.rotation.set(0.15 * Math.sin(fight.swimAngle), fight.swimAngle, incline);
-    tail.rotation.y = Math.sin(elapsed * (6.6 + pull * 4.3)) * (0.22 + pull * 0.54);
+  if (tail) tail.rotation.y = Math.sin(elapsed * (6.6 + pull * 4.3)) * (0.22 + pull * 0.54);
 
     if (fight.depth <= SURFACE_DEPTH) {
       fight.depth = 0;
