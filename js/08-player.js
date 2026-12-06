@@ -1,0 +1,1062 @@
+import * as THREE from 'three';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const ROD_AXIS = new THREE.Vector3(0, 0, 1);
+const SPHERE = new THREE.SphereGeometry(1, 16, 10);
+const CYLINDER = new THREE.CylinderGeometry(1, 1, 1, 12);
+const movementCodes = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
+
+function material(color, roughness = 0.88, metalness = 0) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+}
+
+function mesh(parent, geometry, surface, shadow = false) {
+  const result = new THREE.Mesh(geometry, surface);
+  result.castShadow = shadow;
+  parent.add(result);
+  return result;
+}
+
+function oval(parent, surface, x, y, z, sx, sy, sz, shadow = false) {
+  const result = mesh(parent, SPHERE, surface, shadow);
+  result.position.set(x, y, z);
+  result.scale.set(sx, sy, sz);
+  return result;
+}
+
+function bar(parent, surface, from, to, radius, shadow = false) {
+  const start = new THREE.Vector3(...from);
+  const end = new THREE.Vector3(...to);
+  const axis = end.clone().sub(start);
+  const result = mesh(parent, CYLINDER, surface, shadow);
+  result.position.copy(start).lerp(end, 0.5);
+  result.scale.set(radius, axis.length(), radius);
+  result.quaternion.setFromUnitVectors(UP, axis.normalize());
+  return result;
+}
+
+function ring(parent, surface, radius, thickness, x, y, z, sections = 22) {
+  const result = mesh(parent, new THREE.TorusGeometry(radius, thickness, 8, sections), surface);
+  result.position.set(x, y, z);
+  return result;
+}
+
+function makeMaterials() {
+  return {
+    coat: material(0xc56233),
+    seam: material(0x84381f),
+    lining: material(0xe2b28a),
+    pants: material(0x233645),
+    knee: material(0x364e5a),
+    mitten: material(0x20363d),
+    rubber: material(0x18232b),
+    trim: material(0x526775),
+    hat: material(0x294852),
+    pack: material(0x354f59),
+    strap: material(0x263740),
+    steel: material(0x8da5a9, 0.36, 0.42),
+    amber: material(0xf89d42, 0.55),
+    carbon: material(0x273641, 0.42),
+    blade: new THREE.MeshStandardMaterial({
+      color: 0x407979, metalness: 0.32, roughness: 0.44, side: THREE.DoubleSide,
+    }),
+  };
+}
+
+function makeLeg(root, m, side, castShadow = true) {
+  const boot = new THREE.Group();
+  root.add(boot);
+  oval(boot, m.rubber, 0, -0.068, 0.063, 0.112, 0.044, 0.192);
+  oval(boot, m.pants, 0, -0.029, 0.062, 0.107, 0.096, 0.182, castShadow);
+  oval(boot, m.rubber, 0, -0.028, 0.154, 0.103, 0.074, 0.103);
+  oval(boot, m.trim, 0, 0.035, 0.012, 0.109, 0.062, 0.112);
+  bar(boot, m.strap, [-0.078, 0.047, 0.076], [0.078, 0.047, 0.076], 0.012);
+  bar(boot, m.strap, [-0.074, 0.031, 0.114], [0.074, 0.031, 0.114], 0.011);
+
+  return {
+    side, boot,
+    upper: mesh(root, SPHERE, m.pants, castShadow),
+    lower: mesh(root, SPHERE, m.pants, castShadow),
+    pad: oval(root, m.knee, 0, 0, 0, 0.114, 0.141, 0.066),
+    hip: new THREE.Vector3(),
+    knee: new THREE.Vector3(side * 0.159, 0.5, 0.035),
+    ankle: new THREE.Vector3(side * 0.15, 0.108, 0),
+  };
+}
+
+function makeAuger(root, m, castShadow = true) {
+  const auger = new THREE.Group();
+  const rotor = new THREE.Group();
+  auger.add(rotor);
+  root.add(auger);
+  bar(rotor, m.steel, [0, 0.015, 0], [0, 1.26, 0], 0.025, castShadow);
+
+  const turns = 2.65;
+  const steps = 86;
+  const points = [];
+  const indices = [];
+  for (let step = 0; step <= steps; step += 1) {
+    const fraction = step / steps;
+    const angle = fraction * Math.PI * 2 * turns;
+    const y = 0.045 + fraction * 0.62;
+    const edgeRadius = 0.143 + Math.sin(fraction * Math.PI) * 0.016;
+    points.push(Math.cos(angle) * 0.026, y + 0.023, Math.sin(angle) * 0.026);
+    points.push(Math.cos(angle) * edgeRadius, y, Math.sin(angle) * edgeRadius);
+    if (step < steps) {
+      const start = step * 2;
+      indices.push(start, start + 2, start + 1, start + 1, start + 2, start + 3);
+    }
+  }
+  const helix = new THREE.BufferGeometry();
+  helix.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  helix.setIndex(indices);
+  helix.computeVertexNormals();
+  mesh(rotor, helix, m.blade, castShadow);
+  bar(rotor, m.steel, [-0.13, 0.046, 0], [0.13, 0.026, 0], 0.021);
+  bar(rotor, m.rubber, [0, 0.724, 0], [0, 0.877, 0], 0.038);
+  bar(rotor, m.steel, [-0.235, 1.225, 0], [0.24, 1.245, 0], 0.024);
+  bar(rotor, m.steel, [0.229, 1.245, 0], [0.229, 1.375, 0], 0.022);
+  bar(rotor, m.steel, [-0.219, 1.225, 0], [-0.219, 1.365, 0], 0.022);
+  bar(rotor, m.rubber, [0.229, 1.268, 0], [0.229, 1.389, 0], 0.041);
+  bar(rotor, m.rubber, [-0.219, 1.264, 0], [-0.219, 1.386, 0], 0.041);
+  oval(rotor, m.amber, 0.229, 1.385, 0, 0.044, 0.017, 0.044);
+  oval(rotor, m.amber, -0.219, 1.382, 0, 0.044, 0.017, 0.044);
+
+  return { auger, rotor };
+}
+
+function makeRod(parent, m) {
+  const rod = new THREE.Group();
+  rod.visible = false;
+  parent.add(rod);
+  bar(rod, m.lining, [0, 0, -0.094], [0, 0, 0.098], 0.028);
+  oval(rod, m.rubber, 0, 0, -0.095, 0.032, 0.031, 0.015);
+  bar(rod, m.rubber, [0, 0, 0.073], [0, 0, 0.123], 0.027);
+  bar(rod, m.amber, [0, 0, 0.106], [0, 0, 0.120], 0.0275);
+
+  // A small exposed single-action spool is mounted across the grip.
+  bar(rod, m.steel, [0, -0.018, 0.075], [0, -0.058, 0.076], 0.014);
+  bar(rod, m.rubber, [-0.034, -0.055, 0.076], [0.035, -0.055, 0.076], 0.043);
+  const spool = new THREE.Group();
+  spool.position.set(0.036, -0.055, 0.076);
+  rod.add(spool);
+  bar(spool, m.steel, [0, 0, 0], [0.012, 0, 0], 0.037);
+  bar(spool, m.pack, [0.012, 0, 0], [0.016, 0, 0], 0.031);
+  for (const offset of [-1, 1]) {
+    bar(spool, m.steel, [0.016, 0, 0], [0.016, 0.024 * offset, 0.011], 0.0025);
+  }
+  const spoolRim = ring(spool, m.amber, 0.035, 0.003, 0.013, 0, 0, 24);
+  spoolRim.rotation.y = Math.PI / 2;
+  const crank = new THREE.Group();
+  crank.position.x = 0.016;
+  spool.add(crank);
+  bar(crank, m.steel, [0, 0, 0], [0.005, -0.033, 0], 0.0055);
+  bar(crank, m.rubber, [0.005, -0.033, 0], [0.026, -0.033, 0], 0.010);
+
+  const sections = 20;
+  const springStart = 14;
+  const sides = 8;
+  const arcLength = 0.365;
+  const positions = new Float32Array((sections + 1) * sides * 3);
+  const normals = new Float32Array(positions.length);
+  const indices = [];
+  for (let i = 0; i < sections; i += 1) {
+    for (let j = 0; j < sides; j += 1) {
+      const a = i * sides + j;
+      const b = i * sides + (j + 1) % sides;
+      indices.push(a, b, a + sides, b, b + sides, a + sides);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  const position = new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage);
+  const normal = new THREE.BufferAttribute(normals, 3).setUsage(THREE.DynamicDrawUsage);
+  geometry.setIndex(indices);
+  geometry.setAttribute('position', position);
+  geometry.setAttribute('normal', normal);
+  const tipStart = springStart * sides * 6;
+  geometry.addGroup(0, tipStart, 0);
+  geometry.addGroup(tipStart, indices.length - tipStart, 1);
+  const springFinish = new THREE.MeshStandardMaterial({ color: 0xff5a23, emissive: 0x75200b, emissiveIntensity: 0.34, roughness: 0.49 });
+  const blank = mesh(rod, geometry, [m.carbon, springFinish]);
+  blank.frustumCulled = false;
+
+  const guides = new Map([5, 10, 14, 20].map((section, index) => {
+    const radius = index === 3 ? 0.010 : 0.013 - index * 0.0019;
+    return [section, { radius, hoop: ring(rod, index === 3 ? springFinish : m.steel, radius, 0.0019, 0, 0, 0, 12) }];
+  }));
+  const tip = guides.get(sections).hoop;
+  const tangent = new THREE.Vector3();
+  const tubeNormal = new THREE.Vector3();
+  const tubeSide = new THREE.Vector3();
+  const center = new THREE.Vector3();
+
+  function flex(bend, direction, nod = 0) {
+    const sectionAngle = (index) => {
+      const tail = Math.max(0, (index - springStart) / (sections - springStart));
+      return bend * (index / sections) ** 1.8 * 0.63 + (0.13 + bend * 0.29 + nod) * tail ** 1.55;
+    };
+    center.set(0, 0, 0.108);
+    tubeSide.crossVectors(ROD_AXIS, direction);
+    for (let i = 0; i <= sections; i += 1) {
+      const t = i / sections;
+      if (i > 0) {
+        const midAngle = sectionAngle(i - 0.5);
+        center.addScaledVector(ROD_AXIS, Math.cos(midAngle) * arcLength / sections);
+        center.addScaledVector(direction, Math.sin(midAngle) * arcLength / sections);
+      }
+      const angle = sectionAngle(i);
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      tangent.copy(ROD_AXIS).multiplyScalar(cos).addScaledVector(direction, sin);
+      tubeNormal.copy(direction).multiplyScalar(cos).addScaledVector(ROD_AXIS, -sin);
+      const radius = THREE.MathUtils.lerp(0.009, 0.0029, t ** 0.58);
+      const flattened = i > springStart ? 0.41 : 1;
+      for (let j = 0; j < sides; j += 1) {
+        const radialAngle = j * Math.PI * 2 / sides;
+        const u = Math.cos(radialAngle);
+        const v = Math.sin(radialAngle);
+        const nx = tubeNormal.x * u + tubeSide.x * v;
+        const ny = tubeNormal.y * u + tubeSide.y * v;
+        const nz = tubeNormal.z * u + tubeSide.z * v;
+        const offset = (i * sides + j) * 3;
+        positions[offset] = center.x + (tubeNormal.x * u * flattened + tubeSide.x * v) * radius;
+        positions[offset + 1] = center.y + (tubeNormal.y * u * flattened + tubeSide.y * v) * radius;
+        positions[offset + 2] = center.z + (tubeNormal.z * u * flattened + tubeSide.z * v) * radius;
+        normals[offset] = nx;
+        normals[offset + 1] = ny;
+        normals[offset + 2] = nz;
+      }
+      const guide = guides.get(i);
+      if (guide) {
+        guide.hoop.position.copy(center).addScaledVector(tubeNormal, guide.radius + radius * 0.55);
+        guide.hoop.quaternion.setFromUnitVectors(ROD_AXIS, tangent);
+      }
+    }
+    position.needsUpdate = true;
+    normal.needsUpdate = true;
+  }
+
+  flex(0.08, new THREE.Vector3(0, -1, 0));
+  return { rod, tip, crank: spool, flex };
+}
+
+function addControls(canvas) {
+  const pressed = new Set();
+  const view = { yaw: 0.32, pitch: 0.19 };
+  let sensitivity = 1;
+  let drag;
+  const rotate = (dx, dy) => {
+    view.yaw -= dx * 0.005 * sensitivity;
+    view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity, -1.12, 1.24);
+  };
+
+  window.addEventListener('keydown', event => {
+    if (movementCodes.has(event.code) && !event.target?.closest?.('#room-panel, input, textarea, select, [contenteditable="true"]')) {
+      pressed.add(event.code);
+    }
+  });
+  window.addEventListener('keyup', event => pressed.delete(event.code));
+  window.addEventListener('blur', () => {
+    pressed.clear();
+    drag = undefined;
+  });
+  document.addEventListener('mousemove', event => {
+    if (document.pointerLockElement === canvas) rotate(event.movementX, event.movementY);
+  });
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.pointerType === 'touch' || document.pointerLockElement === canvas) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, travel: 0 };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    drag.travel += Math.hypot(dx, dy);
+    rotate(dx, dy);
+  });
+  canvas.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    const click = drag.travel < 4 && event.pointerType === 'mouse';
+    drag = undefined;
+    if (click && canvas.requestPointerLock) {
+      try {
+        canvas.requestPointerLock()?.catch(() => {});
+      } catch {
+        // Dragging already provides camera control when the browser limits pointer lock.
+      }
+    }
+  });
+  canvas.addEventListener('lostpointercapture', () => { drag = undefined; });
+
+  return {
+    pressed, view,
+    look: rotate,
+    setSensitivity(value) {
+      if (Number.isFinite(value)) sensitivity = THREE.MathUtils.clamp(value, 0.2, 2);
+    },
+    reset() {
+      pressed.clear();
+      drag = undefined;
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    },
+  };
+}
+
+function setLimb(part, start, end, width, depth, delta) {
+  delta.subVectors(end, start);
+  part.position.copy(start).lerp(end, 0.5);
+  part.scale.set(width, delta.length() * 0.5 + 0.085, depth);
+  part.quaternion.setFromUnitVectors(UP, delta.normalize());
+}
+
+function approachAngle(angle, next, amount) {
+  const delta = next - angle;
+  return angle + Math.atan2(Math.sin(delta), Math.cos(delta)) * amount;
+}
+
+function addContactShadow(root) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(32, 32, 4, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(28, 52, 66, .48)');
+  gradient.addColorStop(0.45, 'rgba(28, 52, 66, .26)');
+  gradient.addColorStop(1, 'rgba(28, 52, 66, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 1.89), new THREE.MeshBasicMaterial({
+    map: texture, transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(0, 0.004, 0.08);
+  root.add(shadow);
+}
+
+function makeAvatarMaterials() {
+  return {
+    ...makeMaterials(),
+    fur: makeUshankaFur(0xb0a185),
+    skin: material(0xb68573),
+    cheek: material(0xba7969),
+  };
+}
+
+let furTexture;
+
+export function makeUshankaFur(color) {
+  if (!furTexture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 160;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#b2b2b2';
+    context.fillRect(0, 0, 160, 160);
+    let state = 18263;
+    const random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    for (let i = 0; i < 3300; i++) {
+      const x = random() * 160;
+      const y = random() * 160;
+      const shade = Math.floor(86 + random() * 151);
+      context.strokeStyle = `rgba(${shade},${shade},${shade},.38)`;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.quadraticCurveTo(x + 1.8, y + 1.5, x + random() * 4, y + 2 + random() * 5);
+      context.stroke();
+    }
+    furTexture = new THREE.CanvasTexture(canvas);
+    furTexture.colorSpace = THREE.SRGBColorSpace;
+    furTexture.wrapS = furTexture.wrapT = THREE.RepeatWrapping;
+  }
+  return new THREE.MeshStandardMaterial({ color, map: furTexture, bumpMap: furTexture, bumpScale: .016, roughness: 1 });
+}
+
+function furPanel(width, height, depth, radius) {
+  const w = width / 2;
+  const h = height / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-w + radius, -h);
+  shape.lineTo(w - radius, -h);
+  shape.quadraticCurveTo(w, -h, w, -h + radius);
+  shape.lineTo(w, h - radius);
+  shape.quadraticCurveTo(w, h, w - radius, h);
+  shape.lineTo(-w + radius, h);
+  shape.quadraticCurveTo(-w, h, -w, h - radius);
+  shape.lineTo(-w, -h + radius);
+  shape.quadraticCurveTo(-w, -h, -w + radius, -h);
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: .01, bevelSize: .014, bevelSegments: 2, curveSegments: 5 });
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 6);
+  return geometry;
+}
+
+const ushankaFront = furPanel(.245, .099, .036, .028);
+const ushankaEar = furPanel(.137, .204, .028, .046);
+
+export function addUshanka(head, shell, fur) {
+  oval(head, shell, 0, .119, .006, .182, .124, .163, true);
+  oval(head, shell, 0, .033, -.063, .167, .157, .101);
+  const shield = mesh(head, ushankaFront, fur);
+  shield.position.set(0, .122, .126);
+  shield.rotation.x = -.14;
+  for (const side of [-1, 1]) {
+    const ear = mesh(head, ushankaEar, fur);
+    ear.position.set(side * .143, -.019, .019);
+    ear.rotation.set(.13, side * (Math.PI / 2 - .16), side * .08);
+    oval(head, shell, side * .112, -.027, .015, .063, .113, .083);
+    bar(head, shell, [side * .158, -.099, .020], [side * .144, -.185, .11], .006);
+    oval(head, shell, side * .143, -.185, .11, .009, .015, .009);
+  }
+}
+
+let camoMaterial;
+
+function camouflageMaterial() {
+  if (camoMaterial) return camoMaterial;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#586144';
+  context.fillRect(0, 0, 256, 256);
+  const colors = ['#394332', '#7c825b', '#939276', '#4c5039'];
+  let seed = 24579;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 110; i++) {
+    context.fillStyle = colors[i % colors.length];
+    const x = random() * 256;
+    const y = random() * 256;
+    const radiusX = 5 + random() * 18;
+    const radiusY = 4 + random() * 11;
+    const angle = random() * Math.PI;
+    for (const offsetX of [-256, 0, 256]) {
+      for (const offsetY of [-256, 0, 256]) {
+        context.beginPath();
+        context.ellipse(x + offsetX, y + offsetY, radiusX, radiusY, angle, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 1.5);
+  camoMaterial = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.96 });
+  return camoMaterial;
+}
+
+const localSeatedPhases = new Set(['seated', 'cast', 'fishing', 'bite', 'reeling']);
+
+const poseAliases = {
+  waiting: 'fishing',
+  casting: 'cast',
+  sit: 'seated',
+  placingGear: 'placing',
+  retrievingGear: 'retrieving',
+};
+
+export function createPlayer(scene, camera, canvas) {
+  const m = makeAvatarMaterials();
+  const camouflage = camouflageMaterial();
+  m.coat = camouflage;
+  m.yoke = camouflage;
+  m.pants = camouflage;
+  m.knee = material(0x434c38);
+  m.hat = material(0x343d2f);
+  m.trim = material(0x606b51);
+  m.pack = material(0x424b3a);
+  m.strap = material(0x29382c);
+  const { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle } = makeAvatar(scene, m);
+  const position = root.position;
+  position.set(0, 0, 5);
+  const controls = addControls(canvas);
+  const { pressed, view } = controls;
+  root.rotation.y = view.yaw + Math.PI;
+  torso.position.y = 0.89;
+  addContactShadow(root);
+  root.visible = false;
+  scene.add(camera);
+  const firstPersonTackle = makeRod(camera, m);
+  const firstPersonRod = firstPersonTackle.rod;
+  const sleeve = oval(camera, m.coat, 0, 0, 0, 1, 1, 1);
+  const cuff = oval(camera, m.trim, 0, 0, 0, 0.065, 0.039, 0.069);
+  const gripHand = new THREE.Group();
+  camera.add(gripHand);
+  oval(gripHand, m.mitten, -0.045, -0.034, -0.024, 0.057, 0.051, 0.077);
+  oval(gripHand, m.rubber, 0.021, -0.027, -0.021, 0.031, 0.033, 0.061);
+  const thumb = oval(gripHand, m.mitten, -0.029, 0.027, 0.002, 0.032, 0.022, 0.052);
+  thumb.rotation.y = -0.35;
+  const drillHands = [-1, 1].map(side => ({
+    side,
+    sleeve: oval(camera, m.coat, 0, 0, 0, 1, 1, 1),
+    mitten: oval(camera, m.mitten, 0, 0, 0, .073, .079, .062),
+    shoulder: new THREE.Vector3(side * .265, -.51, -.21),
+    hand: new THREE.Vector3(),
+  }));
+  const glove = oval(camera, m.mitten, 0.24, -0.35, -0.55, 0.075, 0.085, 0.10);
+  const fishHand = oval(camera, m.mitten, 0.05, -0.34, -0.49, 0.075, 0.08, 0.10);
+  const gripAim = new THREE.Vector3();
+  const gripRight = new THREE.Vector3();
+  const gripUp = new THREE.Vector3();
+  const gripBasis = new THREE.Matrix4();
+  const gripRotation = new THREE.Quaternion();
+  const wrist = new THREE.Vector3();
+  const sleeveAxis = new THREE.Vector3();
+  const sleeveBase = new THREE.Vector3(0.42, -0.49, -0.30);
+  const cameraFish = new THREE.Group();
+  cameraFish.position.set(0, -0.24, -0.72);
+  camera.add(cameraFish);
+
+  const heldFish = new THREE.Group();
+  heldFish.visible = false;
+  root.add(heldFish);
+
+  const target = new THREE.Vector3();
+  const localTarget = new THREE.Vector3();
+  const velocity = new THREE.Vector3();
+  const move = new THREE.Vector3();
+  const aim = new THREE.Vector3();
+  const delta = new THREE.Vector3();
+  const joint = new THREE.Vector3();
+  const focus = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  const cameraOffset = new THREE.Vector3();
+  const rodPull = new THREE.Vector3(0, -1, 0);
+  const touchMove = new THREE.Vector2();
+  const stepResult = { stepped: false, running: false };
+  let pose = 'idle';
+  let hasTarget = false;
+  let poseTime = 0;
+  let time = 0;
+  let phase = 0;
+  let stride = 0;
+  let sittingAmount = 0;
+  let gearAmount = 0;
+  let flexAmount = 0;
+  let crankSpeed = 0;
+  let cameraYaw = view.yaw;
+  let cameraPitch = view.pitch;
+  let cameraRoll = 0;
+  let cameraDistance = 5.5;
+  let cameraReady = false;
+  let tension = 0;
+  let reelProgress = 0;
+  let reelHeld = false;
+  let hasDrill = false;
+  let gripReady = false;
+  let drillAngle = 0;
+  let drillDepth = 0;
+  let drillSpeed = 0;
+  const isSitting = () => localSeatedPhases.has(pose);
+  const isGearPose = () => pose === 'placing' || pose === 'retrieving';
+
+  function travelInput() {
+    return {
+      steer: THREE.MathUtils.clamp(Number(pressed.has('KeyD')) - Number(pressed.has('KeyA')) + touchMove.x, -1, 1),
+      throttle: THREE.MathUtils.clamp(Number(pressed.has('KeyW')) - Number(pressed.has('KeyS')) + touchMove.y, -1, 1),
+      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight'),
+    };
+  }
+
+  function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor }) {
+    if (anchor) {
+      position.copy(anchor);
+      velocity.set(0, 0, 0);
+      stride = 0;
+      stepResult.stepped = stepResult.running = false;
+      return;
+    }
+    const active = !busy && (pose === 'idle' || pose === 'walk' || pose === 'holding');
+    const { steer: inputX, throttle: forward, brake: running } = travelInput();
+    const speed = (running ? 4.95 : 2.65) * THREE.MathUtils.clamp(speedFactor, 0, 2);
+    const sin = Math.sin(cameraYaw);
+    const cos = Math.cos(cameraYaw);
+    move.set(cos * inputX - sin * forward, 0, -sin * inputX - cos * forward);
+    move.divideScalar(Math.max(1, move.length())).multiplyScalar(active ? speed : 0);
+    velocity.lerp(move, 1 - Math.exp(-(active ? 10 : 18) * dt));
+
+    const previousX = position.x;
+    const previousZ = position.z;
+    if (active) {
+      const x = position.x + velocity.x * dt;
+      const z = position.z + velocity.z * dt;
+      if (!canWalk || canWalk(x, position.z)) position.x = x;
+      else velocity.x = 0;
+      if (!canWalk || canWalk(position.x, z)) position.z = z;
+      else velocity.z = 0;
+    }
+    if (surfaceHeight) position.y = surfaceHeight(position.x, position.z);
+
+    if (!active && hasTarget) {
+      aim.set(target.x - position.x, 0, target.z - position.z);
+    } else {
+      aim.copy(move);
+    }
+    if (aim.lengthSq() > 0.005) {
+      root.rotation.y = approachAngle(root.rotation.y, Math.atan2(aim.x, aim.z), 1 - Math.exp(-11 * dt));
+    }
+    const travelled = Math.hypot(position.x - previousX, position.z - previousZ);
+    const actualSpeed = dt > 0 ? travelled / dt : 0;
+    stride = THREE.MathUtils.damp(stride, Math.min(actualSpeed / 2.65, 1.45), 11, dt);
+    const previousPhase = phase;
+    phase += travelled * (running ? 2.9 : 3.8);
+    stepResult.stepped = actualSpeed > 0.38 && Math.floor(phase / Math.PI) !== Math.floor(previousPhase / Math.PI);
+    stepResult.running = running && actualSpeed > 2.7;
+  }
+
+  function followCamera(dt, eyeHeight, eyeRoll = 0) {
+    const blend = cameraReady ? 1 - Math.exp(-12 * dt) : 1;
+    cameraYaw = approachAngle(cameraYaw, view.yaw, blend);
+    const sitting = isSitting();
+    const targetPitch = sitting ? Math.max(view.pitch, 0.75) : pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
+    cameraPitch = THREE.MathUtils.lerp(cameraPitch, targetPitch, blend);
+    center.set(position.x, position.y + (eyeHeight ?? (sitting ? 1.08 : 1.62)), position.z);
+    center.y += stride * Math.abs(Math.cos(phase)) * 0.012;
+    camera.position.lerp(center, blend);
+    const horizontal = Math.cos(cameraPitch);
+    focus.set(
+      camera.position.x - Math.sin(cameraYaw) * horizontal,
+      camera.position.y - Math.sin(cameraPitch),
+      camera.position.z - Math.cos(cameraYaw) * horizontal
+    );
+    camera.lookAt(focus);
+    cameraRoll = THREE.MathUtils.lerp(cameraRoll, eyeRoll, blend);
+    camera.rotateZ(cameraRoll);
+    camera.updateMatrixWorld(true);
+
+    updateFirstPersonHands(dt, sitting);
+    updateDrillHands();
+    cameraReady = true;
+  }
+
+  function updateFirstPersonHands(dt, fishing) {
+    const holding = pose === 'holding';
+    firstPersonRod.visible = gripHand.visible = fishing;
+    sleeve.visible = cuff.visible = fishing || holding;
+    glove.visible = fishHand.visible = cameraFish.visible = holding;
+
+    if (fishing) {
+      const castLift = pose === 'fishing' && poseTime < 0.54
+        ? Math.sin(Math.PI * poseTime / 0.54) : 0;
+      const tug = pose === 'bite' ? Math.sin(poseTime * 19) * Math.exp(-0.65 * poseTime) : 0;
+      const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045 : 0;
+      firstPersonRod.position.set(0.205, -0.255 + castLift * 0.10 + lift, -0.66);
+
+      // Aim forward with a fixed upright basis so moving the camera cannot flip the reel around the grip.
+      gripAim.set(-0.32, -0.16, -0.85);
+      if (hasTarget) {
+        gripAim.copy(target);
+        gripAim.y += pose === 'reeling' ? 0.53 : 0.20;
+        camera.worldToLocal(gripAim).sub(firstPersonRod.position);
+      }
+      gripAim.set(
+        THREE.MathUtils.clamp(gripAim.x, -0.67, 0.24),
+        THREE.MathUtils.clamp(gripAim.y, -0.29, 0.18) + castLift * 0.42 - tug * 0.055,
+        Math.min(gripAim.z, -0.66),
+      ).normalize();
+      gripRight.crossVectors(UP, gripAim).normalize();
+      gripUp.crossVectors(gripAim, gripRight);
+      gripBasis.makeBasis(gripRight, gripUp, gripAim);
+      gripRotation.setFromRotationMatrix(gripBasis);
+      if (gripReady) firstPersonRod.quaternion.slerp(gripRotation, 1 - Math.exp(-15 * dt));
+      else firstPersonRod.quaternion.copy(gripRotation);
+      gripReady = true;
+
+      gripHand.position.copy(firstPersonRod.position);
+      gripHand.quaternion.copy(firstPersonRod.quaternion);
+      wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
+      const nod = pose === 'bite' ? .47 + tug * .72 : Math.sin(poseTime * 3.8) * .045;
+      firstPersonTackle.flex(0.12 + tension * 1.1, rodPull, nod);
+      if (reelHeld) firstPersonTackle.crank.rotation.x -= dt * 7;
+    } else {
+      gripReady = false;
+      wrist.copy(glove.position);
+      wrist.y -= 0.061;
+      wrist.z += 0.049;
+    }
+    if (sleeve.visible) {
+      sleeveAxis.subVectors(wrist, sleeveBase);
+      sleeve.position.copy(sleeveBase).lerp(wrist, 0.5);
+      sleeve.scale.set(0.092, sleeveAxis.length() * 0.5 + 0.023, 0.096);
+      sleeve.quaternion.setFromUnitVectors(UP, sleeveAxis.normalize());
+      cuff.position.copy(wrist);
+      cuff.quaternion.copy(sleeve.quaternion);
+    }
+  }
+
+  function updateDrillHands() {
+    for (const arm of drillHands) {
+      const drilling = pose === 'drilling' && hasTarget;
+      if (drilling) {
+        arm.hand.set(arm.side < 0 ? -.219 : .229, 1.327, 0);
+        rotor.localToWorld(arm.hand);
+        camera.worldToLocal(arm.hand);
+      }
+      const visible = drilling && arm.hand.z < -.18 && Math.abs(arm.hand.x) < .85;
+      arm.sleeve.visible = arm.mitten.visible = visible;
+      if (!visible) continue;
+      setLimb(arm.sleeve, arm.shoulder, arm.hand, .087, .086, sleeveAxis);
+      arm.mitten.position.copy(arm.hand);
+      arm.mitten.quaternion.copy(arm.sleeve.quaternion);
+    }
+  }
+
+  function animateLegs(blend, swing) {
+    for (const leg of legs) {
+      const step = leg.side * swing;
+      const lift = Math.max(0, -step) * stride;
+      leg.hip.set(leg.side * 0.145, torso.position.y - 0.025, torso.position.z);
+      leg.knee.lerp(joint.set(
+        leg.side * (0.158 + sittingAmount * 0.04),
+        THREE.MathUtils.lerp(0.5 + lift * 0.084, 0.387, sittingAmount),
+        THREE.MathUtils.lerp(0.064 + step * stride * 0.144, 0.26, sittingAmount),
+      ), blend);
+      leg.ankle.lerp(joint.set(
+        leg.side * (0.15 + sittingAmount * 0.073),
+        0.11 + lift * 0.13 * (1 - sittingAmount),
+        THREE.MathUtils.lerp(step * stride * 0.28, 0.441, sittingAmount),
+      ), blend);
+      setLimb(leg.upper, leg.hip, leg.knee, 0.143, 0.138, delta);
+      setLimb(leg.lower, leg.knee, leg.ankle, 0.111, 0.117, delta);
+      leg.pad.position.copy(leg.knee);
+      leg.pad.position.z += 0.091;
+      leg.boot.position.copy(leg.ankle);
+      leg.boot.rotation.x = -step * stride * 0.145 * (1 - sittingAmount);
+      leg.boot.rotation.y = leg.side * 0.09;
+    }
+  }
+
+  function animateAvatar(dt) {
+    const blend = 1 - Math.exp(-14 * dt);
+    const sitting = isSitting();
+    const gear = isGearPose();
+    const holding = pose === 'holding';
+    const drilling = pose === 'drilling';
+    const reeling = pose === 'reeling';
+    const bite = pose === 'bite';
+    const casting = pose === 'cast' || pose === 'fishing' && poseTime < 0.5;
+    const castMotion = casting ? Math.sin(Math.PI * Math.min(1, poseTime / 0.55)) : 0;
+    const tug = bite ? Math.sin(poseTime * 17) * Math.exp(-poseTime * 1.6) : 0;
+    const swing = Math.sin(phase);
+    sittingAmount = THREE.MathUtils.damp(sittingAmount, sitting ? 1 : 0, 12, dt);
+    gearAmount = THREE.MathUtils.damp(gearAmount, gear ? 1 : 0, 11, dt);
+    torso.position.set(
+      swing * stride * 0.02,
+      0.89 - sittingAmount * 0.35 - gearAmount * 0.14
+        + Math.abs(Math.cos(phase)) * stride * 0.043 + Math.sin(time * 2.5) * 0.006 / (1 + stride),
+      -sittingAmount * 0.092,
+    );
+    torso.rotation.x = THREE.MathUtils.damp(torso.rotation.x,
+      0.03 + stride * 0.07 + sittingAmount * 0.13 + gearAmount * 0.32 + (drilling ? 0.24 : 0), 11, dt);
+    torso.rotation.z = swing * stride * 0.043;
+    torso.updateMatrix();
+    head.rotation.x = THREE.MathUtils.damp(head.rotation.x, drilling || gear ? 0.23 : sitting ? 0.12 : 0, 12, dt);
+    stool.visible = sitting || sittingAmount > 0.25;
+
+    if (hasTarget) root.worldToLocal(localTarget.copy(target));
+    else localTarget.set(0, 0, 0.78);
+    if (drilling && auger.parent !== scene) scene.add(auger);
+    else if (!drilling && auger.parent !== root) root.add(auger);
+    auger.visible = drilling;
+    if (drilling) {
+      auger.position.copy(target);
+      auger.position.y += 0.09 - 0.35 * drillDepth;
+      const vibration = Math.min(0.014, Math.abs(drillSpeed) * .001);
+      auger.rotation.set(Math.sin(time * 43) * vibration, 0, Math.cos(time * 37) * vibration);
+      auger.scale.setScalar(1);
+      rotor.rotation.y = THREE.MathUtils.damp(rotor.rotation.y, drillAngle, 18, dt);
+    } else {
+      auger.position.set(-0.378, 0.43 - sittingAmount * 0.3, -0.365);
+      auger.rotation.set(0.10, 0.18, -0.26);
+      auger.scale.setScalar(0.81);
+      rotor.rotation.y = 0;
+    }
+
+    animateLegs(blend, swing);
+    for (const arm of arms) {
+      const s = arm.side;
+      arm.shoulder.set(s * 0.277, 0.493, 0).applyMatrix4(torso.matrix);
+      arm.elbow.set(s * 0.355, 1.15 - 0.26 * sittingAmount - 0.14 * gearAmount,
+        drilling ? 0.37 : 0.026 + 0.15 * sittingAmount + 0.15 * gearAmount);
+      if (drilling) {
+        aim.set(s * 0.219, 1.326, 0).applyAxisAngle(UP, rotor.rotation.y).add(auger.position);
+      } else if (holding) {
+        aim.set(s * 0.136, torso.position.y + 0.24, 0.37);
+      } else if (gear) {
+        aim.set(s * 0.25, 0.95 - gearAmount * 0.48, 0.12 + gearAmount * 0.40);
+      } else if (sitting) {
+        aim.set(s * (reeling ? 0.18 : 0.226),
+          0.846 + (reeling ? 0.145 : 0) + (s > 0 ? castMotion * 0.20 + 0.045 * tug : 0),
+          0.395 + (s > 0 ? -0.09 * castMotion : 0));
+      } else {
+        aim.set(s * 0.365, 0.862, 0.071 - s * swing * stride * 0.175);
+      }
+      arm.hand.lerp(aim, blend);
+      setLimb(arm.upper, arm.shoulder, arm.elbow, 0.116, 0.111, delta);
+      setLimb(arm.lower, arm.elbow, arm.hand, 0.09, 0.088, delta);
+      arm.mitten.position.copy(arm.hand);
+      arm.mitten.quaternion.copy(arm.lower.quaternion);
+    }
+
+    heldFish.visible = holding;
+    if (holding) {
+      heldFish.position.copy(arms[0].hand).lerp(arms[1].hand, 0.5);
+      heldFish.position.y += 0.062;
+      heldFish.position.z += 0.028;
+      heldFish.rotation.y = 0.08;
+      heldFish.rotation.z = -0.09 + Math.sin(time * 3.6) * 0.026;
+    }
+
+    rod.visible = sitting;
+    if (!sitting) return;
+    rod.position.copy(arms[1].hand);
+    rod.position.y += 0.026;
+    aim.copy(localTarget);
+    aim.y += (reeling ? 0.72 + reelProgress * 0.32 : 0.30) + castMotion * 1.12 - tug * 0.08;
+    aim.sub(rod.position).normalize();
+    rod.quaternion.setFromUnitVectors(ROD_AXIS, aim);
+    const bend = reeling ? 0.43 + tension * 1.06 : bite ? 0.14 + Math.abs(tug) * 0.34 : 0.11;
+    flexAmount = THREE.MathUtils.damp(flexAmount, bend, 13, dt);
+    tackle.flex(flexAmount, rodPull, bite ? .32 + tug * .55 : 0);
+    crankSpeed = THREE.MathUtils.damp(crankSpeed, reeling && reelHeld ? 6.8 : 0, 13, dt);
+    tackle.crank.rotation.x -= dt * crankSpeed;
+  }
+
+  animateAvatar(1);
+  followCamera(0);
+  cameraReady = false;
+
+  return {
+    position,
+    update(dt, movement) {
+      time += dt;
+      poseTime += dt;
+      movePlayer(dt, movement);
+      animateAvatar(dt);
+      followCamera(dt, movement.eyeHeight, movement.eyeRoll);
+      return stepResult;
+    },
+    setPose(nextPose, nextTarget, mechanics = {}) {
+      const next = poseAliases[nextPose] ?? nextPose ?? 'idle';
+      if (next !== pose) poseTime = 0;
+      pose = next;
+      hasTarget = Boolean(nextTarget);
+      if (nextTarget) target.copy(nextTarget);
+      tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
+      reelProgress = THREE.MathUtils.clamp(mechanics.reelProgress ?? 0, 0, 1);
+      reelHeld = Boolean(mechanics.reelHeld);
+      drillAngle = mechanics.drillAngle ?? 0;
+      drillDepth = THREE.MathUtils.clamp(mechanics.progress ?? 0, 0, 1);
+      drillSpeed = mechanics.drillSpeed ?? 0;
+    },
+    setEquipment(inventory) {
+      hasDrill = Boolean(inventory.drill);
+    },
+    getForward(out = new THREE.Vector3()) {
+      return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+    },
+    getRodTip(out = new THREE.Vector3()) {
+      return firstPersonTackle.tip.getWorldPosition(out);
+    },
+    getHeldFishAnchor() {
+      return cameraFish;
+    },
+    setTouchMove(x, z) {
+      touchMove.set(x, z).clampLength(0, 1);
+    },
+    travelInput,
+    face(yaw, pitch = 0.15) {
+      view.yaw = yaw + Math.PI;
+      view.pitch = pitch;
+    },
+    turnView(deltaYaw) {
+      view.yaw += deltaYaw;
+    },
+    look: controls.look,
+    setSensitivity: controls.setSensitivity,
+    resetInput() {
+      controls.reset();
+      touchMove.set(0, 0);
+    },
+  };
+}
+
+
+function makeAvatar(scene, m) {
+  const root = new THREE.Group();
+  root.name = 'Fisherman';
+  scene.add(root);
+  const torso = new THREE.Group();
+  root.add(torso);
+  oval(torso, m.coat, 0, .258, .024, .419, .40, .293, true);
+  oval(torso, m.yoke, 0, .456, -.012, .356, .193, .271);
+  oval(torso, m.coat, 0, .177, .116, .417, .273, .393, true);
+  oval(torso, m.trim, 0, -.014, .091, .354, .066, .292);
+  const zipper = [[0, -.018, .40], [0, .075, .48], [0, .169, .512], [0, .264, .495], [0, .358, .417], [0, .444, .322], [0, .528, .245]];
+  for (let i = 1; i < zipper.length; i++) bar(torso, m.strap, zipper[i - 1], zipper[i], .0075);
+  oval(torso, m.amber, 0, .49, .284, .012, .021, .008);
+  oval(torso, m.strap, 0, 0.295, -0.232, 0.244, 0.271, 0.145);
+  oval(torso, m.pack, 0, 0.324, -0.305, 0.218, 0.229, 0.11);
+  oval(torso, m.hat, 0, 0.398, -0.327, 0.205, 0.094, 0.106);
+
+  for (const side of [-1, 1]) {
+    bar(torso, m.strap, [side * 0.181, 0.55, 0.135], [side * 0.23, 0.303, 0.168], 0.028);
+    const pocket = oval(torso, m.trim, side * .252, .176, .421, .116, .074, .022);
+    pocket.rotation.y = side * .65;
+    pocket.rotation.z = -side * .16;
+    bar(torso, m.strap, [side * .175, .203, .453], [side * .329, .236, .384], .006);
+  }
+
+  const head = new THREE.Group();
+  head.position.y = .737;
+  torso.add(head);
+  oval(head, m.skin, 0, -.008, .038, .134, .154, .127, true);
+  oval(head, m.trim, 0, -.149, .008, .179, .061, .14);
+  oval(head, m.skin, 0, -.005, .164, .028, .034, .038);
+  oval(head, m.rubber, 0, -.080, .154, .056, .014, .013);
+  for (const side of [-1, 1]) {
+    oval(head, m.cheek, side * .077, -.034, .137, .043, .028, .023);
+    oval(head, m.rubber, side * .047, .032, .154, .009, .009, .007);
+    const brow = oval(head, m.hat, side * .046, .048, .154, .025, .006, .008);
+    brow.rotation.z = side * -.16;
+  }
+  addUshanka(head, m.hat, m.fur);
+
+  const legs = [-1, 1].map(side => makeLeg(root, m, side, true));
+  const arms = [-1, 1].map(side => ({
+    side,
+    upper: mesh(root, SPHERE, m.yoke, true),
+    lower: mesh(root, SPHERE, m.coat),
+    mitten: oval(root, m.mitten, 0, 0, 0, 0.073, 0.092, 0.07),
+    shoulder: new THREE.Vector3(),
+    elbow: new THREE.Vector3(),
+    hand: new THREE.Vector3(),
+  }));
+  const { auger, rotor } = makeAuger(root, m, true);
+  const tackle = makeRod(root, m);
+  const { rod } = tackle;
+
+  const stool = new THREE.Group();
+  root.add(stool);
+  stool.position.z = -0.08;
+  oval(stool, m.strap, 0, 0.474, 0, 0.249, 0.035, 0.199);
+  for (const side of [-1, 1]) {
+    bar(stool, m.steel, [side * 0.18, 0.031, -0.143], [side * 0.164, 0.467, 0.127], 0.016);
+    bar(stool, m.steel, [side * 0.18, 0.031, 0.143], [side * 0.164, 0.467, -0.127], 0.016);
+  }
+
+  return { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle };
+}
+
+
+export function createRemotePlayers(scene) {
+  const players = new Map();
+  const delta = new THREE.Vector3();
+  const pull = new THREE.Vector3(0, -1, 0);
+  function makeRemote(data) {
+    const m = makeAvatarMaterials();
+    const camo = camouflageMaterial();
+    m.coat = m.yoke = m.pants = camo;
+    m.knee = material(0x434c38); m.hat = material(0x343d2f);
+    m.trim = material(0x606b51); m.pack = material(0x424b3a); m.strap = material(0x29382c);
+    const avatar = makeAvatar(scene, m);
+    avatar.root.position.set(data.x, data.y, data.z);
+    avatar.root.rotation.y = data.yaw;
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 512; labelCanvas.height = 96;
+    const ctx = labelCanvas.getContext('2d');
+    ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 7; ctx.strokeStyle = '#1b3039'; ctx.fillStyle = '#fff';
+    ctx.strokeText(data.name, 256, 58); ctx.fillText(data.name, 256, 58);
+    const texture = new THREE.CanvasTexture(labelCanvas);
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }));
+    label.scale.set(2.5, .47, 1); label.position.y = 2.05; avatar.root.add(label);
+    return { ...avatar, target: new THREE.Vector3(data.x, data.y, data.z), yaw: data.yaw, phase: data.phase, clock: 0, stride: 0, label, texture };
+  }
+  function remove(id) {
+    const a = players.get(id); if (!a) return;
+    scene.remove(a.root); a.label.material.dispose(); a.texture.dispose(); players.delete(id);
+  }
+  return {
+    setRoster(roster) {
+      const ids = new Set();
+      for (const data of roster) {
+        ids.add(data.id);
+        let a = players.get(data.id);
+        if (!a) { a = makeRemote(data); players.set(data.id, a); }
+        a.target.set(data.x, data.y, data.z); a.yaw = data.yaw; a.phase = data.phase;
+        a.pitch = data.pitch ?? 0;
+        a.roll = data.roll ?? 0;
+        a.drillAngle = data.drillAngle ?? 0;
+        a.drillProgress = data.drillProgress ?? 0;
+        a.onTransport = data.phase === 'vehicle' || data.phase === 'passenger';
+      }
+      for (const id of players.keys()) if (!ids.has(id)) remove(id);
+    },
+    update(dt) {
+      for (const a of players.values()) {
+        const distance = a.root.position.distanceTo(a.target);
+        a.stride = THREE.MathUtils.damp(a.stride, Math.min(distance * 3, 1), 6, dt);
+        a.root.position.lerp(a.target, a.onTransport ? 1 : 1 - Math.exp(-8 * dt));
+        a.root.rotation.y = approachAngle(a.root.rotation.y, a.yaw, 1 - Math.exp(-9 * dt));
+        a.root.rotation.x = a.pitch;
+        a.root.rotation.z = a.roll;
+        a.clock += dt * (2 + a.stride * 9);
+        const fishing = ['seated', 'waiting', 'bite', 'reeling'].includes(a.phase);
+        const seated = fishing || a.onTransport;
+        const drilling = a.phase === 'drilling';
+        const swing = Math.sin(a.clock) * a.stride;
+        a.torso.position.set(0, seated ? .54 : .89, seated ? -.09 : 0);
+        a.torso.rotation.x = seated ? .13 : a.phase === 'drilling' ? .23 : .03;
+        a.torso.updateMatrix();
+        a.stool.visible = fishing;
+        a.rod.visible = fishing;
+        a.auger.visible = drilling;
+        if (drilling) {
+          a.auger.position.set(0, .09 - .35 * a.drillProgress, .80);
+          a.rotor.rotation.y = THREE.MathUtils.damp(a.rotor.rotation.y, a.drillAngle, 18, dt);
+        } else a.rotor.rotation.y = 0;
+        for (const leg of a.legs) {
+          const step = leg.side * swing;
+          leg.hip.set(leg.side * .145, a.torso.position.y, 0);
+          leg.knee.set(leg.side * .16, seated ? .39 : .5, seated ? .26 : .064 + step * .14);
+          leg.ankle.set(leg.side * .15, .11, seated ? .44 : step * .28);
+          setLimb(leg.upper, leg.hip, leg.knee, .143, .138, delta);
+          setLimb(leg.lower, leg.knee, leg.ankle, .111, .117, delta);
+          leg.pad.position.copy(leg.knee); leg.pad.position.z += .09;
+          leg.boot.position.copy(leg.ankle);
+        }
+        for (const arm of a.arms) {
+          const side = arm.side;
+          arm.shoulder.set(side * .291, .493, 0).applyMatrix4(a.torso.matrix);
+          arm.elbow.set(side * .404, seated ? .89 : 1.15, drilling ? .32 : seated ? .20 : .035);
+          if (drilling) {
+            arm.hand.set(side < 0 ? -.219 : .229, 1.327, 0);
+            arm.hand.applyAxisAngle(UP, a.rotor.rotation.y).add(a.auger.position);
+          } else {
+            arm.hand.set(side * .34, seated ? .80 : .86, seated ? .44 : .065 - side * swing * .17);
+          }
+          setLimb(arm.upper, arm.shoulder, arm.elbow, .116, .111, delta);
+          setLimb(arm.lower, arm.elbow, arm.hand, .09, .088, delta);
+          arm.mitten.position.copy(arm.hand);
+        }
+        if (fishing) {
+          a.rod.position.copy(a.arms[1].hand);
+          a.rod.position.y += .03;
+          a.rod.rotation.set(a.phase === 'reeling' ? -.49 : -.20, -.15, 0);
+          const nod = a.phase === 'bite' ? .38 + Math.sin(a.clock * 12) * .61 : 0;
+          a.tackle.flex(a.phase === 'reeling' ? .66 : .15, pull, nod);
+        }
+      }
+    },
+    clear() { for (const id of players.keys()) remove(id); },
+  };
+}

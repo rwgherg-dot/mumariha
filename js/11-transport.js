@@ -1,0 +1,221 @@
+import * as THREE from 'three';
+import { createRemoteSled } from './10-equipment.js';
+import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js';
+
+const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
+
+export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast) {
+  const vehicle = createSnowmobile(scene, world, spawn);
+  const garage = vehicle.position.clone();
+  const models = new Map();
+  const anchor = new THREE.Vector3();
+  const hitch = new THREE.Vector3();
+  const seat = new THREE.Vector3();
+  const exit = new THREE.Vector3();
+  let roster = [];
+  let localId = null;
+  let passengerOf = null;
+  let rented = false;
+  let braking = false;
+  let previousYaw = null;
+
+  function mode() {
+    if (vehicle.riding) return 'driver';
+    return passengerOf ? 'passenger' : null;
+  }
+
+  function nearestSeat() {
+    let nearest = null;
+    let distance = 2.7;
+    for (const playerData of roster) {
+      const sled = models.get(playerData.id)?.sled;
+      if (!playerData.sled || !sled || roster.some(friend => friend.riding === playerData.id)) continue;
+      const point = sled.getSeatPosition(seat);
+      const gap = Math.hypot(point.x - player.position.x, point.z - player.position.z);
+      if (gap < distance) { nearest = playerData; distance = gap; }
+    }
+    return nearest;
+  }
+
+  function setPassenger(owner) {
+    if (owner === passengerOf) return;
+    const formerSled = models.get(passengerOf)?.sled;
+    passengerOf = owner;
+    previousYaw = null;
+    if (owner) {
+      if (equipment.state.tow === 'hand') equipment.toggle(player.position);
+      const sled = models.get(owner)?.sled;
+      if (sled) player.face(sled.state.yaw, 0.15);
+      toast('Ты в корыте. X — выйти после остановки');
+    } else if (formerSled) {
+      formerSled.getSeatPosition(seat);
+      const yaw = formerSled.state.yaw;
+      for (const side of [1, -1]) {
+        exit.set(seat.x + Math.cos(yaw) * side, 0, seat.z - Math.sin(yaw) * side);
+        if (!world.canWalk(exit.x, exit.z)) continue;
+        exit.y = world.surfaceHeight(exit.x, exit.z);
+        player.position.copy(exit);
+        break;
+      }
+    }
+  }
+
+  function removeModels(id) {
+    const objects = models.get(id);
+    if (!objects) return;
+    objects.sled?.dispose();
+    objects.vehicle?.dispose();
+    models.delete(id);
+  }
+
+  function drawFriends(dt) {
+    const visible = new Set();
+    for (const data of roster) {
+      visible.add(data.id);
+      let objects = models.get(data.id);
+      if (!objects) { objects = {}; models.set(data.id, objects); }
+      if (data.vehicle) {
+        if (!objects.vehicle) {
+          objects.vehicle = createSnowmobileModel(scene);
+          objects.vehicle.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
+          objects.vehicle.root.rotation.y = data.vehicle.yaw;
+        }
+        const model = objects.vehicle;
+        const blend = 1 - Math.exp(-10 * dt);
+        model.root.position.x = THREE.MathUtils.lerp(model.root.position.x, data.vehicle.x, blend);
+        model.root.position.y = THREE.MathUtils.lerp(model.root.position.y, data.vehicle.y, blend);
+        model.root.position.z = THREE.MathUtils.lerp(model.root.position.z, data.vehicle.z, blend);
+        model.root.rotation.y += angleBetween(model.root.rotation.y, data.vehicle.yaw) * blend;
+        model.setSteer(data.vehicle.steer);
+      } else if (objects.vehicle) {
+        objects.vehicle.dispose();
+        objects.vehicle = null;
+      }
+      if (data.sled && !objects.sled) objects.sled = createRemoteSled(scene, world);
+      if (objects.sled) {
+        let front = null;
+        if (data.sled?.tow === 'vehicle' && objects.vehicle) front = objects.vehicle.getHitch(hitch);
+        if (data.sled?.tow === 'hand') front = hitch.set(data.x + Math.cos(data.yaw) * .17, data.y + .77, data.z - Math.sin(data.yaw) * .17);
+        objects.sled.update(dt, data.sled, front);
+      }
+    }
+    for (const id of models.keys()) if (!visible.has(id)) removeModels(id);
+  }
+
+  return {
+    mode,
+    setRoster(values, id) { roster = values; localId = id ?? null; },
+    setPassenger,
+    setBrake(active) { braking = active; },
+    reset() {
+      setPassenger(null);
+      vehicle.reset();
+      rented = false;
+      previousYaw = null;
+    },
+    useVehicle() {
+      if (passengerOf) { toast('Сначала выйди из корыта · X'); return; }
+      const result = vehicle.toggle(player.position);
+      previousYaw = null;
+      if (result === 'mounted') {
+        if (equipment.state.tow === 'hand') equipment.toggle(player.position);
+        player.face(vehicle.yaw, .23);
+        toast(rented ? 'Ты за рулём' : 'Снегоход взят напрокат');
+        rented = true;
+      } else if (result === 'dismounted') {
+        if (vehicle.position.distanceTo(garage) < 2 && equipment.state.tow !== 'vehicle') {
+          rented = false;
+          toast('Снегоход возвращён в прокат');
+        } else toast('Снегоход припаркован');
+      } else toast(result === 'moving' ? 'Остановись, прежде чем слезть' : 'Подойди к снегоходу у проката');
+    },
+    useRope() {
+      if (!vehicle.riding && equipment.state.tow !== 'vehicle') return false;
+      if (!vehicle.riding && !vehicle.inRange(player.position)) { toast('Подойди к снегоходу'); return true; }
+      if (Math.abs(vehicle.speed) > 1.2) { toast('Остановись, чтобы закрепить верёвку'); return true; }
+      const result = equipment.toggleVehicle(vehicle.hitch);
+      if (result.ok) toast(result.attached ? 'Корыто прицеплено к снегоходу' : 'Корыто отцеплено');
+      else toast('Подгони заднюю часть снегохода ближе к корыту');
+      return true;
+    },
+    useSeat(network) {
+      if (vehicle.riding) { toast('Сначала слезь со снегохода · M'); return; }
+      if (passengerOf) {
+        const speed = roster.find(data => data.id === passengerOf)?.sled?.speed ?? 0;
+        if (Math.abs(speed) > 2.2) { toast('Подожди, пока корыто остановится'); return; }
+        network.requestRide(null);
+        return;
+      }
+      const owner = nearestSeat();
+      if (!owner) { toast('Подойди к свободному корыту друга'); return; }
+      if (Math.abs(owner.sled.speed) > 2.2) { toast('Попроси друга остановиться'); return; }
+      network.requestRide(owner.id);
+    },
+    update(dt, playing) {
+      drawFriends(dt);
+      let yaw;
+      let eyeHeight;
+      let eyeRoll;
+      if (vehicle.riding) {
+        const input = player.travelInput();
+        vehicle.update(playing ? dt : 0, { ...input, brake: input.brake || braking });
+        vehicle.getDriverPosition(anchor);
+        yaw = vehicle.yaw;
+        eyeHeight = 1.46;
+      } else if (passengerOf) {
+        const sled = models.get(passengerOf)?.sled;
+        if (sled) {
+          sled.getSeatPosition(anchor);
+          yaw = sled.state.yaw;
+          eyeHeight = .84;
+          eyeRoll = sled.state.roll * .55;
+        }
+      }
+      if (yaw === undefined) { previousYaw = null; return {}; }
+      if (previousYaw !== null) player.turnView(angleBetween(previousYaw, yaw));
+      previousYaw = yaw;
+      return { anchor, eyeHeight, eyeRoll };
+    },
+    updateSled(dt, forward) {
+      const occupied = Boolean(localId && roster.some(data => data.riding === localId));
+      equipment.update(dt, player.position, forward, equipment.state.tow === 'vehicle' ? vehicle.hitch : null, occupied);
+    },
+    drawAvatars(dt) {
+      const poses = roster.map(data => {
+        if (data.riding) {
+          const sled = data.riding === localId ? equipment : models.get(data.riding)?.sled;
+          if (sled) {
+            sled.getSeatPosition(seat);
+            const { yaw, pitch, roll } = sled.state;
+            return { ...data, x: seat.x, y: seat.y - .43, z: seat.z, yaw, pitch, roll, phase: 'passenger' };
+          }
+        }
+        const model = models.get(data.id)?.vehicle;
+        if (data.phase === 'vehicle' && model) {
+          model.getDriverPosition(seat);
+          return { ...data, x: seat.x, y: seat.y, z: seat.z, yaw: model.root.rotation.y };
+        }
+        return data;
+      });
+      remotePlayers.setRoster(poses);
+      remotePlayers.update(dt);
+    },
+    snapshot() {
+      const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;
+      const record = rented || tow === 'vehicle' ? vehicle.getSnapshot() : null;
+      return {
+        sled: { x, y, z, yaw: wrapYaw(yaw), pitch, roll, tow, inventory, speed },
+        vehicle: record && { ...record, yaw: wrapYaw(record.yaw) },
+      };
+    },
+    hint() {
+      if (vehicle.riding) return Math.round(Math.abs(vehicle.speed) * 3.6) + ' км/ч · Shift / пробел — тормоз · G — верёвка';
+      if (passengerOf) return 'Ты в корыте · X — выйти после остановки';
+      const nearby = [];
+      if (vehicle.inRange(player.position)) nearby.push(rented ? 'M — сесть на снегоход' : 'M — прокат снегохода');
+      if (nearestSeat()) nearby.push('X — сесть в корыто друга');
+      return nearby.join(' · ');
+    },
+  };
+}

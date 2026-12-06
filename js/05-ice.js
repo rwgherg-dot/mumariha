@@ -1,0 +1,103 @@
+import * as THREE from 'three';
+
+const HOLE_RADIUS = 0.26;
+export const SNOW_BLOCK = 0.68;
+
+function horizontalMesh(geometry, material, y) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y;
+  return mesh;
+}
+
+export function makeHoleTemplate() {
+  const hole = new THREE.Group();
+  const water = horizontalMesh(new THREE.CircleGeometry(HOLE_RADIUS, 28), new THREE.MeshStandardMaterial({
+    color: 0x132c3b, roughness: 0.27, metalness: 0.36, emissive: 0x061623, emissiveIntensity: 0.58,
+  }), 0.012);
+  water.receiveShadow = true;
+  hole.add(water);
+  const ring = horizontalMesh(new THREE.RingGeometry(HOLE_RADIUS * 0.94, HOLE_RADIUS * 1.28, 29), new THREE.MeshStandardMaterial({
+    color: 0x9bc4d0, roughness: 0.63, side: THREE.DoubleSide,
+  }), 0.016);
+  const vertices = ring.geometry.attributes.position;
+  for (let i = 0; i < vertices.count; i += 1) {
+    const angle = Math.atan2(vertices.getY(i), vertices.getX(i));
+    const radius = Math.hypot(vertices.getX(i), vertices.getY(i));
+    const noise = radius > 0.3 ? 0.018 : 0.006;
+    const adjusted = radius + noise * (Math.sin(angle * 7) + 0.35 * Math.cos(angle * 19));
+    vertices.setXY(i, Math.cos(angle) * adjusted, Math.sin(angle) * adjusted);
+  }
+  hole.add(ring);
+  const rim = horizontalMesh(new THREE.TorusGeometry(HOLE_RADIUS * 1.12, 0.025, 6, 24), new THREE.MeshStandardMaterial({
+    color: 0xe7f3f5, roughness: 0.87,
+  }), 0.018);
+  hole.add(rim);
+  const chips = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({
+    color: 0xe7f1f4, roughness: 0.93, flatShading: true,
+  }), 15);
+  const transform = new THREE.Object3D();
+  for (let i = 0; i < chips.count; i += 1) {
+    const angle = i * 2.399963;
+    const radius = 0.30 + 0.18 * ((i * 11) % 15) / 15;
+    const size = 0.022 + 0.033 * ((i * 7) % 9) / 9;
+    transform.position.set(Math.cos(angle) * radius, size * 0.22 + 0.015, Math.sin(angle) * radius);
+    transform.rotation.y = i * 0.41;
+    transform.scale.set(size * 1.55, size * 0.58, size);
+    transform.updateMatrix();
+    chips.setMatrixAt(i, transform.matrix);
+  }
+  hole.add(chips);
+  return hole;
+}
+
+const driftGeometry = new THREE.CircleGeometry(HOLE_RADIUS * 1.63, 40);
+const driftPositions = driftGeometry.attributes.position;
+for (let i = 0; i < driftPositions.count; i += 1) {
+  const x = driftPositions.getX(i);
+  const z = driftPositions.getY(i);
+  const edge = Math.hypot(x, z) / (HOLE_RADIUS * 1.63);
+  driftPositions.setZ(i, (1 - edge) * 0.033 + Math.sin(x * 31) * Math.cos(z * 28) * 0.006);
+}
+driftGeometry.computeVertexNormals();
+
+export function makeHoleDrift(x, z) {
+  const coverage = { value: 0 };
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xe3eef3, roughness: 0.91, alphaTest: 0.34, alphaToCoverage: true,
+  });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.holeSnow = coverage;
+    shader.vertexShader = `varying vec2 snowPosition;\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nsnowPosition = position.xy / 0.424;',
+    );
+    shader.fragmentShader = `uniform float holeSnow;\nvarying vec2 snowPosition;\n${shader.fragmentShader}`.replace(
+      '#include <alphatest_fragment>', `
+        vec2 p = snowPosition;
+        float ridges = sin(p.y * 17.0 + p.x * 10.0) * sin(p.x * 23.0 - p.y * 9.0);
+        float grains = fract(sin(dot(floor(p * 217.0), vec2(15.79, 82.23))) * 35436.8373);
+        // Wind pushes the drift in from one side. The outside edge softens into the old ice.
+        float advance = holeSnow * 1.94 - (p.x * 0.93 + 0.85 + ridges * 0.105);
+        float edge = 0.98 - length(p * vec2(0.96, 1.0)) + ridges * 0.065;
+        float mask = min(advance, edge);
+        diffuseColor.a *= smoothstep(-0.025, 0.075, mask + (grains - 0.5) * 0.032);
+        diffuseColor.rgb *= 0.93 + grains * 0.075 + ridges * 0.035;
+        #include <alphatest_fragment>
+      `,
+    );
+  };
+  const mesh = horizontalMesh(driftGeometry, material, 0.032);
+  mesh.receiveShadow = true;
+  mesh.visible = false;
+  const angle = Math.sin(x * 35.7 + z * 17.2);
+  mesh.rotateZ(angle * 0.82);
+  return { mesh, coverage, exposure: 0.85 + angle * 0.16 };
+}
+
+export function setHoleSnow(hole, value) {
+  hole.snow = THREE.MathUtils.clamp(value, 0, 1);
+  hole.drift.mesh.visible = hole.snow > 0.018;
+  hole.drift.coverage.value = hole.snow;
+  hole.drift.mesh.position.y = 0.025 + hole.snow * 0.029;
+}
+

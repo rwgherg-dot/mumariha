@@ -1,0 +1,308 @@
+﻿const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
+
+const ITEMS = { drill: 'Ледобур', chair: 'Стул', rod: 'Удочка', bucket: 'Ведро' };
+
+function text(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+export function createUI(document) {
+  const find = (id) => document.getElementById(id);
+  const site = find('site');
+  const game = find('game');
+  const hud = find('hud');
+  const overlay = find('overlay');
+  const notice = find('notice');
+  const action = find('action-title').closest('.interaction');
+  const key = find('action-key');
+  const title = find('action-title');
+  const detail = find('action-detail');
+  const value = find('action-value');
+  const meter = find('action-meter');
+  const fill = find('action-fill');
+  const drillProgress = find('drill-progress');
+  const fishCount = find('fish-count');
+  const fishWeight = find('fish-weight');
+  const heat = find('warmth');
+  const weatherLabel = find('weather-label');
+  const touchUse = find('touch-controls').querySelector('[data-action="KeyE"]');
+  const touchBeat = find('touch-controls').querySelector('[data-action="Space"]');
+  const touchRod = find('touch-controls').querySelector('[data-action="KeyF"]');
+  const touchGear = find('touch-controls').querySelector('[data-action="KeyQ"]');
+  const pause = find('pause');
+  const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
+  const screens = new Map(['loading', 'start', 'pause', 'settings', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms']
+    .map((name) => [name, find(name === 'loading' ? name : name + '-screen')]));
+  let noticeUntil = 0;
+  let lastPhase = '';
+  let lastTravel = null;
+
+  function showSite() {
+    site.hidden = false;
+    game.hidden = true;
+    document.querySelector('[data-launch]').focus({ preventScroll: true });
+  }
+
+  function showGame() {
+    site.hidden = true;
+    game.hidden = false;
+  }
+
+  function show(screen) {
+    const playing = screen === 'playing';
+    overlay.hidden = playing;
+    hud.hidden = !playing;
+    pause.disabled = !playing;
+    game.dataset.screen = screen;
+    for (const [name, section] of screens) section.hidden = name !== screen;
+    if (playing) find('viewport').focus({ preventScroll: true });
+    else screens.get(screen)?.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true });
+  }
+
+  function toast(message, duration = 3600) {
+    if (!message) return;
+    notice.hidden = false;
+    text(notice, message);
+    noticeUntil = performance.now() + duration;
+  }
+
+  function draw(fishing, warmth, weather, context) {
+    const { phase, nearHole, tension = 0 } = fishing;
+    let label, headline, hint, amount = '', progress;
+    if (context.travelMode) {
+      label = context.travelMode === 'driver' ? 'M' : 'X';
+      headline = context.travelMode === 'driver' ? 'Снегоход' : 'Пассажир';
+      hint = context.travelStatus;
+    } else if (phase === 'drilling') {
+      label = 'Колесо';
+      headline = 'Бурим лёд';
+      hint = matchMedia('(pointer: coarse)').matches ? 'Удерживай «Бурить». E — отмена' : 'Прокручивай колёсико. E — отмена';
+      progress = fishing.progress;
+      amount = Math.round(progress * 100) + '%';
+    } else if (phase === 'clearing') {
+      headline = 'Расчищаем лунку';
+      hint = 'Убираем снег и шугу';
+      progress = fishing.progress;
+      amount = Math.round(progress * 100) + '%';
+    } else if (phase === 'holding') {
+      label = 'E';
+      headline = fishing.heldFish?.name || 'Рыба в руках';
+      hint = 'Убрать рыбу в ведро';
+      amount = weight(fishing.heldFish?.massKg);
+    } else if (phase === 'bite') {
+      label = 'Пробел';
+      headline = 'Поклёвка!';
+      hint = 'Подсекай, пока рыба тянет снасть';
+      progress = fishing.biteProgress ?? 1;
+    } else if (phase === 'reeling') {
+      const danger = tension >= 0.76;
+      label = fishing.landing ? '' : 'Пробел';
+      headline = fishing.landing ? 'Рыба у лунки' : danger ? 'Ослабь леску' : 'Вываживание';
+      hint = fishing.landing ? 'Поднимаем рыбу' : danger ? 'Отпусти пробел' : 'Удерживай пробел и следи за натяжением';
+      amount = fishing.landing ? '' : (fishing.fishDepth || 0).toFixed(1).replace('.', ',') + ' м';
+      progress = fishing.landing ? undefined : tension;
+    } else if (phase === 'waiting' || phase === 'cast' || phase === 'casting') {
+      label = 'F';
+      headline = 'Ждём поклёвку';
+      hint = 'Следи за кивком удочки. F — поднять снасть';
+    } else if (fishing.snowBlocked) {
+      label = 'E';
+      headline = 'Лунку замело';
+      hint = 'Расчисти её, чтобы вернуться к рыбалке';
+      amount = Math.round((nearHole?.snow ?? fishing.activeHole?.snow ?? 0) * 100) + '%';
+    } else if (fishing.nearTipUp?.ready || fishing.nearTipUp?.biting) {
+      label = 'T';
+      headline = 'Поднялся флажок';
+      hint = 'Подсеки рыбу на жерлице';
+    } else if (nearHole || phase === 'seated') {
+      label = 'F';
+      headline = 'Забросить удочку';
+      hint = 'T · Жерлица   C · Прикормить   R · Сесть / встать';
+    } else if (!context.inventory.drill) {
+      label = 'Q';
+      headline = 'Возьми ледобур';
+      hint = 'Он лежит в корыте';
+    } else {
+      label = 'E';
+      headline = 'Пробурить лунку';
+      hint = context.nearNpc ? 'B · Поговорить с рыбаком' : 'Найди свободное место на льду';
+    }
+
+    if (lastPhase !== phase || lastTravel !== context.travelMode) {
+      lastPhase = phase;
+      lastTravel = context.travelMode;
+      action.dataset.phase = phase;
+      hud.classList.toggle('riding', Boolean(lastTravel));
+      const driver = lastTravel === 'driver';
+      touchUse.dataset.action = driver ? 'KeyM' : lastTravel ? 'KeyX' : 'KeyE';
+      touchRod.dataset.action = driver ? 'KeyG' : 'KeyF';
+      touchRod.hidden = lastTravel === 'passenger';
+      touchGear.hidden = Boolean(lastTravel);
+      touchBeat.hidden = lastTravel === 'passenger';
+      touchBeat.dataset.action = !lastTravel && phase === 'drilling' ? 'DrillTurn' : 'Space';
+      text(touchUse, lastTravel ? 'Слезть' : phase === 'holding' ? 'В ведро' : 'Действие');
+      text(touchRod, driver ? 'Верёвка' : 'Удочка');
+      text(touchBeat, driver ? 'Тормоз' : phase === 'drilling' ? 'Бурить' : phase === 'reeling' ? 'Подматывать' : 'Подсечь');
+    }
+    key.hidden = !label;
+    text(key, label);
+    text(title, headline);
+    text(detail, hint);
+    text(value, amount);
+    meter.hidden = progress === undefined;
+    drillProgress.hidden = phase !== 'drilling';
+    if (phase === 'drilling') drillProgress.value = progress;
+    if (progress !== undefined) {
+      fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, progress)) + ')';
+      action.dataset.strain = phase === 'reeling' && tension >= .76 ? 'high' : '';
+    }
+    text(fishCount, String(fishing.catchCount || 0));
+    text(fishWeight, weight(fishing.totalMassKg));
+    heat.value = warmth;
+    text(heat, Math.round(warmth * 100) + '%');
+    const minutes = weather?.time ?? 480;
+    const time = String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+    text(weatherLabel, (weather?.label || 'Морозное утро') + ' · ' + time);
+    if (!notice.hidden && performance.now() >= noticeUntil) notice.hidden = true;
+  }
+
+  function updateGear(equipment, near, busy) {
+    text(find('gear-detail'), busy ? 'Закончи рыбалку перед сменой снаряжения.' :
+      near ? 'Нажми на предмет, чтобы взять его или положить обратно.' : 'Подойди к корыту, чтобы взять снасти.');
+    for (const button of gearButtons) {
+      const item = button.dataset.item;
+      button.disabled = !near || busy;
+      const state = document.createElement('small');
+      state.textContent = equipment.inventory[item] ? 'При себе' : 'В корыте';
+      button.replaceChildren(document.createTextNode(ITEMS[item]), state);
+    }
+    find('take-all').disabled = !near || busy || Object.values(equipment.inventory).every(Boolean);
+    find('rope').disabled = busy || !near && !equipment.attached;
+    text(find('rope'), equipment.attached ? 'Отпустить верёвку' : 'Взять верёвку');
+  }
+
+  function showFishList(list, entries, journal = false) {
+    list.replaceChildren(...entries.map((fish) => {
+      const row = document.createElement('li');
+      const label = document.createElement('strong');
+      const details = document.createElement('span');
+      text(label, fish.name);
+      text(details, journal ? fish.count + ' шт. · рекорд ' + weight(fish.massKg) : weight(fish.massKg));
+      row.append(label, details);
+      return row;
+    }));
+  }
+
+  function renderSession(items) {
+    const total = items.reduce((sum, fish) => sum + fish.massKg, 0);
+    text(find('session-total'), items.length ? items.length + ' шт. · ' + weight(total) : 'За эту сессию рыба не поймана.');
+    showFishList(find('session-fish'), items);
+  }
+
+  function renderJournal(state) {
+    const species = Object.values(state.species).sort((a, b) => b.massKg - a.massKg);
+    const summary = species.length ? 'Виды ' + species.length + ' · ' + state.fishCount + ' шт. · ' + weight(state.totalWeight) : 'Первый улов откроет вид и добавит запись.';
+    text(find('journal-summary'), summary);
+    showFishList(find('journal-fish'), species, true);
+  }
+
+  function updateThermos(servings, warmth, nearby) {
+    text(find('thermos-detail'), 'Порций ' + servings + ' · тепло ' + Math.round(warmth * 100) + '%');
+    find('drink').disabled = servings <= 0;
+    find('offer').disabled = servings <= 0 || !nearby;
+  }
+
+  return { show, showGame, showSite, toast, draw, updateGear, renderSession, renderJournal, updateThermos };
+}
+
+export function bindTouch(document, { move, look, press, release, active }) {
+  const joystick = document.getElementById('joystick');
+  const stick = document.getElementById('stick');
+  const viewport = document.getElementById('viewport');
+  let movePointer = null;
+  let lookPointer = null;
+  let lookX = 0;
+  let lookY = 0;
+  const held = new Map();
+
+  function updateStick(event) {
+    const box = joystick.getBoundingClientRect();
+    const radius = box.width * .36;
+    const dx = event.clientX - (box.left + box.width / 2);
+    const dy = event.clientY - (box.top + box.height / 2);
+    const distance = Math.max(radius, Math.hypot(dx, dy));
+    const x = dx / distance;
+    const y = dy / distance;
+    stick.style.transform = 'translate(' + x * radius + 'px,' + y * radius + 'px)';
+    move(x, -y);
+  }
+
+  joystick.addEventListener('pointerdown', (event) => {
+    if (!active() || movePointer !== null) return;
+    event.preventDefault();
+    movePointer = event.pointerId;
+    joystick.setPointerCapture(event.pointerId);
+    updateStick(event);
+  });
+  joystick.addEventListener('pointermove', (event) => {
+    if (movePointer === event.pointerId) updateStick(event);
+  });
+  function finishMove(event) {
+    if (movePointer !== event.pointerId) return;
+    movePointer = null;
+    move(0, 0);
+    stick.style.transform = '';
+  }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) joystick.addEventListener(name, finishMove);
+
+  viewport.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || !active() || lookPointer !== null) return;
+    event.preventDefault();
+    lookPointer = event.pointerId;
+    lookX = event.clientX;
+    lookY = event.clientY;
+    viewport.setPointerCapture(event.pointerId);
+  });
+  viewport.addEventListener('pointermove', (event) => {
+    if (lookPointer !== event.pointerId || !active()) return;
+    look(event.clientX - lookX, event.clientY - lookY);
+    lookX = event.clientX;
+    lookY = event.clientY;
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) viewport.addEventListener(name, (event) => {
+    if (lookPointer === event.pointerId) lookPointer = null;
+  });
+
+  for (const button of document.querySelectorAll('[data-action]')) {
+    button.addEventListener('pointerdown', (event) => {
+      if (!active()) return;
+      event.preventDefault();
+      const code = button.dataset.action;
+      button.setPointerCapture(event.pointerId);
+      held.set(event.pointerId, code);
+      press(code);
+    });
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, (event) => {
+      const code = held.get(event.pointerId);
+      if (!code) return;
+      held.delete(event.pointerId);
+      release(code);
+    });
+    button.addEventListener('click', (event) => {
+      if (event.detail === 0 && active()) {
+        press(button.dataset.action);
+        release(button.dataset.action);
+      }
+    });
+  }
+
+  return () => {
+    movePointer = null;
+    lookPointer = null;
+    move(0, 0);
+    stick.style.transform = '';
+    for (const code of held.values()) release(code);
+    held.clear();
+  };
+}

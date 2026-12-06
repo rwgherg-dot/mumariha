@@ -1,0 +1,544 @@
+import * as THREE from 'three';
+
+export const EQUIPMENT = Object.freeze([
+  { id: 'drill', label: 'Ледобур' },
+  { id: 'chair', label: 'Складной стул' },
+  { id: 'rod', label: 'Удочки' },
+  { id: 'bucket', label: 'Ведро' },
+]);
+
+const CONTACT_DISTANCE = 2.95;
+const HAND_ROPE = 1.95;
+const VEHICLE_ROPE = 3.25;
+const TOW_EYE = 1.11;
+const UP = new THREE.Vector3(0, 1, 0);
+const PAINT = new THREE.MeshStandardMaterial({ color: 0xa45536, roughness: 0.55 });
+const STEEL = new THREE.MeshStandardMaterial({ color: 0x728899, roughness: 0.41, metalness: 0.43 });
+const IRON = new THREE.MeshStandardMaterial({ color: 0x293740, roughness: 0.54, metalness: 0.18 });
+const CORD = new THREE.MeshStandardMaterial({ color: 0xb28b56, roughness: 0.93 });
+const PLASTIC = new THREE.MeshStandardMaterial({ color: 0x213138, roughness: 0.40 });
+const RIM = new THREE.MeshStandardMaterial({ color: 0x354950, roughness: 0.35 });
+const LINER = new THREE.MeshStandardMaterial({ color: 0x2b3e45, roughness: 0.56 });
+const SEAT = new THREE.MeshStandardMaterial({ color: 0x424c4e, roughness: 0.85 });
+
+function block(parent, width, height, depth, material, x, y, z, bevel = 0.012) {
+  const shape = new THREE.Shape();
+  const w = width / 2 - bevel;
+  const d = depth / 2 - bevel;
+  shape.moveTo(-w, -d);
+  shape.lineTo(w, -d);
+  shape.lineTo(w, d);
+  shape.lineTo(-w, d);
+  shape.closePath();
+  const core = height - 2 * bevel;
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: core, steps: 1, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2,
+  });
+  geometry.translate(0, 0, -core / 2);
+  geometry.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+function bar(parent, start, end, radius, material, tip = radius) {
+  const a = new THREE.Vector3(...start);
+  const b = new THREE.Vector3(...end);
+  const direction = b.clone().sub(a);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(tip, radius, direction.length(), 8), material);
+  mesh.position.copy(a).lerp(b, 0.5);
+  mesh.quaternion.setFromUnitVectors(UP, direction.normalize());
+  parent.add(mesh);
+  return mesh;
+}
+
+function tube(parent, points, radius, material, segments = 18) {
+  const path = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, segments, radius, 5, false), material);
+  parent.add(mesh);
+  return mesh;
+}
+
+function makeHull() {
+  // Each ring goes around the same rounded footprint, from the skids up over the lip and down into the tub.
+  const profiles = [
+    [0.42, 0.79, 0.015, 0.12], [0.49, 0.87, 0.083, 0.17], [0.56, 1.02, 0.395, 0.20],
+    [0.567, 1.028, 0.43, 0.20], [0.535, 1.001, 0.446, 0.19], [0.512, 0.974, 0.417, 0.18],
+    [0.438, 0.82, 0.109, 0.15], [0.397, 0.77, 0.08, 0.12],
+  ];
+  const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  const samplesPerCorner = 6;
+  const ringSize = corners.length * samplesPerCorner;
+  const vertices = [];
+  const indices = [];
+  const geometry = new THREE.BufferGeometry();
+  for (const [width, length, y, radius] of profiles) {
+    for (let i = 0; i < corners.length; i++) {
+      const [side, end] = corners[i];
+      for (let k = 0; k < samplesPerCorner; k++) {
+        const angle = (i + k / (samplesPerCorner - 1)) * Math.PI / 2;
+        const x = side * (width - radius) + Math.cos(angle) * radius;
+        const z = end * (length - radius) + Math.sin(angle) * radius;
+        vertices.push(x, y + 0.095 * Math.pow(Math.max(0, z / length), 4), z);
+      }
+    }
+  }
+  for (let j = 0; j < profiles.length - 1; j++) {
+    const start = indices.length;
+    for (let i = 0; i < ringSize; i++) {
+      const a = j * ringSize + i;
+      const b = j * ringSize + (i + 1) % ringSize;
+      indices.push(a, a + ringSize, b, b, a + ringSize, b + ringSize);
+    }
+    geometry.addGroup(start, indices.length - start, j >= 5 ? 2 : j >= 2 ? 1 : 0);
+  }
+  const baseCenter = vertices.length / 3;
+  vertices.push(0, profiles[0][2], 0);
+  const deckCenter = vertices.length / 3;
+  vertices.push(0, profiles.at(-1)[2], 0);
+  const deck = (profiles.length - 1) * ringSize;
+  const start = indices.length;
+  for (let i = 0; i < ringSize; i++) {
+    const next = (i + 1) % ringSize;
+    indices.push(baseCenter, i, next, deckCenter, deck + next, deck + i);
+  }
+  geometry.addGroup(start, indices.length - start, 0);
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, [PLASTIC, RIM, LINER]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function makeDrill(parent) {
+  const drill = new THREE.Group();
+  drill.position.set(0.21, 0.27, 0.17);
+  drill.rotation.y = 0.12;
+  parent.add(drill);
+  bar(drill, [0, 0, -0.45], [0, 0, 0.43], 0.022, PAINT, 0.017);
+  const points = [];
+  const index = [];
+  const turns = 60;
+  for (let i = 0; i <= turns; i++) {
+    const t = i / turns;
+    const angle = t * 7.2 * Math.PI;
+    const outer = 0.075 * (0.54 + 0.46 * Math.sin(Math.PI * t) ** 0.25);
+    for (const r of [0.019, outer]) points.push(Math.cos(angle) * r, Math.sin(angle) * r, -0.065 + t * 0.45);
+    if (i < turns) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const flight = PAINT.clone();
+  flight.side = THREE.DoubleSide;
+  drill.add(new THREE.Mesh(geo, flight));
+  bar(drill, [0, 0, 0.38], [0, 0, 0.47], 0.061, STEEL, 0.018);
+  tube(drill, [[0, 0, -0.38], [0, 0.025, -0.47], [-0.117, 0.06, -0.53], [-0.12, 0.062, -0.65]], 0.015, PAINT, 14);
+  bar(drill, [-0.12, 0.062, -0.56], [-0.12, 0.062, -0.66], 0.023, IRON);
+  return drill;
+}
+
+function makeChair(parent) {
+  const chair = new THREE.Group();
+  chair.position.set(-0.115, 0.223, -0.35);
+  chair.rotation.y = 0.19;
+  const canvas = new THREE.MeshStandardMaterial({ color: 0x788054, roughness: 1 });
+  const border = new THREE.MeshStandardMaterial({ color: 0x3a4940, roughness: 0.91 });
+  block(chair, 0.40, 0.041, 0.33, canvas, 0, 0.048, 0, 0.009);
+  for (const sign of [-1, 1]) {
+    const x = sign * 0.17;
+    bar(chair, [x - 0.021, 0, -0.195], [x, 0.042, 0.19], 0.018, STEEL);
+    bar(chair, [x + 0.021, 0.008, 0.19], [x, 0.034, -0.185], 0.016, IRON);
+    bar(chair, [x, 0.071, -0.129], [x, 0.071, 0.129], 0.005, border);
+  }
+  bar(chair, [-0.18, 0.012, 0.18], [0.18, 0.012, 0.18], 0.015, STEEL);
+  bar(chair, [-0.18, 0.012, -0.18], [0.18, 0.012, -0.18], 0.015, STEEL);
+  parent.add(chair);
+  return chair;
+}
+
+function makeRod(parent) {
+  const rods = new THREE.Group();
+  rods.position.set(-0.285, 0.239, 0.105);
+  rods.rotation.y = -0.11;
+  const cloth = new THREE.MeshStandardMaterial({ color: 0x355b66, roughness: 0.93 });
+  const cork = new THREE.MeshStandardMaterial({ color: 0xbd9063, roughness: 0.78 });
+  block(rods, 0.155, 0.082, 0.78, cloth, 0, 0, 0, 0.021);
+  bar(rods, [0.037, 0.045, -0.37], [0.037, 0.045, 0.37], 0.004, IRON);
+  block(rods, 0.030, 0.017, 0.075, STEEL, 0.037, 0.058, 0.12, 0.005);
+  const rodEnd = new THREE.MeshStandardMaterial({ color: 0xc98852, roughness: 0.52 });
+  for (const x of [-0.03, 0.02]) {
+    bar(rods, [x, 0.028, -0.465], [x, 0.03, -0.298], 0.016, cork);
+    bar(rods, [x, 0.03, 0.29], [x, 0.045, 0.51], 0.0055, rodEnd, 0.0025);
+  }
+  parent.add(rods);
+  return rods;
+}
+
+function makeBucket(parent) {
+  const bucket = new THREE.Group();
+  bucket.position.set(0.155, 0.203, -0.36);
+  const zinc = new THREE.MeshStandardMaterial({ color: 0x6e909e, roughness: 0.56, metalness: 0.30 });
+  const profile = [[0, 0], [0.105, 0], [0.115, 0.012], [0.153, 0.233], [0.153, 0.248], [0.144, 0.248], [0.137, 0.224], [0.104, 0.025], [0, 0.021]];
+  bucket.add(new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 20), zinc));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.150, 0.007, 6, 20), STEEL);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.247;
+  bucket.add(rim);
+  tube(bucket, [[-0.145, 0.201, 0], [-0.115, 0.290, 0.065], [0, 0.338, 0.10], [0.115, 0.290, 0.065], [0.145, 0.201, 0]], 0.006, STEEL);
+  bar(bucket, [-0.043, 0.335, 0.096], [0.043, 0.335, 0.096], 0.014, IRON);
+  parent.add(bucket);
+  return bucket;
+}
+
+function createRig(scene) {
+  const root = new THREE.Group();
+  root.rotation.order = 'YXZ';
+  root.add(makeHull());
+  for (const x of [-0.30, 0.30]) {
+    tube(root, [[x, 0.035, -0.71], [x, 0.021, -0.53], [x, 0.019, 0.38], [x, 0.045, 0.63], [x, 0.089, 0.77]], 0.024, PLASTIC, 14);
+    block(root, 0.074, 0.044, 1.37, LINER, x, 0.103, -0.035, 0.01);
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [-0.54, -0.22, 0.15, 0.50]) {
+      const brace = block(root, 0.033, 0.22, 0.068, RIM, side * 0.524, 0.272, z, 0.013);
+      brace.rotation.z = side * -0.22;
+    }
+    tube(root, [[side * 0.548, 0.435, -0.60], [side * 0.581, 0.465, -0.54],
+      [side * 0.581, 0.465, -0.39], [side * 0.548, 0.435, -0.34]], 0.023, RIM, 10);
+  }
+  block(root, 0.76, 0.12, 0.29, PLASTIC, 0, 0.151, -0.30, 0.026);
+  block(root, 0.72, 0.052, 0.27, SEAT, 0, 0.218, -0.30, 0.022);
+  for (const x of [-0.25, 0.25]) {
+    bar(root, [x, 0.231, -0.44], [x, 0.231, -0.16], 0.008, RIM);
+  }
+  const coilPath = [];
+  for (let j = 0; j < 51; j++) {
+    const a = j / 50 * Math.PI * 6.2;
+    coilPath.push([Math.cos(a) * (0.07 + j * 0.0006), 0.192 + j * 0.00025, 0.71 + Math.sin(a) * 0.091]);
+  }
+  const coil = tube(root, coilPath, 0.009, CORD, 44);
+  tube(root, [[-0.28, 0.36, 0.92], [-0.16, 0.36, 1.04], [0, 0.35, TOW_EYE],
+    [0.16, 0.36, 1.04], [0.28, 0.36, 0.92]], 0.016, CORD);
+  const items = { drill: makeDrill(root), chair: makeChair(root), rod: makeRod(root), bucket: makeBucket(root) };
+  items.chair.position.set(-0.14, 0.14, 0.29);
+  items.bucket.position.set(0.14, 0.12, 0.38);
+  items.rod.position.set(-0.36, 0.16, 0.35);
+  items.drill.position.set(0.34, 0.195, 0.28);
+  scene.add(root);
+  return { root, items, coil };
+}
+
+function createRope(scene) {
+  const rings = 15;
+  const sides = 5;
+  const points = new Float32Array(rings * sides * 3);
+  const indices = [];
+  for (let i = 0; i < rings - 1; i++) {
+    for (let side = 0; side < sides; side++) {
+      const a = i * sides + side;
+      const b = i * sides + (side + 1) % sides;
+      indices.push(a, b, a + sides, b, b + sides, a + sides);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(points, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setIndex(indices);
+  const mesh = new THREE.Mesh(geo, CORD);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return {
+    mesh,
+    draw(a, b, height, ropeLength) {
+      const horizontal = Math.hypot(a.x - b.x, a.z - b.z);
+      const dx = horizontal > 0.01 ? (b.x - a.x) / horizontal : 0;
+      const dz = horizontal > 0.01 ? (b.z - a.z) / horizontal : 1;
+      const slack = Math.max(0, ropeLength - a.distanceTo(b));
+      const sag = 0.015 + Math.min(0.45, slack * 0.6);
+      const bow = Math.min(0.87, slack * 0.52);
+      for (let i = 0; i < rings; i++) {
+        const t = i / (rings - 1);
+        const curve = Math.sin(t * Math.PI);
+        const x = THREE.MathUtils.lerp(a.x, b.x, t) + dz * curve * bow;
+        const z = THREE.MathUtils.lerp(a.z, b.z, t) - dx * curve * bow;
+        const y = Math.max(height(x, z) + 0.018, THREE.MathUtils.lerp(a.y, b.y, t) - curve * sag);
+        for (let side = 0; side < sides; side++) {
+          const angle = side / sides * Math.PI * 2;
+          const index = (i * sides + side) * 3;
+          const across = Math.cos(angle) * 0.012;
+          points[index] = x + dz * across;
+          points[index + 1] = y + Math.sin(angle) * 0.012;
+          points[index + 2] = z - dx * across;
+        }
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.computeVertexNormals();
+    },
+  };
+}
+
+export function createEquipment(scene, world, spawn = [0, 0]) {
+  const { root, items, coil } = createRig(scene);
+  const rope = createRope(scene);
+  const velocity = new THREE.Vector2();
+  const ropeFront = new THREE.Vector3();
+  const ropeBack = new THREE.Vector3();
+  const lastAnchor = new THREE.Vector3();
+  const anchor = new THREE.Vector3();
+  const anchorSpeed = new THREE.Vector3();
+  const inventory = { drill: false, chair: false, rod: false, bucket: false };
+  const height = world.surfaceHeight;
+  let tow = 'none';
+  let anchorReady = false;
+  let sx = 0;
+  let sz = 0;
+  let yaw = 0;
+  let angularSpeed = 0;
+  let lean = 0;
+
+  function ground() {
+    const frontX = Math.sin(yaw) * 0.84;
+    const frontZ = Math.cos(yaw) * 0.84;
+    const sideX = Math.cos(yaw) * 0.43;
+    const sideZ = -Math.sin(yaw) * 0.43;
+    const front = height(sx + frontX, sz + frontZ);
+    const rear = height(sx - frontX, sz - frontZ);
+    const right = height(sx + sideX, sz + sideZ);
+    const left = height(sx - sideX, sz - sideZ);
+    root.position.set(sx, Math.max(height(sx, sz), (front + rear) / 2, (right + left) / 2) + 0.009 + Math.abs(lean) * 0.29, sz);
+    root.rotation.set(-Math.atan2(front - rear, 1.68), yaw, Math.atan2(right - left, 0.86) + lean);
+    root.updateMatrixWorld();
+  }
+
+  function syncItems() {
+    for (const { id } of EQUIPMENT) items[id].visible = !inventory[id];
+    coil.visible = tow === 'none';
+    rope.mesh.visible = false;
+  }
+
+  function setTow(next) {
+    tow = next;
+    anchorReady = false;
+    syncItems();
+  }
+
+  function reset(origin = spawn) {
+    const x = Array.isArray(origin) ? origin[0] : origin.x;
+    const z = Array.isArray(origin) ? origin[1] : origin.z;
+    sx = x - 0.20;
+    sz = z - 2.22;
+    yaw = -0.48;
+    setTow('none');
+    velocity.set(0, 0);
+    angularSpeed = lean = 0;
+    for (const { id } of EQUIPMENT) inventory[id] = false;
+    ground();
+    syncItems();
+  }
+
+  function canAccess(position) {
+    return Math.hypot(position.x - sx, position.z - sz) <= CONTACT_DISTANCE;
+  }
+
+  function toggle(position) {
+    if (tow === 'vehicle') return { ok: false, attached: true, reason: 'vehicle' };
+    if (tow === 'none' && !canAccess(position)) return { ok: false, attached: false, reason: 'distance' };
+    setTow(tow === 'hand' ? 'none' : 'hand');
+    return { ok: true, attached: tow === 'hand' };
+  }
+
+  function toggleVehicle(hitch) {
+    if (tow === 'vehicle') {
+      setTow('none');
+      return { ok: true, attached: false };
+    }
+    if (!hitch || !canAccess(hitch)) return { ok: false, attached: tow !== 'none', reason: 'distance' };
+    setTow('vehicle');
+    return { ok: true, attached: true };
+  }
+
+  function interact(item, position) {
+    if (!canAccess(position)) return { ok: false, item, reason: 'distance' };
+    if (item === 'all') {
+      for (const { id } of EQUIPMENT) inventory[id] = true;
+    } else if (Object.hasOwn(inventory, item)) {
+      inventory[item] = !inventory[item];
+    } else {
+      return { ok: false, item, reason: 'item' };
+    }
+    for (const { id } of EQUIPMENT) items[id].visible = !inventory[id];
+    return { ok: true, item, equipped: item === 'all' || inventory[item] };
+  }
+
+  function step(dt, ropeLength, passenger) {
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    const forwardSpeed = velocity.x * sin + velocity.y * cos;
+    const lateralSpeed = velocity.x * cos - velocity.y * sin;
+    const along = forwardSpeed * Math.exp(-0.58 * dt);
+    const sideways = lateralSpeed * Math.exp(-1.75 * dt);
+    velocity.set(sin * along + cos * sideways, cos * along - sin * sideways);
+    const speed = velocity.length();
+    if (speed > 0) velocity.multiplyScalar(Math.max(0, speed - dt * 0.92) / speed);
+    angularSpeed *= Math.exp(-2.25 * dt);
+
+    if (ropeLength > 0) {
+      // The force is applied at the bow. A pull to either side creates a torque as well as forward motion.
+      const offsetX = sin * TOW_EYE;
+      const offsetZ = cos * TOW_EYE;
+      const dx = anchor.x - sx - offsetX;
+      const dz = anchor.z - sz - offsetZ;
+      const d = Math.hypot(dx, dz);
+      if (d > ropeLength - 0.035) {
+        const nx = dx / d;
+        const nz = dz / d;
+        const lever = offsetZ * nx - offsetX * nz;
+        const radialSpeed = (anchorSpeed.x - velocity.x) * nx + (anchorSpeed.z - velocity.y) * nz - lever * angularSpeed;
+        const inverseInertia = passenger ? 0.76 : 1.2;
+        const load = passenger ? 0.83 : 1;
+        const force = Math.min(135, Math.max(0, (d - ropeLength) * 116 + radialSpeed * 13));
+        const impulse = force * dt * load / (1 + lever * lever * inverseInertia);
+        velocity.x += nx * impulse;
+        velocity.y += nz * impulse;
+        angularSpeed += lever * impulse * inverseInertia;
+      }
+    }
+
+    // Clamping motion by axis lets a sled slide along the edge of the playable ice instead of stopping dead.
+    const x = sx + velocity.x * dt;
+    const z = sz + velocity.y * dt;
+    if (world.canWalk(x, sz)) sx = x;
+    else velocity.x = 0;
+    if (world.canWalk(sx, z)) sz = z;
+    else velocity.y = 0;
+    yaw += angularSpeed * dt;
+    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    const tilt = THREE.MathUtils.clamp(angularSpeed * along * 0.033 - sideways * 0.026, -0.19, 0.19);
+    lean = THREE.MathUtils.damp(lean, tilt, 6, dt);
+  }
+
+  function keepClear(position, radius, dt) {
+    const dx = sx - position.x;
+    const dz = sz - position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.015 || distance >= radius) return;
+    const nx = dx / distance;
+    const nz = dz / distance;
+    const inward = Math.min(0, velocity.x * nx + velocity.y * nz);
+    velocity.x -= inward * nx;
+    velocity.y -= inward * nz;
+    const correction = (radius - distance) * (1 - Math.exp(-15 * dt));
+    const x = sx + nx * correction;
+    const z = sz + nz * correction;
+    if (world.canWalk(x, z)) {
+      sx = x;
+      sz = z;
+    }
+  }
+
+  reset();
+  return {
+    reset,
+    canAccess,
+    toggle,
+    toggleVehicle,
+    detachVehicle() { if (tow === 'vehicle') setTow('none'); },
+    interact,
+    get state() {
+      return { ...sledPose(root), speed: velocity.length(), tow, attached: tow !== 'none', inventory: { ...inventory } };
+    },
+    getSeatPosition(out = new THREE.Vector3()) { return seatPosition(root, out); },
+    update(dt, position, forward, hitch = null, passenger = false) {
+      const time = THREE.MathUtils.clamp(dt, 0, 0.075);
+      let ropeLength = 0;
+      if (tow === 'hand') {
+        ropeBack.set(position.x + forward.z * 0.17, position.y + 0.77, position.z - forward.x * 0.17);
+        ropeLength = HAND_ROPE;
+      } else if (tow === 'vehicle' && hitch) {
+        ropeBack.copy(hitch);
+        ropeLength = VEHICLE_ROPE;
+      }
+      if (!ropeLength && velocity.lengthSq() < 0.0001 && Math.abs(angularSpeed) < 0.001 && Math.abs(lean) < 0.001) {
+        if (rope.mesh.visible) rope.mesh.visible = false;
+        return;
+      }
+      if (!anchorReady) lastAnchor.copy(ropeBack);
+      anchorSpeed.subVectors(ropeBack, lastAnchor).divideScalar(Math.max(0.001, time)).clampLength(0, 32);
+      const steps = Math.max(1, Math.ceil(time * 120));
+      for (let i = 1; i <= steps; i++) {
+        anchor.copy(lastAnchor).lerp(ropeBack, i / steps);
+        step(time / steps, ropeLength, passenger);
+      }
+      if (ropeLength) keepClear(position, tow === 'vehicle' ? 2.0 : 1.12, time);
+      lastAnchor.copy(ropeBack);
+      anchorReady = ropeLength > 0;
+      ground();
+      rope.mesh.visible = ropeLength > 0;
+      if (ropeLength) rope.draw(towEye(root, ropeFront), ropeBack, height, ropeLength);
+    },
+  };
+}
+
+function sledPose(root) {
+  return { x: root.position.x, y: root.position.y, z: root.position.z, yaw: root.rotation.y, pitch: root.rotation.x, roll: root.rotation.z };
+}
+
+function seatPosition(root, out) {
+  return out.set(0, 0.245, -0.30).applyMatrix4(root.matrixWorld);
+}
+
+function towEye(root, out) {
+  return out.set(0, 0.35, TOW_EYE).applyMatrix4(root.matrixWorld);
+}
+
+export function createRemoteSled(scene, world) {
+  const { root, items, coil } = createRig(scene);
+  const rope = createRope(scene);
+  const ropeFront = new THREE.Vector3();
+  root.visible = rope.mesh.visible = false;
+  return {
+    get state() { return root.visible ? sledPose(root) : null; },
+    getSeatPosition(out = new THREE.Vector3()) { return seatPosition(root, out); },
+    update(dt, pose, hitch = null) {
+      if (!pose) {
+        root.visible = rope.mesh.visible = false;
+        return;
+      }
+      const t = !root.visible || Math.hypot(pose.x - root.position.x, pose.z - root.position.z) > 16
+        ? 1 : 1 - Math.exp(-11 * dt);
+      const yaw = pose.yaw - root.rotation.y;
+      root.position.set(
+        THREE.MathUtils.lerp(root.position.x, pose.x, t),
+        THREE.MathUtils.lerp(root.position.y, pose.y ?? world.surfaceHeight(pose.x, pose.z), t),
+        THREE.MathUtils.lerp(root.position.z, pose.z, t),
+      );
+      root.rotation.set(
+        THREE.MathUtils.lerp(root.rotation.x, pose.pitch ?? 0, t),
+        root.rotation.y + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * t,
+        THREE.MathUtils.lerp(root.rotation.z, pose.roll ?? 0, t),
+      );
+      root.visible = true;
+      root.updateMatrixWorld();
+      const mode = pose.tow ?? 'none';
+      coil.visible = mode === 'none';
+      for (const { id } of EQUIPMENT) items[id].visible = pose.inventory ? !pose.inventory[id] : false;
+      rope.mesh.visible = mode !== 'none' && !!hitch;
+      if (rope.mesh.visible) rope.draw(towEye(root, ropeFront), hitch, world.surfaceHeight, mode === 'vehicle' ? VEHICLE_ROPE : HAND_ROPE);
+    },
+    dispose() {
+      scene.remove(root, rope.mesh);
+      rope.mesh.geometry.dispose();
+      const shared = new Set([PAINT, STEEL, IRON, CORD, PLASTIC, RIM, LINER, SEAT]);
+      root.traverse(object => {
+        object.geometry?.dispose();
+        for (const surface of Array.isArray(object.material) ? object.material : [object.material]) {
+          if (surface && !shared.has(surface)) surface.dispose();
+        }
+      });
+    },
+  };
+}

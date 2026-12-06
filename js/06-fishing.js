@@ -1,0 +1,1123 @@
+import * as THREE from 'three';
+import { createGameAudio } from './16-audio.js';
+import { createDrillMinigame } from './07-drilling.js';
+import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js';
+
+const BITE_SECONDS = 1.55;
+const LAND_SECONDS = 1.25;
+const DANGER_TENSION = 0.84;
+const SLACK_TENSION = 0.24;
+const SURFACE_DEPTH = 0.075;
+const HOLE_SPACING = 3.0;
+const REACH = 2.15;
+const DRILL_REACH = 0.8;
+const CLEAR_SECONDS = 1.2;
+const TIP_UP_LIMIT = 3;
+const FEED_DURATION = 32;
+const BAIT = [
+  { id: 'bloodworm', name: 'Мотыль', stock: 14, delay: 0.91, preference: [1.5, 1.70, 0.55, 0.83] },
+  { id: 'worm', name: 'Червь', stock: 9, delay: 0.99, preference: [1.05, 1.33, 0.63, 1.60] },
+  { id: 'minnow', name: 'Живец', stock: 6, delay: 1.08, preference: [0.69, 0.22, 2.35, 1.63] },
+  { id: 'jig', name: 'Мормышка', stock: Infinity, delay: 1.16, preference: [1.35, 0.85, 0.80, 0.76] },
+];
+
+const FISH = [
+  {
+    id: 'perch', name: 'Окунь', rarity: 'Обычная', weight: 46, color: '#b6a465',
+    body: 0x9aa36a, back: 0x414b34, belly: 0xc9c6a8, fin: 0xb96c42, mass: [0.15, 0.68], size: 0.91,
+    depth: 2.25, liftRate: 0.49, strength: 1.04, surgePeriod: 2.8,
+  },
+  {
+    id: 'bream', name: 'Лещ', rarity: 'Необычная', weight: 27, color: '#beccd4',
+    body: 0xa4b2b4, back: 0x56636a, belly: 0xd2d8d4, fin: 0x777979, mass: [0.29, 1.65], size: 1.01,
+    depth: 2.38, liftRate: 0.51, strength: 0.88, surgePeriod: 2.4,
+  },
+  {
+    id: 'pike', name: 'Щука', rarity: 'Редкая', weight: 17, color: '#a6c689',
+    body: 0x83905c, back: 0x384933, belly: 0xbfc5a6, fin: 0x98814f, mass: [0.58, 3.05], size: 1.14,
+    depth: 2.85, liftRate: 0.49, strength: 1.20, surgePeriod: 3.2,
+  },
+  {
+    id: 'burbot', name: 'Налим', rarity: 'Очень редкая', weight: 10, color: '#c3aa88',
+    body: 0x8e7d59, back: 0x4d4e39, belly: 0xc3b9a0, fin: 0x817257, mass: [0.35, 2.22], size: 1.08,
+    depth: 2.66, liftRate: 0.47, strength: 1.12, surgePeriod: 2.65,
+  },
+];
+
+function horizontalMesh(geometry, material, y) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y;
+  return mesh;
+}
+
+function makeBucket() {
+  const bucket = new THREE.Group();
+  const profile = [
+    [0, 0.023], [0.19, 0.023], [0.21, 0.035], [0.26, 0.285],
+    [0.259, 0.303], [0.245, 0.312], [0.234, 0.297], [0.188, 0.056], [0, 0.056],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const shell = new THREE.Mesh(new THREE.LatheGeometry(profile, 22), new THREE.MeshStandardMaterial({
+    color: 0x366a76, metalness: 0.33, roughness: 0.47, side: THREE.DoubleSide,
+  }));
+  shell.castShadow = true;
+  shell.receiveShadow = true;
+  bucket.add(shell);
+  const hardware = new THREE.MeshStandardMaterial({ color: 0x9eafb6, metalness: 0.57, roughness: 0.35 });
+  const lip = horizontalMesh(new THREE.TorusGeometry(0.249, 0.012, 6, 22), hardware, 0.305);
+  bucket.add(lip);
+
+  const handlePoints = [];
+  for (let i = 0; i <= 12; i += 1) {
+    const angle = (i / 12) * Math.PI;
+    handlePoints.push(new THREE.Vector3(Math.cos(angle) * 0.26, 0.258 + Math.sin(angle) * 0.23, Math.sin(angle) * 0.087));
+  }
+  const handlePath = new THREE.CatmullRomCurve3(handlePoints);
+  bucket.add(new THREE.Mesh(new THREE.TubeGeometry(handlePath, 14, 0.008, 5, false), hardware));
+  const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.10, 3, 7), new THREE.MeshStandardMaterial({ color: 0x273e48 }));
+  grip.rotation.z = Math.PI / 2;
+  grip.position.set(0, 0.487, 0.086);
+  bucket.add(grip);
+  return bucket;
+}
+
+function finShape(points, material) {
+  const shape = new THREE.Shape();
+  shape.moveTo(...points[0]);
+  for (const point of points.slice(1)) shape.lineTo(...point);
+  shape.closePath();
+  return new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
+}
+
+// Cross-sections run from tail to mouth. Rows describe length, center, back, belly and half-width.
+const FORMS = {
+  perch: {
+    half: 0.152, eye: [0.69, 0.52, 0.011], gill: 0.43,
+    profile: [[-1,0.002,0.009,0.008,0.007],[-0.72,0.005,0.024,0.016,0.016],
+      [-0.43,0.002,0.043,0.033,0.030],[-0.03,0.005,0.055,0.041,0.038],
+      [0.32,0.002,0.054,0.043,0.038],[0.57,0.001,0.040,0.034,0.033],
+      [0.77,-0.004,0.027,0.022,0.022],[1,-0.006,0.009,0.006,0.007]],
+    fins: [[[-0.044,0.046],[0.054,0.047],[0.039,0.080],[0.024,0.085],[0.013,0.095],
+      [-0.004,0.091],[-0.026,0.080],[-0.062,0.037]],[[-0.117,0.019],[-0.045,0.037],[-0.060,0.067],[-0.086,0.054]],
+      [[0.014,-0.032],[-0.020,-0.065],[-0.057,-0.055],[-0.078,-0.021]]],
+  },
+  bream: {
+    half: 0.153, eye: [0.68, 0.50, 0.010], gill: 0.42,
+    profile: [[-1,0.002,0.010,0.008,0.006],[-0.70,0.002,0.029,0.030,0.015],
+      [-0.40,-0.004,0.052,0.058,0.023],[-0.03,-0.003,0.070,0.066,0.032],
+      [0.30,-0.002,0.063,0.058,0.032],[0.55,-0.004,0.043,0.045,0.028],
+      [0.79,-0.010,0.027,0.027,0.016],[1,-0.021,0.007,0.005,0.006]],
+    fins: [[[-0.065,0.040],[0.020,0.061],[0.026,0.112],[-0.006,0.100],[-0.032,0.068]],
+      [[0.002,-0.054],[-0.022,-0.085],[-0.060,-0.078],[-0.106,-0.049],[-0.126,-0.015]]],
+  },
+  pike: {
+    half: 0.209, eye: [0.55, 0.52, 0.010], gill: 0.35,
+    profile: [[-1,0.004,0.009,0.008,0.010],[-0.74,0.004,0.024,0.017,0.022],
+      [-0.36,0.003,0.036,0.027,0.034],[0.12,0.001,0.041,0.034,0.039],
+      [0.41,0.002,0.037,0.030,0.034],[0.63,-0.007,0.030,0.024,0.029],
+      [0.80,-0.015,0.017,0.016,0.023],[1,-0.013,0.008,0.008,0.014]],
+    fins: [[[-0.178,0.017],[-0.097,0.033],[-0.101,0.064],[-0.123,0.073],[-0.155,0.050]],
+      [[-0.094,-0.023],[-0.117,-0.063],[-0.151,-0.054],[-0.181,-0.015]]],
+  },
+  burbot: {
+    half: 0.199, eye: [0.67, 0.62, 0.008], gill: 0.42,
+    profile: [[-1,0.001,0.008,0.008,0.009],[-0.74,0.001,0.018,0.017,0.014],
+      [-0.43,-0.001,0.025,0.023,0.021],[-0.08,0.002,0.034,0.027,0.032],
+      [0.26,0.002,0.041,0.032,0.039],[0.54,0.000,0.036,0.029,0.037],
+      [0.77,-0.005,0.026,0.022,0.028],[1,-0.010,0.008,0.007,0.015]],
+    fins: [[[-0.051,0.027],[0.012,0.033],[0.010,0.058],[-0.009,0.061],[-0.034,0.044]],
+      [[-0.190,0.007],[-0.053,0.030],[-0.064,0.049],[-0.104,0.045],[-0.147,0.033],[-0.180,0.020]],
+      [[-0.027,-0.024],[-0.041,-0.053],[-0.091,-0.043],[-0.140,-0.030],[-0.186,-0.011]]],
+  },
+};
+const fishTemplates = new Map();
+let scales;
+
+function fishScales() {
+  if (scales) return scales;
+  const size = 120;
+  const values = new Uint8Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const u = (x / 5 + Math.floor(y / 5) * 0.5) % 1;
+      const v = (y / 5) % 1;
+      const arc = 0.22 + 0.69 * Math.sqrt(1 - (v * 2 - 1) ** 2);
+      values[y * size + x] = 195 - 44 * Math.exp(-(((u - arc) * 7) ** 2));
+    }
+  }
+  scales = new THREE.DataTexture(values, size, size, THREE.RedFormat);
+  scales.magFilter = THREE.LinearFilter;
+  scales.minFilter = THREE.LinearMipmapLinearFilter;
+  scales.generateMipmaps = true;
+  scales.needsUpdate = true;
+  return scales;
+}
+
+function bodyPoint(form, x, angle, offset = 0) {
+  const index = form.profile.findIndex((row, i) => i > 0 && row[0] >= x);
+  const start = form.profile[index - 1];
+  const end = form.profile[index];
+  const t = (x - start[0]) / (end[0] - start[0]);
+  const pick = (column) => THREE.MathUtils.lerp(start[column], end[column], t);
+  const y = Math.sin(angle);
+  return new THREE.Vector3(x * form.half, pick(1) + y * (pick(y >= 0 ? 2 : 3) + offset),
+    Math.cos(angle) * (pick(4) + offset));
+}
+
+function makeFishBody(species, form) {
+  const positions = [], colors = [], uv = [], indices = [];
+  const main = new THREE.Color(species.body);
+  const dorsal = new THREE.Color(species.back);
+  const belly = new THREE.Color(species.belly);
+  const color = new THREE.Color();
+  const rings = 34;
+  const sides = 20;
+  for (let i = 0; i <= rings; i += 1) {
+    const u = i / rings;
+    const x = u * 2 - 1;
+    for (let j = 0; j <= sides; j += 1) {
+      const v = j / sides;
+      const theta = (v * 2 - 0.5) * Math.PI;
+      const y = Math.sin(theta);
+      const point = bodyPoint(form, x, theta);
+      positions.push(point.x, point.y, point.z);
+      uv.push(u, v);
+      color.copy(main).lerp(y >= 0 ? dorsal : belly, Math.abs(y) ** 1.35 * 0.92);
+      const mottle = Math.max(0, Math.sin(u * 56 + Math.sin(v * 32)) * Math.cos(v * 37 + u));
+      if (species.id === 'perch' && x < 0.52 && y > -0.46) {
+        color.multiplyScalar(1 - (0.5 + 0.5 * Math.sin(u * 39 + y * 1.8)) ** 3 * 0.46 * (0.6 + y * 0.4));
+      } else if (species.id === 'pike' && x < 0.62 && Math.abs(y) < 0.95) {
+        color.lerp(belly, mottle ** 2.2 * 0.63);
+      } else if (species.id === 'burbot') {
+        color.lerp(dorsal, mottle * (0.50 + y * 0.20));
+      }
+      colors.push(color.r, color.g, color.b);
+      if (i < rings && j < sides) {
+        const a = i * (sides + 1) + j;
+        const b = a + sides + 1;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  }
+  for (const end of [0, rings]) {
+    const base = end * (sides + 1);
+    const center = positions.length / 3;
+    positions.push((end ? 1 : -1) * form.half, form.profile[end ? form.profile.length - 1 : 0][1], 0);
+    colors.push(main.r, main.g, main.b);
+    uv.push(end ? 1 : 0, 0.5);
+    for (let j = 0; j < sides; j += 1) {
+      if (end) indices.push(center, base + j + 1, base + j);
+      else indices.push(center, base + j, base + j + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.43, metalness: 0.16, bumpMap: fishScales(), bumpScale: 0.0011,
+  }));
+}
+
+function rayedFin(points, material) {
+  const group = new THREE.Group();
+  group.add(finShape(points, material));
+  const [start] = points;
+  const rays = [];
+  for (const [x, y] of points.slice(1, -1)) {
+    for (const sign of [-1, 1]) rays.push(start[0], start[1], sign * 0.0005, x, y, sign * 0.0005);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(rays, 3));
+  group.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+    color: material.color.clone().multiplyScalar(0.58), transparent: true, opacity: 0.61,
+  })));
+  return group;
+}
+
+function makeFish(species) {
+  const fish = new THREE.Group();
+  const form = FORMS[species.id];
+  fish.add(makeFishBody(species, form));
+  const fins = new THREE.MeshStandardMaterial({ color: species.fin, roughness: 0.56, side: THREE.DoubleSide });
+  const tailPoints = species.id === 'burbot'
+    ? [[0.009,0],[-0.021,0.012],[-0.052,0.026],[-0.074,0.024],[-0.086,0.010],
+      [-0.088,-0.010],[-0.075,-0.023],[-0.048,-0.028],[-0.014,-0.012]]
+    : [[0.012,0],[-0.038,0.021],[-0.091,0.049],[-0.079,0.018],[-0.058,0],
+      [-0.082,-0.026],[-0.090,-0.046],[-0.032,-0.019]];
+  const tail = rayedFin(tailPoints, fins);
+  tail.name = 'tail';
+  tail.position.x = -form.half;
+  fish.add(tail);
+  const spines = species.id === 'perch'
+    ? new THREE.MeshStandardMaterial({ color: 0x767759, roughness: 0.69, side: THREE.DoubleSide }) : fins;
+  for (const points of form.fins) fish.add(rayedFin(points, points[0][1] > 0 ? spines : fins));
+  const sphere = new THREE.SphereGeometry(1, 12, 8);
+  const iris = new THREE.MeshStandardMaterial({ color: 0xc4a973, roughness: 0.38 });
+  const pupil = new THREE.MeshStandardMaterial({ color: 0x151b18, roughness: 0.16 });
+  const glint = new THREE.MeshBasicMaterial({ color: 0xf0f3ec });
+  const seam = new THREE.MeshStandardMaterial({ color: dorsalTone(species), roughness: 0.59 });
+  for (const sign of [-1, 1]) {
+    const mirror = (angle) => sign > 0 ? angle : Math.PI - angle;
+    const fin = rayedFin([[0.008,0],[-0.021,-0.014],[-0.052,-0.017],[-0.040,0.003]], fins);
+    fin.position.copy(bodyPoint(form, 0.27, mirror(-0.38), 0.0016));
+    fin.rotation.set(sign * 0.44, sign * 0.43, 0);
+    fish.add(fin);
+    const [eyeX, angle, radius] = form.eye;
+    const eye = new THREE.Mesh(sphere, iris);
+    eye.position.copy(bodyPoint(form, eyeX, mirror(angle), 0.0008));
+    eye.scale.set(radius, radius, radius * 0.40);
+    fish.add(eye);
+    const dot = new THREE.Mesh(sphere, pupil);
+    dot.position.copy(eye.position).add(new THREE.Vector3(0.0016, 0, sign * radius * 0.30));
+    dot.scale.set(radius * 0.60, radius * 0.67, radius * 0.26);
+    fish.add(dot);
+    const highlight = new THREE.Mesh(sphere, glint);
+    highlight.position.copy(dot.position).add(new THREE.Vector3(0.0019, 0.0028, sign * radius * 0.25));
+    highlight.scale.setScalar(radius * 0.14);
+    fish.add(highlight);
+    const detail = (points, width) => {
+      const curve = new THREE.CatmullRomCurve3(points.map(([x, a]) => bodyPoint(form, x, mirror(a), width * 0.64)));
+      fish.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 9, width, 5, false), seam));
+    };
+    const gill = form.gill;
+    detail([[gill + 0.03,0.99],[gill - 0.07,0.37],[gill - 0.085,-0.18],[gill - 0.035,-0.72],[gill + 0.10,-1.06]], 0.0011);
+    detail([[species.id === 'pike' ? 0.60 : 0.82,-0.37],[0.91,-0.19],[1,-0.19]], 0.0014);
+  }
+  if (species.id === 'burbot') {
+    const feeler = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.183,-0.019,0), new THREE.Vector3(0.176,-0.037,0.002), new THREE.Vector3(0.157,-0.051,0.005),
+    ]);
+    fish.add(new THREE.Mesh(new THREE.TubeGeometry(feeler, 8, 0.0018, 6, false), fins));
+  }
+  return fish;
+}
+
+function dorsalTone(species) {
+  return new THREE.Color(species.body).lerp(new THREE.Color(species.back), 0.53);
+}
+
+function instantiateFish(specimen, shared) {
+  const species = FISH.find(({ id }) => id === (typeof specimen === 'string' ? specimen : specimen?.id)) ?? FISH[0];
+  if (shared && !fishTemplates.has(species.id)) fishTemplates.set(species.id, makeFish(species));
+  const model = shared ? fishTemplates.get(species.id).clone() : makeFish(species);
+  model.scale.setScalar(species.size * (specimen?.scale ?? 1));
+  return model;
+}
+
+export function createFishModel(specimen) {
+  return instantiateFish(specimen, false);
+}
+
+function rollFish(bait, dark) {
+  const weights = FISH.map((species, index) => species.weight * bait.preference[index] * (species.id === 'burbot' && dark ? 1.58 : 1));
+  let roll = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+  const species = FISH.find((_, index) => (roll -= weights[index]) < 0) ?? FISH[0];
+  const sample = Math.random() ** 1.8;
+  const massKg = Math.round(THREE.MathUtils.lerp(...species.mass, sample) * 100) / 100;
+  return { ...species, massKg, scale: 0.79 + 0.33 * Math.cbrt(sample) };
+}
+
+function makeTipUp() {
+  const model = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x766653, roughness: 0.84 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x4e5553, roughness: 0.40, metalness: 0.56 });
+  const cork = new THREE.MeshStandardMaterial({ color: 0xaa7047, roughness: 0.95 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xcc4a27, side: THREE.DoubleSide, roughness: 0.92 });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.028, 0.088), wood);
+  beam.position.y = 0.023;
+  model.add(beam);
+  const cleat = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.13, 0.072), wood);
+  cleat.position.set(-0.15, 0.091, 0);
+  model.add(cleat);
+  const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.039, 14), cork);
+  reel.rotation.x = Math.PI * 0.5;
+  reel.position.set(-0.117, 0.14, 0.038);
+  model.add(reel);
+  const drum = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.011, 6, 14), steel);
+  drum.position.set(-0.117, 0.14, 0.06);
+  model.add(drum);
+  const arm = new THREE.Group();
+  arm.name = 'arm';
+  arm.position.set(0.217, 0.032, -0.012);
+  arm.rotation.z = 1.31;
+  const spring = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.010, 0.47, 7), steel);
+  spring.position.y = 0.230;
+  arm.add(spring);
+  const flag = finShape([[0,0],[0.168,0.012],[0.144,0.081],[0,0.112]], red);
+  flag.name = 'flag';
+  flag.position.set(0, 0.355, 0.001);
+  arm.add(flag);
+  model.add(arm);
+  return model;
+}
+
+export function createFishing(scene, { canDrill, depthAt, audio = createGameAudio(), onEvent = () => {} }) {
+  const sound = audio;
+  const drillGame = createDrillMinigame();
+  const holes = [];
+  const tipUps = new Set();
+  const catches = [];
+  const baitStock = BAIT.map(({ stock }) => stock);
+  const holeTemplate = makeHoleTemplate();
+  const bucketTemplate = makeBucket();
+  const flagTemplate = makeTipUp();
+  const linePoints = 9;
+  const lineVertices = new Float32Array(linePoints * 3);
+  const lineShape = new THREE.BufferGeometry();
+  lineShape.setAttribute('position', new THREE.BufferAttribute(lineVertices, 3).setUsage(THREE.DynamicDrawUsage));
+  const lineMaterial = new THREE.LineBasicMaterial({ color: 0x37535f, transparent: true, opacity: 0.82 });
+  const line = new THREE.Line(lineShape, lineMaterial);
+  line.visible = false;
+  line.frustumCulled = false;
+  scene.add(line);
+
+  const rippleMaterial = new THREE.MeshBasicMaterial({ color: 0xbfdde3, transparent: true, opacity: 0.5, depthWrite: false });
+  const ripple = horizontalMesh(new THREE.RingGeometry(0.95, 1, 28), rippleMaterial, 0);
+  ripple.visible = false;
+  scene.add(ripple);
+
+  const shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x5e9caa, transparent: true, opacity: 0, depthWrite: false });
+  const fishShadow = finShape([
+    [0.140, 0], [0.102, 0.029], [0.035, 0.043], [-0.052, 0.034], [-0.111, 0.015],
+    [-0.170, 0.036], [-0.155, 0], [-0.170, -0.036], [-0.111, -0.015], [-0.052, -0.034],
+    [0.035, -0.043], [0.102, -0.029],
+  ], shadowMaterial);
+  fishShadow.rotation.x = -Math.PI / 2;
+  fishShadow.visible = false;
+  scene.add(fishShadow);
+
+  const dropletsVertices = new Float32Array(15 * 3);
+  const dropletsShape = new THREE.BufferGeometry();
+  dropletsShape.setAttribute('position', new THREE.BufferAttribute(dropletsVertices, 3).setUsage(THREE.DynamicDrawUsage));
+  const dropletsMaterial = new THREE.PointsMaterial({
+    color: 0xc4e6ed, size: 0.025, transparent: true, opacity: 0.86, depthWrite: false,
+  });
+  const droplets = new THREE.Points(dropletsShape, dropletsMaterial);
+  droplets.frustumCulled = false;
+  droplets.visible = false;
+  scene.add(droplets);
+
+  const shavingsVertices = new Float32Array(26 * 3);
+  const shavingsShape = new THREE.BufferGeometry();
+  shavingsShape.setAttribute('position', new THREE.BufferAttribute(shavingsVertices, 3).setUsage(THREE.DynamicDrawUsage));
+  const shavings = new THREE.Points(shavingsShape, new THREE.PointsMaterial({ color: 0xf4faff, size: 0.047 }));
+  shavings.frustumCulled = false;
+  shavings.visible = false;
+  scene.add(shavings);
+
+  let phase = 'idle';
+  let elapsed = 0;
+  let sessionTime = 0;
+  let timeUntilBite = 0;
+  let baitIndex = 0;
+  let feedRemaining = 4;
+  let usedBait = BAIT[0];
+  let weatherFactor = 1;
+  let flurry = 0;
+  let lastDrillSound = -Infinity;
+  let clearStartSnow = 0;
+  let resumeAfterClearing = 'idle';
+  let darkness = false;
+  let nearHole = null;
+  let activeHole = null;
+  let lastCatch = null;
+  let totalMassKg = 0;
+  let heldCatch = null;
+  let fight = null;
+  let reelHeld = false;
+  const drillDirection = new THREE.Vector3();
+  const castPoint = new THREE.Vector3();
+
+  function announce(type, message, fish) {
+    onEvent({ type, message, fish });
+  }
+
+  function changePhase(next) {
+    phase = next;
+    elapsed = 0;
+  }
+
+  function findNearby(position) {
+    let nearest = null;
+    let distance = REACH ** 2;
+    for (const hole of holes) {
+      const candidateDistance = hole.position.distanceToSquared(position);
+      if (candidateDistance < distance) {
+        nearest = hole;
+        distance = candidateDistance;
+      }
+    }
+    return nearest;
+  }
+
+  function baitInfo() {
+    const { id, name } = BAIT[baitIndex];
+    const stock = baitStock[baitIndex];
+    return { id, name, remaining: Number.isFinite(stock) ? stock : null };
+  }
+
+  function setBait(id) {
+    const index = BAIT.findIndex((bait) => bait.id === id);
+    if (index < 0) return false;
+    baitIndex = index;
+    announce('bait', BAIT[index].name);
+    return true;
+  }
+
+  function cycleBait() {
+    return setBait(BAIT[(baitIndex + 1) % BAIT.length].id);
+  }
+
+  function setWeather(weather) {
+    const kind = typeof weather === 'string' ? weather : weather?.kind ?? weather?.condition ?? weather?.id;
+    const temperature = Number(weather?.temperature ?? weather?.temp);
+    const wind = Number(weather?.wind ?? weather?.windSpeed);
+    const light = Number(weather?.daylight ?? weather?.light);
+    darkness = Boolean(weather?.night || kind === 'night' || (Number.isFinite(light) && light < 0.33));
+    const extremes = (Number.isFinite(temperature) ? THREE.MathUtils.clamp((-14 - temperature) * 0.013, -0.09, 0.30) : 0)
+      + (Number.isFinite(wind) ? THREE.MathUtils.clamp((wind - 4) * 0.014, -0.05, 0.20) : 0);
+    const storm = Number.isFinite(weather?.storm) ? THREE.MathUtils.clamp(weather.storm, 0, 1)
+      : ['storm', 'blizzard', 'windy', 'snowstorm'].includes(kind) ? 0.74 : 0;
+    flurry = THREE.MathUtils.clamp(Number.isFinite(weather?.snowfall) ? weather.snowfall : 0.12 + storm * 0.88, 0, 1);
+    weatherFactor = THREE.MathUtils.clamp((Number(weather?.biteFactor) || 1) + extremes + storm * 0.39, 0.76, 1.62);
+  }
+
+  function biteDelay(hole, bait, tipUp = false) {
+    const baited = hole.fedUntil > sessionTime ? 0.68 : 1;
+    const quality = 1.16 - hole.quality * 0.31;
+    const base = tipUp ? 9 + Math.random() * 13 : 2.65 + Math.random() * 4.65;
+    return base * bait.delay * baited * quality * weatherFactor;
+  }
+
+  function feed(position) {
+    const hole = findNearby(position);
+    if (!hole) {
+      announce('notice', 'Подойди к лунке, чтобы прикормить рыбу');
+      return false;
+    }
+    if (hole.snow >= SNOW_BLOCK) {
+      announce('notice', 'Сначала расчисти лунку · E');
+      return false;
+    }
+    if (feedRemaining <= 0) {
+      announce('notice', 'Прикормка закончилась');
+      return false;
+    }
+    if (hole.fedUntil > sessionTime + 4) {
+      announce('notice', 'В этой лунке уже есть прикормка');
+      return false;
+    }
+    feedRemaining -= 1;
+    hole.fedUntil = sessionTime + FEED_DURATION;
+    if (hole === activeHole && phase === 'waiting') timeUntilBite = elapsed + (timeUntilBite - elapsed) * 0.68;
+    if (hole.tipUp && !hole.tipUp.ready) hole.tipUp.mark = sessionTime + (hole.tipUp.mark - sessionTime) * 0.68;
+    sound.play('cast', 0.45);
+    announce('feed', 'Лунка прикормлена');
+    return true;
+  }
+
+  function placeHole(hole) {
+    const model = holeTemplate.clone();
+    model.position.copy(hole.position);
+    const bucket = bucketTemplate.clone();
+    bucket.position.copy(hole.bucketPosition);
+    scene.add(model, bucket);
+    hole.model = model;
+    hole.bucket = bucket;
+    hole.fish = [];
+    hole.quality ??= 0.66;
+    hole.fedUntil = 0;
+    hole.tipUp = null;
+    hole.drift = makeHoleDrift(hole.position.x, hole.position.z);
+    hole.model.add(hole.drift.mesh);
+    setHoleSnow(hole, hole.snow ?? 0);
+    holes.push(hole);
+    return hole;
+  }
+
+  function removeHoleAt(index) {
+    const [hole] = holes.splice(index, 1);
+    removeTipUp(hole);
+    scene.remove(hole.model, hole.bucket, ...hole.fish);
+    hole.drift.mesh.material.dispose();
+    if (nearHole === hole) nearHole = null;
+    if (activeHole === hole) {
+      if (fight) scene.remove(fight.model);
+      fight = null;
+      heldCatch = null;
+      activeHole = null;
+      reelHeld = false;
+      changePhase('idle');
+    }
+  }
+
+  function finishHole() {
+    activeHole.quality = drillGame.state.quality;
+    nearHole = placeHole(activeHole);
+    activeHole = null;
+    changePhase('idle');
+    onEvent({ type: 'hole', hole: { x: nearHole.position.x, z: nearHole.position.z, bucketX: nearHole.bucketPosition.x, bucketZ: nearHole.bucketPosition.z } });
+    announce('drill-complete', 'Лунка готова');
+  }
+
+  function clearSnow(position) {
+    if (phase !== 'idle' && phase !== 'seated') return false;
+    const hole = phase === 'seated' ? activeHole : findNearby(position);
+    if (!hole || hole.snow < SNOW_BLOCK) return false;
+    resumeAfterClearing = phase;
+    clearStartSnow = hole.snow;
+    activeHole = hole;
+    changePhase('clearing');
+    sound.play('ice', 0.78);
+    announce('clear-start', 'Убираем снег с лунки');
+    return true;
+  }
+
+  function updateSnow(dt) {
+    const drift = Math.max(0, flurry - 0.12) ** 1.65 * 0.058 * dt;
+    if (drift > 0) {
+      const lineInWater = phase === 'waiting' || phase === 'bite' || phase === 'reeling';
+      for (const hole of holes) {
+        if (hole === activeHole && phase === 'clearing') continue;
+        const fishing = hole === activeHole && lineInWater;
+        const shelter = hole.tipUp || fishing ? 0.10 : 1;
+        const ceiling = fishing ? SNOW_BLOCK - 0.06 : 1;
+        if (hole.snow < ceiling) setHoleSnow(hole, Math.min(ceiling, hole.snow + drift * hole.drift.exposure * shelter));
+      }
+    }
+    if (phase !== 'clearing') return;
+    const progress = Math.min(1, elapsed / CLEAR_SECONDS);
+    setHoleSnow(activeHole, clearStartSnow * (1 - THREE.MathUtils.smoothstep(progress, 0, 1)));
+    if (progress < 1) return;
+    onEvent({ type: 'hole-cleared', hole: { x: activeHole.position.x, z: activeHole.position.z } });
+    if (resumeAfterClearing === 'idle') activeHole = null;
+    changePhase(resumeAfterClearing);
+    announce('clear-complete', 'Лунка очищена');
+  }
+
+  function cancelDrill() {
+    if (phase !== 'drilling') return false;
+    activeHole = null;
+    drillGame.reset();
+    changePhase('idle');
+    announce('drill-cancel', 'Бурение отменено');
+    return true;
+  }
+
+  function drill(position, direction) {
+    if (cancelDrill() || clearSnow(position)) return;
+    if (phase !== 'idle') return;
+    drillDirection.set(direction?.x ?? 0, 0, direction?.z ?? -1);
+    if (drillDirection.lengthSq() < 0.01) drillDirection.set(0, 0, -1);
+    drillDirection.normalize();
+    const point = position.clone().addScaledVector(drillDirection, DRILL_REACH);
+    point.y = 0;
+    if (!canDrill(point.x, point.z)) {
+      announce('notice', 'Отойди подальше от берега');
+      return;
+    }
+    if (holes.some((hole) => hole.position.distanceToSquared(point) < HOLE_SPACING ** 2)) {
+      announce('notice', 'Между лунками должно быть не меньше 3 м');
+      return;
+    }
+    const right = new THREE.Vector3(-drillDirection.z, 0, drillDirection.x);
+    const bucketPosition = point.clone().addScaledVector(right, 0.69).addScaledVector(drillDirection, -0.19);
+    activeHole = { position: point, bucketPosition };
+    drillGame.reset();
+    lastDrillSound = -Infinity;
+    changePhase('drilling');
+    announce('drill-start', 'Бурим лунку');
+  }
+
+  function toggleSeat(position) {
+    if (['drilling', 'reeling', 'holding', 'clearing'].includes(phase)) return;
+    if (phase !== 'idle') {
+      activeHole = null;
+      changePhase('idle');
+      announce('stood', 'Ты встал');
+      return;
+    }
+    activeHole = findNearby(position);
+    if (!activeHole) {
+      announce('notice', 'Подойди к лунке');
+      return;
+    }
+    changePhase('seated');
+    announce('seated', 'Ты сел у лунки');
+  }
+
+  function cast(position) {
+    if (phase === 'waiting' || phase === 'bite') {
+      changePhase('seated');
+      announce('retrieve', 'Снасть поднята');
+      return;
+    }
+    if (phase !== 'idle' && phase !== 'seated') return;
+    const hole = phase === 'seated' ? activeHole : findNearby(position);
+    if (!hole) {
+      announce('notice', 'Сначала пробури лунку');
+      return;
+    }
+    if (hole.snow >= SNOW_BLOCK) {
+      announce('notice', 'Лунку занесло снегом · E — расчистить');
+      return;
+    }
+    if (hole.tipUp) {
+      announce('notice', 'Эта лунка занята жерлицей');
+      return;
+    }
+    activeHole = hole;
+    if (baitStock[baitIndex] <= 0) {
+      baitIndex = BAIT.length - 1;
+      announce('bait', 'Наживка закончилась, выбрана мормышка');
+    }
+    usedBait = BAIT[baitIndex];
+    baitStock[baitIndex] -= 1;
+    timeUntilBite = biteDelay(activeHole, usedBait);
+    changePhase('waiting');
+    sound.play('cast');
+    announce('cast', 'Удочка заброшена');
+  }
+
+  function removeTipUp(hole) {
+    if (!hole.tipUp) return;
+    scene.remove(hole.tipUp.model);
+    tipUps.delete(hole);
+    hole.tipUp = null;
+  }
+
+  function hookTipUp(position) {
+    if (phase !== 'idle' && phase !== 'seated') return false;
+    const hole = findNearby(position);
+    if (!hole?.tipUp?.ready) return false;
+    const { bait } = hole.tipUp;
+    removeTipUp(hole);
+    activeHole = hole;
+    beginFight(bait);
+    return true;
+  }
+
+  function toggleTipUp(position) {
+    if (phase !== 'idle' && phase !== 'seated') return false;
+    const hole = findNearby(position);
+    if (!hole) {
+      announce('notice', 'Для жерлицы нужна лунка');
+      return false;
+    }
+    if (hole.tipUp?.ready) return hookTipUp(position);
+    if (hole.tipUp) {
+      removeTipUp(hole);
+      announce('tipup-remove', 'Жерлица снята');
+      return true;
+    }
+    if (hole.snow >= SNOW_BLOCK) {
+      announce('notice', 'Сначала расчисти лунку · E');
+      return false;
+    }
+    if (tipUps.size >= TIP_UP_LIMIT) {
+      announce('notice', 'Установлены все три жерлицы');
+      return false;
+    }
+    const minnow = BAIT.findIndex(({ id }) => id === 'minnow');
+    if (baitStock[minnow] <= 0) {
+      announce('notice', 'Для жерлицы закончился живец');
+      return false;
+    }
+    baitStock[minnow] -= 1;
+    const bait = BAIT[minnow];
+    const model = flagTemplate.clone();
+    model.position.copy(hole.position);
+    model.rotation.y = Math.atan2(position.x - hole.position.x, position.z - hole.position.z);
+    scene.add(model);
+    hole.tipUp = {
+      model, arm: model.getObjectByName('arm'), flag: model.getObjectByName('flag'),
+      bait, ready: false, mark: sessionTime + biteDelay(hole, bait, true),
+    };
+    tipUps.add(hole);
+    announce('tipup-set', 'Жерлица установлена на живца');
+    return true;
+  }
+
+  function updateTipUps(dt, position) {
+    for (const hole of tipUps) {
+      const tipUp = hole.tipUp;
+      if (!tipUp.ready && sessionTime >= tipUp.mark) {
+        tipUp.ready = true;
+        tipUp.mark = sessionTime + 20;
+        if (hole.position.distanceToSquared(position) < 625) {
+          sound.play('bite', 0.67);
+          announce('tipup-bite', 'На жерлице поднялся флажок');
+        }
+      } else if (tipUp.ready && sessionTime >= tipUp.mark) {
+        removeTipUp(hole);
+        if (hole.position.distanceToSquared(position) < 196) announce('tipup-miss', 'Рыба сорвалась с жерлицы');
+        continue;
+      }
+      tipUp.arm.rotation.z = THREE.MathUtils.damp(tipUp.arm.rotation.z, tipUp.ready ? -0.08 : 1.31, 8, dt);
+      tipUp.flag.rotation.y = Math.sin(sessionTime * 6.2 + hole.position.x) * (tipUp.ready ? 0.36 : 0.12);
+    }
+  }
+
+  function drillTurn(amount) {
+    if (phase !== 'drilling' || !drillGame.tap(amount)) return false;
+    if (elapsed - lastDrillSound >= 0.24) {
+      sound.play('drill', 0.40 + drillGame.state.force * 0.65);
+      lastDrillSound = elapsed;
+    }
+    return true;
+  }
+
+  function hook() {
+    if (phase === 'waiting') {
+      changePhase('seated');
+      sound.play('miss');
+      announce('miss', 'Рано! Забрось удочку снова');
+      return;
+    }
+    if (phase !== 'bite') return;
+    beginFight(usedBait);
+  }
+
+  function beginFight(bait) {
+    const species = rollFish(bait, darkness);
+    const lakeDepth = depthAt?.(activeHole.position.x, activeHole.position.z);
+    const depth = Number.isFinite(lakeDepth) ? Math.min(species.depth, Math.max(0.9, lakeDepth - 0.3)) : species.depth;
+    const model = instantiateFish(species, true);
+    model.position.copy(activeHole.position);
+    model.position.y = -depth;
+    scene.add(model);
+    fight = {
+      species, model, tail: model.getObjectByName('tail'), startDepth: depth, depth,
+      tension: 0.43, overload: 0, slack: 0, swimAngle: Math.random() * Math.PI * 2,
+      landingFrom: null, landingTime: 0,
+    };
+    changePhase('reeling');
+    announce('hook', 'Рыба на крючке');
+  }
+
+  function setReeling(held) {
+    reelHeld = held;
+  }
+
+  function releaseFish(message) {
+    scene.remove(fight.model);
+    fight = null;
+    changePhase('seated');
+    sound.play('miss');
+    announce('miss', message);
+  }
+
+  function finishCatch() {
+    const { model, tail, species } = fight;
+    scene.remove(model);
+    heldCatch = { model, tail, species };
+    fight = null;
+    changePhase('holding');
+    announce('held', `В руках ${species.name.toLowerCase()}`, species);
+  }
+
+  function stowCatch() {
+    if (phase !== 'holding' || !heldCatch || !activeHole) return false;
+    const stockedFish = activeHole.fish;
+    if (stockedFish.length >= 4) scene.remove(stockedFish.shift());
+    const { model, tail, species } = heldCatch;
+    model.position.copy(activeHole.bucketPosition);
+    model.position.y = 0.115 + stockedFish.length * 0.038;
+    model.rotation.set(Math.PI / 2.2, 0.13, catches.length * 2.1);
+    tail.rotation.y = 0;
+    model.scale.multiplyScalar(0.78);
+    scene.add(model);
+    stockedFish.push(model);
+    heldCatch = null;
+    lastCatch = species;
+    catches.push(species);
+    totalMassKg = Math.round((totalMassKg + species.massKg) * 100) / 100;
+    changePhase('seated');
+    sound.play('catch');
+    announce('catch', `В улове ${lastCatch.name.toLowerCase()}`, lastCatch);
+    return true;
+  }
+
+  function guideFishToHand(dt, position) {
+    fight.landingTime += dt;
+    if (fight.landingTime >= LAND_SECONDS) {
+      finishCatch();
+      return;
+    }
+    const { model, tail, landingFrom, landingTime } = fight;
+    const t = landingTime / LAND_SECONDS;
+    const lift = THREE.MathUtils.smoothstep(t, 0, 0.69);
+    const swing = THREE.MathUtils.smoothstep(t, 0.37, 1);
+    const hand = position.clone().lerp(activeHole.position, 0.31);
+    model.position.lerpVectors(landingFrom, hand, swing);
+    model.position.y = THREE.MathUtils.lerp(landingFrom.y, 0.84, lift);
+    model.rotation.set(
+      Math.sin(t * Math.PI * 6) * 0.16,
+      swing * 1.6,
+      THREE.MathUtils.lerp(Math.PI * 0.41, 0.16, swing)
+    );
+    tail.rotation.y = Math.sin(t * Math.PI * 13) * (0.42 - swing * 0.24);
+  }
+
+  function updateFight(dt, position) {
+    if (fight.landingFrom) {
+      guideFishToHand(dt, position);
+      return;
+    }
+
+    const { species, model, tail } = fight;
+    const surge = (0.5 - 0.5 * Math.cos(elapsed * Math.PI * 2 / species.surgePeriod)) ** 3.3;
+    const stamina = 0.67 + 0.33 * Math.exp(-elapsed / (7 * species.size));
+    const pull = (0.18 + surge * 0.82) * species.strength * stamina;
+    const targetTension = reelHeld ? 0.54 + 0.63 * pull : 0.13 + 0.38 * pull;
+    fight.tension = THREE.MathUtils.damp(fight.tension, Math.min(1.06, targetTension), 7.0, dt);
+
+    // Drag takes up slack under load. Prolonged overload and a loose line can both lose the fish.
+    const excess = fight.tension - DANGER_TENSION;
+    const overloadRate = excess > 0 ? 0.35 + excess * 6.0 : (reelHeld ? -0.035 : -1.02);
+    const slackRate = fight.tension < SLACK_TENSION
+      ? 0.54 + (SLACK_TENSION - fight.tension) * 3.5
+      : (reelHeld ? -1.2 : -0.10);
+    fight.overload = Math.max(0, fight.overload + overloadRate * dt);
+    fight.slack = Math.max(0, fight.slack + slackRate * dt);
+    if (fight.overload >= 0.90) {
+      releaseFish('Леска оборвалась от натяжения');
+      return;
+    }
+    if (fight.slack >= 1.82) {
+      releaseFish('Леска ослабла, рыба ушла');
+      return;
+    }
+
+    const liftSpeed = species.liftRate * Math.max(0.15, 1.11 - pull * 0.92);
+    const dropSpeed = 0.055 + pull * 0.15;
+    fight.depth = Math.min(fight.startDepth + 0.28, fight.depth + (reelHeld ? -liftSpeed : dropSpeed) * dt);
+    fight.swimAngle += dt * (1.1 + pull * 2.35);
+    const radius = Math.min(fight.depth * 0.61, 1.65) * (0.59 + pull * 0.62);
+    model.position.copy(activeHole.position);
+    model.position.x += Math.sin(fight.swimAngle) * radius;
+    model.position.z += Math.cos(fight.swimAngle) * radius;
+    model.position.y = -fight.depth;
+    const incline = reelHeld ? THREE.MathUtils.lerp(0.10, 1.0, 1 - Math.min(1, fight.depth * 1.55)) : -0.16;
+    model.rotation.set(0.15 * Math.sin(fight.swimAngle), fight.swimAngle, incline);
+    tail.rotation.y = Math.sin(elapsed * (6.6 + pull * 4.3)) * (0.22 + pull * 0.54);
+
+    if (fight.depth <= SURFACE_DEPTH) {
+      fight.depth = 0;
+      fight.landingFrom = model.position.clone();
+      sound.play('splash');
+    }
+  }
+
+  function updateShavings(drill) {
+    const clearing = phase === 'clearing';
+    const kick = clearing ? Math.sin(Math.PI * Math.min(1, elapsed / CLEAR_SECONDS)) : Math.min(1, Math.abs(drill.speed) / 9);
+    shavings.visible = (phase === 'drilling' || clearing) && kick > 0.075;
+    if (!shavings.visible) return;
+    shavings.position.copy(activeHole.position);
+    for (let i = 0; i < shavingsVertices.length / 3; i += 1) {
+      const cycle = elapsed * (1.5 + kick * 1.8) + i * 0.381966;
+      const time = (cycle % 1) * 0.43;
+      const distance = 0.06 + time * (0.54 + kick * 0.72 + (i % 7) * 0.15);
+      const angle = i * 2.399963 + Math.floor(cycle) * 0.62;
+      shavingsVertices[i * 3] = Math.cos(angle) * distance;
+      shavingsVertices[i * 3 + 1] = 0.025 + Math.max(0, time * (0.9 + kick * 0.8 + i % 5 * 0.16) - 5.4 * time * time);
+      shavingsVertices[i * 3 + 2] = Math.sin(angle) * distance;
+    }
+    shavingsShape.attributes.position.needsUpdate = true;
+  }
+
+  function followLine(rodTip) {
+    const lowered = phase === 'waiting' || phase === 'bite';
+    const biting = phase === 'bite';
+    line.visible = lowered || phase === 'reeling';
+    const nearSurface = fight && fight.depth < 0.46 && fight.landingTime < 0.52;
+    ripple.visible = (phase === 'waiting' && elapsed < 0.42) || (biting && elapsed < 0.6) || Boolean(nearSurface);
+    if (!line.visible) return;
+
+    castPoint.copy(activeHole.position);
+    if (lowered) {
+      const tremor = biting ? 0.029 : 0.005;
+      castPoint.x += Math.sin(elapsed * (biting ? 15 : 2)) * tremor;
+      castPoint.z += Math.cos(elapsed * (biting ? 11 : 1.8)) * tremor;
+      castPoint.y += 0.016;
+    } else if (fight.landingFrom) {
+      castPoint.set(FORMS[fight.species.id].half * 0.96, -0.011, 0);
+      fight.model.localToWorld(castPoint);
+    } else {
+      castPoint.x += Math.sin(fight.swimAngle) * 0.072;
+      castPoint.y = 0.014;
+      castPoint.z += Math.cos(fight.swimAngle) * 0.072;
+    }
+    if (ripple.visible) {
+      const pulse = nearSurface ? (fight.landingFrom ? Math.min(1, fight.landingTime / 0.52) : (elapsed * 2) % 1)
+        : Math.min(1, elapsed / (biting ? 0.60 : 0.42));
+      ripple.position.copy(activeHole.position);
+      ripple.position.y += 0.019;
+      ripple.scale.setScalar(0.025 + pulse * (nearSurface ? 0.228 : 0.13));
+      rippleMaterial.opacity = (1 - pulse) * (nearSurface ? 0.57 : 0.35);
+    }
+    const sag = lowered ? (biting ? 0.007 : 0.036) : THREE.MathUtils.lerp(0.17, 0.004, Math.min(1, fight.tension * 1.43));
+    lineMaterial.opacity = lowered ? 0.82 : 0.67 + Math.min(1, fight.tension) * 0.26;
+    for (let i = 0; i < linePoints; i += 1) {
+      const t = i / (linePoints - 1);
+      lineVertices[i * 3] = THREE.MathUtils.lerp(rodTip.x, castPoint.x, t);
+      lineVertices[i * 3 + 1] = THREE.MathUtils.lerp(rodTip.y, castPoint.y, t) - Math.sin(Math.PI * t) * sag;
+      lineVertices[i * 3 + 2] = THREE.MathUtils.lerp(rodTip.z, castPoint.z, t);
+    }
+    lineShape.attributes.position.needsUpdate = true;
+  }
+
+  function showWaterEffects() {
+    fishShadow.visible = Boolean(fight && !fight.landingFrom && fight.depth < 0.82);
+    if (fishShadow.visible) {
+      fishShadow.position.copy(activeHole.position);
+      fishShadow.position.x += Math.sin(fight.swimAngle) * 0.058;
+      fishShadow.position.y = 0.019;
+      fishShadow.position.z += Math.cos(fight.swimAngle) * 0.058;
+      fishShadow.rotation.z = fight.swimAngle;
+      fishShadow.scale.setScalar(fight.species.size * (0.94 - fight.depth * 0.30));
+      shadowMaterial.opacity = (1 - fight.depth / 0.82) * 0.72;
+    }
+
+    droplets.visible = Boolean(fight?.landingFrom && fight.landingTime < 0.36);
+    if (!droplets.visible) return;
+    droplets.position.copy(activeHole.position);
+    const time = fight.landingTime;
+    dropletsMaterial.opacity = 0.89 * (1 - time / 0.36);
+    for (let i = 0; i < dropletsVertices.length / 3; i += 1) {
+      const angle = i * 2.399963;
+      const travel = time * (0.28 + (i % 6) * 0.17);
+      dropletsVertices[i * 3] = Math.cos(angle) * travel;
+      dropletsVertices[i * 3 + 1] = Math.max(0.012, time * (0.9 + (i % 5) * 0.36) - time * time * 4.8);
+      dropletsVertices[i * 3 + 2] = Math.sin(angle) * travel;
+    }
+    dropletsShape.attributes.position.needsUpdate = true;
+  }
+
+  function update(dt, position, rodTip) {
+    elapsed += dt;
+    sessionTime += dt;
+    nearHole = findNearby(position);
+    updateSnow(dt);
+    updateTipUps(dt, position);
+    drillGame.update(phase === 'drilling' ? dt : 0);
+    const drillState = drillGame.state;
+    if (phase === 'drilling' && drillState.done) finishHole();
+    if (phase === 'waiting' && elapsed >= timeUntilBite) {
+      changePhase('bite');
+      sound.play('bite');
+      announce('bite', 'Кивок дрогнул! Подсекай');
+    }
+    if (phase === 'bite' && elapsed >= BITE_SECONDS) {
+      changePhase('seated');
+      sound.play('miss');
+      announce('miss', 'Рыба сорвалась');
+    }
+    if (phase === 'reeling') updateFight(dt, position);
+    updateShavings(drillState);
+    showWaterEffects();
+    followLine(rodTip);
+  }
+
+  function reset() {
+    for (let i = holes.length - 1; i >= 0; i -= 1) removeHoleAt(i);
+    if (fight) scene.remove(fight.model);
+    drillGame.reset();
+    catches.length = 0;
+    for (let i = 0; i < BAIT.length; i += 1) baitStock[i] = BAIT[i].stock;
+    sessionTime = 0;
+    timeUntilBite = 0;
+    activeHole = null;
+    nearHole = null;
+    fight = null;
+    heldCatch = null;
+    lastCatch = null;
+    reelHeld = false;
+    baitIndex = 0;
+    usedBait = BAIT[0];
+    feedRemaining = 4;
+    totalMassKg = 0;
+    changePhase('idle');
+    for (const effect of [line, ripple, fishShadow, shavings, droplets]) effect.visible = false;
+  }
+
+  return {
+    get state() {
+      const drillState = drillGame.state;
+      const tipUp = nearHole?.tipUp;
+      const snow = (activeHole?.snow ?? nearHole?.snow) ?? 0;
+      return {
+        phase,
+        progress: phase === 'drilling' ? drillState.progress : phase === 'clearing' ? Math.min(1, elapsed / CLEAR_SECONDS) : 0,
+        drillForce: drillState.force,
+        drillAngle: drillState.angle,
+        drillSpeed: drillState.speed,
+        drillQuality: drillState.quality,
+        snow,
+        snowBlocked: snow >= SNOW_BLOCK,
+        biteProgress: phase === 'bite' ? Math.max(1 - elapsed / BITE_SECONDS, 0) : 0,
+        tension: fight ? Math.min(1, fight.tension) : 0,
+        reelProgress: fight ? Math.max(0, 1 - fight.depth / fight.startDepth) : 0,
+        fishDepth: fight?.depth ?? 0,
+        landing: Boolean(fight?.landingFrom),
+        reelHeld,
+        nearHole,
+        activeHole,
+        nearTipUp: tipUp ? { position: nearHole.position, ready: tipUp.ready, remaining: Math.max(0, tipUp.mark - sessionTime) } : null,
+        tipUpCount: tipUps.size,
+        bait: baitInfo(),
+        feedRemaining,
+        heldFish: heldCatch?.species ?? null,
+        catchCount: catches.length,
+        catches: catches.slice(),
+        totalMassKg,
+        lastCatch,
+      };
+    },
+    drill,
+    drillTurn,
+    cancelDrill,
+    clearSnow,
+    toggleSeat,
+    cast,
+    hook,
+    stowCatch,
+    setReeling,
+    setBait,
+    cycleBait,
+    feed,
+    setWeather,
+    toggleTipUp,
+    hookTipUp,
+    getHoles() {
+      return holes.map(h => ({ x: h.position.x, z: h.position.z, bucketX: h.bucketPosition.x, bucketZ: h.bucketPosition.z, snow: h.snow }));
+    },
+    addRemoteHole(data) {
+      if (holes.some(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < HOLE_SPACING)) return false;
+      if (!canDrill(data.x, data.z)) return false;
+      const snow = Number.isFinite(data.snow) ? data.snow : 0;
+      placeHole({ position: new THREE.Vector3(data.x, 0, data.z), bucketPosition: new THREE.Vector3(data.bucketX, 0, data.bucketZ), snow });
+      return true;
+    },
+    clearRemoteSnow({ x, z }) {
+      const hole = holes.find(h => Math.hypot(h.position.x - x, h.position.z - z) < 0.05);
+      if (!hole) return false;
+      if (phase === 'clearing' && hole === activeHole) clearStartSnow = 0;
+      setHoleSnow(hole, 0);
+      return true;
+    },
+    rejectRemoteHole(data) {
+      const i = holes.findIndex(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < 0.05);
+      if (i >= 0) removeHoleAt(i);
+    },
+    getNearbyHole: findNearby,
+    update,
+    reset,
+    setMuted: sound.setMuted,
+    unlockAudio: sound.unlock,
+  };
+}
