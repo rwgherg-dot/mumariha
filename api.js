@@ -39,14 +39,16 @@ export async function api(request, ip) {
   try {
     await initialize();
     if (request.method === 'POST' && ['/api/register', '/api/login'].includes(url.pathname)) {
-      const now = Date.now();
-      for (const [key, entry] of attempts) if (entry.until <= now) attempts.delete(key);
-      const entry = attempts.get(ip) || { count: 0, until: now + 60000 };
-      if (++entry.count > 10) return reply({ error: 'Слишком много попыток. Попробуйте позже.' }, 429);
-      attempts.set(ip, entry);
       const text = await request.text();
       if (text.length > 1024) return reply({ error: 'Слишком большой запрос.' }, 413);
       const data = JSON.parse(text);
+      const now = Date.now();
+      for (const [key, entry] of attempts) if (entry.until <= now) attempts.delete(key);
+      const name = typeof data.name === 'string' ? data.name.normalize('NFKC').trim().toLowerCase().slice(0, 24) : '';
+      const attemptKey = ip + ':' + name;
+      const entry = attempts.get(attemptKey) || { count: 0, until: now + 60000 };
+      if (++entry.count > 10) return reply({ error: 'Слишком много попыток. Попробуйте позже.' }, 429);
+      attempts.set(attemptKey, entry);
       const result = url.pathname === '/api/register' ? await auth.register(data.name, data.password) : await auth.login(data.name, data.password);
       return reply(result, result.error ? 400 : 200);
     }
