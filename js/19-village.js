@@ -44,6 +44,7 @@ const buildings = [
 
 // Width in metres, followed by points on the photo.
 const routes = [
+  [4.8, [[511, 200], [511, 210], [513, 218], [517, 222], [518, 226]]],
   [6.2, [[157, 474], [213, 455], [260, 436], [300, 423], [333, 410], [368, 401], [396, 393], [416, 405], [455, 444], [478, 477]]],
   [5.3, [[464, 451], [478, 428], [490, 391], [486, 366], [483, 340], [484, 307], [474, 281], [468, 250], [464, 225], [470, 212], [488, 200], [511, 200], [532, 200], [552, 213]]],
   [4.5, [[309, 419], [305, 399], [301, 379], [297, 360], [294, 339], [290, 318], [286, 297], [282, 278], [277, 253]]],
@@ -213,6 +214,40 @@ function addRoads(scene, height, roads) {
   mesh.receiveShadow = true;
   scene.add(mesh);
   return verge;
+}
+
+function addParkingSurface(scene, height) {
+  const positions = [], colors = [], indices = [];
+  const columns = 44, rows = 28;
+  const color = new THREE.Color();
+  for (let row = 0; row <= rows; row++) {
+    const v = 222 + 14 * row / rows;
+    for (let col = 0; col <= columns; col++) {
+      const u = 517 + 22 * col / columns;
+      const [x, z] = worldPoint(u, v);
+      const edge = Math.min(col, columns-col, row, rows-row);
+      const packed = Math.min(1, edge / 3);
+      const variation = Math.sin(x * .33 + z * .21) * .025;
+      color.setHex(0xd4dfe5).lerp(new THREE.Color(0xaebbc2), packed * .60);
+      positions.push(x, height(x, z) + .055, z);
+      colors.push(color.r + variation, color.g + variation, color.b + variation);
+      if (row < rows && col < columns) {
+        const a = row * (columns + 1) + col;
+        indices.push(a, a + columns + 1, a + 1, a + 1, a + columns + 1, a + columns + 2);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: .98, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  }));
+  mesh.name = 'Расчищенная парковка';
+  mesh.receiveShadow = true;
+  scene.add(mesh);
 }
 
 function addBuildings(scene, height, collisions) {
@@ -549,6 +584,7 @@ function addShoreParking(scene, height, collisions) {
 export function createVillage(scene, surfaceHeight, terrainHeight) {
   const collisions = createCollisionGrid();
   const verge = addRoads(scene, terrainHeight, roadCurves());
+  addParkingSurface(scene, terrainHeight);
   addBuildings(scene, surfaceHeight, collisions);
   addShoreParking(scene, surfaceHeight, collisions);
 
@@ -557,6 +593,9 @@ export function createVillage(scene, surfaceHeight, terrainHeight) {
     blocksRope: collisions.crosses,
     clearsTree(x, z, radius) {
       if (collisions.blocks(x, z, radius + 1.2)) return true;
+      const [minX, minZ] = worldPoint(517, 222);
+      const [maxX, maxZ] = worldPoint(539, 236);
+      if (x + radius > minX && x - radius < maxX && z + radius > minZ && z - radius < maxZ) return true;
       if (x < -958 || x > -65 || z < -160 || z > 545) return false;
       return verge.some(point => {
         const gap = point.width + radius + .9;
