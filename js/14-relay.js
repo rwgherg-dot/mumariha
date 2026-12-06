@@ -1,4 +1,4 @@
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
+const BROKERS = ['wss://mumariha-rwgherg-7qfs.onreza.app/mqtt'];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 

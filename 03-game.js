@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shore-market';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=shore-market';
-import { createMultiplayer } from './js/13-multiplayer.js';
+import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=winter-village';
 import { createFishing, createFishModel } from './js/06-fishing.js?v=shore-market';
 import { createEquipment } from './js/10-equipment.js?v=winter-village';

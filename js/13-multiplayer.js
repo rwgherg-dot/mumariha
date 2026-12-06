@@ -1,4 +1,4 @@
-import { RelayPeer } from './14-relay.js';
+import { RelayPeer } from './14-relay.js?v=russian-relay';
 const VERSION = 3;
 const MAX_PLAYERS = 6;
 const MAX_HOLES = 180;
