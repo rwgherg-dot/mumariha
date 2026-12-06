@@ -61,12 +61,15 @@ export async function api(request, ip) {
       const periods = { day: "24 hours", week: "7 days", all: null };
       const period = url.searchParams.get('period') || 'week';
       if (!Object.hasOwn(periods, period)) return reply({ error: 'Некорректный период.' }, 400);
+      const speciesId = url.searchParams.get('species') || null;
+      if (speciesId && !Object.hasOwn(species, speciesId)) return reply({ error: 'Неизвестный вид рыбы.' }, 400);
       const result = await pool.query(`SELECT c.id, c.species_id, c.species_name, c.weight_kg, c.tackle, c.bait, c.method, c.caught_at, p.name
         FROM catches c JOIN players p ON p.id = c.player_id
         LEFT JOIN weekly_leaders l ON l.species_id = c.species_id
         WHERE ($1::interval IS NULL OR c.caught_at >= now() - $1::interval)
           AND ($2 <> 'week' OR c.caught_at >= l.cycle_started_at)
-        ORDER BY c.weight_kg DESC, c.caught_at ASC, c.id ASC LIMIT 100`, [periods[period], period]);
+          AND ($3::text IS NULL OR c.species_id = $3)
+        ORDER BY c.weight_kg DESC, c.caught_at ASC, c.id ASC LIMIT 100`, [periods[period], period, speciesId]);
       return reply({ records: result.rows });
     }
     if (url.pathname === '/api/catches' && request.method === 'POST') {
