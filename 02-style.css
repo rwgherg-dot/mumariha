@@ -261,3 +261,6 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
   .menu-heading .button { min-width: 0; }
 }
 #game[data-screen="pause"] .game-header { display: none; }
+
+#game.menu-background .overlay { background: #000; }
+#game.menu-background .game-header { display: none; }

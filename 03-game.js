@@ -73,6 +73,14 @@ function stopControls() {
 function changeScreen(next) {
   if (screen === 'market' && next !== 'market') marketUI.hide();
   if (screen === 'playing' && next !== 'playing') stopControls();
+  const menuBackground = next === 'pause' || next === 'settings' || next === 'catch'
+    || (next === 'records' && recordsReturn === 'pause')
+    || (next === 'account' && accountReturn === 'pause')
+    || (next === 'rooms' && roomsReturn === 'pause')
+    || (next === 'journal' && ['pause', 'catch'].includes(journalReturn))
+    || (next === 'tutorial' && tutorialReturn === 'settings')
+    || (next === 'actions' && screen === 'pause');
+  root.classList.toggle('menu-background', menuBackground);
   screen = next;
   ui.show(next);
   if (screen === 'gear') updateGear();
