@@ -264,13 +264,13 @@ function interact() {
     if (!collected) ui.toast('Подойди ближе к рыбе на льду');
     return;
   }
-  if (fishing.state.phase === 'holding') {
-    if (fishing.state.seated) {
+if (fishing.state.phase === 'holding') {
+    if (fishing.state.seated || fishing.state.isSeated) {
       ui.toast('Сначала встань со стула · R');
       return;
     }
     player.getForward(forward);
-    if (fishing.dropCatch) fishing.dropCatch(player.position, forward);
+    if (fishing.dropCatch) fishing.dropCatch(player.position, forward, game.world.surfaceHeight);
     else fishing.stowCatch?.();
     return;
   }
