@@ -3,7 +3,7 @@ import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fish-hand';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=touch-snowmobile';
-import { createFishing } from './js/06-fishing.js?v=profiles-records';
+import { createFishing } from './js/06-fishing.js?v=landed-records';
 import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js';
@@ -153,9 +153,9 @@ function buildGame() {
     onEvent(event) {
       if (event.type === 'hole') game?.network.shareHole(event.hole);
       if (event.type === 'hole-cleared') game?.network.shareSnowClear(event.hole);
+      if (event.type === 'landed' && event.fish) account.record(event.fish);
       if (event.type === 'catch' && event.fish) {
         const saved = storage.addCatch(event.fish);
-        if (saved) account.record(event.fish);
         if (saved) session.catches.push(saved);
       }
       if (event.message) ui.toast(event.message, event.type === 'catch' ? 4700 : 3000);

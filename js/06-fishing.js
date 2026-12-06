@@ -1054,6 +1054,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     const { model, tail, species, bounds } = fight;
     fight = null;
     holdCatch({ model, tail, species, bounds });
+    announce('landed', '', species);
   }
 
   function takeIceFish(position) {
