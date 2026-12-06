@@ -761,12 +761,8 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     }
   }
 
-  function drillTurn(amount) {
+function drillTurn(amount) {
     if (phase !== 'drilling' || !drillGame.tap(amount)) return false;
-    if (elapsed - lastDrillSound >= 0.24) {
-      sound.play('drill', 0.40 + drillGame.state.force * 0.65);
-      lastDrillSound = elapsed;
-    }
     return true;
   }
 
