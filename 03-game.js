@@ -412,7 +412,7 @@ find('journal-back').addEventListener('click', () => changeScreen(journalReturn)
 find('finish').addEventListener('click', () => {
   if (game.fishing.state.phase === 'holding') {
     game.player.getForward(game.forward);
-    if (game.fishing.dropCatch) game.fishing.dropCatch(game.player.position, game.forward);
+    if (game.fishing.dropCatch) game.fishing.dropCatch(game.player.position, game.forward, game.world.surfaceHeight);
     else game.fishing.stowCatch?.();
   }
   changeScreen('catch');
