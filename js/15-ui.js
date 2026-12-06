@@ -319,12 +319,13 @@ export function bindTouch(document, { move, look, press, release, active }) {
       gap: 9px;
     }
     #hud.is-touch .jig-panel {
-      top: 68px;
-      right: 12px;
-      transform: none;
-      width: 156px;
-      padding: 10px 11px;
-      gap: 7px;
+      top: max(8px, env(safe-area-inset-top));
+      left: 50%;
+      right: auto;
+      transform: translateX(-50%);
+      width: 132px;
+      padding: 7px 9px;
+      gap: 4px;
     }
     .jig-title {
       font-size: 12px;
@@ -340,7 +341,7 @@ export function bindTouch(document, { move, look, press, release, active }) {
       height: 116px;
     }
     #hud.is-touch .jig-body {
-      height: 88px;
+      height: 54px;
     }
     .jig-track {
       position: relative;
