@@ -8,7 +8,7 @@ import { createEquipment } from './js/10-equipment.js?v=winter-village';
 import { createNPCs } from './js/09-fishermen.js';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=shore-market';
-import { createUI, bindTouch } from './js/15-ui.js?v=shore-market';
+import { createUI, bindTouch } from './js/15-ui.js?v=touch-context-2';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -292,6 +292,50 @@ function openMarket(kind, from) {
   changeScreen('market');
 }
 
+function touchAction(state, trader) {
+  const { player, equipment, transport } = game;
+  const phase = state.phase;
+  const mode = transport.mode();
+  if (mode) return null;
+  if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
+  if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : 'На лёд' };
+  if (phase === 'drilling') return { code: 'DrillTurn', label: 'Бурить' };
+  if (phase === 'clearing') return null;
+  if (phase === 'bite') return { code: 'Space', label: 'Подсечь' };
+  if (phase === 'reeling') return { code: 'Space', label: 'Подматывать' };
+  if (phase === 'waiting') return { code: 'KeyC', label: 'Играть' };
+  if (equipment.state.inventory.bag) return { code: 'KeyE', label: 'В пакет' };
+
+  const position = player.position;
+  const forward = player.getForward(game.forward);
+  const targets = [];
+  function add(point, code, label, available = true) {
+    if (!available || !point) return;
+    const dx = point.x - position.x;
+    const dz = point.z - position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > .2 && (dx * forward.x + dz * forward.z) / distance < .55) return;
+    targets.push({ code, label, distance });
+  }
+  const transportTarget = transport.touchTarget(forward);
+  if (transportTarget) targets.push(transportTarget);
+  const hole = state.nearHole;
+  if (hole) {
+    const code = state.snowBlocked ? 'KeyE' : state.nearTipUp?.ready ? 'KeyT' : 'KeyF';
+    const label = state.snowBlocked ? 'Расчистить' : state.nearTipUp?.ready ? 'Подсечь' : 'Забросить';
+    add(hole.position, code, label);
+  }
+  const sled = equipment.state;
+  add(sled, 'KeyQ', 'Снасти', equipment.canAccess(position));
+  targets.sort((a, b) => a.distance - b.distance);
+  if (phase === 'seated') {
+    if (state.snowBlocked) return { code: 'KeyE', label: 'Расчистить' };
+    if (state.nearTipUp?.ready) return { code: 'KeyT', label: 'Подсечь' };
+    return { code: 'KeyF', label: 'Забросить' };
+  }
+  return targets[0] || { code: 'KeyE', label: 'Бурить' };
+}
+
 function interact() {
   const { fishing, player, forward } = game;
   const trader = aimedTrader();
@@ -566,10 +610,13 @@ function frame(now) {
       currentFishing = fishing.state;
       session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
       updateHeld(game, currentFishing.heldFish);
+      const trader = aimedTrader(currentFishing.phase);
+      const target = touchAction(currentFishing, trader);
       ui.draw(currentFishing, session.warmth, weather, {
         inventory: equipment.state.inventory,
         nearNpc: npc.nearby(player.position),
-        trader: aimedTrader(currentFishing.phase),
+        trader,
+        touchTarget: target,
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
       });

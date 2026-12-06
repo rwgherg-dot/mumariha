@@ -40,6 +40,7 @@ export function createUI(document) {
   let lastSeated = false;
   let lastBag = false;
   let lastTrader = '';
+  let lastTouchAction = '';
 
   let jigPanel = find('jig-panel');
   if (!jigPanel) {
@@ -137,11 +138,11 @@ export function createUI(document) {
       }
       amount = weight(fishing.heldFish?.massKg);
     } else if (hasBag) {
-      if (fishing.nearDroppedFish) {
+      if (fishing.nearIceFish) {
         label = 'E';
-        headline = fishing.nearDroppedFish.name || 'Рыба на льду';
+        headline = fishing.nearIceFish.name || 'Рыба на льду';
         hint = 'Убрать рыбу в пакет';
-        amount = weight(fishing.nearDroppedFish.massKg);
+        amount = weight(fishing.nearIceFish.massKg);
       } else {
         label = 'Q';
         headline = 'Пакет в руках';
@@ -199,12 +200,14 @@ export function createUI(document) {
       text(jigHint, fishing.jigHint || 'Подъём C: 0.3–0.5с');
     }
 
-    if (lastPhase !== phase || lastTravel !== context.travelMode || lastSeated !== seated || lastBag !== hasBag || lastTrader !== context.trader) {
+    const targetKey = context.touchTarget ? context.touchTarget.code + ':' + context.touchTarget.label : '';
+    if (lastPhase !== phase || lastTravel !== context.travelMode || lastSeated !== seated || lastBag !== hasBag || lastTrader !== context.trader || lastTouchAction !== targetKey) {
       lastPhase = phase;
       lastTravel = context.travelMode;
       lastSeated = seated;
       lastBag = hasBag;
       lastTrader = context.trader;
+      lastTouchAction = targetKey;
       action.dataset.phase = phase;
       hud.classList.toggle('riding', Boolean(lastTravel));
       const driver = lastTravel === 'driver';
@@ -212,7 +215,7 @@ export function createUI(document) {
       const holdingSeated = !lastTravel && phase === 'holding' && seated;
       const holdingStanding = !lastTravel && phase === 'holding' && !seated;
 
-      touchUse.dataset.action = driver ? 'KeyM' : lastTravel ? 'KeyX' : holdingSeated ? 'KeyR' : 'KeyE';
+      touchUse.dataset.action = driver ? 'KeyM' : lastTravel ? 'KeyX' : context.touchTarget?.code || (holdingSeated ? 'KeyR' : 'KeyE');
       touchRod.dataset.action = driver ? 'KeyG' : 'KeyF';
       touchRod.hidden = lastTravel === 'passenger' || hasBag || phase === 'holding';
       touchGear.hidden = Boolean(lastTravel) || phase === 'holding';
@@ -223,6 +226,7 @@ export function createUI(document) {
       text(
         touchUse,
         lastTravel ? 'Слезть'
+          : context.touchTarget?.label ? context.touchTarget.label
           : holdingSeated ? 'Встать'
           : holdingStanding ? 'На лёд'
           : lastTrader === 'fish' ? 'Продать'
