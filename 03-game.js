@@ -25,6 +25,7 @@ let resumeScreen = 'start';
 let journalReturn = 'pause';
 let roomsReturn = 'start';
 let touchDrilling = false;
+let spaceDrilling = false;
 let roomState = { phase: 'offline', peers: [] };
 const roomInvite = find('room-invite');
 roomInvite.value = new URLSearchParams(location.search).get('room') || '';
@@ -44,6 +45,7 @@ function resize() {
 
 function stopControls() {
   touchDrilling = false;
+  spaceDrilling = false;
   game?.player.resetInput();
   game?.fishing.setReeling(false);
   game?.transport.setBrake(false);
@@ -321,6 +323,7 @@ function press(code) {
 function release(code) {
   if (code === 'DrillTurn') touchDrilling = false;
   if (code === 'Space') {
+    spaceDrilling = false;
     game?.fishing.setReeling(false);
     game?.transport.setBrake(false);
   }
@@ -421,17 +424,15 @@ window.addEventListener('keydown', (event) => {
   } else if (screen === 'playing' && actions[event.code] && !(event.target instanceof HTMLInputElement)) {
     if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
+    if (event.code === 'Space' && game?.fishing.state.phase === 'drilling') {
+      game.audio.unlock();
+      spaceDrilling = true;
+      return;
+    }
     if (!event.repeat) press(event.code);
   }
 });
 window.addEventListener('keyup', (event) => release(event.code));
-
-window.addEventListener('wheel', (event) => {
-  if (screen !== 'playing' || event.ctrlKey || game.fishing.state.phase !== 'drilling') return;
-  event.preventDefault();
-  const pixels = Math.abs(event.deltaY) * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 200 : 1);
-  game.fishing.drillTurn(pixels / 110);
-}, { passive: false });
 
 function frame(now) {
   const dt = game.previousTime === null ? 0 : Math.min(.05, (now - game.previousTime) / 1000);
@@ -465,6 +466,10 @@ function frame(now) {
       if (touchDrilling) {
         if (state.phase === 'drilling') fishing.drillTurn(dt * 8.5);
         else touchDrilling = false;
+      }
+      if (spaceDrilling) {
+        if (state.phase === 'drilling') fishing.drillTurn(dt * 6);
+        else spaceDrilling = false;
       }
       fishing.update(dt, player.position, rodTip);
       currentFishing = fishing.state;
