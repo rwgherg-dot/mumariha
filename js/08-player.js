@@ -63,6 +63,51 @@ function makeMaterials() {
   };
 }
 
+function makeHeldBag(parent) {
+  const bag = new THREE.Group();
+  bag.visible = false;
+  parent.add(bag);
+
+  const poly = new THREE.MeshStandardMaterial({
+    color: 0xd9e6ec,
+    roughness: 0.42,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.92,
+    side: THREE.DoubleSide,
+  });
+  const stripe = new THREE.MeshStandardMaterial({
+    color: 0x2d6d86,
+    roughness: 0.5,
+    side: THREE.DoubleSide,
+  });
+
+  const body = new THREE.Group();
+  bag.add(body);
+
+  const sack = oval(body, poly, 0, -0.17, 0, 0.135, 0.175, 0.095, true);
+  sack.rotation.y = 0.12;
+  oval(body, poly, -0.055, -0.21, 0.02, 0.085, 0.135, 0.075);
+  oval(body, poly, 0.055, -0.20, -0.02, 0.085, 0.14, 0.075);
+
+  const band = oval(body, stripe, 0, -0.165, 0, 0.138, 0.036, 0.098);
+  band.rotation.y = 0.12;
+
+  oval(bag, poly, 0, -0.02, 0, 0.048, 0.032, 0.042);
+  for (const zOff of [-0.022, 0.022]) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.045, -0.015, zOff),
+      new THREE.Vector3(-0.048, 0.055, zOff * 1.15),
+      new THREE.Vector3(0, 0.078, zOff * 1.2),
+      new THREE.Vector3(0.048, 0.055, zOff * 1.15),
+      new THREE.Vector3(0.045, -0.015, zOff),
+    ]);
+    mesh(bag, new THREE.TubeGeometry(curve, 14, 0.0085, 6, false), stripe);
+  }
+
+  return { bag, body };
+}
+
 function makeLeg(root, m, side, castShadow = true) {
   const boot = new THREE.Group();
   root.add(boot);
@@ -134,7 +179,6 @@ function makeRod(parent, m) {
   bar(rod, m.rubber, [0, 0, 0.073], [0, 0, 0.123], 0.027);
   bar(rod, m.amber, [0, 0, 0.106], [0, 0, 0.120], 0.0275);
 
-  // A small exposed single-action spool is mounted across the grip.
   bar(rod, m.steel, [0, -0.018, 0.075], [0, -0.058, 0.076], 0.014);
   bar(rod, m.rubber, [-0.034, -0.055, 0.076], [0.035, -0.055, 0.076], 0.043);
   const spool = new THREE.Group();
@@ -503,6 +547,11 @@ export function createPlayer(scene, camera, canvas) {
   }));
   const glove = oval(camera, m.mitten, 0.24, -0.35, -0.55, 0.075, 0.085, 0.10);
   const fishHand = oval(camera, m.mitten, 0.05, -0.34, -0.49, 0.075, 0.08, 0.10);
+  const cameraBagRig = makeHeldBag(camera);
+  const cameraBag = cameraBagRig.bag;
+  const thirdPersonBagRig = makeHeldBag(root);
+  const thirdPersonBag = thirdPersonBagRig.bag;
+
   const gripAim = new THREE.Vector3();
   const gripRight = new THREE.Vector3();
   const gripUp = new THREE.Vector3();
@@ -528,7 +577,6 @@ export function createPlayer(scene, camera, canvas) {
   const joint = new THREE.Vector3();
   const focus = new THREE.Vector3();
   const center = new THREE.Vector3();
-  const cameraOffset = new THREE.Vector3();
   const rodPull = new THREE.Vector3(0, -1, 0);
   const touchMove = new THREE.Vector2();
   const stepResult = { stepped: false, running: false };
@@ -545,30 +593,31 @@ export function createPlayer(scene, camera, canvas) {
   let cameraYaw = view.yaw;
   let cameraPitch = view.pitch;
   let cameraRoll = 0;
-  let cameraDistance = 5.5;
   let cameraReady = false;
   let tension = 0;
   let reelProgress = 0;
   let reelHeld = false;
   let jigLift = 0;
   let jigNod = 0;
+  let seatedPose = false;
   let hasDrill = false;
+  let hasBag = false;
+  let bagCount = 0;
   let gripReady = false;
   let drillAngle = 0;
   let drillDepth = 0;
   let drillSpeed = 0;
-  const isSitting = () => localSeatedPhases.has(pose);
+  const isSitting = () => localSeatedPhases.has(pose) || (pose === 'holding' && seatedPose);
   const isGearPose = () => pose === 'placing' || pose === 'retrieving';
 
- function travelInput() {
+  function travelInput() {
     return {
       steer: THREE.MathUtils.clamp(Number(pressed.has('KeyD')) - Number(pressed.has('KeyA')) + touchMove.x, -1, 1),
       throttle: THREE.MathUtils.clamp(Number(pressed.has('KeyW')) - Number(pressed.has('KeyS')) + touchMove.y, -1, 1),
-      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight'),
-      sprint: pressed.has('ShiftLeft') || pressed.has('ShiftRight') || touchMove.lengthSq() > 0.64,
+      brake: pressed.has('ShiftLeft') || pressed.has('ShiftRight') || touchMove.lengthSq() > 0.64,
     };
   }
-  
+
   function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor }) {
     if (anchor) {
       position.copy(anchor);
@@ -578,7 +627,7 @@ export function createPlayer(scene, camera, canvas) {
       return;
     }
     const active = !busy && (pose === 'idle' || pose === 'walk' || pose === 'holding');
-    const { steer: inputX, throttle: forward, sprint: running } = travelInput();
+    const { steer: inputX, throttle: forward, brake: running } = travelInput();
     const speed = (running ? 4.95 : 2.65) * THREE.MathUtils.clamp(speedFactor, 0, 2);
     const sin = Math.sin(cameraYaw);
     const cos = Math.cos(cameraYaw);
@@ -635,25 +684,27 @@ export function createPlayer(scene, camera, canvas) {
     camera.rotateZ(cameraRoll);
     camera.updateMatrixWorld(true);
 
-    updateFirstPersonHands(dt, sitting);
+    updateFirstPersonHands(dt, sitting && pose !== 'holding');
     updateDrillHands();
     cameraReady = true;
   }
 
   function updateFirstPersonHands(dt, fishing) {
     const holding = pose === 'holding';
+    const carryingBag = hasBag && !fishing && !holding && pose !== 'drilling';
     firstPersonRod.visible = gripHand.visible = fishing;
-    sleeve.visible = cuff.visible = fishing || holding;
-    glove.visible = fishHand.visible = cameraFish.visible = holding;
+    cameraBag.visible = carryingBag;
+    sleeve.visible = cuff.visible = fishing || holding || carryingBag;
+    glove.visible = holding || carryingBag;
+    fishHand.visible = cameraFish.visible = holding;
 
     if (fishing) {
       const castLift = pose === 'fishing' && poseTime < 0.54
         ? Math.sin(Math.PI * poseTime / 0.54) : 0;
-     const tug = pose === 'bite' ? Math.sin(poseTime * 19) * Math.exp(-0.65 * poseTime) : 0;
+      const tug = pose === 'bite' ? Math.sin(poseTime * 19) * Math.exp(-0.65 * poseTime) : 0;
       const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045 : jigLift * 0.085;
       firstPersonRod.position.set(0.205, -0.255 + castLift * 0.10 + lift, -0.66);
 
-      // Aim forward with a fixed upright basis so moving the camera cannot flip the reel around the grip.
       gripAim.set(-0.32, -0.16, -0.85);
       if (hasTarget) {
         gripAim.copy(target);
@@ -679,8 +730,21 @@ export function createPlayer(scene, camera, canvas) {
       const nod = pose === 'bite' ? .47 + tug * .72 : jigNod + Math.sin(poseTime * 3.8) * .025;
       firstPersonTackle.flex(0.12 + tension * 1.1, rodPull, nod);
       if (reelHeld) firstPersonTackle.crank.rotation.x -= dt * 7;
+    } else if (carryingBag) {
+      gripReady = false;
+      const swayX = Math.sin(phase) * stride * 0.016;
+      const swayY = Math.abs(Math.cos(phase)) * stride * 0.014;
+      const fullness = 1 + Math.min(0.45, bagCount * 0.06);
+      cameraBag.position.set(0.24 + swayX, -0.255 - swayY, -0.54);
+      cameraBag.rotation.set(0.08, -0.34, Math.sin(phase) * stride * 0.06);
+      cameraBagRig.body.scale.set(fullness, 1 + Math.min(0.22, bagCount * 0.03), fullness);
+      glove.position.set(0.24 + swayX, -0.215 - swayY, -0.52);
+      wrist.copy(glove.position);
+      wrist.y -= 0.048;
+      wrist.z += 0.055;
     } else {
       gripReady = false;
+      glove.position.set(0.24, -0.35, -0.55);
       wrist.copy(glove.position);
       wrist.y -= 0.061;
       wrist.z += 0.049;
@@ -799,6 +863,8 @@ export function createPlayer(scene, camera, canvas) {
         aim.set(s * (reeling ? 0.18 : 0.226),
           0.846 + (reeling ? 0.145 : 0) + (s > 0 ? castMotion * 0.20 + 0.045 * tug : 0),
           0.395 + (s > 0 ? -0.09 * castMotion : 0));
+      } else if (hasBag && s > 0) {
+        aim.set(0.28, 0.88, 0.22);
       } else {
         aim.set(s * 0.365, 0.862, 0.071 - s * swing * stride * 0.175);
       }
@@ -818,8 +884,15 @@ export function createPlayer(scene, camera, canvas) {
       heldFish.rotation.z = -0.09 + Math.sin(time * 3.6) * 0.026;
     }
 
-    rod.visible = sitting;
-    if (!sitting) return;
+    thirdPersonBag.visible = hasBag && !holding && !sitting && !drilling;
+    if (thirdPersonBag.visible) {
+      thirdPersonBag.position.copy(arms[1].hand);
+      thirdPersonBag.position.y -= 0.02;
+    }
+
+    const rodVisible = sitting && !holding;
+    rod.visible = rodVisible;
+    if (!rodVisible) return;
     rod.position.copy(arms[1].hand);
     rod.position.y += 0.026;
     aim.copy(localTarget);
@@ -851,9 +924,10 @@ export function createPlayer(scene, camera, canvas) {
       const next = poseAliases[nextPose] ?? nextPose ?? 'idle';
       if (next !== pose) poseTime = 0;
       pose = next;
+      seatedPose = Boolean(mechanics.seated ?? localSeatedPhases.has(next));
       hasTarget = Boolean(nextTarget);
       if (nextTarget) target.copy(nextTarget);
-     tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
+      tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
       reelProgress = THREE.MathUtils.clamp(mechanics.reelProgress ?? 0, 0, 1);
       reelHeld = Boolean(mechanics.reelHeld);
       jigLift = THREE.MathUtils.clamp(mechanics.jigLift ?? 0, 0, 1);
@@ -862,8 +936,10 @@ export function createPlayer(scene, camera, canvas) {
       drillDepth = THREE.MathUtils.clamp(mechanics.progress ?? 0, 0, 1);
       drillSpeed = mechanics.drillSpeed ?? 0;
     },
-    setEquipment(inventory) {
+    setEquipment(inventory, collectedCount = 0) {
       hasDrill = Boolean(inventory.drill);
+      hasBag = Boolean(inventory.bag);
+      bagCount = collectedCount;
     },
     getForward(out = new THREE.Vector3()) {
       return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
