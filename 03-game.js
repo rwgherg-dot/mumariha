@@ -328,6 +328,7 @@ function press(code) {
 
 function release(code) {
   if (code === 'DrillTurn') touchDrilling = false;
+  if (code === 'KeyC') game?.fishing.setJigging?.(false);
   if (code === 'Space') {
     spaceDrilling = false;
     game?.fishing.setReeling(false);
