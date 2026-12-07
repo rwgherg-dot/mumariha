@@ -40,6 +40,7 @@ function hole(value) {
 }
 
 function send(ws, data) {
+  if (data.type === 'players' && ws.bufferedAmount > 16 * 1024) return;
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
 }
 
@@ -55,7 +56,7 @@ function updatePlayers() {
   if (clients.size) broadcast({ type: 'players', players: players() });
 }
 
-setInterval(updatePlayers, 100).unref?.();
+setInterval(updatePlayers, 50).unref?.();
 
 export function publicMessage(ws, message) {
   if (typeof message !== 'string' || message.length > 50000) { ws.close(1008, 'Invalid message'); return; }
@@ -78,7 +79,7 @@ export function publicMessage(ws, message) {
   }
   if (packet.type === 'pose') {
     const now = performance.now();
-    if (now - client.lastPoseAt < 50) return;
+    if (now - client.lastPoseAt < 35) return;
     const next = pose(packet.pose);
     if (next) { client.pose = next; client.lastPoseAt = now; }
   } else if (packet.type === 'hole') {
