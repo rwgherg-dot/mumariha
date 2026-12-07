@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=motion-walk-3';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=motion-walk-3';
-import { createTransport } from './js/11-transport.js?v=motion-walk-3';
-import { createFishing } from './js/06-fishing.js?v=top-five-records';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=shared-actions-1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=shared-actions-1';
+import { createTransport } from './js/11-transport.js?v=shared-actions-1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shared-actions-1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
@@ -173,6 +173,7 @@ function buildGame() {
   });
 
   const remotePlayers = createRemotePlayers(scene);
+  const remoteTipUps = createRemoteTipUps(scene);
   const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast);
   const network = createPublicMultiplayer({
     onState(state) {
@@ -732,11 +733,12 @@ function frame(now) {
       audio.setMovementSound(null);
       world.update(0, camera);
     }
-    const networkPhase = mode === 'driver' ? 'vehicle' : ['drilling', 'seated', 'waiting', 'bite', 'reeling'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
+    const networkPhase = mode === 'driver' ? 'vehicle' : ['drilling', 'seated', 'waiting', 'bite', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
     game.network.tick(now, { x: player.position.x, y: player.position.y, z: player.position.z,
       yaw: Math.atan2(forward.x, forward.z), phase: networkPhase, catchCount: currentFishing.catchCount,
-      drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot() });
+      action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot() });
     transport.drawAvatars(dt);
+    remoteTipUps.update(transport.getRenderRoster(), dt);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);

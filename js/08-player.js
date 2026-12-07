@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRemoteFishModel } from './06-fishing.js?v=shared-actions-1';
 import { createRodHandle } from './21-tackle-models.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1135,11 +1136,18 @@ export function createRemotePlayers(scene) {
     const texture = new THREE.CanvasTexture(labelCanvas);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }));
     label.scale.set(2.5, .47, 1); label.position.y = 2.05; avatar.root.add(label);
-    return { ...avatar, target: new THREE.Vector3(data.x, data.y, data.z), yaw: data.yaw, phase: data.phase, clock: 0, stride: 0, walkPhase: 0, label, texture };
+    const heldFish = new THREE.Group();
+    avatar.root.add(heldFish);
+    const lineGeometry = new THREE.BufferGeometry();
+    lineGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    const line = new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: 0x708287, transparent: true, opacity: .7 }));
+    line.frustumCulled = false;
+    avatar.root.add(line);
+    return { ...avatar, heldFish, line, action: null, target: new THREE.Vector3(data.x, data.y, data.z), yaw: data.yaw, phase: data.phase, clock: 0, stride: 0, walkPhase: 0, label, texture };
   }
   function remove(id) {
     const a = players.get(id); if (!a) return;
-    scene.remove(a.root); a.label.material.dispose(); a.texture.dispose(); players.delete(id);
+    scene.remove(a.root); a.line.geometry.dispose(); a.line.material.dispose(); a.label.material.dispose(); a.texture.dispose(); players.delete(id);
   }
   return {
     setRoster(roster, interpolated = false) {
@@ -1149,6 +1157,7 @@ export function createRemotePlayers(scene) {
         let a = players.get(data.id);
         if (!a) { a = makeRemote(data); players.set(data.id, a); }
         a.interpolated = interpolated;
+        a.action = data.action ?? null;
         a.target.set(data.x, data.y, data.z); a.yaw = data.yaw; a.phase = data.phase;
         a.pitch = data.pitch ?? 0;
         a.roll = data.roll ?? 0;
@@ -1171,11 +1180,14 @@ export function createRemotePlayers(scene) {
         a.clock += dt * (2 + a.stride * 9);
         if (walking) a.walkPhase += Math.min(distance, 5 * dt) * 3.8;
         const fishing = ['seated', 'waiting', 'bite', 'reeling'].includes(a.phase);
-        const seated = fishing || a.onTransport;
+        const holding = a.phase === 'holding';
+        const clearing = a.phase === 'clearing';
+        const seated = fishing || a.onTransport || holding && a.action?.seated;
+        const clearingKick = clearing ? Math.sin(Math.PI * (a.action?.progress ?? 0)) : 0;
         const drilling = a.phase === 'drilling';
         const swing = Math.sin(a.walkPhase) * a.stride;
         a.torso.position.set(0, seated ? .54 : .89, seated ? -.09 : 0);
-        a.torso.rotation.x = seated ? .13 : a.phase === 'drilling' ? .23 : .03;
+        a.torso.rotation.x = seated ? .13 : a.phase === 'drilling' || clearing ? .23 : .03;
         a.torso.updateMatrix();
         a.stool.visible = fishing;
         a.rod.visible = fishing;
@@ -1191,7 +1203,7 @@ export function createRemotePlayers(scene) {
             leg.knee.set(leg.side * .16, .39, .26);
             leg.ankle.set(leg.side * .15, .11, .44);
           } else {
-            walkLeg(leg, step);
+            walkLeg(leg, clearing && leg.side > 0 ? clearingKick * 1.5 : step);
           }
           setLimb(leg.upper, leg.hip, leg.knee, .143, .138, delta);
           setLimb(leg.lower, leg.knee, leg.ankle, .111, .117, delta);
@@ -1203,7 +1215,9 @@ export function createRemotePlayers(scene) {
           const side = arm.side;
           arm.shoulder.set(side * .291, .493, 0).applyMatrix4(a.torso.matrix);
           arm.elbow.set(side * .404, seated ? .89 : 1.15, drilling ? .32 : seated ? .20 : .035);
-          if (drilling) {
+          if (holding) {
+            arm.hand.set(side * .136, a.torso.position.y + .24, .37);
+          } else if (drilling) {
             arm.hand.set(side < 0 ? -.219 : .229, 1.327, 0);
             arm.hand.applyAxisAngle(UP, a.rotor.rotation.y).add(a.auger.position);
           } else {
@@ -1219,12 +1233,46 @@ export function createRemotePlayers(scene) {
           arm.mitten.position.copy(arm.hand);
           arm.mitten.quaternion.copy(arm.lower.quaternion);
         }
+        const specimen = holding ? a.action?.fish : null;
+        const fishKey = specimen ? specimen.id + '/' + specimen.scale : '';
+        if (fishKey !== a.fishKey) {
+          a.heldFish.clear();
+          a.fishKey = fishKey;
+          if (specimen) a.heldFish.add(createRemoteFishModel(specimen));
+        }
+        a.heldFish.visible = Boolean(specimen);
+        if (specimen) {
+          a.heldFish.position.copy(a.arms[0].hand).lerp(a.arms[1].hand, .5);
+          a.heldFish.position.y += .062;
+          a.heldFish.position.z += .028;
+          a.heldFish.rotation.set(0, .08, -.09 + Math.sin(a.clock * 3.6) * .026);
+        }
+        a.line.visible = fishing && Boolean(a.action?.target) && a.phase !== 'seated';
         if (fishing) {
           a.rod.position.copy(a.arms[1].hand);
           a.rod.position.y += .03;
-          a.rod.rotation.set(a.phase === 'reeling' ? -.49 : -.20, -.15, 0);
+          const target = a.action?.target;
+          if (target) {
+            a.root.updateMatrixWorld(true);
+            delta.set(target.x, target.y + (a.phase === 'reeling' ? .72 : .30) + (a.action?.jigLift ?? 0) * .24, target.z);
+            a.root.worldToLocal(delta);
+            delta.sub(a.rod.position).normalize();
+            a.rod.quaternion.setFromUnitVectors(ROD_AXIS, delta);
+          } else a.rod.rotation.set(a.phase === 'reeling' ? -.49 : -.20, -.15, 0);
           const nod = a.phase === 'bite' ? .38 + Math.sin(a.clock * 12) * .61 : 0;
-          a.tackle.flex(a.phase === 'reeling' ? .66 : .15, pull, nod);
+          a.tackle.flex(a.phase === 'reeling' ? .43 + (a.action?.tension ?? 0) : .15, pull, nod + (a.action?.jigNod ?? 0));
+          if (a.phase === 'reeling' && a.action?.reelHeld) a.tackle.crank.rotation.x -= dt * 6.8;
+          if (a.line.visible) {
+            a.root.updateMatrixWorld(true);
+            a.tackle.tip.getWorldPosition(delta);
+            a.root.worldToLocal(delta);
+            const points = a.line.geometry.attributes.position;
+            points.setXYZ(0, delta.x, delta.y, delta.z);
+            delta.set(target.x, target.y + .006, target.z);
+            a.root.worldToLocal(delta);
+            points.setXYZ(1, delta.x, delta.y, delta.z);
+            points.needsUpdate = true;
+          }
         }
       }
     },

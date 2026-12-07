@@ -331,6 +331,10 @@ export function createFishModel(specimen) {
   return instantiateFish(specimen, false);
 }
 
+export function createRemoteFishModel(specimen) {
+  return instantiateFish(specimen, true);
+}
+
 function rollFish(tackle, dark) {
   const weights = fishWeights(tackle, dark);
   let roll = Math.random() * Object.values(weights).reduce((sum, weight) => sum + weight, 0);
@@ -1259,15 +1263,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     shavings.visible = (phase === 'drilling' || clearing) && kick > 0.075;
     if (!shavings.visible) return;
     shavings.position.copy(activeHole.position);
-    for (let i = 0; i < shavingsVertices.length / 3; i += 1) {
-      const cycle = elapsed * (1.5 + kick * 1.8) + i * 0.381966;
-      const time = (cycle % 1) * 0.43;
-      const distance = 0.06 + time * (0.54 + kick * 0.72 + (i % 7) * 0.15);
-      const angle = i * 2.399963 + Math.floor(cycle) * 0.62;
-      shavingsVertices[i * 3] = Math.cos(angle) * distance;
-      shavingsVertices[i * 3 + 1] = 0.025 + Math.max(0, time * (0.9 + kick * 0.8 + i % 5 * 0.16) - 5.4 * time * time);
-      shavingsVertices[i * 3 + 2] = Math.sin(angle) * distance;
-    }
+    fillSnowParticles(shavingsVertices, elapsed, kick);
     shavingsShape.attributes.position.needsUpdate = true;
   }
 
@@ -1476,6 +1472,20 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     setWeather,
     toggleTipUp,
     hookTipUp,
+    networkAction() {
+      const fish = heldCatch?.species;
+      return {
+        target: activeHole && { x: activeHole.position.x, y: activeHole.position.y, z: activeHole.position.z },
+        seated: Boolean(activeHole), progress: phase === 'clearing' ? Math.min(1, elapsed / CLEAR_SECONDS) : 0,
+        jigLift, jigNod, tension: fight ? Math.min(1, fight.tension) : 0, reelHeld,
+        fish: fish && { id: fish.id, scale: fish.scale },
+        tipUps: [...tipUps].map(hole => {
+          const t = hole.tipUp;
+          return { x: t.model.position.x, y: t.model.position.y, z: t.model.position.z,
+            yaw: t.model.rotation.y, round: t.gear.id === 'round-tipup', ready: t.ready };
+        }),
+      };
+    },
     getHoles() {
       return holes.map(h => ({ x: h.position.x, z: h.position.z, snow: h.snow }));
     },
@@ -1503,4 +1513,77 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     setMuted: sound.setMuted,
     unlockAudio: sound.unlock,
   };
+}
+
+export function createRemoteTipUps(scene) {
+  const templates = [makeTipUp(), makeTipUp(true)];
+  const models = new Map();
+  const effects = new Map();
+  return {
+    update(roster, dt) {
+      const visible = new Set();
+      const activeEffects = new Set();
+      for (const player of roster) {
+        const action = player.action;
+        if ((player.phase === 'clearing' || player.phase === 'drilling') && action?.target) {
+          activeEffects.add(player.id);
+          let effect = effects.get(player.id);
+          if (!effect) {
+            const vertices = new Float32Array(26 * 3);
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3).setUsage(THREE.DynamicDrawUsage));
+            const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xf4faff, size: .047 }));
+            points.frustumCulled = false;
+            scene.add(points);
+            effect = { points, vertices, elapsed: 0 };
+            effects.set(player.id, effect);
+          }
+          effect.elapsed += dt;
+          effect.points.position.set(action.target.x, action.target.y, action.target.z);
+          const kick = player.phase === 'clearing' ? Math.sin(Math.PI * action.progress) : .6;
+          effect.points.visible = kick > .075;
+          fillSnowParticles(effect.vertices, effect.elapsed, kick);
+          effect.points.geometry.attributes.position.needsUpdate = true;
+        }
+        for (const data of player.action?.tipUps ?? []) {
+          const key = player.id + '/' + data.x + '/' + data.z + '/' + data.round;
+          visible.add(key);
+          let model = models.get(key);
+          if (!model) {
+            model = templates[data.round ? 1 : 0].clone(true);
+            models.set(key, model);
+            scene.add(model);
+          }
+          model.position.set(data.x, data.y, data.z);
+          model.rotation.y = data.yaw;
+          const arm = model.getObjectByName('arm');
+          arm.rotation.z = THREE.MathUtils.damp(arm.rotation.z, data.ready ? -.08 : 1.31, 8, dt);
+          model.getObjectByName('flag').rotation.y = Math.sin(performance.now() * .0062 + data.x) * (data.ready ? .36 : .12);
+        }
+      }
+      for (const [id, effect] of effects) {
+        if (!activeEffects.has(id)) {
+          effect.points.removeFromParent();
+          effect.points.geometry.dispose();
+          effect.points.material.dispose();
+          effects.delete(id);
+        }
+      }
+      for (const [key, model] of models) {
+        if (!visible.has(key)) { model.removeFromParent(); models.delete(key); }
+      }
+    },
+  };
+}
+
+function fillSnowParticles(vertices, elapsed, kick) {
+    for (let i = 0; i < vertices.length / 3; i += 1) {
+      const cycle = elapsed * (1.5 + kick * 1.8) + i * 0.381966;
+      const time = (cycle % 1) * 0.43;
+      const distance = 0.06 + time * (0.54 + kick * 0.72 + (i % 7) * 0.15);
+      const angle = i * 2.399963 + Math.floor(cycle) * 0.62;
+      vertices[i * 3] = Math.cos(angle) * distance;
+      vertices[i * 3 + 1] = 0.025 + Math.max(0, time * (0.9 + kick * 0.8 + i % 5 * 0.16) - 5.4 * time * time);
+      vertices[i * 3 + 2] = Math.sin(angle) * distance;
+    }
 }
