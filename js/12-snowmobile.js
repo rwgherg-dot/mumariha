@@ -123,7 +123,7 @@ function shapedHood(parent, material) {
   hood.castShadow = true;
 }
 
-export function createSnowmobileModel(scene) {
+export function createSnowmobileModel(scene, variant = 'weak') {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
