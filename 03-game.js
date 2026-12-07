@@ -203,7 +203,7 @@ function buildGame() {
   });
   applySettings(player, audio);
   return {
-    renderer, scene, camera, world, audio, player, equipment, npc, fishing, session, spawn, network, transport,
+    renderer, scene, camera, world, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps,
     traders: [
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
@@ -660,7 +660,7 @@ function frame(now) {
   const dt = game.previousTime === null ? 0 : Math.min(.05, (now - game.previousTime) / 1000);
   game.previousTime = now;
   if (!root.hidden) {
-    const { world, player, audio, npc, equipment, fishing, camera, renderer, scene, rodTip, forward, session, transport } = game;
+    const { world, player, audio, npc, equipment, fishing, camera, renderer, scene, rodTip, forward, session, transport, remoteTipUps } = game;
     const playing = screen === 'playing';
     const menuActive = screen === 'pause' || screen === 'settings'
       || (screen === 'records' && recordsReturn === 'pause')
