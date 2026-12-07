@@ -53,7 +53,8 @@ function cleanAction(value, player) {
     tipUps: Array.isArray(value.tipUps) ? value.tipUps.slice(0, 4).filter(t =>
       t && [t.x, t.y, t.z, t.yaw].every(Number.isFinite) && Math.abs(t.x) < 5000 && Math.abs(t.z) < 5000 && Math.abs(t.y) < 250
     ).map(t => ({ x: t.x, y: t.y, z: t.z, yaw: number(t.yaw, Math.PI),
-      round: t.round === true, ready: t.ready === true })) : [],
+      round: t.round === true, ready: t.ready === true,
+      snow: Number.isFinite(t.snow) ? Math.max(0, Math.min(1, t.snow)) : undefined })) : [],
   };
 }
 
