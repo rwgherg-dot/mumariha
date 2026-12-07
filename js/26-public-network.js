@@ -42,7 +42,7 @@ export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, 
       try {
         const link = new WebSocket(URL);
         socket = link;
-        link.onopen = () => send({ type: 'hello', name, pose: snapshot });
+        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, pose: snapshot }); };
         link.onmessage = ({ data }) => {
           if (current !== generation) return;
           let packet;
