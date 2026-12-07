@@ -415,9 +415,9 @@ export function createSnowmobile(scene, world, spawn, {
     updatePose();
   }
 
-  reset();
+ reset();
   return {
-    position, forward, hitch, inRange, toggle, update, reset,
+    variant, label, position, forward, hitch, inRange, toggle, update, reset,
     get riding() { return riding; },
     get yaw() { return yaw; },
     get speed() { return speed; },
