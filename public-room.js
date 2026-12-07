@@ -4,6 +4,8 @@ const PHASES = new Set(['idle', 'drilling', 'seated', 'waiting', 'bite', 'reelin
 const TOW_MODES = new Set(['none', 'hand', 'vehicle']);
 const clients = new Map();
 const holes = [];
+const worldStartedAt = Date.now();
+const worldElapsed = () => (Date.now() - worldStartedAt) / 1000;
 
 function position(value) {
   if (!value || ![value.x, value.y, value.z, value.yaw].every(Number.isFinite) ||
@@ -76,7 +78,7 @@ function broadcast(data, except = null) {
 }
 
 function updatePlayers() {
-  if (clients.size) broadcast({ type: 'players', players: players(), sentAt: performance.now() });
+  if (clients.size) broadcast({ type: 'players', players: players(), sentAt: performance.now(), worldElapsed: worldElapsed() });
 }
 
 setInterval(updatePlayers, 100).unref?.();
@@ -96,7 +98,7 @@ export function publicMessage(ws, message) {
       name: String(packet.name || 'Рыбак').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 22) || 'Рыбак',
       pose: initialPose, riding: null, lastPoseAt: performance.now() };
     clients.set(ws, client);
-    send(ws, { type: 'welcome', id: client.id, players: players(), holes, sentAt: performance.now() });
+    send(ws, { type: 'welcome', id: client.id, players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed() });
     updatePlayers();
     return;
   }
