@@ -4,6 +4,7 @@ import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=wi
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
+const HITCH_SPEED_LIMIT = 1.2;
 
 export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast) {
   const vehicle = createSnowmobile(scene, world, spawn);
@@ -12,6 +13,9 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const anchor = new THREE.Vector3();
   const hitch = new THREE.Vector3();
   const seat = new THREE.Vector3();
+  const sledAim = new THREE.Vector3();
+  const viewDirection = new THREE.Vector3();
+  const driverCamera = { position: vehicle.position, yaw: 0, speed: 0 };
   const exit = new THREE.Vector3();
   let roster = [];
   let localId = null;
@@ -113,6 +117,12 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   return {
     mode,
     getVehicleSpeed() { return vehicle.speed; },
+    canHitchAimed(camera) {
+      if (!vehicle.riding || Math.abs(vehicle.speed) > HITCH_SPEED_LIMIT || equipment.state.tow !== 'none') return false;
+      equipment.getSeatPosition(sledAim).sub(camera.position).normalize();
+      camera.getWorldDirection(viewDirection);
+      return sledAim.dot(viewDirection) >= .94 && equipment.canAccess(vehicle.hitch);
+    },
     touchTarget(forward) {
       const candidates = [];
       function add(point, code, label) {
@@ -162,7 +172,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     useRope() {
       if (!vehicle.riding && equipment.state.tow !== 'vehicle') return false;
       if (!vehicle.riding && !vehicle.inRange(player.position)) { toast('Подойди к снегоходу'); return true; }
-      if (Math.abs(vehicle.speed) > 1.2) { toast('Остановись, чтобы закрепить верёвку'); return true; }
+      if (Math.abs(vehicle.speed) > HITCH_SPEED_LIMIT) { toast('Остановись, чтобы закрепить верёвку'); return true; }
       const result = equipment.toggleVehicle(vehicle.hitch);
       if (result.ok) toast(result.attached ? 'Корыто прицеплено к снегоходу' : 'Корыто отцеплено');
       else toast('Подгони заднюю часть снегохода ближе к корыту');
@@ -192,8 +202,9 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         const input = player.travelInput(false);
         vehicle.update(playing ? dt : 0, { ...input, brake: input.brake || braking });
         vehicle.getDriverPosition(anchor);
-        yaw = vehicle.yaw;
-        eyeHeight = 1.46;
+        driverCamera.yaw = vehicle.yaw;
+        driverCamera.speed = vehicle.speed;
+        return { anchor, driverCamera };
       } else if (passengerOf) {
         const sled = models.get(passengerOf)?.sled;
         if (sled) {

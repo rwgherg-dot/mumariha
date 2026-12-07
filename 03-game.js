@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fish-hand';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=snowmobile-chase';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
-import { createTransport } from './js/11-transport.js?v=touch-snowmobile';
+import { createTransport } from './js/11-transport.js?v=snowmobile-chase';
 import { createFishing } from './js/06-fishing.js?v=landed-records';
 import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=profiles-records';
 import { createAccount } from './js/24-account.js?v=game-menu-records';
-import { createUI, bindTouch } from './js/15-ui.js?v=stopped-snowmobile';
+import { createUI, bindTouch } from './js/15-ui.js?v=snowmobile-chase';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -438,6 +438,9 @@ const actions = {
     else changeScreen('gear');
   },
   KeyG: () => { if (game.fishing.state.phase === 'idle') toggleRope(); },
+  HitchSled: () => {
+    if (game.transport.canHitchAimed(game.camera)) game.transport.useRope();
+  },
   KeyM: () => {
     if (game.fishing.state.phase === 'idle') game.transport.useVehicle();
     else ui.toast('Сначала закончи рыбалку и встань');
@@ -459,7 +462,7 @@ const actions = {
 function press(code) {
   if (screen !== 'playing' || !actions[code]) return;
   const mode = game.transport.mode();
-  if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'Space'))) return;
+  if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'HitchSled' || code === 'Space'))) return;
   if (hasBagInHands() && code !== 'KeyE' && code !== 'KeyQ' && code !== 'Tab') {
     game.equipment.putAwayBag();
     ui.toast('Пакет убран');
@@ -681,6 +684,7 @@ function frame(now) {
         nearNpc: npc.nearby(player.position),
         trader,
         touchTarget: target,
+        canHitch: playing && mode === 'driver' && transport.canHitchAimed(camera),
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
       });

@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=menu-background">
+  <link rel="stylesheet" href="./02-style.css?v=snowmobile-chase">
   <script type="importmap">
  {
     "imports": {
@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=steady-snowmobile"></script>
+  <script type="module" src="./03-game.js?v=snowmobile-chase"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -63,6 +63,7 @@
         <div id="joystick" class="joystick" role="group" aria-label="Движение"><div id="stick"></div></div>
         <div class="touch-actions">
           <button type="button" data-action="KeyE" class="touch-primary">Действие</button>
+          <button type="button" data-action="HitchSled" id="touch-hitch" class="touch-hitch" hidden>Прицепить корыто</button>
         </div>
       </div>
     </div>

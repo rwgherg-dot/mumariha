@@ -27,6 +27,7 @@ export function createUI(document) {
   const heat = find('warmth');
   const weatherLabel = find('weather-label');
   const touchUse = find('touch-controls').querySelector('[data-action="KeyE"]');
+  const touchHitch = find('touch-hitch');
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
   const screens = new Map(['loading', 'start', 'pause', 'settings', 'tutorial', 'account', 'records', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market']
@@ -102,6 +103,8 @@ export function createUI(document) {
     const seated = Boolean(fishing.seated);
     const hasBag = Boolean(context.inventory.bag);
     const isTouch = hud.classList.contains('is-touch');
+    const showHitch = isTouch && context.canHitch;
+    if (touchHitch.hidden === showHitch) touchHitch.hidden = !showHitch;
     const limits = fishing.tensionLimits;
     const strain = phase === 'reeling' && limits
       ? (tension >= limits.high - .05 ? 'high' : tension < limits.low ? 'low' : '') : '';
