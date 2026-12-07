@@ -693,10 +693,11 @@ export function createWorld(scene) {
   const nightHaze = new THREE.Color(0x61768b);
   const nightStorm = new THREE.Color(0x788994);
   const nightLight = new THREE.Color(0x9bb6df);
-  let elapsed = 0;
+let elapsed = 0;
   let storm = 0;
   let snowfall = 0.17;
   let visibility = 1100;
+  let renderDistance = THREE.MathUtils.clamp(Number(localStorage.getItem('mumarikha_render_distance')) || 950, 150, 1500);
   let stormAt;
   let stormUntil;
   let time = 480;
