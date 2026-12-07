@@ -45,10 +45,13 @@ export function createGameAudio() {
   ]));
 
   const sounds = new Map();
-  let context;
+ let context;
   let master;
   let windGain;
   let windSource;
+  let blizzardGain;
+  let blizzardSource;
+  let lastIceCrack = -Infinity;
   const engineSources = [null, null];
   let engineStarting = false;
   let engineRevRecording;
