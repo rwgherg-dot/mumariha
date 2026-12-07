@@ -1,6 +1,59 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const gltfLoader = new GLTFLoader();
+const snowmobileTemplates = new Map();
+const snowmobileCallbacks = new Map();
+
+function normalizeSnowmobileGltf(root) {
+  const wrapper = new THREE.Group();
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+
+  // Разворачиваем снегоход вдоль оси Z (если модель сделана поперёк по X)
+  if (size.x > size.z) root.rotation.y = Math.PI / 2;
+
+  root.updateMatrixWorld(true);
+  const alignedBox = new THREE.Box3().setFromObject(root);
+  const alignedSize = alignedBox.getSize(new THREE.Vector3());
+  const scale = 2.95 / Math.max(0.001, alignedSize.z);
+  root.scale.multiplyScalar(scale);
+
+  root.updateMatrixWorld(true);
+  const finalBox = new THREE.Box3().setFromObject(root);
+  const center = finalBox.getCenter(new THREE.Vector3());
+  // Центрируем по X и Z, а низ гусеницы/лыж ставим ровно на уровень льда (y = 0)
+  root.position.set(-center.x, -finalBox.min.y, -center.z);
+
+  root.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+
+  wrapper.add(root);
+  return wrapper;
+}
+
+for (const variant of ['weak', 'pro']) {
+  const url = new URL(`../assets/models/snowmobile_${variant}.glb`, import.meta.url).href;
+  gltfLoader.load(
+    url,
+    (gltf) => {
+      const normalized = normalizeSnowmobileGltf(gltf.scene);
+      snowmobileTemplates.set(variant, normalized);
+      const list = snowmobileCallbacks.get(variant) || [];
+      for (const cb of list) cb(normalized.clone(true));
+      snowmobileCallbacks.delete(variant);
+    },
+    undefined,
+    () => {
+      // Если файл не загрузился, останется стандартный снегоход
+    },
+  );
+}
 const PI2 = Math.PI * 2;
 const MOUNT_RANGE = 3.5;
 const VEHICLE_HALF_WIDTH = .94;
