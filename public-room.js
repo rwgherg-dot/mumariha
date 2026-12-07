@@ -45,7 +45,7 @@ function send(ws, data) {
 }
 
 function players() {
-  return [...clients.values()].map(({ id, name, pose, riding }) => ({ id, name, ...pose, riding }));
+  return [...clients.values()].map(({ id, name, pose, riding, lastPoseAt }) => ({ id, name, ...pose, riding, poseTime: lastPoseAt }));
 }
 
 function broadcast(data, except = null) {
@@ -53,10 +53,10 @@ function broadcast(data, except = null) {
 }
 
 function updatePlayers() {
-  if (clients.size) broadcast({ type: 'players', players: players() });
+  if (clients.size) broadcast({ type: 'players', players: players(), sentAt: performance.now() });
 }
 
-setInterval(updatePlayers, 50).unref?.();
+setInterval(updatePlayers, 100).unref?.();
 
 export function publicMessage(ws, message) {
   if (typeof message !== 'string' || message.length > 50000) { ws.close(1008, 'Invalid message'); return; }
@@ -71,15 +71,15 @@ export function publicMessage(ws, message) {
     if (!initialPose) return;
     client = { id: 'mumarikha-player-' + crypto.randomUUID().replaceAll('-', '').slice(0, 20),
       name: String(packet.name || 'Рыбак').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 22) || 'Рыбак',
-      pose: initialPose, riding: null, lastPoseAt: -Infinity };
+      pose: initialPose, riding: null, lastPoseAt: performance.now() };
     clients.set(ws, client);
-    send(ws, { type: 'welcome', id: client.id, players: players(), holes });
+    send(ws, { type: 'welcome', id: client.id, players: players(), holes, sentAt: performance.now() });
     updatePlayers();
     return;
   }
   if (packet.type === 'pose') {
     const now = performance.now();
-    if (now - client.lastPoseAt < 35) return;
+    if (now - client.lastPoseAt < 50) return;
     const next = pose(packet.pose);
     if (next) { client.pose = next; client.lastPoseAt = now; }
   } else if (packet.type === 'hole') {
