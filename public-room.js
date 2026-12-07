@@ -33,10 +33,9 @@ function pose(value) {
 }
 
 function hole(value) {
-  if (!value || ![value.x, value.z, value.bucketX, value.bucketZ].every(Number.isFinite) ||
-      Math.abs(value.x) > 5000 || Math.abs(value.z) > 5000 ||
-      Math.hypot(value.x - value.bucketX, value.z - value.bucketZ) > 2) return null;
-  return { x: value.x, z: value.z, bucketX: value.bucketX, bucketZ: value.bucketZ,
+  if (!value || ![value.x, value.z].every(Number.isFinite) ||
+      Math.abs(value.x) > 5000 || Math.abs(value.z) > 5000) return null;
+  return { x: value.x, z: value.z,
     snow: Number.isFinite(value.snow) ? Math.max(0, Math.min(1, value.snow)) : 0 };
 }
 
@@ -84,10 +83,11 @@ export function publicMessage(ws, message) {
     if (next) { client.pose = next; client.lastPoseAt = now; }
   } else if (packet.type === 'hole') {
     const next = hole(packet.hole);
-    if (!next || holes.length >= MAX_HOLES ||
-        Math.hypot(next.x - client.pose.x, next.z - client.pose.z) > 5 ||
-        holes.some(old => Math.hypot(old.x - next.x, old.z - next.z) < 1.5)) {
-      send(ws, { type: 'rejected-hole', hole: packet.hole });
+    const reason = !next ? 'invalid' : holes.length >= MAX_HOLES ? 'full' :
+      Math.hypot(next.x - client.pose.x, next.z - client.pose.z) > 5 ? 'distance' :
+      holes.some(old => Math.hypot(old.x - next.x, old.z - next.z) < 3) ? 'spacing' : null;
+    if (reason) {
+      send(ws, { type: 'rejected-hole', hole: next, reason });
       return;
     }
     holes.push(next);
