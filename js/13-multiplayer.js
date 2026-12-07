@@ -1,4 +1,4 @@
-import { RelayPeer } from './14-relay.js?v=russian-relay';
+import { RelayPeer } from './14-relay.js?v=reconnect-rooms';
 const VERSION = 3;
 const MAX_PLAYERS = 6;
 const MAX_HOLES = 180;
@@ -264,7 +264,7 @@ export function createMultiplayer({ onState, onRoster, onRide = () => {}, onRide
       if (session === current) send(link, { type: 'hello', version: VERSION, name: current.name, pose: snapshot });
     });
     function hostLeft() {
-      if (session !== current) return;
+      if (session !== current || current.hostLink !== link) return;
       const message = current.ready ? 'Связь с создателем комнаты потеряна.' : 'Комната недоступна. Проверьте приглашение.';
       close('error', message);
     }
@@ -281,6 +281,7 @@ export function createMultiplayer({ onState, onRoster, onRide = () => {}, onRide
         if (!roster.has(link.peer)) return;
         current.ready = true;
         current.roster = roster;
+        current.onWelcome?.();
         clearTimeout(current.timer);
         if (Array.isArray(packet.holes)) {
           for (const data of packet.holes.slice(0, MAX_HOLES)) {
@@ -347,10 +348,11 @@ export function createMultiplayer({ onState, onRoster, onRide = () => {}, onRide
       attempt += 1;
       const peer = new Peer(current.id, { brokerIndex: attempt - 1 });
       current.peer = peer;
+      current.onWelcome = () => { attempt = 0; };
       const isCurrent = () => session === current && current.peer === peer;
 
       function retry(errorType) {
-        if (!isCurrent() || current.ready || current.retrying) return;
+        if (!isCurrent() || current.retrying) return;
         current.retrying = true;
         clearTimeout(current.timer);
         if (attempt >= 3 || !retryable.has(errorType)) {
@@ -361,6 +363,14 @@ export function createMultiplayer({ onState, onRoster, onRide = () => {}, onRide
               : 'Не удалось связаться с сервисом комнат (код: ' + errorType + '). Проверьте интернет и попробуйте снова.');
           return;
         }
+        current.ready = false;
+        current.hostLink = undefined;
+        current.links.clear();
+        current.roster.clear();
+        current.rides.clear();
+        current.rosterKey = '';
+        onRoster([]);
+        onRide(null);
         report(current, 'connecting', 'Повторное подключение к сервису комнат…');
         current.peer = undefined;
         peer.destroy();
@@ -385,6 +395,7 @@ export function createMultiplayer({ onState, onRoster, onRide = () => {}, onRide
           if (!current.hostLink) joinHost(current);
         } else if (!current.ready) {
           current.ready = true;
+          attempt = 0;
           clearTimeout(current.timer);
           publishRoster(current);
         }
@@ -399,7 +410,6 @@ export function createMultiplayer({ onState, onRoster, onRide = () => {}, onRide
           close('error', 'Комната не найдена. Создатель должен открыть игру и остаться в комнате.');
           return;
         }
-        if (current.ready && !peer.destroyed) return;
         retry(error.type || 'unknown');
       });
       peer.on('disconnected', () => {

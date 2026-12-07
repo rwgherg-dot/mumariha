@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=smooth-rooms';
-import { createMultiplayer, parseRoomCode } from './js/13-multiplayer.js?v=smooth-rooms';
+import { createMultiplayer, parseRoomCode } from './js/13-multiplayer.js?v=reconnect-rooms';
 import { createTransport } from './js/11-transport.js?v=smooth-rooms';
-import { createFishing } from './js/06-fishing.js?v=phone-actions';
+import { createFishing } from './js/06-fishing.js?v=top-five-records';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=rod-setup';
-import { createAccount } from './js/24-account.js?v=game-menu-records';
+import { createAccount } from './js/24-account.js?v=top-five-records';
 import { createUI, bindTouch } from './js/15-ui.js?v=phone-actions';
 import { createMarketUI } from './js/23-market-ui.js?v=rod-setup';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -342,7 +342,7 @@ function touchHoleAction(state) {
   if (state.snowBlocked) return { code: 'KeyE', label: 'Расчистить' };
   return {
     code: 'KeyF', label: 'Забросить',
-    secondary: { code: 'KeyT', label: 'Поставить жерлицу' },
+    secondary: { code: 'KeyT', label: `Поставить жерлицу ${state.tipUpCount}/${state.tipUpLimit}` },
     feed,
   };
 }

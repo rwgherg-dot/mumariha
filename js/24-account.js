@@ -162,9 +162,23 @@ export function createAccount(document, storage) {
     try {
       const data = await call('records?period=' + period + '&species=' + encodeURIComponent(find('record-species').value));
       if (!data.records.length) { const li = document.createElement('li'); li.textContent = 'Пока нет рекордов'; list.append(li); }
-      for (const item of data.records) {
+      for (const item of data.records.slice(0, 5)) {
         const li = document.createElement('li');
-        li.textContent = `${item.name} — ${item.species_name}, ${Number(item.weight_kg).toFixed(2)} кг · ${item.method} · ${item.tackle} · ${item.bait}`;
+        li.className = 'record-entry';
+        const fish = document.createElement('span');
+        fish.className = 'record-fish record-fish-' + (['perch', 'bream', 'pike', 'burbot'].includes(item.species_id) ? item.species_id : 'perch');
+        fish.setAttribute('aria-hidden', 'true');
+        fish.innerHTML = '<svg viewBox="0 0 96 64" xmlns="http://www.w3.org/2000/svg"><path class="fish-tail" d="M20 32 3 18v28z"/><path class="fish-body" d="M18 32c10-21 52-24 70 0-18 24-60 21-70 0Z"/><path class="fish-fin" d="m39 16 11-11 13 13M44 47l10 11 11-12"/><circle cx="76" cy="27" r="2.6" fill="#13252d"/></svg>';
+        const details = document.createElement('span');
+        details.className = 'record-details';
+        const title = document.createElement('strong');
+        title.textContent = item.name;
+        const catchLine = document.createElement('span');
+        catchLine.textContent = `${item.species_name} · ${Number(item.weight_kg).toFixed(2)} кг`;
+        const tackleLine = document.createElement('small');
+        tackleLine.textContent = [item.method, item.tackle, item.bait].filter(Boolean).join(' · ');
+        details.append(title, catchLine, tackleLine);
+        li.append(fish, details);
         list.append(li);
       }
     } catch { const li = document.createElement('li'); li.textContent = 'Не удалось загрузить рекорды'; list.append(li); }
