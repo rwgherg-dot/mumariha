@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRosterInterpolator } from './25-network-motion.js?v=smooth-rooms';
+import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-2';
 import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
 import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=driver-hands';
 

@@ -702,7 +702,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     stepResult.running = stepResult.moving && running && actualSpeed > 2.7;
   }
 
-  function followCamera(dt, { eyeHeight, eyeRoll = 0, driverCamera } = {}) {
+  function followCamera(dt, { eyeHeight, eyeRoll = 0, driverCamera, anchor } = {}) {
     const driving = Boolean(driverCamera);
     const blend = cameraReady && driverView === driving ? 1 - Math.exp(-12 * dt) : 1;
     if (driving && Math.abs(driverCamera.speed) > 2.5 && !controls.recentlyLooked()) {
@@ -714,9 +714,9 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     cameraPitch = THREE.MathUtils.lerp(cameraPitch, targetPitch, blend);
     center.set(position.x, position.y + (eyeHeight ?? (sitting ? 1.08 : 1.62)), position.z);
     center.y += stride * Math.abs(Math.cos(phase)) * 0.012;
-    if (driving) {
-      // Keep the camera at the driver's seat when the snowmobile changes direction.
-      camera.position.set(center.x, THREE.MathUtils.lerp(camera.position.y, center.y, blend), center.z);
+    if (anchor) {
+      // The seat is already interpolated; another camera delay causes sliding in turns.
+      camera.position.copy(center);
     } else {
       camera.position.lerp(center, blend);
     }
@@ -874,14 +874,14 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     sittingAmount = THREE.MathUtils.damp(sittingAmount, sitting ? 1 : 0, 12, dt);
     gearAmount = THREE.MathUtils.damp(gearAmount, gear ? 1 : 0, 11, dt);
     torso.position.set(
-      swing * stride * 0.02,
+      0,
       0.89 - sittingAmount * 0.35 - gearAmount * 0.14
         + Math.abs(Math.cos(phase)) * stride * 0.043 + Math.sin(time * 2.5) * 0.006 / (1 + stride),
       -sittingAmount * 0.092,
     );
     torso.rotation.x = THREE.MathUtils.damp(torso.rotation.x,
       0.03 + stride * 0.07 + sittingAmount * 0.13 + gearAmount * 0.32 + (drilling ? 0.24 : 0), 11, dt);
-    torso.rotation.z = swing * stride * 0.043;
+    torso.rotation.z = 0;
     torso.updateMatrix();
     head.rotation.x = THREE.MathUtils.damp(head.rotation.x, drilling || gear ? 0.23 : sitting ? 0.12 : 0, 12, dt);
     stool.visible = sitting || sittingAmount > 0.25;
@@ -1151,11 +1151,13 @@ export function createRemotePlayers(scene) {
         a.root.rotation.y = a.interpolated ? a.yaw : approachAngle(a.root.rotation.y, a.yaw, 1 - Math.exp(-9 * dt));
         a.root.rotation.x = a.pitch;
         a.root.rotation.z = a.roll;
+        // Advance the walk cycle by distance, keeping it still when the player stops.
         a.clock += dt * (2 + a.stride * 9);
+        a.walkPhase = (a.walkPhase ?? 0) + (walking ? Math.min(distance, 5 * dt) * 3.8 : 0);
         const fishing = ['seated', 'waiting', 'bite', 'reeling'].includes(a.phase);
         const seated = fishing || a.onTransport;
         const drilling = a.phase === 'drilling';
-        const swing = Math.sin(a.clock) * a.stride;
+        const swing = Math.sin(a.walkPhase) * a.stride;
         a.torso.position.set(0, seated ? .54 : .89, seated ? -.09 : 0);
         a.torso.rotation.x = seated ? .13 : a.phase === 'drilling' ? .23 : .03;
         a.torso.updateMatrix();
@@ -1169,17 +1171,19 @@ export function createRemotePlayers(scene) {
         for (const leg of a.legs) {
           const step = leg.side * swing;
           leg.hip.set(leg.side * .145, a.torso.position.y, 0);
-          leg.knee.set(leg.side * .16, seated ? .39 : .5, seated ? .26 : .064 + step * .14);
-          leg.ankle.set(leg.side * .15, .11, seated ? .44 : step * .28);
+          const lift = Math.max(0, -step);
+          leg.knee.set(leg.side * .16, seated ? .39 : .5 + lift * .084, seated ? .26 : .064 + step * .14);
+          leg.ankle.set(leg.side * .15, .11 + (seated ? 0 : lift * .13), seated ? .44 : step * .28);
           setLimb(leg.upper, leg.hip, leg.knee, .143, .138, delta);
           setLimb(leg.lower, leg.knee, leg.ankle, .111, .117, delta);
           leg.pad.position.copy(leg.knee); leg.pad.position.z += .09;
           leg.boot.position.copy(leg.ankle);
+          leg.boot.rotation.x = seated ? 0 : -step * .145;
         }
         for (const arm of a.arms) {
           const side = arm.side;
           arm.shoulder.set(side * .291, .493, 0).applyMatrix4(a.torso.matrix);
-          arm.elbow.set(side * .404, seated ? .89 : 1.15, drilling ? .32 : seated ? .20 : .035);
+          arm.elbow.set(side * .404, seated ? .89 : 1.15, drilling ? .32 : seated ? .20 : .035 - side * swing * .08);
           if (drilling) {
             arm.hand.set(side < 0 ? -.219 : .229, 1.327, 0);
             arm.hand.applyAxisAngle(UP, a.rotor.rotation.y).add(a.auger.position);
@@ -1189,6 +1193,7 @@ export function createRemotePlayers(scene) {
           setLimb(arm.upper, arm.shoulder, arm.elbow, .116, .111, delta);
           setLimb(arm.lower, arm.elbow, arm.hand, .09, .088, delta);
           arm.mitten.position.copy(arm.hand);
+          arm.mitten.quaternion.copy(arm.lower.quaternion);
         }
         if (fishing) {
           a.rod.position.copy(a.arms[1].hand);
