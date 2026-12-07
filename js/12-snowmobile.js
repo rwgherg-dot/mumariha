@@ -155,15 +155,67 @@ export function createSnowmobileModel(scene) {
   mesh(bars, new THREE.BoxGeometry(0.18, 0.080, 0.135), trim, 0, 0.035, 0.025);
   mesh(bars, new THREE.BoxGeometry(0.093, 0.009, 0.055), glass, 0, 0.080, 0.019);
   strut(root, [-0.08, 0.333, -1.49], [0.08, 0.333, -1.49], 0.02, frame);
+  // Driver arms belong to the chassis, so looking around never detaches them from the grips.
+  const riderArms = new THREE.Group();
+  riderArms.name = 'Snowmobile driver arms';
+  riderArms.visible = false;
+  body.add(riderArms);
+  const coat = surface(0x263e48, .94);
+  const cuffMaterial = surface(0x1a292e, .98);
+  const gloveMaterial = surface(0x20272a, .92);
+  const sleeveGeometry = new THREE.CylinderGeometry(1, 1, 1, 10);
+  const gloveGeometry = new THREE.SphereGeometry(1, 12, 8);
+  const arms = [-1, 1].map(side => {
+    const upper = mesh(riderArms, sleeveGeometry, coat);
+    const forearm = mesh(riderArms, sleeveGeometry, coat);
+    const cuff = mesh(riderArms, sleeveGeometry, cuffMaterial);
+    const elbow = mesh(riderArms, gloveGeometry, coat);
+    elbow.scale.set(.091, .088, .091);
+    const mitten = new THREE.Group();
+    riderArms.add(mitten);
+    const palm = mesh(mitten, gloveGeometry, gloveMaterial);
+    palm.scale.set(.064, .061, .082);
+    const fingers = mesh(mitten, gloveGeometry, rubber, 0, -.040, .021);
+    fingers.scale.set(.056, .031, .057);
+    const thumb = mesh(mitten, gloveGeometry, gloveMaterial, -side * .046, -.027, .049);
+    thumb.scale.set(.030, .041, .047);
+    return { side, upper, forearm, cuff, elbow, mitten,
+      shoulder: new THREE.Vector3(side * .23, 1.27, -.43),
+      bend: new THREE.Vector3(), wrist: new THREE.Vector3(), direction: new THREE.Vector3() };
+  });
+  function fitSleeve(part, from, to, radius, direction) {
+    direction.copy(to).sub(from);
+    part.position.copy(from).addScaledVector(direction, .5);
+    part.scale.set(radius, direction.length(), radius);
+    part.quaternion.setFromUnitVectors(UP, direction.normalize());
+  }
+  function updateRiderArms() {
+    for (const arm of arms) {
+      const { side, shoulder, bend, wrist, direction } = arm;
+      wrist.set(side * .315, .072, -.015).applyQuaternion(bars.quaternion).add(bars.position);
+      bend.set(side * .41 + (wrist.x - side * .315) * .3, 1.00, -.27);
+      fitSleeve(arm.upper, shoulder, bend, .089, direction);
+      fitSleeve(arm.forearm, bend, wrist, .073, direction);
+      arm.elbow.position.copy(bend);
+      arm.cuff.position.copy(wrist).addScaledVector(direction, -.041);
+      arm.cuff.quaternion.copy(arm.forearm.quaternion);
+      arm.cuff.scale.set(.068, .075, .068);
+      arm.mitten.position.copy(wrist);
+      arm.mitten.quaternion.copy(bars.quaternion);
+    }
+  }
+  updateRiderArms();
   const hitch = new THREE.Vector3(0, 0.333, -1.50);
   const driver = new THREE.Vector3(0, 0.04, -0.47);
 
   return {
     root,
+    setRiderVisible(visible) { riderArms.visible = visible; },
     getHitch(out) { return root.localToWorld(out.copy(hitch)); },
     getDriverPosition(out) { return root.localToWorld(out.copy(driver)); },
     setSteer(value) {
       bars.rotation.y = -value * 0.37;
+      updateRiderArms();
       for (const ski of skis) ski.rotation.y = -value * 0.36;
     },
     setSuspension(lean, pitch) {
@@ -209,6 +261,7 @@ export function createSnowmobile(scene, world, spawn) {
 
   function reset() {
     riding = false;
+    model.setRiderVisible(false);
     yaw = Math.PI;
     speed = steering = lean = pitch = 0;
     position.copy(parked);
@@ -231,12 +284,14 @@ export function createSnowmobile(scene, world, spawn) {
         if (!world.canWalkPath(position.x, position.z, x, z)) continue;
         player.set(x, world.surfaceHeight(x, z), z);
         riding = false;
+        model.setRiderVisible(false);
         return 'dismounted';
       }
       return 'blocked';
     }
     if (!inRange(player)) return 'far';
     riding = true;
+    model.setRiderVisible(true);
     return 'mounted';
   }
 

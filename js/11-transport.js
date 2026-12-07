@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRemoteSled } from './10-equipment.js?v=winter-village';
-import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=winter-village';
+import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=driver-hands';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
