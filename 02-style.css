@@ -199,6 +199,12 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
 .market-heading { display: flex; flex-wrap: wrap; gap: .65rem 1rem; justify-content: space-between; align-items: center; }
 .market-heading h2 { margin: 0; }
 .market-heading [data-wallet] { color: #f6d591; font-weight: 700; white-space: nowrap; }
+.rig-setup { display: grid; gap: .5rem; margin-top: .65rem; }
+.rig-setup label { display: grid; gap: .35rem; }
+.rig-setup select { min-height: 44px; max-width: 100%; padding: .45rem .6rem; color: #f0f6f9; background: #2a3d4a; border: 1px solid #657788; border-radius: .4rem; font: inherit; }
+.rig-setup summary { cursor: pointer; padding: .4rem 0; }
+.rig-setup dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .35rem .7rem; margin: .35rem 0; }
+.rig-setup dd { margin: 0; overflow-wrap: anywhere; }
 .market-filters { display: flex; gap: .45rem; overflow-x: auto; padding: .8rem 0; }
 .market-filters button { flex: 0 0 auto; }
 .market-content { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .9rem; }

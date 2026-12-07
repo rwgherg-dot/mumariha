@@ -87,6 +87,9 @@ export function createMarketUI(document, storage, close) {
   const screen = document.getElementById('market-screen');
   const title = screen.querySelector('h2');
   const wallet = screen.querySelector('[data-wallet]');
+  const rigSetup = screen.querySelector('[data-rig-setup]');
+  const rigBait = screen.querySelector('[data-rig-bait]');
+  const rigParts = screen.querySelector('[data-rig-parts]');
   const filters = screen.querySelector('[data-filters]');
   const list = screen.querySelector('[data-list]');
   const detail = screen.querySelector('[data-detail]');
@@ -97,6 +100,7 @@ export function createMarketUI(document, storage, close) {
   let kind, slot, selected;
 
   screen.querySelector('[data-close]').addEventListener('click', close);
+  rigBait.addEventListener('change', () => storage.setBait(rigBait.value));
   const node = (tag, str, parent) => {
     const element = document.createElement(tag);
     element.textContent = str;
@@ -116,9 +120,34 @@ export function createMarketUI(document, storage, close) {
     if (!screen.contains(document.activeElement)) screen.querySelector('[data-close]').focus();
   }
 
+  function renderRigSetup() {
+    rigBait.replaceChildren();
+    const artificial = node('option', 'Мормышка, блесна или балансир', rigBait);
+    artificial.value = 'jig';
+    for (const item of TACKLE.filter(item => item.hook)) {
+      const stock = market.supplies[item.id];
+      const option = node('option', item.name + ' · ' + stock + ' шт.', rigBait);
+      option.value = item.id;
+      option.disabled = stock <= 0;
+    }
+    rigBait.value = market.bait;
+
+    rigParts.replaceChildren();
+    const rig = storage.getRig();
+    for (const [key, label] of Object.entries({
+      rod: 'Удилище', lure: 'Приманка', nod: 'Кивок', line: 'Леска',
+      hook: 'Крючок', leader: 'Поводок', tipup: 'Жерлица',
+    })) {
+      node('dt', label, rigParts);
+      node('dd', rig[key].name, rigParts);
+    }
+  }
+
   function render() {
     screen.dataset.market = kind;
-    title.textContent = kind === 'fish' ? 'Приём рыбы · Газель' : kind === 'rig' ? 'Оснастка' : 'Зимние снасти · УАЗ';
+    title.textContent = kind === 'fish' ? 'Приём рыбы · Газель' : kind === 'rig' ? 'Удилище и оснастка' : 'Зимние снасти · УАЗ';
+    rigSetup.hidden = kind !== 'rig';
+    if (kind === 'rig') renderRigSetup();
     wallet.textContent = 'Баланс ' + price(market.cash);
     filters.replaceChildren();
     list.replaceChildren();
@@ -144,7 +173,7 @@ export function createMarketUI(document, storage, close) {
     for (const [key,label] of Object.entries(SLOT_NAMES)) {
       const tab = button(filters,label,() => {
         slot = key;
-        selected = null;
+        selected = kind === 'rig' ? market.equipped[key] : null;
         render();
         filters.querySelector('[aria-pressed="true"]').focus();
       });
@@ -184,7 +213,9 @@ export function createMarketUI(document, storage, close) {
     if (item.slot !== 'supply' && owned(item.id)) {
       const equipped = market.equipped[item.slot] === item.id;
       button(detail,equipped ? 'Выбрано' : 'Выбрать',() => {
-        if (storage.equip(item.id)) announce('Выбрано: '+item.name);
+        if (!storage.equip(item.id)) return;
+        announce('Выбрано: '+item.name);
+        if (kind === 'rig') list.querySelector('[aria-pressed="true"]')?.focus();
       },equipped);
     }
   }

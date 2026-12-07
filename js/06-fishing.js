@@ -657,9 +657,21 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     return nearest;
   }
 
+  function selectedBaitIndex() {
+    const saved = loadout?.state.market.bait;
+    const index = BAIT.findIndex(({ id }) => id === saved);
+    return index < 0 ? baitIndex : index;
+  }
+
+  function selectBait(index) {
+    baitIndex = index;
+    loadout?.setBait?.(BAIT[index].id);
+  }
+
   function baitInfo() {
-    const { id, name } = BAIT[baitIndex];
-    const stock = amount(baitIndex);
+    const index = selectedBaitIndex();
+    const { id, name } = BAIT[index];
+    const stock = amount(index);
     const lure = id === 'jig' ? loadout?.getRig().lure : null;
     return { id, name: lure?.name || name, remaining: Number.isFinite(stock) ? stock : null };
   }
@@ -667,13 +679,13 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   function setBait(id) {
     const index = BAIT.findIndex((bait) => bait.id === id);
     if (index < 0) return false;
-    baitIndex = index;
+    selectBait(index);
     announce('bait', BAIT[index].name);
     return true;
   }
 
   function cycleBait() {
-    return setBait(BAIT[(baitIndex + 1) % BAIT.length].id);
+    return setBait(BAIT[(selectedBaitIndex() + 1) % BAIT.length].id);
   }
 
   function setWeather(weather) {
@@ -883,12 +895,14 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       return;
     }
     activeHole = hole;
-    if (amount(baitIndex) <= 0) {
-      baitIndex = BAIT.length - 1;
-      announce('bait', 'Наживка закончилась, выбрана мормышка');
+    let index = selectedBaitIndex();
+    if (amount(index) <= 0) {
+      index = BAIT.length - 1;
+      selectBait(index);
+      announce('bait', 'Наживка закончилась, выбрана искусственная приманка');
     }
-    usedBait = BAIT[baitIndex];
-    useBait(baitIndex);
+    usedBait = BAIT[index];
+    useBait(index);
     rig = loadout ? { ...loadout.getRig() } : null;
     biteTiming = usedBait.delay * tackleTiming(rig, usedBait.id);
     biteWindow = BITE_SECONDS + tackleReactionBonus(rig, usedBait.id);
@@ -1431,6 +1445,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         tipUpCount: tipUps.size,
         bait: baitInfo(),
         feedRemaining: feedStock(),
+        castRig: ['waiting', 'bite', 'reeling'].includes(phase) ? rig : null,
         heldFish: heldCatch?.species ?? null,
         catchCount: catches.length,
         catches: catches.slice(),

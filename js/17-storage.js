@@ -5,8 +5,12 @@ const MAX_HISTORY = 240;
 
 function fresh() {
   return { settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0,
-    market: { cash: 0, unsold: [], owned: [], equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
+    market: { cash: 0, unsold: [], owned: [], bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
   };
+}
+
+function validBait(id) {
+  return id === 'jig' || (typeof id === 'string' && Boolean(ITEMS[id]?.hook));
 }
 
 function clamp(value, min, max, fallback) {
@@ -27,6 +31,7 @@ export function createStorage() {
       const oldMarket = saved.market;
       if (oldMarket && typeof oldMarket === 'object') {
         const market = state.market;
+        if (validBait(oldMarket.bait)) market.bait = oldMarket.bait;
         market.cash = Math.floor(clamp(oldMarket.cash, 0, 1e12, 0));
         const known = new Set();
         if (Array.isArray(oldMarket.unsold)) {
@@ -118,6 +123,14 @@ export function createStorage() {
     return true;
   }
 
+  function setBait(id) {
+    if (!validBait(id)) return false;
+    if (id === market.bait) return true;
+    market.bait = id;
+    save();
+    return true;
+  }
+
   function consumeSupply(id) {
     if (!Object.hasOwn(SUPPLIES,id) || market.supplies[id] <= 0) return false;
     market.supplies[id]--;
@@ -134,12 +147,13 @@ export function createStorage() {
   function applyRemote(remote) {
     if (!remote || typeof remote !== 'object' || !remote.market || !remote.settings) return false;
     Object.assign(market, remote.market);
+    if (!validBait(market.bait)) market.bait = 'bloodworm';
     Object.assign(state, remote, { market });
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
     return true;
   }
 
-  return { state, addCatch, setSetting, sell, buy, equip, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  return { state, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

@@ -3,14 +3,14 @@ import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=snowmobile-first-person';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=snowmobile-first-person';
-import { createFishing } from './js/06-fishing.js?v=biased-bites';
+import { createFishing } from './js/06-fishing.js?v=rod-setup';
 import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=biased-bites';
+import { createStorage } from './js/17-storage.js?v=rod-setup';
 import { createAccount } from './js/24-account.js?v=game-menu-records';
 import { createUI, bindTouch } from './js/15-ui.js?v=snowmobile-chase';
-import { createMarketUI } from './js/23-market-ui.js?v=biased-bites';
+import { createMarketUI } from './js/23-market-ui.js?v=rod-setup';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);
@@ -79,7 +79,8 @@ function changeScreen(next) {
     || (next === 'rooms' && roomsReturn === 'pause')
     || (next === 'journal' && ['pause', 'catch'].includes(journalReturn))
     || (next === 'tutorial' && tutorialReturn === 'settings')
-    || (next === 'actions' && screen === 'pause');
+    || (next === 'actions' && screen === 'pause')
+    || (next === 'market' && marketReturn === 'pause');
   root.classList.toggle('menu-background', menuBackground);
   screen = next;
   ui.show(next);
@@ -314,8 +315,8 @@ function closeMarket() { changeScreen(marketReturn); }
 
 function openMarket(kind, from) {
   marketReturn = from;
-  marketUI.open(kind);
   changeScreen('market');
+  marketUI.open(kind);
 }
 
 function touchAction(state, trader) {
@@ -559,6 +560,9 @@ find('finish').addEventListener('click', () => {
   }
   changeScreen('catch');
 });
+for (const button of document.querySelectorAll('[data-rig-menu]')) {
+  button.addEventListener('click', () => openMarket('rig', button.dataset.rigMenu));
+}
 find('rig-open').addEventListener('click', () => {
   if (game.fishing.state.phase !== 'idle') return;
   openMarket('rig','gear');
@@ -646,7 +650,7 @@ function frame(now) {
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
     player.setEquipment(equipment.state.inventory, state.catchCount || 0);
-    const rig = storage.getRig();
+    const rig = state.castRig ?? storage.getRig();
     player.setTackle(rig.rod,rig.nod);
     player.setPose(phase, state.activeHole?.position, state);
    const isSeatedNow = Boolean(state.seated ?? state.isSeated);
