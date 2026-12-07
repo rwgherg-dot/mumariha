@@ -6,7 +6,7 @@ import { createTransport } from './js/11-transport.js?v=touch-snowmobile';
 import { createFishing } from './js/06-fishing.js?v=landed-records';
 import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
-import { createGameAudio } from './js/16-audio.js';
+import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=profiles-records';
 import { createAccount } from './js/24-account.js?v=game-menu-records';
 import { createUI, bindTouch } from './js/15-ui.js?v=stopped-snowmobile';

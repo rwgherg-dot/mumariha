@@ -48,6 +48,9 @@ export function createGameAudio() {
   let windSource;
   const engineSources = [null, null];
   let engineStarting = false;
+  let engineRevRecording;
+  let engineThrottleSince = null;
+  let lastEnginePop = -Infinity;
   let sledSource;
   let sledGain;
   let sledStarting = false;
@@ -266,7 +269,9 @@ export function createGameAudio() {
           .then((response) => response.ok ? response.arrayBuffer() : null)
           .catch(() => null));
       }
-      for (const [index, buffer, start, end, fade] of [[0, idle, 0, 8, 0.35], [1, rev, 0, 2.3, 0.3]]) {
+      if (rev) engineRevRecording = rev;
+      // Use the steady part of the rev recording, with its ends aligned in phase.
+      for (const [index, buffer, start, end, fade] of [[0, idle, 0, 8, 0.35], [1, rev, 1.51, 1.988958, 0.05]]) {
         if (!buffer || engineSources[index]) continue;
         const source = context.createBufferSource();
         const gain = context.createGain();
@@ -282,20 +287,50 @@ export function createGameAudio() {
     }
   }
 
+  function playEnginePop(now, movement) {
+    const offset = 0.795;
+    const duration = 0.1;
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = engineRevRecording;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.11 + movement * 0.08, now + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    source.connect(gain).connect(master);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start(now, offset, duration);
+  }
+
   function setEngine(active, speed, throttle) {
     if (!context || !engineSources.some(Boolean)) return;
     const movement = Math.min(1, Math.abs(speed) / 15);
-    const revs = Math.min(1, movement * 0.65 + Math.abs(throttle) * 0.35);
-    const mix = Math.max(0, Math.min(1, (revs - 0.12) / 0.65));
+    const load = Math.abs(throttle);
+    const revs = Math.min(1, movement * (0.42 + 0.23 * load) + 0.39 * load);
+    const mix = Math.max(0, Math.min(1, (revs - 0.12) / 0.82));
     const now = context.currentTime;
+
+    if (!active || throttle < -0.08) {
+      engineThrottleSince = null;
+    } else if (throttle >= 0.6) {
+      engineThrottleSince ??= now;
+    } else if (throttle <= 0.08) {
+      if (engineThrottleSince !== null && now - engineThrottleSince >= 0.18
+          && speed >= 6 && now - lastEnginePop >= 0.55
+          && engineRevRecording && !muted && context.state === 'running') {
+        playEnginePop(now, movement);
+        lastEnginePop = now;
+      }
+      engineThrottleSince = null;
+    }
+
     const [idle, rev] = engineSources;
     if (idle) {
-      idle.gain.gain.setTargetAtTime(active ? 0.8 * (1 - (rev ? mix * 0.8 : 0)) : 0, now, 0.22);
+      idle.gain.gain.setTargetAtTime(active ? 0.8 * (1 - (rev ? mix : 0)) : 0, now, 0.22);
       idle.source.playbackRate.setTargetAtTime(0.95 + revs * 0.35, now, 0.35);
     }
     if (rev) {
-      rev.gain.gain.setTargetAtTime(active ? (idle ? mix : 1) * 0.38 : 0, now, 0.22);
-      rev.source.playbackRate.setTargetAtTime(0.85 + revs * 0.3, now, 0.35);
+      rev.gain.gain.setTargetAtTime(active ? (idle ? mix : 1) * 0.5 : 0, now, 0.22);
+      rev.source.playbackRate.setTargetAtTime(0.72 + revs * 0.48, now, 0.25);
     }
   }
 
