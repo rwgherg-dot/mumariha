@@ -196,7 +196,6 @@ function buildGame() {
     onLeave() { remotePlayers.clear(); },
     getHoles() { return fishing.getHoles(); },
   });
-  network.connect(account.playerName());
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, audio, player, equipment, npc, fishing, session, spawn, network, transport,
@@ -242,7 +241,6 @@ function finishTutorial() {
 function newSession(reset) {
   if (!game) return;
   game.audio.unlock();
-  game.network.connect(account.playerName());
   if (reset) {
     game.transport.reset();
     game.fishing.reset();
@@ -254,6 +252,7 @@ function newSession(reset) {
     game.session.warmth = .85;
     game.session.servings = 5;
   }
+  game.network.connect(account.playerName());
   let seenTutorial = false;
   try { seenTutorial = localStorage.getItem(tutorialKey) === '1'; } catch {}
   if (seenTutorial) changeScreen('playing');
