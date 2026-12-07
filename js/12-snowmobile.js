@@ -96,7 +96,8 @@ export function createSnowmobileModel(scene) {
       mesh(root, hub, frame, side * 0.26, 0.228, z).rotation.z = Math.PI / 2;
     }
     mesh(body, new THREE.BoxGeometry(0.155, 0.085, 1.18), frame, side * 0.31, 0.42, -0.55);
-    strut(body, [side * 0.17, 0.48, 0.56], [side * 0.48, 0.19, 0.81], 0.037, rubber);
+    strut(body, [side * 0.17, 0.48, 0.56], [side * 0.51, 0.20, 0.78], 0.037, rubber);
+    strut(root, [side * .18, .43, .78], [side * .51, .20, .78], .025, frame).name = 'Ski suspension arm';
   }
 
   const skis = [-1, 1].map(side => {
@@ -105,6 +106,8 @@ export function createSnowmobileModel(scene) {
     root.add(pivot);
     const runner = sideProfile(pivot, [[-0.50, 0.051], [0.55, 0.051], [0.78, 0.088], [0.91, 0.205], [0.83, 0.18], [0.70, 0.054], [0.51, 0.028], [-0.43, 0.025]], 0.163, trim, 0.01);
     runner.castShadow = true;
+    strut(pivot, [0, .045, 0], [0, .20, 0], .025, frame).name = 'Ski kingpin';
+    strut(pivot, [-.045, .045, 0], [.045, .045, 0], .022, frame).name = 'Ski mounting hinge';
     return pivot;
   });
 
