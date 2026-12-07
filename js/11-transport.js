@@ -149,9 +149,19 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     for (const id of models.keys()) if (!visible.has(id)) removeModels(id);
   }
 
-  return {
+ return {
     mode,
     getVehicleSpeed() { return activeVehicle()?.speed ?? 0; },
+    canHitchAimed(forward) {
+      if (activeVehicle()) return Math.abs(activeVehicle().speed) <= 1.2;
+      const target = equipment.state.tow === 'vehicle' ? hitchedVehicle : nearestVehicle();
+      if (!target || !target.inRange(player.position) || Math.abs(target.speed) > 1.2) return false;
+      if (!forward) return true;
+      const dx = target.position.x - player.position.x;
+      const dz = target.position.z - player.position.z;
+      const dist = Math.hypot(dx, dz);
+      return dist <= 0.2 || (dx * forward.x + dz * forward.z) / dist >= 0.45;
+    },
     touchTarget(forward) {
       const candidates = [];
       function add(point, code, label) {
