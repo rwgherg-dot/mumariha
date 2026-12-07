@@ -1127,6 +1127,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     item.model.position.y = Math.max(groundY, tossStart.y);
     item.tossStart.y = item.model.position.y;
     item.model.quaternion.copy(tossRotation);
+    item.networkId ??= crypto.randomUUID();
     iceFish.push(item);
 
     heldCatch = null;
@@ -1508,6 +1509,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         snowfall: flurry, seated: Boolean(activeHole), progress: phase === 'clearing' ? Math.min(1, elapsed / CLEAR_SECONDS) : 0,
         jigLift, jigNod, tension: fight ? Math.min(1, fight.tension) : 0, reelHeld,
         fish: fish && { id: fish.id, scale: fish.scale },
+        iceFish: iceFish.slice(-240).map(item => ({ key: item.networkId, id: item.species.id, scale: Number(item.species.scale.toFixed(4)), x: Number(item.model.position.x.toFixed(3)), y: Number(item.model.position.y.toFixed(3)), z: Number(item.model.position.z.toFixed(3)), q: item.model.quaternion.toArray().map(n => Number(n.toFixed(5))) })),
         tipUps: [...tipUps].map(hole => {
           const t = hole.tipUp;
           return { x: t.model.position.x, y: t.model.position.y, z: t.model.position.z,
@@ -1548,12 +1550,27 @@ export function createRemoteTipUps(scene) {
   const templates = [makeTipUp(), makeTipUp(true)];
   const models = new Map();
   const effects = new Map();
+  const groundFish = new Map();
   return {
     update(roster, dt) {
       const visible = new Set();
       const activeEffects = new Set();
+      const visibleFish = new Set();
       for (const player of roster) {
         const action = player.action;
+        for (const data of action?.iceFish ?? []) {
+          const key = player.id + '/' + data.key;
+          visibleFish.add(key);
+          let model = groundFish.get(key);
+          if (!model) {
+            model = createRemoteFishModel(data);
+            model.position.set(data.x, data.y, data.z);
+            model.quaternion.fromArray(data.q);
+            scene.add(model); groundFish.set(key, model);
+          }
+          model.position.lerp(new THREE.Vector3(data.x, data.y, data.z), 1 - Math.exp(-18 * dt));
+          model.quaternion.slerp(new THREE.Quaternion().fromArray(data.q), 1 - Math.exp(-18 * dt));
+        }
         if ((player.phase === 'clearing' || player.phase === 'drilling') && action?.target) {
           activeEffects.add(player.id);
           let effect = effects.get(player.id);
@@ -1589,6 +1606,9 @@ export function createRemoteTipUps(scene) {
           arm.rotation.z = THREE.MathUtils.damp(arm.rotation.z, data.ready ? -.08 : 1.31, 8, dt);
           model.getObjectByName('flag').rotation.y = Math.sin(performance.now() * .0062 + data.x) * (data.ready ? .36 : .12);
         }
+      }
+      for (const [key, model] of groundFish) {
+        if (!visibleFish.has(key)) { model.removeFromParent(); groundFish.delete(key); }
       }
       for (const [id, effect] of effects) {
         if (!activeEffects.has(id)) {
