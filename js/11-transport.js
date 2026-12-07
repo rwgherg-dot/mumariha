@@ -139,9 +139,10 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         removed?.model.dispose();
       }
 
-      for (let i = 0; i < list.length; i++) {
+   for (let i = 0; i < list.length; i++) {
         const vData = list[i];
-        const variant = vData.variant || (i === 1 ? 'pro' : 'weak');
+        const isProByYaw = typeof vData.yaw === 'number' && vData.yaw > 6;
+        const variant = vData.variant || (isProByYaw ? 'pro' : (i === 1 ? 'pro' : 'weak'));
         let entry = objects.vehicles[i];
         if (!entry || entry.variant !== variant) {
           if (entry) entry.model.dispose();
