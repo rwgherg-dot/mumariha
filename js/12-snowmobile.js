@@ -307,10 +307,17 @@ const hitch = new THREE.Vector3(0, 0.333, -1.50);
   };
 }
 
-export function createSnowmobile(scene, world, spawn) {
-  const model = createSnowmobileModel(scene);
-  model.root.name = 'Snowmobile rental';
-  const parked = new THREE.Vector3(spawn.x - 1.8, 0, spawn.z - 4.1);
+export function createSnowmobile(scene, world, spawn, {
+  variant = 'weak',
+  label = 'Снегоход',
+  offsetX = -1.8,
+  offsetZ = -4.1,
+  maxSpeed = 15,
+  accel = 7.3,
+} = {}) {
+  const model = createSnowmobileModel(scene, variant);
+  model.root.name = `Snowmobile ${variant}`;
+  const parked = new THREE.Vector3(spawn.x + offsetX, 0, spawn.z + offsetZ);
   const forward = new THREE.Vector3(0, 0, -1);
   const velocity = new THREE.Vector3();
   const hitch = new THREE.Vector3();
