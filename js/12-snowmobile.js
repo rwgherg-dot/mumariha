@@ -7,7 +7,6 @@ const MOUNT_RANGE = 3.5;
 const VEHICLE_HALF_WIDTH = .94;
 const VEHICLE_HALF_DEPTH = 1.74;
 
-// Подстройка высоты над льдом (если нужно чуть опустить/поднять модель)
 const SNOWMOBILE_Y_OFFSET = {
   weak: 0,
   pro: -0.03,
@@ -16,6 +15,32 @@ const SNOWMOBILE_Y_OFFSET = {
 const gltfLoader = new GLTFLoader();
 const snowmobileTemplates = new Map();
 const snowmobileCallbacks = new Map();
+
+let fallbackTreadTexture = null;
+function getFallbackTreadTexture() {
+  if (fallbackTreadTexture) return fallbackTreadTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#242b30';
+  ctx.fillRect(0, 0, 64, 128);
+  ctx.fillStyle = '#0d1114';
+  for (let y = 0; y < 128; y += 16) {
+    ctx.fillRect(0, y, 64, 7);
+    ctx.fillStyle = '#333c42';
+    ctx.fillRect(4, y + 7, 24, 3);
+    ctx.fillRect(36, y + 7, 24, 3);
+    ctx.fillStyle = '#0d1114';
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 6);
+  fallbackTreadTexture = tex;
+  return tex;
+}
 
 function hideOnlyShadowPlanes(root) {
   root.updateMatrixWorld(true);
@@ -33,7 +58,6 @@ function hideOnlyShadowPlanes(root) {
     if (meshBox.isEmpty()) return;
     meshBox.getSize(meshSize);
 
-    // Скрываем только плоские листы тени/пола, не трогая корпус и гусеницу
     const isNamedFloor = /shadow|floor|ground|backdrop|pedestal|turntable|grid|studio|cyclorama|platform/i.test(obj.name);
     const isPaperFlat = meshSize.y < 0.04 && Math.max(meshSize.x, meshSize.z) > 1.2;
     if (isNamedFloor && isPaperFlat) {
@@ -96,7 +120,6 @@ function normalizeSnowmobileGltf(root, variant = 'weak') {
   let centerX = (finalBox.min.x + finalBox.max.x) * 0.5;
   let centerZ = (finalBox.min.z + finalBox.max.z) * 0.5;
 
-  // Идём вниз от основного корпуса до низа лыж/гусеницы и останавливаемся перед пустотой (если снизу есть невидимая тень)
   if (points.length > 30 && maxY - minY > 0.1) {
     const binCount = 80;
     const binSize = (maxY - minY) / binCount;
@@ -153,9 +176,7 @@ for (const variant of ['weak', 'pro']) {
       snowmobileCallbacks.delete(variant);
     },
     undefined,
-    () => {
-      // Если модель не загрузилась, останется стандартный снегоход
-    },
+    () => {},
   );
 }
 
@@ -223,6 +244,128 @@ function shapedHood(parent, material) {
   hood.castShadow = true;
 }
 
+function computeLocalBox(obj, targetSpace, outBox) {
+  outBox.makeEmpty();
+  const box = new THREE.Box3();
+  obj.updateMatrixWorld(true);
+  box.setFromObject(obj);
+  if (box.isEmpty()) return outBox;
+  const v = new THREE.Vector3();
+  for (let xi = 0; xi < 2; xi++) {
+    for (let yi = 0; yi < 2; yi++) {
+      for (let zi = 0; zi < 2; zi++) {
+        v.set(xi ? box.max.x : box.min.x, yi ? box.max.y : box.min.y, zi ? box.max.z : box.min.z);
+        targetSpace.worldToLocal(v);
+        outBox.expandByPoint(v);
+      }
+    }
+  }
+  return outBox;
+}
+
+function detectTrackUvAxis(meshObj, body) {
+  const geo = meshObj.geometry;
+  const pos = geo?.attributes?.position;
+  const uv = geo?.attributes?.uv;
+  if (!pos || !uv) return { axis: 'y', sign: 1 };
+  const index = geo.index;
+  const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3);
+  const v0 = new THREE.Vector3();
+  const v1 = new THREE.Vector3();
+  let sumDu = 0;
+  let sumDv = 0;
+  const step = Math.max(1, Math.floor(triCount / 200));
+  for (let t = 0; t < triCount; t += step) {
+    const i0 = index ? index.getX(t * 3) : t * 3;
+    const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+    v0.fromBufferAttribute(pos, i0).applyMatrix4(meshObj.matrixWorld);
+    v1.fromBufferAttribute(pos, i1).applyMatrix4(meshObj.matrixWorld);
+    body.worldToLocal(v0);
+    body.worldToLocal(v1);
+    const dz = v1.z - v0.z;
+    if (Math.abs(dz) < 0.01) continue;
+    const du = uv.getX(i1) - uv.getX(i0);
+    const dv = uv.getY(i1) - uv.getY(i0);
+    sumDu += Math.abs(du) * Math.sign(dz * du || 1);
+    sumDv += Math.abs(dv) * Math.sign(dz * dv || 1);
+  }
+  if (Math.abs(sumDu) > Math.abs(sumDv) * 1.25) {
+    return { axis: 'x', sign: sumDu >= 0 ? -1 : 1 };
+  }
+  return { axis: 'y', sign: sumDv >= 0 ? -1 : 1 };
+}
+
+function extractMergedHandlebars(modelClone, body, bars, gripY, gripZ, gripHalfWidth) {
+  const v0 = new THREE.Vector3();
+  const v1 = new THREE.Vector3();
+  const v2 = new THREE.Vector3();
+  const extracted = [];
+
+  modelClone.traverse((obj) => {
+    if (!obj.isMesh || !obj.visible || obj.isSkinnedMesh || !obj.geometry) return;
+    if (obj.geometry.groups && obj.geometry.groups.length > 0) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    if (mats.some(m => m && m.transparent)) return;
+
+    const pos = obj.geometry.attributes?.position;
+    if (!pos) return;
+    const idxAttr = obj.geometry.index;
+    const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(pos.count / 3);
+    if (triCount < 10) return;
+
+    const barIndices = [];
+    const hullIndices = [];
+    const maxX = gripHalfWidth + 0.09;
+
+    const inBarZone = (v) =>
+      Math.abs(v.x) <= maxX &&
+      Math.abs(v.y - gripY) <= 0.12 &&
+      Math.abs(v.z - gripZ) <= 0.13;
+
+    for (let t = 0; t < triCount; t++) {
+      const a = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+      const b = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+      const c = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+      v0.fromBufferAttribute(pos, a).applyMatrix4(obj.matrixWorld);
+      v1.fromBufferAttribute(pos, b).applyMatrix4(obj.matrixWorld);
+      v2.fromBufferAttribute(pos, c).applyMatrix4(obj.matrixWorld);
+      body.worldToLocal(v0);
+      body.worldToLocal(v1);
+      body.worldToLocal(v2);
+      if (inBarZone(v0) && inBarZone(v1) && inBarZone(v2)) {
+        barIndices.push(a, b, c);
+      } else {
+        hullIndices.push(a, b, c);
+      }
+    }
+
+    if (barIndices.length >= 12 && hullIndices.length >= 30) {
+      const hullGeo = obj.geometry.clone();
+      hullGeo.setIndex(hullIndices);
+      obj.geometry = hullGeo;
+
+      const barGeo = obj.geometry.clone();
+      barGeo.setIndex(barIndices);
+      const barMesh = new THREE.Mesh(barGeo, obj.material);
+      barMesh.castShadow = true;
+      barMesh.receiveShadow = true;
+      barMesh.position.copy(obj.position);
+      barMesh.quaternion.copy(obj.quaternion);
+      barMesh.scale.copy(obj.scale);
+      if (obj.parent) obj.parent.add(barMesh);
+      extracted.push(barMesh);
+    }
+  });
+
+  if (extracted.length > 0) {
+    body.updateMatrixWorld(true);
+    for (const part of extracted) {
+      bars.attach(part);
+    }
+  }
+  return extracted.length > 0;
+}
+
 export function createSnowmobileModel(scene, variant = 'weak') {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -240,13 +383,22 @@ export function createSnowmobileModel(scene, variant = 'weak') {
   const track = sideProfile(root, [[-1.39, 0.23], [-1.26, 0.075], [0.16, 0.075], [0.37, 0.24], [0.27, 0.42], [-1.26, 0.42]], 0.48, rubber, 0.035);
   track.castShadow = true;
   const treadGeometry = new THREE.BoxGeometry(0.50, 0.022, 0.027);
-  for (let i = 0; i < 14; i++) mesh(root, treadGeometry, trim, 0, 0.055, -1.21 + 0.109 * i);
+  const proceduralTreads = [];
+  for (let i = 0; i < 14; i++) {
+    const tread = mesh(root, treadGeometry, trim, 0, 0.055, -1.21 + 0.109 * i);
+    proceduralTreads.push({ mesh: tread, offset: i / 14 });
+  }
   const bogie = new THREE.CylinderGeometry(0.101, 0.101, 0.035, 12);
   const hub = new THREE.CylinderGeometry(0.047, 0.047, 0.041, 10);
+  const proceduralWheels = [];
   for (const side of [-1, 1]) {
     for (const z of [-1.18, -0.85, -0.49, -0.13, 0.16]) {
-      mesh(root, bogie, trim, side * 0.247, 0.228, z).rotation.z = Math.PI / 2;
-      mesh(root, hub, frame, side * 0.26, 0.228, z).rotation.z = Math.PI / 2;
+      const wheelPivot = new THREE.Group();
+      wheelPivot.position.set(side * 0.247, 0.228, z);
+      root.add(wheelPivot);
+      mesh(wheelPivot, bogie, trim, 0, 0, 0).rotation.z = Math.PI / 2;
+      mesh(wheelPivot, hub, frame, side * 0.013, 0, 0).rotation.z = Math.PI / 2;
+      proceduralWheels.push(wheelPivot);
     }
     mesh(body, new THREE.BoxGeometry(0.155, 0.085, 1.18), frame, side * 0.31, 0.42, -0.55);
     strut(body, [side * 0.19, 0.56, 0.81], [side * 0.51, 0.125, 0.78], 0.032, frame);
@@ -317,7 +469,7 @@ export function createSnowmobileModel(scene, variant = 'weak') {
   const gloveMaterial = surface(0x20272a, .92);
   const sleeveGeometry = new THREE.CylinderGeometry(1, 1, 1, 10);
   const gloveGeometry = new THREE.SphereGeometry(1, 12, 8);
-  let gripHalfWidth = 0.315;
+  const gripLocalOffset = new THREE.Vector3(0.315, 0.072, -0.015);
   const arms = [-1, 1].map(side => {
     const upper = mesh(riderArms, sleeveGeometry, coat);
     const forearm = mesh(riderArms, sleeveGeometry, coat);
@@ -345,8 +497,8 @@ export function createSnowmobileModel(scene, variant = 'weak') {
   function updateRiderArms() {
     for (const arm of arms) {
       const { side, shoulder, bend, wrist, direction } = arm;
-      wrist.set(side * gripHalfWidth, .072, -.015).applyQuaternion(bars.quaternion).add(bars.position);
-      bend.set(side * .41 + (wrist.x - side * gripHalfWidth) * .3, 1.00, -.27);
+      wrist.set(side * gripLocalOffset.x, gripLocalOffset.y, gripLocalOffset.z).applyQuaternion(bars.quaternion).add(bars.position);
+      bend.set(side * .41 + (wrist.x - side * gripLocalOffset.x) * .3, 1.00, -.27);
       fitSleeve(arm.upper, shoulder, bend, .089, direction);
       fitSleeve(arm.forearm, bend, wrist, .073, direction);
       arm.elbow.position.copy(bend);
@@ -361,7 +513,13 @@ export function createSnowmobileModel(scene, variant = 'weak') {
   const hitch = new THREE.Vector3(0, 0.333, -1.50);
   const driver = new THREE.Vector3(0, 0.04, -0.47);
 
+  let isGltfActive = false;
+  let trackPhase = 0;
+  const gltfTrackScrollers = [];
+  const gltfBogieWheels = [];
+
   function applyGltfMesh(modelClone) {
+    isGltfActive = true;
     for (const child of root.children) {
       if (child !== body) child.visible = false;
     }
@@ -371,35 +529,89 @@ export function createSnowmobileModel(scene, variant = 'weak') {
     body.add(modelClone);
     body.updateMatrixWorld(true);
 
-    // Ищем позицию грипсов руля и сам меш руля в .glb, чтобы руль крутился вместе с руками
     const v = new THREE.Vector3();
     let minGripX = Infinity, maxGripX = -Infinity;
     let sumGripY = 0, sumGripZ = 0, gripCount = 0;
     const handlebarMeshes = [];
-    const meshBox = new THREE.Box3();
-    const meshSize = new THREE.Vector3();
-    const meshCenter = new THREE.Vector3();
+    const localBox = new THREE.Box3();
+    const localSize = new THREE.Vector3();
+    const localCenter = new THREE.Vector3();
 
     modelClone.traverse((obj) => {
       if (!obj.isMesh || !obj.visible || !obj.geometry) return;
-      meshBox.setFromObject(obj);
-      if (meshBox.isEmpty()) return;
-      meshBox.getSize(meshSize);
-      meshBox.getCenter(meshCenter);
+      computeLocalBox(obj, body, localBox);
+      if (localBox.isEmpty()) return;
+      localBox.getSize(localSize);
+      localBox.getCenter(localCenter);
 
-      // Проверяем, является ли меш рулём (по имени или по размерам и расположению в кокпите)
-      const isNamedBar = /handle|bar|steer|руль|rul/i.test(obj.name) && !/bumper|front|guard/i.test(obj.name);
+      // 1. Поиск руля
+      const isNamedBar = /handle|bar|steer|руль|rul/i.test(obj.name) && !/bumper|front|guard|ski/i.test(obj.name);
       const isCockpitBar =
-        Math.abs(meshCenter.x) < 0.12 &&
-        meshCenter.y > 0.78 && meshCenter.y < 1.32 &&
-        meshCenter.z > -0.18 && meshCenter.z < 0.52 &&
-        meshSize.x > 0.42 && meshSize.x < 1.05 &&
-        meshSize.y < 0.35 && meshSize.z < 0.45;
+        Math.abs(localCenter.x) < 0.14 &&
+        localCenter.y > 0.78 && localCenter.y < 1.35 &&
+        localCenter.z > -0.18 && localCenter.z < 0.55 &&
+        localSize.x > 0.40 && localSize.x < 1.05 &&
+        localSize.y < 0.38 && localSize.z < 0.48;
 
       if (isNamedBar || isCockpitBar) {
         handlebarMeshes.push(obj);
       }
 
+      // 2. Поиск гусеницы для анимации протектора
+      const isNamedTrack = /track|belt|tread|гусениц|crawler|caterpillar/i.test(obj.name);
+      const isBottomTrack =
+        localBox.max.y < 0.56 &&
+        localBox.min.y < 0.14 &&
+        localBox.max.z < 0.50 &&
+        localBox.min.z < -0.60 &&
+        Math.abs(localCenter.x) < 0.35 &&
+        localSize.z > 0.85 &&
+        localSize.x < 0.75;
+
+      if (isNamedTrack || isBottomTrack) {
+        const uvInfo = detectTrackUvAxis(obj, body);
+        const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const clonedMats = origMats.map((m) => {
+          if (!m) return m;
+          const cm = m.clone();
+          if (!cm.map) {
+            cm.map = getFallbackTreadTexture();
+            cm.roughness = Math.max(cm.roughness ?? 0.8, 0.85);
+          }
+          for (const key of ['map', 'bumpMap', 'normalMap', 'roughnessMap']) {
+            if (cm[key]) {
+              cm[key] = cm[key].clone();
+              cm[key].wrapS = THREE.RepeatWrapping;
+              cm[key].wrapT = THREE.RepeatWrapping;
+              cm[key].needsUpdate = true;
+            }
+          }
+          return cm;
+        });
+        obj.material = Array.isArray(obj.material) ? clonedMats : clonedMats[0];
+        gltfTrackScrollers.push({ materials: clonedMats, axis: uvInfo.axis, sign: uvInfo.sign });
+      }
+
+      // 3. Поиск опорных катков гусеницы
+      const isNamedWheel = /wheel|bogie|roller|sprocket|каток|колес/i.test(obj.name);
+      const isSmallRoller =
+        localBox.max.y < 0.48 &&
+        localBox.max.z < 0.45 &&
+        localBox.min.z < -0.35 &&
+        localSize.y > 0.08 && localSize.y < 0.34 &&
+        Math.abs(localSize.y - localSize.z) < 0.06 &&
+        localSize.x < 0.25;
+
+      if (isNamedWheel || isSmallRoller) {
+        const pivot = new THREE.Group();
+        pivot.position.copy(localCenter);
+        body.add(pivot);
+        body.updateMatrixWorld(true);
+        pivot.attach(obj);
+        gltfBogieWheels.push({ pivot, radius: Math.max(0.05, localSize.y * 0.5) });
+      }
+
+      // 4. Поиск грипсов руля для точного хвата рук
       const pos = obj.geometry.attributes?.position;
       if (!pos) return;
       const step = Math.max(1, Math.floor(pos.count / 2500));
@@ -407,7 +619,6 @@ export function createSnowmobileModel(scene, variant = 'weak') {
         v.fromBufferAttribute(pos, i);
         if (obj.isSkinnedMesh && obj.applyBoneTransform) obj.applyBoneTransform(i, v);
         v.applyMatrix4(obj.matrixWorld);
-        // Конвертируем в локальные координаты body
         body.worldToLocal(v);
         if (v.y > 0.80 && v.y < 1.32 && v.z > -0.15 && v.z < 0.50 && Math.abs(v.x) > 0.20 && Math.abs(v.x) < 0.52) {
           if (v.x < minGripX) minGripX = v.x;
@@ -419,25 +630,92 @@ export function createSnowmobileModel(scene, variant = 'weak') {
       }
     });
 
-    if (gripCount > 10 && maxGripX - minGripX > 0.35) {
-      const avgY = sumGripY / gripCount;
-      const avgZ = sumGripZ / gripCount;
-      bars.position.set(0, avgY - 0.072, avgZ + 0.015);
-      gripHalfWidth = THREE.MathUtils.clamp((maxGripX - minGripX) * 0.44, 0.24, 0.40);
-    }
+    const gripHalfWidth = gripCount > 10 && maxGripX - minGripX > 0.35
+      ? THREE.MathUtils.clamp((maxGripX - minGripX) * 0.44, 0.24, 0.40)
+      : 0.315;
+    const gripY = gripCount > 10 ? sumGripY / gripCount : 1.12;
+    const gripZ = gripCount > 10 ? sumGripZ / gripCount : 0.16;
+
+    for (const barChild of bars.children) barChild.visible = false;
 
     if (handlebarMeshes.length > 0) {
-      // Прячем стандартный руль и прикрепляем настоящий руль из .glb к поворотному узлу bars
-      for (const barChild of bars.children) barChild.visible = false;
+      const combinedBarBox = new THREE.Box3();
+      const tmpBox = new THREE.Box3();
+      for (const hb of handlebarMeshes) {
+        computeLocalBox(hb, body, tmpBox);
+        combinedBarBox.union(tmpBox);
+      }
+      const hbCenter = combinedBarBox.getCenter(new THREE.Vector3());
+      bars.position.set(0, hbCenter.y, hbCenter.z);
+      body.updateMatrixWorld(true);
       for (const hb of handlebarMeshes) {
         bars.attach(hb);
       }
     } else {
-      // Если в .glb руль слит с корпусом в один меш, оставляем только кисти рук на грипсах
-      for (const barChild of bars.children) barChild.visible = false;
+      bars.position.set(0, gripY - 0.04, gripZ + 0.03);
+      body.updateMatrixWorld(true);
+      extractMergedHandlebars(modelClone, body, bars, gripY, gripZ, gripHalfWidth);
     }
 
+    gripLocalOffset.set(
+      gripHalfWidth,
+      gripY - bars.position.y,
+      gripZ - bars.position.z,
+    );
     updateRiderArms();
+  }
+
+  function advanceTrack(dt, speed) {
+    if (dt <= 0 || Math.abs(speed) < 0.005) return;
+    trackPhase += speed * dt;
+
+    if (!isGltfActive) {
+      const perimeter = 3.88;
+      for (const item of proceduralTreads) {
+        const s = (((trackPhase / perimeter + item.offset) % 1) + 1) % 1;
+        const dist = s * perimeter;
+        if (dist < 1.42) {
+          // Нижняя ветвь (едет назад при движении вперёд)
+          item.mesh.position.set(0, 0.055, 0.16 - dist);
+          item.mesh.rotation.x = 0;
+        } else if (dist < 1.90) {
+          // Задний загиб
+          const t = (dist - 1.42) / 0.48;
+          const a = Math.PI * t;
+          item.mesh.position.set(0, 0.245 - Math.cos(a) * 0.19, -1.26 - Math.sin(a) * 0.14);
+          item.mesh.rotation.x = -a;
+        } else if (dist < 3.43) {
+          // Верхняя ветвь (едет вперёд)
+          const t = (dist - 1.90) / 1.53;
+          item.mesh.position.set(0, 0.435, -1.26 + t * 1.53);
+          item.mesh.rotation.x = 0;
+        } else {
+          // Передний загиб
+          const t = (dist - 3.43) / 0.45;
+          const a = Math.PI * t;
+          item.mesh.position.set(0, 0.245 + Math.cos(a) * 0.19, 0.27 + Math.sin(a) * 0.12);
+          item.mesh.rotation.x = a;
+        }
+      }
+      for (const wheel of proceduralWheels) {
+        wheel.rotation.x += (speed * dt) / 0.101;
+      }
+      return;
+    }
+
+    for (const scroller of gltfTrackScrollers) {
+      for (const mat of scroller.materials) {
+        if (!mat) continue;
+        for (const key of ['map', 'bumpMap', 'normalMap', 'roughnessMap']) {
+          if (mat[key]) {
+            mat[key].offset[scroller.axis] += speed * dt * 1.35 * scroller.sign;
+          }
+        }
+      }
+    }
+    for (const wheel of gltfBogieWheels) {
+      wheel.pivot.rotation.x += (speed * dt) / wheel.radius;
+    }
   }
 
   if (snowmobileTemplates.has(variant)) {
@@ -462,6 +740,7 @@ export function createSnowmobileModel(scene, variant = 'weak') {
       body.rotation.z = lean;
       body.rotation.x = pitch;
     },
+    advanceTrack,
     dispose() {
       root.removeFromParent();
       const geometries = new Set();
@@ -512,7 +791,6 @@ export function createSnowmobile(scene, world, spawn, {
     yaw = Math.PI;
     speed = steering = lean = pitch = 0;
     position.copy(parked);
-    // Если точка спавна задевает стену/берег, сдвигаем чуть ближе к открытому льду
     if (world.advanceFootprint(position.x, position.z, position.x, position.z - 0.5,
       VEHICLE_HALF_WIDTH, VEHICLE_HALF_DEPTH, yaw, 0) < 1) {
       position.set(spawn.x + (offsetX > 0 ? 1.5 : -0.5), 0, spawn.z - 5.5);
@@ -585,6 +863,7 @@ export function createSnowmobile(scene, world, spawn, {
     }
     lean = THREE.MathUtils.damp(lean, THREE.MathUtils.clamp(turn * speed * 0.039, -0.21, 0.21), 7, dt);
     pitch = THREE.MathUtils.damp(pitch, THREE.MathUtils.clamp((speed - oldSpeed) / dt * 0.012, -0.14, 0.10), 7, dt);
+    model.advanceTrack(dt, speed);
     updatePose();
   }
 
