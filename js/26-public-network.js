@@ -1,6 +1,6 @@
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
-export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
+export function createPublicMultiplayer({ onState, onRoster, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
   let socket;
   let timer;
   let generation = 0;
@@ -64,6 +64,11 @@ export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, 
             const now = performance.now();
             // Estimate the clock difference using the quickest packet seen so far.
             if (Number.isFinite(packet.sentAt)) clockOffset = Math.min(clockOffset, now - packet.sentAt);
+            if (Number.isFinite(packet.worldElapsed) && packet.worldElapsed >= 0) {
+              const late = Number.isFinite(packet.sentAt) && Number.isFinite(clockOffset)
+                ? Math.max(0, now - clockOffset - packet.sentAt) / 1000 : 0;
+              onWorldClock(packet.worldElapsed + late);
+            }
             onRoster(roster.filter(player => player.id !== id), id, now, clockOffset);
             const own = roster.find(player => player.id === id);
             onRide(own?.riding ?? null);

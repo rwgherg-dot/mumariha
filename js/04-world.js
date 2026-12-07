@@ -677,7 +677,8 @@ export function createWorld(scene) {
   addForest(scene, village);
   addShoreDetails(scene, village);
   const updateSnow = addSnowfall(scene);
-  const weatherRandom = randomSequence((Date.now() >>> 0) ^ 84508);
+  let weatherRandom = randomSequence(84508);
+  let networkClock = null;
   const morning = new THREE.Color(0xcbd9eb);
   const day = new THREE.Color(0xe0ebf5);
   const zenith = new THREE.Color(0x688eb1);
@@ -701,12 +702,13 @@ export function createWorld(scene) {
   let time = 480;
   let light = 0.8;
 
-  function planStorm(wait) {
-    stormAt = elapsed + wait;
+  function planStorm(wait, base = elapsed) {
+    stormAt = base + wait;
     stormUntil = stormAt + 30 + weatherRandom() * 17;
   }
 
   function reset() {
+    weatherRandom = randomSequence(84508);
     elapsed = 0;
     storm = 0;
     snowfall = 0.17;
@@ -719,8 +721,15 @@ export function createWorld(scene) {
   reset();
 
   function updateWeather(dt, camera) {
-    elapsed += dt;
-    if (elapsed > stormUntil + 12) planStorm(56 + weatherRandom() * 95);
+    const nextElapsed = networkClock
+      ? networkClock.elapsed + (performance.now() - networkClock.receivedAt) / 1000
+      : elapsed + dt;
+    // A server restart starts a new shared world. Small packet jitter never rewinds it.
+    if (networkClock && nextElapsed < elapsed - 10) reset();
+    elapsed = Math.max(elapsed, nextElapsed);
+    while (elapsed > stormUntil + 12) {
+      planStorm(56 + weatherRandom() * 95, stormUntil + 12);
+    }
     const entry = THREE.MathUtils.smoothstep(elapsed, stormAt, stormAt + 10);
     const exit = THREE.MathUtils.smoothstep(elapsed, stormUntil - 6, stormUntil + 12);
     storm = entry * (1 - exit);
@@ -781,6 +790,9 @@ export function createWorld(scene) {
 
   return {
     reset,
+    setNetworkClock(value) {
+      if (Number.isFinite(value) && value >= 0) networkClock = { elapsed: value, receivedAt: performance.now() };
+    },
     get state() {
       const night = light < 0.33;
       const kind = storm > 0.55 ? 'storm' : night ? 'night' : 'clear';

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRemoteFishModel } from './06-fishing.js?v=shared-actions-1';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=shared-world-2';
 import { createRodHandle } from './21-tackle-models.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1234,7 +1234,7 @@ export function createRemotePlayers(scene) {
           arm.mitten.quaternion.copy(arm.lower.quaternion);
         }
         const specimen = holding ? a.action?.fish : null;
-        const fishKey = specimen ? specimen.id + '/' + specimen.scale : '';
+        const fishKey = remoteFishModelKey(specimen);
         if (fishKey !== a.fishKey) {
           a.heldFish.clear();
           a.fishKey = fishKey;
