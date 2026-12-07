@@ -136,9 +136,9 @@ function makeAuger(root, m, castShadow = true) {
   const rotor = new THREE.Group();
   auger.add(rotor);
   root.add(auger);
-  bar(rotor, m.steel, [0, 0.015, 0], [0, 1.26, 0], 0.025, castShadow);
+  bar(rotor, m.steel, [0, 0.015, 0], [0, 1.06, 0], 0.0125, castShadow);
 
-  const turns = 2.65;
+  const turns = 4.2;
   const steps = 86;
   const points = [];
   const indices = [];
@@ -146,8 +146,8 @@ function makeAuger(root, m, castShadow = true) {
     const fraction = step / steps;
     const angle = fraction * Math.PI * 2 * turns;
     const y = 0.045 + fraction * 0.62;
-    const edgeRadius = 0.143 + Math.sin(fraction * Math.PI) * 0.016;
-    points.push(Math.cos(angle) * 0.026, y + 0.023, Math.sin(angle) * 0.026);
+    const edgeRadius = 0.065;
+    points.push(Math.cos(angle) * 0.014, y + 0.023, Math.sin(angle) * 0.014);
     points.push(Math.cos(angle) * edgeRadius, y, Math.sin(angle) * edgeRadius);
     if (step < steps) {
       const start = step * 2;
@@ -159,15 +159,18 @@ function makeAuger(root, m, castShadow = true) {
   helix.setIndex(indices);
   helix.computeVertexNormals();
   mesh(rotor, helix, m.blade, castShadow);
-  bar(rotor, m.steel, [-0.13, 0.046, 0], [0.13, 0.026, 0], 0.021);
-  bar(rotor, m.rubber, [0, 0.724, 0], [0, 0.877, 0], 0.038);
-  bar(rotor, m.steel, [-0.235, 1.225, 0], [0.24, 1.245, 0], 0.024);
-  bar(rotor, m.steel, [0.229, 1.245, 0], [0.229, 1.375, 0], 0.022);
-  bar(rotor, m.steel, [-0.219, 1.225, 0], [-0.219, 1.365, 0], 0.022);
-  bar(rotor, m.rubber, [0.229, 1.268, 0], [0.229, 1.389, 0], 0.041);
-  bar(rotor, m.rubber, [-0.219, 1.264, 0], [-0.219, 1.386, 0], 0.041);
-  oval(rotor, m.amber, 0.229, 1.385, 0, 0.044, 0.017, 0.044);
-  oval(rotor, m.amber, -0.219, 1.382, 0, 0.044, 0.017, 0.044);
+  // Narrow cutting head, folding joint and offset crank of a manual ice auger.
+  bar(rotor, m.steel, [-.065, .018, -.012], [.065, .018, .012], .009);
+  bar(rotor, m.rubber, [0, .76, 0], [0, .88, 0], .022);
+  oval(rotor, m.steel, 0, .93, 0, .035, .028, .028);
+  bar(rotor, m.steel, [0, 1.03, 0], [.24, 1.10, 0], .014);
+  bar(rotor, m.steel, [.24, 1.10, 0], [.24, 1.32, 0], .014);
+  bar(rotor, m.steel, [.24, 1.32, 0], [-.10, 1.39, 0], .014);
+  bar(rotor, m.steel, [-.10, 1.39, 0], [-.10, 1.58, 0], .014);
+  const lowerGrip = bar(rotor, m.rubber, [.24, 1.12, 0], [.24, 1.26, 0], .027);
+  lowerGrip.name = 'auger-lower-grip';
+  const upperGrip = bar(rotor, m.rubber, [-.10, 1.43, 0], [-.10, 1.57, 0], .027);
+  upperGrip.name = 'auger-upper-grip';
 
   return { auger, rotor };
 }
@@ -839,7 +842,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     for (const arm of drillHands) {
       const drilling = pose === 'drilling' && hasTarget;
       if (drilling) {
-        arm.hand.set(arm.side < 0 ? -.219 : .229, 1.327, 0);
+        setAugerGrip(arm.hand, arm.side);
         rotor.localToWorld(arm.hand);
         camera.worldToLocal(arm.hand);
       }
@@ -907,8 +910,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     auger.visible = drilling;
     if (drilling) {
       auger.position.copy(target);
-      auger.position.y += 0.09 - 0.35 * drillDepth;
-      const vibration = Math.min(0.014, Math.abs(drillSpeed) * .001);
+      auger.position.y += 0.015 - 0.32 * drillDepth;
+      const vibration = Math.min(0.002, Math.abs(drillSpeed) * .0002);
       auger.rotation.set(Math.sin(time * 43) * vibration, 0, Math.cos(time * 37) * vibration);
       auger.scale.setScalar(1);
       rotor.rotation.y = THREE.MathUtils.damp(rotor.rotation.y, drillAngle, 18, dt);
@@ -926,7 +929,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       arm.elbow.set(s * 0.355, 1.15 - 0.26 * sittingAmount - 0.14 * gearAmount,
         drilling ? 0.37 : 0.026 + 0.15 * sittingAmount + 0.15 * gearAmount);
       if (drilling) {
-        aim.set(s * 0.219, 1.326, 0).applyAxisAngle(UP, rotor.rotation.y).add(auger.position);
+        setAugerGrip(aim, s).applyAxisAngle(UP, rotor.rotation.y).add(auger.position);
       } else if (holding) {
         aim.set(s * 0.136, torso.position.y + 0.24, 0.37);
       } else if (gear) {
@@ -1193,7 +1196,12 @@ export function createRemotePlayers(scene) {
         a.rod.visible = fishing;
         a.auger.visible = drilling;
         if (drilling) {
-          a.auger.position.set(0, .09 - .35 * a.drillProgress, .80);
+          if (a.action?.target) {
+            a.root.updateMatrixWorld(true);
+            a.auger.position.set(a.action.target.x, a.action.target.y, a.action.target.z);
+            a.root.worldToLocal(a.auger.position);
+          } else a.auger.position.set(0, 0, .80);
+          a.auger.position.y += .015 - .32 * a.drillProgress;
           a.rotor.rotation.y = THREE.MathUtils.damp(a.rotor.rotation.y, a.drillAngle, 18, dt);
         } else a.rotor.rotation.y = 0;
         for (const leg of a.legs) {
@@ -1218,7 +1226,7 @@ export function createRemotePlayers(scene) {
           if (holding) {
             arm.hand.set(side * .136, a.torso.position.y + .24, .66);
           } else if (drilling) {
-            arm.hand.set(side < 0 ? -.219 : .229, 1.327, 0);
+            setAugerGrip(arm.hand, side);
             arm.hand.applyAxisAngle(UP, a.rotor.rotation.y).add(a.auger.position);
           } else {
             arm.hand.set(side * .34, seated ? .80 : .86, seated ? .44 : .065);
@@ -1291,4 +1299,8 @@ function setLegLimb(part, start, end, width, depth, delta) {
   legRight.crossVectors(legUp, legFront).normalize();
   legFront.crossVectors(legRight, legUp).normalize();
   part.quaternion.setFromRotationMatrix(legBasis.makeBasis(legRight, legUp, legFront));
+}
+
+function setAugerGrip(point, side) {
+  return point.set(side < 0 ? -.10 : .24, side < 0 ? 1.50 : 1.19, 0);
 }
