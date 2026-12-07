@@ -258,8 +258,26 @@ export function createSnowmobileModel(scene, variant = 'weak') {
     }
   }
   updateRiderArms();
-  const hitch = new THREE.Vector3(0, 0.333, -1.50);
+const hitch = new THREE.Vector3(0, 0.333, -1.50);
   const driver = new THREE.Vector3(0, 0.04, -0.47);
+
+  function applyGltfMesh(modelClone) {
+    for (const child of root.children) {
+      if (child !== body) child.visible = false;
+    }
+    for (const child of body.children) {
+      if (child !== riderArms) child.visible = false;
+    }
+    body.add(modelClone);
+  }
+
+  if (snowmobileTemplates.has(variant)) {
+    applyGltfMesh(snowmobileTemplates.get(variant).clone(true));
+  } else {
+    const list = snowmobileCallbacks.get(variant) || [];
+    list.push(applyGltfMesh);
+    snowmobileCallbacks.set(variant, list);
+  }
 
   return {
     root,
