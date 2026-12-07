@@ -1,6 +1,20 @@
 // Serialize record changes and prize payments across all server instances.
 export async function settleRewards(client) {
   await client.query('SELECT pg_advisory_xact_lock($1)', [194738120]);
+  const grants = await client.query(`SELECT grant_key, player_id, amount FROM account_credit_grants
+    WHERE applied_at IS NULL FOR UPDATE`);
+  for (const grant of grants.rows) {
+    const updated = await client.query(`UPDATE player_profiles
+      SET state = jsonb_set(jsonb_set(state, '{market,cash}',
+            to_jsonb(COALESCE((state #>> '{market,cash}')::numeric, 0) + $2::numeric), true),
+            '{rewardCredits}', to_jsonb(COALESCE((state->>'rewardCredits')::numeric, 0) + $2::numeric), true),
+          revision = revision + 1, updated_at = now()
+      WHERE player_id = $1 AND jsonb_typeof(state->'market') = 'object'
+      RETURNING player_id`, [grant.player_id, grant.amount]);
+    if (updated.rows.length) {
+      await client.query('UPDATE account_credit_grants SET applied_at = now() WHERE grant_key = $1', [grant.grant_key]);
+    }
+  }
   const winners = await client.query(`SELECT l.species_id, l.catch_id, c.player_id
     FROM weekly_leaders l JOIN catches c ON c.id = l.catch_id
     WHERE l.started_at <= now() - interval '7 days' FOR UPDATE OF l`);

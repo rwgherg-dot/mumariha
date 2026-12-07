@@ -55,3 +55,15 @@ CREATE TABLE IF NOT EXISTS weekly_leaders (
   started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   cycle_started_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Owner-requested credits, applied once to an existing account.
+CREATE TABLE IF NOT EXISTS account_credit_grants (
+  grant_key TEXT PRIMARY KEY,
+  player_id BIGINT NOT NULL REFERENCES players(id),
+  amount BIGINT NOT NULL CHECK (amount > 0),
+  applied_at TIMESTAMPTZ
+);
+
+INSERT INTO account_credit_grants (grant_key, player_id, amount)
+SELECT 'owner-danil-20261207', id, 1000000 FROM players WHERE name_key = 'danil'
+ON CONFLICT (grant_key) DO NOTHING;
