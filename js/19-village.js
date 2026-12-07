@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { createMarketVan, createTrader } from './22-market-scene.js';
 
 // Centers, dimensions and road bends were traced from the wide satellite
@@ -407,30 +405,9 @@ function addShoreParking(scene, height, collisions) {
   parking.name = 'Береговая стоянка';
   scene.add(parking);
 
-  const dracoLoader = new DRACOLoader();
-  dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
-  const gltfLoader = new GLTFLoader();
-  gltfLoader.setDRACOLoader(dracoLoader);
-
   const stands = [
-    {
-      mapX: 523,
-      supplies: false,
-      depth: 2.90,
-      traderName: 'fish-trader',
-      modelFile: '../assets/models/cars/UAZHanter-v1.glb',
-      carLength: 4.2,
-      yawOffset: 0,
-    },
-    {
-      mapX: 532,
-      supplies: true,
-      depth: 2.23,
-      traderName: 'tackle-trader',
-      modelFile: '../assets/models/cars/lada_azimut (1).glb',
-      carLength: 4.4,
-      yawOffset: 0,
-    },
+    { mapX: 523, supplies: false, depth: 2.90, traderName: 'fish-trader' },
+    { mapX: 532, supplies: true, depth: 2.23, traderName: 'tackle-trader' },
   ];
   const yaw = .10;
   const side = 2.05;
@@ -438,54 +415,13 @@ function addShoreParking(scene, height, collisions) {
   const sideX = side * Math.cos(yaw) + along * Math.sin(yaw);
   const sideZ = -side * Math.sin(yaw) + along * Math.cos(yaw);
 
-  for (const { mapX, supplies, depth, traderName, modelFile, carLength, yawOffset } of stands) {
+  for (const { mapX, supplies, depth, traderName } of stands) {
     const [x, z] = worldPoint(mapX, 226);
-    const groundY = height(x, z);
-
     const van = createMarketVan(supplies);
-    van.position.set(x, groundY, z);
+    van.position.set(x, height(x, z), z);
     van.rotation.y = yaw;
     parking.add(van);
     collisions.add(x, z, 1.26, depth, yaw);
-
-    const modelUrl = new URL(modelFile, import.meta.url).href;
-    gltfLoader.load(
-      modelUrl,
-      (gltf) => {
-        const model = gltf.scene;
-        model.rotation.y = yawOffset;
-        model.updateMatrixWorld(true);
-
-        const box = new THREE.Box3().setFromObject(model);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const scale = carLength / (Math.max(size.x, size.z) || 1);
-        model.scale.setScalar(scale);
-        model.updateMatrixWorld(true);
-
-        const scaledBox = new THREE.Box3().setFromObject(model);
-        const center = new THREE.Vector3();
-        scaledBox.getCenter(center);
-        model.position.set(-center.x, -scaledBox.min.y, -center.z);
-
-        model.traverse((child) => {
-          if (child.isMesh) {
-            child.castShadow = true;
-            child.receiveShadow = true;
-          }
-        });
-
-        const carGroup = new THREE.Group();
-        carGroup.position.set(x, groundY, z);
-        carGroup.rotation.y = yaw;
-        carGroup.add(model);
-
-        parking.remove(van);
-        parking.add(carGroup);
-      },
-      undefined,
-      (err) => console.warn('[parking] Не удалось загрузить модель:', modelUrl, err)
-    );
 
     const tx = x + sideX;
     const tz = z + sideZ;
