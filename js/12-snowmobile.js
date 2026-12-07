@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const PI2 = Math.PI * 2;
+const MOUNT_RANGE = 3.5;
+const VEHICLE_HALF_WIDTH = .94;
+const VEHICLE_HALF_DEPTH = 1.74;
+
 const gltfLoader = new GLTFLoader();
 const snowmobileTemplates = new Map();
 const snowmobileCallbacks = new Map();
@@ -11,7 +16,6 @@ function normalizeSnowmobileGltf(root) {
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
 
-  // Разворачиваем снегоход вдоль оси Z (если модель сделана поперёк по X)
   if (size.x > size.z) root.rotation.y = Math.PI / 2;
 
   root.updateMatrixWorld(true);
@@ -23,7 +27,6 @@ function normalizeSnowmobileGltf(root) {
   root.updateMatrixWorld(true);
   const finalBox = new THREE.Box3().setFromObject(root);
   const center = finalBox.getCenter(new THREE.Vector3());
-  // Центрируем по X и Z, а низ гусеницы/лыж ставим ровно на уровень льда (y = 0)
   root.position.set(-center.x, -finalBox.min.y, -center.z);
 
   root.traverse((obj) => {
@@ -38,7 +41,7 @@ function normalizeSnowmobileGltf(root) {
 }
 
 for (const variant of ['weak', 'pro']) {
-  const url = new URL(`../assets/models/snowmobile_${variant}.glb`, import.meta.url).href;
+  const url = new URL(`./assets/models/snowmobile_${variant}.glb`, import.meta.url).href;
   gltfLoader.load(
     url,
     (gltf) => {
@@ -50,14 +53,10 @@ for (const variant of ['weak', 'pro']) {
     },
     undefined,
     () => {
-      // Если файл не загрузился, останется стандартный снегоход
+      // Если модель не загрузилась, останется стандартный снегоход
     },
   );
 }
-const PI2 = Math.PI * 2;
-const MOUNT_RANGE = 3.5;
-const VEHICLE_HALF_WIDTH = .94;
-const VEHICLE_HALF_DEPTH = 1.74;
 
 function surface(color, roughness = 0.65, metalness = 0.04) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -186,7 +185,6 @@ export function createSnowmobileModel(scene, variant = 'weak') {
   headlamp.scale.set(0.241, 0.077, 0.106);
   headlamp.rotation.x = -0.18;
 
-  // Small swept-over windshield keeps the ice visible from the driver's seat.
   const windshieldShape = new THREE.Shape();
   windshieldShape.moveTo(-0.24, 0);
   windshieldShape.quadraticCurveTo(-0.21, 0.21, -0.115, 0.25);
@@ -208,7 +206,7 @@ export function createSnowmobileModel(scene, variant = 'weak') {
   mesh(bars, new THREE.BoxGeometry(0.18, 0.080, 0.135), trim, 0, 0.035, 0.025);
   mesh(bars, new THREE.BoxGeometry(0.093, 0.009, 0.055), glass, 0, 0.080, 0.019);
   strut(root, [-0.08, 0.333, -1.49], [0.08, 0.333, -1.49], 0.02, frame);
-  // Driver arms belong to the chassis, so looking around never detaches them from the grips.
+
   const riderArms = new THREE.Group();
   riderArms.name = 'Snowmobile driver arms';
   riderArms.visible = false;
@@ -258,7 +256,7 @@ export function createSnowmobileModel(scene, variant = 'weak') {
     }
   }
   updateRiderArms();
-const hitch = new THREE.Vector3(0, 0.333, -1.50);
+  const hitch = new THREE.Vector3(0, 0.333, -1.50);
   const driver = new THREE.Vector3(0, 0.04, -0.47);
 
   function applyGltfMesh(modelClone) {
@@ -380,7 +378,7 @@ export function createSnowmobile(scene, world, spawn, {
     brake ||= !riding;
     steering = THREE.MathUtils.damp(steering, steer, 8, dt);
 
- const oldSpeed = speed;
+    const oldSpeed = speed;
     const speedRatio = Math.abs(speed) / maxSpeed;
     const braking = brake || throttle * speed < -0.7;
     const resistance = braking ? 4.6 : throttle ? 0.36 : 0.57;
@@ -392,7 +390,6 @@ export function createSnowmobile(scene, world, spawn, {
     const nextYaw = yaw + headingChange;
     forward.set(Math.sin(nextYaw), 0, Math.cos(nextYaw));
 
-    // The track pushes along the chassis while side grip resolves the drift over time.
     const along = velocity.dot(forward);
     velocity.addScaledVector(forward, -along).multiplyScalar(Math.exp(-(braking ? 3.5 : 2.45) * dt));
     velocity.addScaledVector(forward, speed);
@@ -415,7 +412,7 @@ export function createSnowmobile(scene, world, spawn, {
     updatePose();
   }
 
- reset();
+  reset();
   return {
     variant, label, position, forward, hitch, inRange, toggle, update, reset,
     get riding() { return riding; },
