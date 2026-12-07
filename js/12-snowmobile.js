@@ -362,13 +362,14 @@ function extractMergedHandlebars(modelClone, body, bars, gripY, gripZ, gripHalfW
     if (barIndices.length >= 6 && hullIndices.length === 0) {
       wholeMeshes.push(obj);
     } else if (barIndices.length >= 6 && hullIndices.length >= 12) {
-      const hullGeo = obj.geometry.clone();
+      const origGeo = obj.geometry;
+      const hullGeo = origGeo.clone();
       hullGeo.setIndex(hullIndices);
       hullGeo.clearGroups();
       for (const g of hullGroups) hullGeo.addGroup(g.start, g.count, g.materialIndex);
       obj.geometry = hullGeo;
 
-      const barGeo = obj.geometry.clone();
+      const barGeo = origGeo.clone();
       barGeo.setIndex(barIndices);
       barGeo.clearGroups();
       for (const g of barGroups) barGeo.addGroup(g.start, g.count, g.materialIndex);
@@ -569,14 +570,17 @@ export function createSnowmobileModel(scene, variant = 'weak') {
       localBox.getSize(localSize);
       localBox.getCenter(localCenter);
 
-    // 1. Поиск руля
-      const isNamedBar = /handle|bar|steer|руль|rul/i.test(obj.name) && !/bumper|front|guard|ski/i.test(obj.name);
+      // 1. Поиск руля (только верхняя часть в кокпите, без тяг передней подвески)
+      const isNamedBar =
+        /handle|bar|rul|руль/i.test(obj.name) &&
+        !/bumper|front|guard|ski|rack|rod|shaft|column/i.test(obj.name) &&
+        localCenter.y > 0.82 && localCenter.z > -0.20 && localCenter.z < 0.45 && localSize.z < 0.42;
       const isCockpitBar =
         Math.abs(localCenter.x) < 0.14 &&
-        localCenter.y > 0.78 && localCenter.y < 1.35 &&
-        localCenter.z > -0.18 && localCenter.z < 0.55 &&
+        localCenter.y > 0.82 && localCenter.y < 1.35 &&
+        localCenter.z > -0.18 && localCenter.z < 0.45 &&
         localSize.x > 0.40 && localSize.x < 1.05 &&
-        localSize.y < 0.38 && localSize.z < 0.48;
+        localSize.y < 0.35 && localSize.z < 0.40;
 
       if (isNamedBar || isCockpitBar) {
         handlebarMeshes.push(obj);
@@ -635,158 +639,53 @@ export function createSnowmobileModel(scene, variant = 'weak') {
         pivot.attach(obj);
         gltfBogieWheels.push({ pivot, radius: Math.max(0.05, localSize.y * 0.5) });
       }
-
-      // 4. Поиск грипсов руля для точного хвата рук
-      const pos = obj.geometry.attributes?.position;
-      if (!pos) return;
-      const step = Math.max(1, Math.floor(pos.count / 2500));
-      for (let i = 0; i < pos.count; i += step) {
-        v.fromBufferAttribute(pos, i);
-        if (obj.isSkinnedMesh && obj.applyBoneTransform) obj.applyBoneTransform(i, v);
-        v.applyMatrix4(obj.matrixWorld);
-        body.worldToLocal(v);
-        if (v.y > 0.80 && v.y < 1.32 && v.z > -0.15 && v.z < 0.50 && Math.abs(v.x) > 0.20 && Math.abs(v.x) < 0.52) {
-          if (v.x < minGripX) minGripX = v.x;
-          if (v.x > maxGripX) maxGripX = v.x;
-          sumGripY += v.y;
-          sumGripZ += v.z;
-          gripCount++;
-        }
-      }
     });
 
-    const gripHalfWidth = gripCount > 10 && maxGripX - minGripX > 0.35
-      ? THREE.MathUtils.clamp((maxGripX - minGripX) * 0.44, 0.24, 0.40)
-      : 0.315;
-    const gripY = gripCount > 10 ? sumGripY / gripCount : 1.12;
-    const gripZ = gripCount > 10 ? sumGripZ / gripCount : 0.16;
-
-    for (const barChild of bars.children) barChild.visible = false;
-
-    if (handlebarMeshes.length > 0) {
-      const combinedBarBox = new THREE.Box3();
-      const tmpBox = new THREE.Box3();
-      for (const hb of handlebarMeshes) {
-        computeLocalBox(hb, body, tmpBox);
-        combinedBarBox.union(tmpBox);
-      }
-      const hbCenter = combinedBarBox.getCenter(new THREE.Vector3());
-      bars.position.set(0, hbCenter.y, hbCenter.z);
-      body.updateMatrixWorld(true);
-      for (const hb of handlebarMeshes) {
-        bars.attach(hb);
-      }
-    } else {
-      bars.position.set(0, gripY - 0.04, gripZ + 0.03);
-      body.updateMatrixWorld(true);
-      extractMergedHandlebars(modelClone, body, bars, gripY, gripZ, gripHalfWidth);
-    }
-
-    gripLocalOffset.set(
-      gripHalfWidth,
-      gripY - bars.position.y,
-      gripZ - bars.position.z,
-    );
-    updateRiderArms();
-  }
-
-      // 2. Поиск гусеницы для анимации протектора
-      const isNamedTrack = /track|belt|tread|гусениц|crawler|caterpillar/i.test(obj.name);
-      const isBottomTrack =
-        localBox.max.y < 0.56 &&
-        localBox.min.y < 0.14 &&
-        localBox.max.z < 0.50 &&
-        localBox.min.z < -0.60 &&
-        Math.abs(localCenter.x) < 0.35 &&
-        localSize.z > 0.85 &&
-        localSize.x < 0.75;
-
-      if (isNamedTrack || isBottomTrack) {
-        const uvInfo = detectTrackUvAxis(obj, body);
-        const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        const clonedMats = origMats.map((m) => {
-          if (!m) return m;
-          const cm = m.clone();
-          if (!cm.map) {
-            cm.map = getFallbackTreadTexture();
-            cm.roughness = Math.max(cm.roughness ?? 0.8, 0.85);
-          }
-          for (const key of ['map', 'bumpMap', 'normalMap', 'roughnessMap']) {
-            if (cm[key]) {
-              cm[key] = cm[key].clone();
-              cm[key].wrapS = THREE.RepeatWrapping;
-              cm[key].wrapT = THREE.RepeatWrapping;
-              cm[key].needsUpdate = true;
+    // 4. Определяем точные координаты ручек (сначала по самому рулю, если он найден)
+    const scanGrips = (sources) => {
+      for (const src of sources) {
+        src.traverse((obj) => {
+          if (!obj.isMesh || !obj.visible || !obj.geometry) return;
+          const pos = obj.geometry.attributes?.position;
+          if (!pos) return;
+          const step = Math.max(1, Math.floor(pos.count / 2500));
+          for (let i = 0; i < pos.count; i += step) {
+            v.fromBufferAttribute(pos, i);
+            if (obj.isSkinnedMesh && obj.applyBoneTransform) obj.applyBoneTransform(i, v);
+            v.applyMatrix4(obj.matrixWorld);
+            body.worldToLocal(v);
+            if (v.y > 0.80 && v.y < 1.32 && v.z > -0.15 && v.z < 0.50 && Math.abs(v.x) > 0.20 && Math.abs(v.x) < 0.52) {
+              if (v.x < minGripX) minGripX = v.x;
+              if (v.x > maxGripX) maxGripX = v.x;
+              sumGripY += v.y;
+              sumGripZ += v.z;
+              gripCount++;
             }
           }
-          return cm;
         });
-        obj.material = Array.isArray(obj.material) ? clonedMats : clonedMats[0];
-        gltfTrackScrollers.push({ materials: clonedMats, axis: uvInfo.axis, sign: uvInfo.sign });
       }
+    };
 
-      // 3. Поиск опорных катков гусеницы
-      const isNamedWheel = /wheel|bogie|roller|sprocket|каток|колес/i.test(obj.name);
-      const isSmallRoller =
-        localBox.max.y < 0.48 &&
-        localBox.max.z < 0.45 &&
-        localBox.min.z < -0.35 &&
-        localSize.y > 0.08 && localSize.y < 0.34 &&
-        Math.abs(localSize.y - localSize.z) < 0.06 &&
-        localSize.x < 0.25;
+    if (handlebarMeshes.length > 0) scanGrips(handlebarMeshes);
+    if (gripCount < 6) scanGrips([modelClone]);
 
-      if (isNamedWheel || isSmallRoller) {
-        const pivot = new THREE.Group();
-        pivot.position.copy(localCenter);
-        body.add(pivot);
-        body.updateMatrixWorld(true);
-        pivot.attach(obj);
-        gltfBogieWheels.push({ pivot, radius: Math.max(0.05, localSize.y * 0.5) });
-      }
-
-      // 4. Поиск грипсов руля для точного хвата рук
-      const pos = obj.geometry.attributes?.position;
-      if (!pos) return;
-      const step = Math.max(1, Math.floor(pos.count / 2500));
-      for (let i = 0; i < pos.count; i += step) {
-        v.fromBufferAttribute(pos, i);
-        if (obj.isSkinnedMesh && obj.applyBoneTransform) obj.applyBoneTransform(i, v);
-        v.applyMatrix4(obj.matrixWorld);
-        body.worldToLocal(v);
-        if (v.y > 0.80 && v.y < 1.32 && v.z > -0.15 && v.z < 0.50 && Math.abs(v.x) > 0.20 && Math.abs(v.x) < 0.52) {
-          if (v.x < minGripX) minGripX = v.x;
-          if (v.x > maxGripX) maxGripX = v.x;
-          sumGripY += v.y;
-          sumGripZ += v.z;
-          gripCount++;
-        }
-      }
-    });
-
-    const gripHalfWidth = gripCount > 10 && maxGripX - minGripX > 0.35
+    const gripHalfWidth = gripCount > 6 && maxGripX - minGripX > 0.35
       ? THREE.MathUtils.clamp((maxGripX - minGripX) * 0.44, 0.24, 0.40)
       : 0.315;
-    const gripY = gripCount > 10 ? sumGripY / gripCount : 1.12;
-    const gripZ = gripCount > 10 ? sumGripZ / gripCount : 0.16;
+    const gripY = gripCount > 6 ? sumGripY / gripCount : 1.12;
+    const gripZ = gripCount > 6 ? sumGripZ / gripCount : 0.16;
 
     for (const barChild of bars.children) barChild.visible = false;
 
+    // Ось вращения ставим строго по центру рулевой колонки в кокпите (x = 0)
+    bars.position.set(0, gripY - 0.03, gripZ + 0.04);
+    body.updateMatrixWorld(true);
+
     if (handlebarMeshes.length > 0) {
-      const combinedBarBox = new THREE.Box3();
-      const tmpBox = new THREE.Box3();
-      for (const hb of handlebarMeshes) {
-        computeLocalBox(hb, body, tmpBox);
-        combinedBarBox.union(tmpBox);
-      }
-      const hbCenter = combinedBarBox.getCenter(new THREE.Vector3());
-      bars.position.set(0, hbCenter.y, hbCenter.z);
-      body.updateMatrixWorld(true);
       for (const hb of handlebarMeshes) {
         bars.attach(hb);
       }
     } else {
-      bars.position.set(0, gripY - 0.04, gripZ + 0.03);
-      body.updateMatrixWorld(true);
       extractMergedHandlebars(modelClone, body, bars, gripY, gripZ, gripHalfWidth);
     }
 
@@ -808,22 +707,18 @@ export function createSnowmobileModel(scene, variant = 'weak') {
         const s = (((trackPhase / perimeter + item.offset) % 1) + 1) % 1;
         const dist = s * perimeter;
         if (dist < 1.42) {
-          // Нижняя ветвь (едет назад при движении вперёд)
           item.mesh.position.set(0, 0.055, 0.16 - dist);
           item.mesh.rotation.x = 0;
         } else if (dist < 1.90) {
-          // Задний загиб
           const t = (dist - 1.42) / 0.48;
           const a = Math.PI * t;
           item.mesh.position.set(0, 0.245 - Math.cos(a) * 0.19, -1.26 - Math.sin(a) * 0.14);
           item.mesh.rotation.x = -a;
         } else if (dist < 3.43) {
-          // Верхняя ветвь (едет вперёд)
           const t = (dist - 1.90) / 1.53;
           item.mesh.position.set(0, 0.435, -1.26 + t * 1.53);
           item.mesh.rotation.x = 0;
         } else {
-          // Передний загиб
           const t = (dist - 3.43) / 0.45;
           const a = Math.PI * t;
           item.mesh.position.set(0, 0.245 + Math.cos(a) * 0.19, 0.27 + Math.sin(a) * 0.12);
