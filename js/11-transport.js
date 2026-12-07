@@ -278,8 +278,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       const snagged = equipment.update(dt, player.position, forward, towHitch, occupied);
       if (snagged) toast('Верёвка зацепилась и отстегнулась');
     },
-    drawAvatars(dt) {
-      const poses = roster.map(data => {
+  getRenderRoster() {
+      return roster.map(data => {
         if (data.riding) {
           const sled = data.riding === localId ? equipment : models.get(data.riding)?.sled;
           if (sled) {
@@ -295,8 +295,13 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         }
         return data;
       });
-      remotePlayers.setRoster(poses);
-      remotePlayers.update(dt);
+    },
+    drawAvatars(dt) {
+      const poses = this.getRenderRoster();
+      if (remotePlayers) {
+        remotePlayers.setRoster(poses);
+        remotePlayers.update(dt);
+      }
     },
     snapshot() {
       const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;
