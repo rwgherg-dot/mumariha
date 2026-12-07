@@ -69,7 +69,7 @@ export async function api(request, ip) {
         WHERE ($1::interval IS NULL OR c.caught_at >= now() - $1::interval)
           AND ($2 <> 'week' OR c.caught_at >= l.cycle_started_at)
           AND ($3::text IS NULL OR c.species_id = $3)
-        ORDER BY c.weight_kg DESC, c.caught_at ASC, c.id ASC LIMIT 100`, [periods[period], period, speciesId]);
+        ORDER BY c.weight_kg DESC, c.caught_at ASC, c.id ASC LIMIT 5`, [periods[period], period, speciesId]);
       return reply({ records: result.rows });
     }
     if (url.pathname === '/api/catches' && request.method === 'POST') {
