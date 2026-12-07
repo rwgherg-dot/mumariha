@@ -1,4 +1,4 @@
-import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js';
+import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=biased-bites';
 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;

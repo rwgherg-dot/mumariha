@@ -3,14 +3,14 @@ import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=snowmobile-first-person';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=snowmobile-first-person';
-import { createFishing } from './js/06-fishing.js?v=landed-records';
+import { createFishing } from './js/06-fishing.js?v=biased-bites';
 import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=profiles-records';
+import { createStorage } from './js/17-storage.js?v=biased-bites';
 import { createAccount } from './js/24-account.js?v=game-menu-records';
 import { createUI, bindTouch } from './js/15-ui.js?v=snowmobile-chase';
-import { createMarketUI } from './js/23-market-ui.js';
+import { createMarketUI } from './js/23-market-ui.js?v=biased-bites';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { ITEMS, TACKLE, SLOT_NAMES, fishPrice } from './20-tackle.js';
+import { ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=biased-bites';
 import { createTackleModel } from './21-tackle-models.js';
 
 const rubles = new Intl.NumberFormat('ru-RU');
+const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
 const price = value => rubles.format(value) + ' ₽';
 const mass = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
@@ -167,6 +168,13 @@ export function createMarketUI(document, storage, close) {
     preview(item);
     node('h3',item.name,detail);
     node('p',item.description,detail);
+    if (item.preference) {
+      const weights = Object.entries(fishWeights(item));
+      const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+      const chances = weights.sort((a, b) => b[1] - a[1])
+        .map(([id, weight]) => FISH_STOCK[id].name + ' ' + percent.format(weight / total));
+      node('p','Кто клюёт днём · ' + chances.join(' · '),detail);
+    }
     if (item.slot === 'supply') node('p','В запасе '+market.supplies[item.id]+' шт.',detail);
     if (kind === 'shop' && (item.slot === 'supply' || !owned(item.id))) {
       button(detail,'Купить · '+price(item.price),() => {

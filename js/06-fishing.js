@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createGameAudio } from './16-audio.js';
-import { tackleTiming } from './20-tackle.js';
+import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=biased-bites';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js';
 
@@ -13,35 +13,34 @@ const HOLE_SPACING = 3.0;
 const REACH = 2.15;
 const DRILL_REACH = 0.8;
 const CLEAR_SECONDS = 1.2;
-const TIP_UP_LIMIT = 3;
 const FEED_DURATION = 32;
 const ICE_FLOP_SECONDS = 60;
 const TOSS_SECONDS = 0.38;
 const BAIT = [
-  { id: 'bloodworm', name: 'Мотыль', stock: 14, delay: 0.91, preference: [1.5, 1.70, 0.55, 0.83] },
-  { id: 'worm', name: 'Червь', stock: 9, delay: 0.99, preference: [1.05, 1.33, 0.63, 1.60] },
-  { id: 'minnow', name: 'Живец', stock: 6, delay: 1.08, preference: [0.69, 0.22, 2.35, 1.63] },
-  { id: 'jig', name: 'Мормышка', stock: Infinity, delay: 1.16, preference: [1.35, 0.85, 0.80, 0.76] },
+  { id: 'bloodworm', name: 'Мотыль', stock: 14, delay: 0.91 },
+  { id: 'worm', name: 'Червь', stock: 9, delay: 0.99 },
+  { id: 'minnow', name: 'Живец', stock: 6, delay: 1.08 },
+  { id: 'jig', name: 'Мормышка', stock: Infinity, delay: 1.16 },
 ];
 
 const FISH = [
   {
-    id: 'perch', name: 'Окунь', rarity: 'Обычная', weight: 46, color: '#b6a465',
+    id: 'perch', name: FISH_STOCK.perch.name, rarity: 'Обычная', color: '#b6a465',
     body: 0x9aa36a, back: 0x414b34, belly: 0xc9c6a8, fin: 0xb96c42, mass: [0.15, 0.68], size: 0.91,
     depth: 2.25, liftRate: 0.49, strength: 1.04, surgePeriod: 2.8,
   },
   {
-    id: 'bream', name: 'Лещ', rarity: 'Необычная', weight: 27, color: '#beccd4',
+    id: 'bream', name: FISH_STOCK.bream.name, rarity: 'Необычная', color: '#beccd4',
     body: 0xa4b2b4, back: 0x56636a, belly: 0xd2d8d4, fin: 0x777979, mass: [0.29, 1.65], size: 1.01,
     depth: 2.38, liftRate: 0.51, strength: 0.88, surgePeriod: 2.4,
   },
   {
-    id: 'pike', name: 'Щука', rarity: 'Редкая', weight: 17, color: '#a6c689',
+    id: 'pike', name: FISH_STOCK.pike.name, rarity: 'Редкая', color: '#a6c689',
     body: 0x83905c, back: 0x384933, belly: 0xbfc5a6, fin: 0x98814f, mass: [0.58, 3.05], size: 1.14,
     depth: 2.85, liftRate: 0.49, strength: 1.20, surgePeriod: 3.2,
   },
   {
-    id: 'burbot', name: 'Налим', rarity: 'Очень редкая', weight: 10, color: '#c3aa88',
+    id: 'burbot', name: FISH_STOCK.burbot.name, rarity: 'Очень редкая', color: '#c3aa88',
     body: 0x8e7d59, back: 0x4d4e39, belly: 0xc3b9a0, fin: 0x817257, mass: [0.35, 2.22], size: 1.08,
     depth: 2.66, liftRate: 0.47, strength: 1.12, surgePeriod: 2.65,
   },
@@ -332,10 +331,10 @@ export function createFishModel(specimen) {
   return instantiateFish(specimen, false);
 }
 
-function rollFish(bait, dark) {
-  const weights = FISH.map((species, index) => species.weight * bait.preference[index] * (species.id === 'burbot' && dark ? 1.58 : 1));
-  let roll = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
-  const species = FISH.find((_, index) => (roll -= weights[index]) < 0) ?? FISH[0];
+function rollFish(tackle, dark) {
+  const weights = fishWeights(tackle, dark);
+  let roll = Math.random() * Object.values(weights).reduce((sum, weight) => sum + weight, 0);
+  const species = FISH.find(({ id }) => (roll -= weights[id]) < 0) ?? FISH[0];
   const sample = Math.random() ** 1.8;
   const massKg = Math.round(THREE.MathUtils.lerp(...species.mass, sample) * 100) / 100;
   return { ...species, massKg, scale: 0.79 + 0.33 * Math.cbrt(sample) };
@@ -721,7 +720,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     else feedRemaining -= 1;
     hole.fedUntil = sessionTime + FEED_DURATION;
     if (hole === activeHole && phase === 'waiting') {
-      biteAccum = Math.min(0.95, biteAccum + 0.18);
+      biteAccum += Math.min(0.18, (1 - biteAccum) * 0.65);
     }
     if (hole.tipUp && !hole.tipUp.ready) hole.tipUp.mark = sessionTime + (hole.tipUp.mark - sessionTime) * 0.68;
     sound.play('cast', 0.45);
@@ -891,15 +890,11 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     usedBait = BAIT[baitIndex];
     useBait(baitIndex);
     rig = loadout ? { ...loadout.getRig() } : null;
-    biteTiming = tackleTiming(rig, usedBait.id);
-    biteWindow = BITE_SECONDS + (rig?.rod.control || 0) * 2.7;
-    if (rig && usedBait.id === 'jig') {
-      usedBait = { ...usedBait, preference: rig.lure.preference };
-    }
+    biteTiming = usedBait.delay * tackleTiming(rig, usedBait.id);
+    biteWindow = BITE_SECONDS + tackleReactionBonus(rig, usedBait.id);
 
-    const feedBonus = activeHole.fedUntil > sessionTime ? 0.85 : 1;
-    biteTargetIdeal = (20 + Math.random() * 40) * feedBonus;
-    biteTargetMedium = (40 + Math.random() * 30) * feedBonus;
+    biteTargetIdeal = 20 + Math.random() * 40;
+    biteTargetMedium = 40 + Math.random() * 30;
     biteTargetIdle = 100;
     resetJigging();
 
@@ -919,10 +914,10 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (phase !== 'idle' && phase !== 'seated') return false;
     const hole = findNearby(position);
     if (!hole?.tipUp?.ready) return false;
-    const { bait } = hole.tipUp;
+    const { bait, gear } = hole.tipUp;
     removeTipUp(hole);
     activeHole = hole;
-    beginFight(bait, null);
+    beginFight(bait, null, gear);
     return true;
   }
 
@@ -943,8 +938,8 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       announce('notice', 'Сначала расчисти лунку · E');
       return false;
     }
-    const tipUp = loadout?.getRig().tipup;
-    const limit = tipUp?.limit ?? TIP_UP_LIMIT;
+    const tipUp = loadout?.getRig().tipup ?? ITEMS[STARTER.tipup];
+    const limit = tipUp.limit;
     if (tipUps.size >= limit) {
       announce('notice', 'Лимит жерлиц: ' + limit);
       return false;
@@ -956,13 +951,13 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     }
     useBait(minnow);
     const bait = BAIT[minnow];
-    const model = (tipUp?.id === 'round-tipup' ? roundFlagTemplate : flagTemplate).clone();
+    const model = (tipUp.id === 'round-tipup' ? roundFlagTemplate : flagTemplate).clone();
     model.position.copy(hole.position);
     model.rotation.y = Math.atan2(position.x - hole.position.x, position.z - hole.position.z);
     scene.add(model);
     hole.tipUp = {
       model, arm: model.getObjectByName('arm'), flag: model.getObjectByName('flag'),
-      bait, ready: false, mark: sessionTime + biteDelay(hole, bait, true),
+      bait, gear: tipUp, ready: false, mark: sessionTime + biteDelay(hole, bait, true),
     };
     tipUps.add(hole);
     announce('tipup-set', 'Жерлица установлена (клёв 80–110с)');
@@ -974,7 +969,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       const tipUp = hole.tipUp;
       if (!tipUp.ready && sessionTime >= tipUp.mark) {
         tipUp.ready = true;
-        tipUp.mark = sessionTime + 20;
+        tipUp.mark = sessionTime + tipUp.gear.responseTime;
         if (hole.position.distanceToSquared(position) < 625) {
           sound.play('bite', 0.67);
           announce('tipup-bite', 'На жерлице поднялся флажок');
@@ -1007,9 +1002,14 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     beginFight(usedBait);
   }
 
-  function beginFight(bait, tackle = rig) {
-    const species = rollFish(bait, darkness);
-    species.recordDetails = { method: tackle ? 'Зимняя удочка' : 'Жерлица', tackle: tackle?.rod?.name || 'Жерлица', bait: bait.name };
+  function beginFight(bait, tackle = rig, tipUp = null) {
+    const lure = bait.id === 'jig' ? tackle?.lure ?? ITEMS[STARTER.lure] : ITEMS[bait.id];
+    const species = rollFish(lure, darkness);
+    species.recordDetails = {
+      method: tipUp ? 'Жерлица' : 'Зимняя удочка',
+      tackle: tipUp?.name ?? tackle?.rod.name ?? ITEMS[STARTER.rod].name,
+      bait: lure.name,
+    };
     const lakeDepth = depthAt?.(activeHole.position.x, activeHole.position.z);
     const depth = Number.isFinite(lakeDepth) ? Math.min(species.depth, Math.max(0.9, lakeDepth - 0.3)) : species.depth;
     const model = instantiateFish(species, true);
@@ -1017,8 +1017,8 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     model.position.copy(activeHole.position);
     model.position.y = -depth;
     scene.add(model);
-    const cushion = (tackle?.rod.control || 0) + (tackle?.line.limit || 0)
-      + (species.id === 'pike' && tackle?.leader.id === 'leader-steel' ? .035 : 0);
+    const cushion = Math.min(.985 - DANGER_TENSION, (tackle?.rod.control || 0) + (tackle?.line.limit || 0)
+      + (species.id === 'pike' && tackle?.leader.id === 'leader-steel' ? .035 : 0));
     fight = {
       cushion, species, model, bounds, tail: model.getObjectByName('tail'), startDepth: depth, depth,
       tension: 0.43, overload: 0, slack: 0, swimAngle: Math.random() * Math.PI * 2,
@@ -1342,7 +1342,8 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (phase === 'waiting') {
       const { tier } = jigInfo();
       const targetSeconds = tier === 'ideal' ? biteTargetIdeal : tier === 'medium' ? biteTargetMedium : biteTargetIdle;
-      biteAccum += dt / Math.max(1, targetSeconds * biteTiming);
+      const feedBonus = activeHole.fedUntil > sessionTime ? 0.85 : 1;
+      biteAccum += dt / Math.max(1, targetSeconds * biteTiming * feedBonus);
       if (biteAccum >= 1) {
         changePhase('bite');
         sound.play('bite');
