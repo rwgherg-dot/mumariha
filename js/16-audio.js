@@ -1,7 +1,8 @@
 const SOUND_FILES = {
-  'lake-ice-long-1': 'lake-ice-long-1.wav', 'lake-ice-long-2': 'lake-ice-long-2.wav', 'lake-ice-long-3': 'lake-ice-long-3.wav',
-  'lake-ice-1': 'lake-ice-1.wav', 'lake-ice-2': 'lake-ice-2.wav',
-  'lake-ice-3': 'lake-ice-3.wav', 'lake-ice-4': 'lake-ice-4.wav',
+  'lake-ice-long-1': 'ice_crack.mp3', 'lake-ice-long-2': 'ice_crack.mp3', 'lake-ice-long-3': 'ice_crack.mp3',
+  'lake-ice-1': 'ice_crack.mp3', 'lake-ice-2': 'ice_crack.mp3',
+  'lake-ice-3': 'ice_crack.mp3', 'lake-ice-4': 'ice_crack.mp3',
+  'ice-crack': 'ice_crack.mp3',
   sled: 'sled-snow.wav',
   'snowmobile-idle': 'snowmobile-idle-short.wav',
   'snowmobile-rev': 'snowmobile-rev-short.wav',
@@ -14,14 +15,16 @@ const SOUND_FILES = {
   step2: 'step2.wav',
   ice: 'ice.wav',
   splash: 'splash.wav',
-  wind: 'wind.wav',
+  wind: 'wind.mp3',
+  blizzard: 'blizzard.mp3',
 };
 
 const LEVELS = {
-  'lake-ice-long-1': 0.55, 'lake-ice-long-2': 0.55, 'lake-ice-long-3': 0.55,
-  'lake-ice-1': 0.55, 'lake-ice-2': 0.55, 'lake-ice-3': 0.55, 'lake-ice-4': 0.55,
+  'lake-ice-long-1': 0.65, 'lake-ice-long-2': 0.65, 'lake-ice-long-3': 0.65,
+  'lake-ice-1': 0.65, 'lake-ice-2': 0.65, 'lake-ice-3': 0.65, 'lake-ice-4': 0.65,
+  'ice-crack': 0.65,
   drill: 0.74, cast: 0.67, bite: 0.55, catch: 0.62, miss: 0.38,
-  step: 0.46, step2: 0.50, ice: 0.40, splash: 0.71, wind: 1,
+  step: 0.46, step2: 0.50, ice: 0.40, splash: 0.71, wind: 0.65, blizzard: 0.85,
 };
 
 export function createGameAudio() {
