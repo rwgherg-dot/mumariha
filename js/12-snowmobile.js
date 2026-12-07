@@ -300,10 +300,10 @@ function extractMergedHandlebars(modelClone, body, bars, gripY, gripZ, gripHalfW
   const v1 = new THREE.Vector3();
   const v2 = new THREE.Vector3();
   const extracted = [];
+  const wholeMeshes = [];
 
   modelClone.traverse((obj) => {
     if (!obj.isMesh || !obj.visible || obj.isSkinnedMesh || !obj.geometry) return;
-    if (obj.geometry.groups && obj.geometry.groups.length > 0) return;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     if (mats.some(m => m && m.transparent)) return;
 
@@ -311,41 +311,67 @@ function extractMergedHandlebars(modelClone, body, bars, gripY, gripZ, gripHalfW
     if (!pos) return;
     const idxAttr = obj.geometry.index;
     const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(pos.count / 3);
-    if (triCount < 10) return;
+    if (triCount < 4) return;
+
+    const groups = obj.geometry.groups && obj.geometry.groups.length > 0
+      ? obj.geometry.groups
+      : [{ start: 0, count: triCount * 3, materialIndex: 0 }];
 
     const barIndices = [];
     const hullIndices = [];
-    const maxX = gripHalfWidth + 0.09;
+    const barGroups = [];
+    const hullGroups = [];
+    const maxX = gripHalfWidth + 0.11;
 
     const inBarZone = (v) =>
       Math.abs(v.x) <= maxX &&
-      Math.abs(v.y - gripY) <= 0.12 &&
-      Math.abs(v.z - gripZ) <= 0.13;
+      v.y >= gripY - 0.18 && v.y <= gripY + 0.14 &&
+      v.z >= gripZ - 0.16 && v.z <= gripZ + 0.18;
 
-    for (let t = 0; t < triCount; t++) {
-      const a = idxAttr ? idxAttr.getX(t * 3) : t * 3;
-      const b = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
-      const c = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
-      v0.fromBufferAttribute(pos, a).applyMatrix4(obj.matrixWorld);
-      v1.fromBufferAttribute(pos, b).applyMatrix4(obj.matrixWorld);
-      v2.fromBufferAttribute(pos, c).applyMatrix4(obj.matrixWorld);
-      body.worldToLocal(v0);
-      body.worldToLocal(v1);
-      body.worldToLocal(v2);
-      if (inBarZone(v0) && inBarZone(v1) && inBarZone(v2)) {
-        barIndices.push(a, b, c);
-      } else {
-        hullIndices.push(a, b, c);
+    for (const g of groups) {
+      const hullStart = hullIndices.length;
+      const barStart = barIndices.length;
+      const tStart = Math.floor(g.start / 3);
+      const tEnd = Math.min(triCount, Math.floor((g.start + g.count) / 3));
+
+      for (let t = tStart; t < tEnd; t++) {
+        const a = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+        const b = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+        const c = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+        v0.fromBufferAttribute(pos, a).applyMatrix4(obj.matrixWorld);
+        v1.fromBufferAttribute(pos, b).applyMatrix4(obj.matrixWorld);
+        v2.fromBufferAttribute(pos, c).applyMatrix4(obj.matrixWorld);
+        body.worldToLocal(v0);
+        body.worldToLocal(v1);
+        body.worldToLocal(v2);
+        if (inBarZone(v0) && inBarZone(v1) && inBarZone(v2)) {
+          barIndices.push(a, b, c);
+        } else {
+          hullIndices.push(a, b, c);
+        }
+      }
+
+      if (hullIndices.length > hullStart) {
+        hullGroups.push({ start: hullStart, count: hullIndices.length - hullStart, materialIndex: g.materialIndex });
+      }
+      if (barIndices.length > barStart) {
+        barGroups.push({ start: barStart, count: barIndices.length - barStart, materialIndex: g.materialIndex });
       }
     }
 
-    if (barIndices.length >= 12 && hullIndices.length >= 30) {
+    if (barIndices.length >= 6 && hullIndices.length === 0) {
+      wholeMeshes.push(obj);
+    } else if (barIndices.length >= 6 && hullIndices.length >= 12) {
       const hullGeo = obj.geometry.clone();
       hullGeo.setIndex(hullIndices);
+      hullGeo.clearGroups();
+      for (const g of hullGroups) hullGeo.addGroup(g.start, g.count, g.materialIndex);
       obj.geometry = hullGeo;
 
       const barGeo = obj.geometry.clone();
       barGeo.setIndex(barIndices);
+      barGeo.clearGroups();
+      for (const g of barGroups) barGeo.addGroup(g.start, g.count, g.materialIndex);
       const barMesh = new THREE.Mesh(barGeo, obj.material);
       barMesh.castShadow = true;
       barMesh.receiveShadow = true;
@@ -357,13 +383,12 @@ function extractMergedHandlebars(modelClone, body, bars, gripY, gripZ, gripHalfW
     }
   });
 
-  if (extracted.length > 0) {
+  if (extracted.length > 0 || wholeMeshes.length > 0) {
     body.updateMatrixWorld(true);
-    for (const part of extracted) {
-      bars.attach(part);
-    }
+    for (const part of extracted) bars.attach(part);
+    for (const part of wholeMeshes) bars.attach(part);
   }
-  return extracted.length > 0;
+  return extracted.length > 0 || wholeMeshes.length > 0;
 }
 
 export function createSnowmobileModel(scene, variant = 'weak') {
