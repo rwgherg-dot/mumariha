@@ -457,3 +457,4 @@ export function createVillage(scene, surfaceHeight, terrainHeight) {
     },
   };
 }
+

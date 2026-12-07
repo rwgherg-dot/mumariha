@@ -1,8 +1,7 @@
 const SOUND_FILES = {
-  'lake-ice-long-1': 'ice_crack.mp3', 'lake-ice-long-2': 'ice_crack.mp3', 'lake-ice-long-3': 'ice_crack.mp3',
-  'lake-ice-1': 'ice_crack.mp3', 'lake-ice-2': 'ice_crack.mp3',
-  'lake-ice-3': 'ice_crack.mp3', 'lake-ice-4': 'ice_crack.mp3',
-  'ice-crack': 'ice_crack.mp3',
+  'lake-ice-long-1': 'lake-ice-long-1.wav', 'lake-ice-long-2': 'lake-ice-long-2.wav', 'lake-ice-long-3': 'lake-ice-long-3.wav',
+  'lake-ice-1': 'lake-ice-1.wav', 'lake-ice-2': 'lake-ice-2.wav',
+  'lake-ice-3': 'lake-ice-3.wav', 'lake-ice-4': 'lake-ice-4.wav',
   sled: 'sled-snow.wav',
   'snowmobile-idle': 'snowmobile-idle-short.wav',
   'snowmobile-rev': 'snowmobile-rev-short.wav',
@@ -15,16 +14,14 @@ const SOUND_FILES = {
   step2: 'step2.wav',
   ice: 'ice.wav',
   splash: 'splash.wav',
-  wind: 'wind.mp3',
-  blizzard: 'blizzard.mp3',
+  wind: 'wind.wav',
 };
 
 const LEVELS = {
-  'lake-ice-long-1': 0.65, 'lake-ice-long-2': 0.65, 'lake-ice-long-3': 0.65,
-  'lake-ice-1': 0.65, 'lake-ice-2': 0.65, 'lake-ice-3': 0.65, 'lake-ice-4': 0.65,
-  'ice-crack': 0.65,
+  'lake-ice-long-1': 0.55, 'lake-ice-long-2': 0.55, 'lake-ice-long-3': 0.55,
+  'lake-ice-1': 0.55, 'lake-ice-2': 0.55, 'lake-ice-3': 0.55, 'lake-ice-4': 0.55,
   drill: 0.74, cast: 0.67, bite: 0.55, catch: 0.62, miss: 0.38,
-  step: 0.46, step2: 0.50, ice: 0.40, splash: 0.71, wind: 0.65, blizzard: 0.85,
+  step: 0.46, step2: 0.50, ice: 0.40, splash: 0.71, wind: 1,
 };
 
 export function createGameAudio() {
@@ -45,13 +42,10 @@ export function createGameAudio() {
   ]));
 
   const sounds = new Map();
- let context;
+  let context;
   let master;
   let windGain;
   let windSource;
-  let blizzardGain;
-  let blizzardSource;
-  let lastIceCrack = -Infinity;
   const engineSources = [null, null];
   let engineStarting = false;
   let engineRevRecording;
@@ -97,50 +91,23 @@ export function createGameAudio() {
     return sounds.get(name);
   }
 
-function setWind(strength) {
+  function setWind(strength) {
     windStrength = Math.max(0, Math.min(1, Number(strength) || 0));
-    if (!context) return;
-    const now = context.currentTime;
-    const stormTarget = windStrength > 0.55 ? Math.min(1, (windStrength - 0.55) / 0.35) : 0;
-    if (windGain) {
-      const baseWind = (0.20 + windStrength * 0.45) * (1 - stormTarget * 0.45) * LEVELS.wind;
-      windGain.gain.setTargetAtTime(baseWind, now, 1.2);
-    }
-    if (blizzardGain) {
-      // При начале бури звук метели плавно усиливается ~15 секунд, а при стихании плавно затухает
-      const rampTime = stormTarget > 0 ? 5.0 : 2.8;
-      blizzardGain.gain.setTargetAtTime(stormTarget * LEVELS.blizzard, now, rampTime);
+    if (windGain && context) {
+      windGain.gain.setTargetAtTime(windStrength * 0.58, context.currentTime, 1.1);
     }
   }
 
   async function startWind() {
-    if (!context || context.state !== 'running') return;
-    if (!windSource) {
-      const windBuffer = await load('wind');
-      if (windBuffer && !windSource && context.state === 'running') {
-        const pad = Math.min(0.15, windBuffer.duration * 0.05);
-        windSource = context.createBufferSource();
-        windSource.buffer = windBuffer;
-        windSource.loop = true;
-        windSource.loopStart = pad;
-        windSource.loopEnd = Math.max(pad + 0.1, windBuffer.duration - pad);
-        windSource.connect(windGain);
-        windSource.start();
-      }
-    }
-    if (!blizzardSource) {
-      const blizzardBuffer = await load('blizzard');
-      if (blizzardBuffer && !blizzardSource && context.state === 'running') {
-        const pad = Math.min(0.15, blizzardBuffer.duration * 0.05);
-        blizzardSource = context.createBufferSource();
-        blizzardSource.buffer = blizzardBuffer;
-        blizzardSource.loop = true;
-        blizzardSource.loopStart = pad;
-        blizzardSource.loopEnd = Math.max(pad + 0.1, blizzardBuffer.duration - pad);
-        blizzardSource.connect(blizzardGain);
-        blizzardSource.start();
-      }
-    }
+    const buffer = await load('wind');
+    if (!buffer || windSource || !context || context.state !== 'running') return;
+    windSource = context.createBufferSource();
+    windSource.buffer = buffer;
+    windSource.loop = true;
+    windSource.loopStart = 0.18;
+    windSource.loopEnd = Math.max(0.2, buffer.duration - 0.18);
+    windSource.connect(windGain);
+    windSource.start();
   }
 
   function stopMoveNode() {
@@ -392,7 +359,7 @@ function setWind(strength) {
     sledSource.playbackRate.setTargetAtTime(0.8 + motion * 0.4, context.currentTime, 0.25);
   }
 
- return {
+  return {
     unlock() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Context) return;
@@ -402,30 +369,17 @@ function setWind(strength) {
         master.gain.value = muted ? 0 : volume * 0.90;
         master.connect(context.destination);
         windGain = context.createGain();
-        windGain.gain.value = Math.max(0.15, windStrength * 0.55) * LEVELS.wind;
+        windGain.gain.value = windStrength * 0.58;
         windGain.connect(master);
-        blizzardGain = context.createGain();
-        blizzardGain.gain.value = 0;
-        blizzardGain.connect(master);
         for (const name of files.keys()) load(name);
       }
       startEngine().catch((error) => console.warn('[audio] Не удалось запустить двигатель:', error));
       startSled().catch((error) => console.warn('[audio] Не удалось запустить звук корыта:', error));
       if (context.state !== 'running') context.resume().then(startWind).catch(() => {});
-      else if (!windSource || !blizzardSource) startWind();
+      else if (!windSource) startWind();
     },
     async play(name, intensity = 1) {
-      if (!context || muted || !files.has(name) || name === 'wind' || name === 'blizzard' || name === 'sled' || name.startsWith('snowmobile-')) return;
-      if (name.startsWith('lake-ice') || name === 'ice-crack') {
-        const now = context.currentTime;
-        if (lastIceCrack < 0) {
-          lastIceCrack = now - Math.random() * 30;
-          return;
-        }
-        const minGap = 230 + Math.random() * 30;
-        if (now - lastIceCrack < minGap) return;
-        lastIceCrack = now;
-      }
+      if (!context || muted || !files.has(name) || name === 'wind' || name === 'sled' || name.startsWith('snowmobile-')) return;
       const buffer = await load(name);
       if (!buffer || muted || context.state !== 'running') return;
       const source = context.createBufferSource();
