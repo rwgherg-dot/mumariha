@@ -18,15 +18,15 @@ async function initialize() {
   await initialization;
 }
 
-function reply(body, status = 200) {
-  return Response.json(body, { status, headers: { 'Access-Control-Allow-Origin': request.headers.get('origin'), 'Cache-Control': 'no-store' } });
-}
-
 export async function api(request, ip) {
   const url = new URL(request.url);
-  if (!allowedOrigins.has(request.headers.get('origin'))) return reply({ error: 'Forbidden' }, 403);
+  const origin = request.headers.get('origin');
+  if (!allowedOrigins.has(origin)) return Response.json({ error: 'Forbidden' }, { status: 403, headers: { 'Cache-Control': 'no-store', 'Vary': 'Origin' } });
+  function reply(body, status = 200) {
+    return Response.json(body, { status, headers: { 'Access-Control-Allow-Origin': origin, 'Cache-Control': 'no-store', 'Vary': 'Origin' } });
+  }
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
-    'Access-Control-Allow-Origin': request.headers.get('origin'), 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600',
   }});
   if (url.pathname === '/api/health' && request.method === 'GET') {
