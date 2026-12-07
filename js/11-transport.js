@@ -281,8 +281,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       let yaw;
       let eyeHeight;
       let eyeRoll;
-      const current = activeVehicle();
-      const input = current ? player.travelInput() : null;
+   const current = activeVehicle();
+      const input = current ? player.travelInput(false) : null;
       for (const v of vehicles) {
         if (v === current) {
           v.update(playing ? dt : 0, { ...input, brake: input.brake || braking });
