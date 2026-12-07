@@ -3,13 +3,13 @@ import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=snowmobile-first-person';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
 import { createTransport } from './js/11-transport.js?v=snowmobile-first-person';
-import { createFishing } from './js/06-fishing.js?v=rod-setup';
+import { createFishing } from './js/06-fishing.js?v=phone-actions';
 import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=rod-setup';
 import { createAccount } from './js/24-account.js?v=game-menu-records';
-import { createUI, bindTouch } from './js/15-ui.js?v=snowmobile-chase';
+import { createUI, bindTouch } from './js/15-ui.js?v=phone-actions';
 import { createMarketUI } from './js/23-market-ui.js?v=rod-setup';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -34,7 +34,7 @@ let roomsReturn = 'start';
 const tutorialKey = 'mumarikha.tutorial.complete';
 const tutorialSteps = [
   'Двигайся джойстиком, а для обзора проводи пальцем по экрану. На компьютере используй WASD и мышь. Кнопка действия меняется, когда ты смотришь на предмет.',
-  'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, играй приманкой и подсекай при поклёвке.',
+  'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, играй приманкой и подсекай при поклёвке. У лунки можно поставить жерлицу или прикормить рыбу.',
   'После вываживания брось рыбу на лёд, возьми пакет из корыта и подбери рыбу. Продать улов можно у приёмщика возле Газели на берегу. Посмотри на него и нажми кнопку действия или E. Выбери рыбу или продай весь улов — деньги попадут на баланс.',
   'За снастями подойди к продавцу у зелёного УАЗа. Открой магазин кнопкой действия или E, выбери категорию и товар, затем нажми «Купить». Купленные снасти можно выбрать в оснастке корыта. Дополнительные действия находятся в меню паузы.',
 ];
@@ -319,6 +319,18 @@ function openMarket(kind, from) {
   marketUI.open(kind);
 }
 
+function touchHoleAction(state) {
+  if (state.nearTipUp?.ready) return { code: 'KeyT', label: 'Подсечь жерлицу' };
+  const feed = state.canFeed ? { code: 'Feed', label: 'Прикормить' } : null;
+  if (state.nearTipUp) return { code: 'KeyT', label: 'Снять жерлицу', feed };
+  if (state.snowBlocked) return { code: 'KeyE', label: 'Расчистить' };
+  return {
+    code: 'KeyF', label: 'Забросить',
+    secondary: { code: 'KeyT', label: 'Поставить жерлицу' },
+    feed,
+  };
+}
+
 function touchAction(state, trader) {
   const { player, equipment, transport } = game;
   const phase = state.phase;
@@ -327,46 +339,44 @@ function touchAction(state, trader) {
     const stopped = Math.round(Math.abs(transport.getVehicleSpeed()) * 3.6) === 0;
     return stopped ? { code: 'KeyM', label: 'Слезть' } : { code: 'Space', label: 'Тормоз' };
   }
-  if (mode) return null;
+  if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : 'На лёд' };
-  if (phase === 'drilling') return { code: 'DrillTurn', label: 'Бурить' };
-  if (phase === 'clearing') return null;
+  if (phase === 'drilling') {
+    return { code: 'DrillTurn', label: 'Бурить', secondary: { code: 'CancelDrill', label: 'Отменить' } };
+  }
+  if (phase === 'clearing' || state.landing) return null;
   if (phase === 'bite') return { code: 'Space', label: 'Подсечь' };
   if (phase === 'reeling') return { code: 'Space', label: 'Подматывать' };
-  if (phase === 'waiting') return { code: 'KeyC', label: 'Играть' };
+  if (phase === 'waiting') {
+    return {
+      code: 'KeyC', label: 'Играть',
+      secondary: { code: 'KeyF', label: 'Поднять снасть' },
+      feed: state.canFeed ? { code: 'Feed', label: 'Прикормить' } : null,
+    };
+  }
   if (equipment.state.inventory.bag) return state.nearIceFish
     ? { code: 'KeyE', label: 'В пакет' }
     : { code: 'KeyQ', label: 'Убрать пакет' };
   if (phase === 'idle' && state.nearIceFish) return { code: 'KeyE', label: 'Взять рыбу' };
+  if (phase === 'seated') return touchHoleAction(state);
 
   const position = player.position;
   const forward = player.getForward(game.forward);
   const targets = [];
-  function add(point, code, label, available = true) {
-    if (!available || !point) return;
+  function add(point, target) {
+    if (!point) return;
     const dx = point.x - position.x;
     const dz = point.z - position.z;
     const distance = Math.hypot(dx, dz);
     if (distance > .2 && (dx * forward.x + dz * forward.z) / distance < .55) return;
-    targets.push({ code, label, distance });
+    targets.push({ ...target, distance });
   }
   const transportTarget = transport.touchTarget(forward);
   if (transportTarget) targets.push(transportTarget);
-  const hole = state.nearHole;
-  if (hole) {
-    const code = state.snowBlocked ? 'KeyE' : state.nearTipUp?.ready ? 'KeyT' : 'KeyF';
-    const label = state.snowBlocked ? 'Расчистить' : state.nearTipUp?.ready ? 'Подсечь' : 'Забросить';
-    add(hole.position, code, label);
-  }
-  const sled = equipment.state;
-  add(sled, 'KeyQ', 'Снасти', equipment.canAccess(position));
+  if (state.nearHole) add(state.nearHole.position, touchHoleAction(state));
+  if (equipment.canAccess(position)) add(equipment.state, { code: 'KeyQ', label: 'Снасти' });
   targets.sort((a, b) => a.distance - b.distance);
-  if (phase === 'seated') {
-    if (state.snowBlocked) return { code: 'KeyE', label: 'Расчистить' };
-    if (state.nearTipUp?.ready) return { code: 'KeyT', label: 'Подсечь' };
-    return { code: 'KeyF', label: 'Забросить' };
-  }
   return targets[0] || { code: 'KeyE', label: 'Бурить' };
 }
 
@@ -422,6 +432,8 @@ const actions = {
     withGear('chair', 'Возьми стул из корыта · Q', () => game.fishing.toggleSeat(game.player.position));
   },
   KeyT: () => game.fishing.toggleTipUp(game.player.position),
+  Feed: () => game.fishing.feed(game.player.position),
+  CancelDrill: () => game.fishing.cancelDrill(),
   KeyC: () => {
     const phase = game.fishing.state.phase;
     if (phase === 'waiting' || phase === 'bite') game.fishing.setJigging?.(true);

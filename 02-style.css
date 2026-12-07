@@ -157,6 +157,8 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
 }
 .touch-actions .touch-primary { color: #301f18; background: #efa477; }
 .touch-actions .touch-more { grid-column: 2; }
+.touch-hole-actions { position: absolute; right: 0; bottom: calc(100% + 5px); display: flex; gap: 5px; white-space: nowrap; }
+@media (pointer: coarse) { #actions-screen kbd { display: none; } }
 .touch-actions .touch-hitch { position: absolute; right: 0; bottom: calc(100% + 5px); white-space: nowrap; }
 
 @media (max-width: 860px) {

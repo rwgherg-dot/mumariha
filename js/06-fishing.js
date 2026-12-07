@@ -711,7 +711,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   }
 
   function feed(position) {
-    const hole = findNearby(position);
+    const hole = ['seated', 'waiting'].includes(phase) ? activeHole : findNearby(position);
     if (!hole) {
       announce('notice', 'Подойди к лунке, чтобы прикормить рыбу');
       return false;
@@ -926,7 +926,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
 
   function hookTipUp(position) {
     if (phase !== 'idle' && phase !== 'seated') return false;
-    const hole = findNearby(position);
+    const hole = phase === 'seated' ? activeHole : findNearby(position);
     if (!hole?.tipUp?.ready) return false;
     const { bait, gear } = hole.tipUp;
     removeTipUp(hole);
@@ -937,7 +937,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
 
   function toggleTipUp(position) {
     if (phase !== 'idle' && phase !== 'seated') return false;
-    const hole = findNearby(position);
+    const hole = phase === 'seated' ? activeHole : findNearby(position);
     if (!hole) {
       announce('notice', 'Для жерлицы нужна лунка');
       return false;
@@ -1409,7 +1409,9 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   return {
     get state() {
       const drillState = drillGame.state;
-      const tipUp = nearHole?.tipUp;
+      const actionHole = ['seated', 'waiting'].includes(phase) ? activeHole : nearHole;
+      const tipUp = actionHole?.tipUp;
+      const feedRemaining = feedStock();
       const snow = (activeHole?.snow ?? nearHole?.snow) ?? 0;
       const jig = jigInfo();
       return {
@@ -1441,10 +1443,12 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         activeHole,
         nearIceFish: nearIceFish ? nearIceFish.species : null,
         iceFishCount: iceFish.length,
-        nearTipUp: tipUp ? { position: nearHole.position, ready: tipUp.ready, remaining: Math.max(0, tipUp.mark - sessionTime) } : null,
+        nearTipUp: tipUp ? { position: actionHole.position, ready: tipUp.ready, remaining: Math.max(0, tipUp.mark - sessionTime) } : null,
         tipUpCount: tipUps.size,
         bait: baitInfo(),
-        feedRemaining: feedStock(),
+        feedRemaining,
+        canFeed: Boolean(actionHole && actionHole.snow < SNOW_BLOCK
+          && actionHole.fedUntil <= sessionTime + 4 && feedRemaining > 0),
         castRig: ['waiting', 'bite', 'reeling'].includes(phase) ? rig : null,
         heldFish: heldCatch?.species ?? null,
         catchCount: catches.length,

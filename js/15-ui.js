@@ -26,7 +26,9 @@ export function createUI(document) {
   const fishWeight = find('fish-weight');
   const heat = find('warmth');
   const weatherLabel = find('weather-label');
-  const touchUse = find('touch-controls').querySelector('[data-action="KeyE"]');
+  const touchUse = find('touch-use');
+  const touchSecondary = find('touch-secondary');
+  const touchFeed = find('touch-feed');
   const touchHitch = find('touch-hitch');
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
@@ -35,10 +37,6 @@ export function createUI(document) {
   let noticeUntil = 0;
   let lastPhase = '';
   let lastTravel = null;
-  let lastSeated = false;
-  let lastBag = false;
-  let lastTrader = '';
-  let lastTouchAction = '';
 
   let jigPanel = find('jig-panel');
   if (!jigPanel) {
@@ -96,6 +94,14 @@ export function createUI(document) {
     notice.hidden = false;
     text(notice, message);
     noticeUntil = performance.now() + duration;
+  }
+
+  function showTouchAction(button, target) {
+    const visible = Boolean(target);
+    if (button.hidden === visible) button.hidden = !visible;
+    if (!target) return;
+    if (button.dataset.action !== target.code) button.dataset.action = target.code;
+    text(button, target.label);
   }
 
   function draw(fishing, warmth, weather, context) {
@@ -178,7 +184,7 @@ export function createUI(document) {
     } else if (phase === 'waiting' || phase === 'cast' || phase === 'casting') {
       label = 'C';
       headline = 'Игра приманкой';
-      hint = isTouch ? 'Удерживай «Играть» по ритму · Удочка — поднять' : 'C — играть приманкой · F — поднять снасть';
+      hint = isTouch ? 'Удерживай «Играть» по ритму' : 'C — играть приманкой · F — поднять снасть';
     } else if (fishing.snowBlocked) {
       label = 'E';
       headline = 'Лунку замело';
@@ -188,10 +194,14 @@ export function createUI(document) {
       label = 'T';
       headline = 'Поднялся флажок';
       hint = 'Подсеки рыбу на жерлице';
+    } else if (fishing.nearTipUp) {
+      label = 'T';
+      headline = 'Жерлица установлена';
+      hint = 'Дождись, пока поднимется флажок';
     } else if (nearHole || phase === 'seated') {
       label = 'F';
       headline = 'Забросить удочку';
-      hint = 'T · Жерлица   C · Прикормить   R · Сесть / встать';
+      hint = isTouch ? 'Наведи взгляд на лунку, чтобы выбрать действие' : 'T · Жерлица   C · Прикормить   R · Сесть / встать';
     } else if (!context.inventory.drill) {
       label = 'Q';
       headline = 'Возьми ледобур';
@@ -215,32 +225,18 @@ export function createUI(document) {
       text(jigHint, fishing.jigHint || 'Подъём C: 0.3–0.5с');
     }
 
-    const targetKey = context.touchTarget ? context.touchTarget.code + ':' + context.touchTarget.label : '';
-    if (lastPhase !== phase || lastTravel !== context.travelMode || lastSeated !== seated || lastBag !== hasBag || lastTrader !== context.trader || lastTouchAction !== targetKey) {
+    if (lastPhase !== phase) {
       lastPhase = phase;
-      lastTravel = context.travelMode;
-      lastSeated = seated;
-      lastBag = hasBag;
-      lastTrader = context.trader;
-      lastTouchAction = targetKey;
       action.dataset.phase = phase;
+    }
+    if (lastTravel !== context.travelMode) {
+      lastTravel = context.travelMode;
       hud.classList.toggle('riding', Boolean(lastTravel));
-      const holdingSeated = !lastTravel && phase === 'holding' && seated;
-      const holdingStanding = !lastTravel && phase === 'holding' && !seated;
-
-      touchUse.dataset.action = context.touchTarget?.code ?? (lastTravel === 'passenger' ? 'KeyX' : holdingSeated ? 'KeyR' : 'KeyE');
-
-      text(
-        touchUse,
-        context.touchTarget?.label ? context.touchTarget.label
-          : lastTravel === 'passenger' ? 'Слезть'
-          : holdingSeated ? 'Встать'
-          : holdingStanding ? 'На лёд'
-          : lastTrader === 'fish' ? 'Продать'
-          : lastTrader === 'shop' ? 'Магазин'
-          : hasBag ? 'В пакет'
-          : 'Действие',
-      );
+    }
+    if (isTouch) {
+      showTouchAction(touchUse, context.touchTarget);
+      showTouchAction(touchSecondary, context.touchTarget?.secondary);
+      showTouchAction(touchFeed, context.touchTarget?.feed);
     }
 
     key.hidden = !label || isTouch;

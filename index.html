@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=rod-setup">
+  <link rel="stylesheet" href="./02-style.css?v=phone-actions">
   <script type="importmap">
  {
     "imports": {
@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=rod-setup"></script>
+  <script type="module" src="./03-game.js?v=phone-actions"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -62,7 +62,12 @@
       <div id="touch-controls" aria-label="Тач-управление">
         <div id="joystick" class="joystick" role="group" aria-label="Движение"><div id="stick"></div></div>
         <div class="touch-actions">
-          <button type="button" data-action="KeyE" class="touch-primary">Действие</button>
+          <button type="button" data-action="KeyE" id="touch-use" class="touch-primary">Действие</button>
+          <button type="button" data-action="Tab" class="touch-more" aria-label="Другие действия">Ещё</button>
+          <div class="touch-hole-actions">
+            <button type="button" data-action="KeyT" id="touch-secondary" hidden>Поставить жерлицу</button>
+            <button type="button" data-action="Feed" id="touch-feed" hidden>Прикормить</button>
+          </div>
           <button type="button" data-action="HitchSled" id="touch-hitch" class="touch-hitch" hidden>Прицепить корыто</button>
         </div>
       </div>
@@ -258,10 +263,12 @@
         <h2 id="actions-title">На льду</h2>
         <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто / убрать пакет <kbd>Q</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyV">Сменить наживку <kbd>V</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyC">Прикормить <kbd>C</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="Feed">Прикормить</button>
         <button class="button button-ghost" type="button" data-game-action="KeyH">Термос <kbd>H</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyJ">Дневник рыбака <kbd>J</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyB">Поговорить <kbd>B</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyM">Прокат / снегоход <kbd>M</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyG">Взять / закрепить верёвку <kbd>G</kbd></button>
