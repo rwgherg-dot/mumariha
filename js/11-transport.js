@@ -5,7 +5,9 @@ import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=sh
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
 
-export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast) {
+export function createTransport(scene, world, spawn, player, equipment, remotePlayersOrToast, maybeToast) {
+  const toast = typeof remotePlayersOrToast === 'function' ? remotePlayersOrToast : (maybeToast || (() => {}));
+  const remotePlayers = typeof remotePlayersOrToast === 'function' ? null : remotePlayersOrToast;
   const vehicles = [
     createSnowmobile(scene, world, spawn, {
       variant: 'weak',
