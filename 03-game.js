@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=snowmobile-first-person';
-import { createMultiplayer, parseRoomCode } from './js/13-multiplayer.js?v=gitverse-rooms';
-import { createTransport } from './js/11-transport.js?v=driver-hands';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=smooth-rooms';
+import { createMultiplayer, parseRoomCode } from './js/13-multiplayer.js?v=smooth-rooms';
+import { createTransport } from './js/11-transport.js?v=smooth-rooms';
 import { createFishing } from './js/06-fishing.js?v=phone-actions';
-import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
+import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=rod-setup';

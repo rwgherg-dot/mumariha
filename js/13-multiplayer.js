@@ -426,7 +426,6 @@ export function createMultiplayer({ onState, onRoster, onRide = () => {}, onRide
     } else {
       const roomPose = { ...snapshot, catchCount: current.count };
       send(current.hostLink, { type: 'pose', pose: roomPose }, true);
-      publishRoster(current);
     }
   }
 
