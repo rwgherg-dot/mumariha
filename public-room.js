@@ -48,6 +48,7 @@ function cleanAction(value, player) {
     jigLift: Math.max(0, number(value.jigLift, 1)),
     jigNod: number(value.jigNod, 2), tension: Math.max(0, number(value.tension, 1)),
     reelHeld: value.reelHeld === true,
+    iceFish: Array.isArray(value.iceFish) ? value.iceFish.slice(-240).filter(f => f && typeof f.key === 'string' && f.key.length <= 64 && ['perch','pike','bream','burbot'].includes(f.id) && [f.x,f.y,f.z,f.scale].every(Number.isFinite) && Math.abs(f.x)<5000 && Math.abs(f.z)<5000 && Math.abs(f.y)<250 && f.scale>.1 && f.scale<3 && Array.isArray(f.q) && f.q.length===4 && f.q.every(Number.isFinite) && Math.abs(Math.hypot(...f.q)-1)<.01).map(f => ({key:f.key,id:f.id,scale:f.scale,x:f.x,y:f.y,z:f.z,q:f.q})) : [],
     fish: fish && ['perch', 'pike', 'bream', 'burbot'].includes(fish.id)
       ? { id: fish.id, scale: Math.max(.2, Math.min(3, number(fish.scale, 3) || 1)) } : null,
     tipUps: Array.isArray(value.tipUps) ? value.tipUps.slice(0, 4).filter(t =>
