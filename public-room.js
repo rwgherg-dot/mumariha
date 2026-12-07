@@ -43,7 +43,7 @@ function cleanAction(value, player) {
     ? { x: p.x, y: p.y, z: p.z } : null;
   const fish = value.fish;
   return {
-    target: point(value.target), seated: value.seated === true,
+    snowfall: Math.max(0, number(value.snowfall, 1)), target: point(value.target), seated: value.seated === true,
     progress: Math.max(0, number(value.progress, 1)),
     jigLift: Math.max(0, number(value.jigLift, 1)),
     jigNod: number(value.jigNod, 2), tension: Math.max(0, number(value.tension, 1)),
@@ -78,8 +78,28 @@ function broadcast(data, except = null) {
   for (const ws of clients.keys()) if (ws !== except) send(ws, data);
 }
 
+let lastSnowAt = Date.now();
 function updatePlayers() {
-  if (clients.size) broadcast({ type: 'players', players: players(), sentAt: performance.now(), worldElapsed: worldElapsed() });
+  const now = Date.now(), dt = Math.min(1, (now - lastSnowAt) / 1000);
+  lastSnowAt = now;
+  const active = [...clients.values()];
+  const snowfall = active[0]?.pose.action?.snowfall ?? .12;
+  const drift = Math.max(0, snowfall - .12) ** 1.65 * .058 * dt;
+  for (const hole of holes) {
+    const nearby = active.filter(c => c.pose.action?.target && Math.hypot(c.pose.action.target.x - hole.x, c.pose.action.target.z - hole.z) < .1);
+    const fishing = nearby.some(c => ['waiting','bite','reeling'].includes(c.pose.phase));
+    const sheltered = fishing || active.some(c => c.pose.action?.tipUps?.some(t => Math.hypot(t.x-hole.x,t.z-hole.z)<.1));
+    const clearing = nearby.find(c => c.pose.phase === 'clearing');
+    if (clearing) {
+      hole.clearStart ??= hole.snow;
+      const p = clearing.pose.action.progress;
+      hole.snow = hole.clearStart * (1 - p*p*(3-2*p));
+    } else {
+      delete hole.clearStart;
+      if (hole.snow < (fishing ? .62 : 1)) hole.snow = Math.min(fishing ? .62 : 1, hole.snow + drift * (sheltered ? .1 : 1));
+    }
+  }
+  if (clients.size) broadcast({ type: 'players', players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed() });
 }
 
 setInterval(updatePlayers, 100).unref?.();
