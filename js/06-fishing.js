@@ -802,8 +802,9 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     return true;
   }
 
+  let networkSnow = false;
   function updateSnow(dt) {
-    const drift = Math.max(0, flurry - 0.12) ** 1.65 * 0.058 * dt;
+    const drift = (networkSnow ? 0 : 1) * Math.max(0, flurry - 0.12) ** 1.65 * 0.058 * dt;
     if (drift > 0) {
       const lineInWater = phase === 'waiting' || phase === 'bite' || phase === 'reeling';
       for (const hole of holes) {
@@ -1487,15 +1488,24 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
           const hole = holes.find(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < .05);
           if (!hole || hole.tipUp) continue;
           hole.remoteTipUp = data;
-          if (Number.isFinite(data.snow)) setHoleSnow(hole, data.snow);
+          if (!networkSnow && Number.isFinite(data.snow)) setHoleSnow(hole, data.snow);
         }
+      }
+    },
+    setNetworkSnow(value) { networkSnow = value; },
+    applyNetworkSnow(values) {
+      networkSnow = true;
+      for (const data of values) {
+        let hole = holes.find(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < .05);
+        if (!hole) { this.addRemoteHole(data); hole = holes.find(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < .05); }
+        if (hole && Number.isFinite(data.snow)) setHoleSnow(hole, data.snow);
       }
     },
     networkAction() {
       const fish = heldCatch?.species;
       return {
         target: activeHole && { x: activeHole.position.x, y: activeHole.position.y, z: activeHole.position.z },
-        seated: Boolean(activeHole), progress: phase === 'clearing' ? Math.min(1, elapsed / CLEAR_SECONDS) : 0,
+        snowfall: flurry, seated: Boolean(activeHole), progress: phase === 'clearing' ? Math.min(1, elapsed / CLEAR_SECONDS) : 0,
         jigLift, jigNod, tension: fight ? Math.min(1, fight.tension) : 0, reelHeld,
         fish: fish && { id: fish.id, scale: fish.scale },
         tipUps: [...tipUps].map(hole => {

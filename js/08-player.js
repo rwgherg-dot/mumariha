@@ -863,8 +863,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       leg.ankle.set(leg.side * (.15 + sittingAmount * .073),
         THREE.MathUtils.lerp(leg.ankle.y, .11, sittingAmount),
         THREE.MathUtils.lerp(leg.ankle.z, .441, sittingAmount));
-      setLimb(leg.upper, leg.hip, leg.knee, 0.143, 0.138, delta);
-      setLimb(leg.lower, leg.knee, leg.ankle, 0.111, 0.117, delta);
+      setLegLimb(leg.upper, leg.hip, leg.knee, 0.143, 0.138, delta);
+      setLegLimb(leg.lower, leg.knee, leg.ankle, 0.111, 0.117, delta);
       leg.pad.position.copy(leg.knee);
       leg.pad.position.z += 0.091;
       leg.boot.position.copy(leg.ankle);
@@ -1205,8 +1205,8 @@ export function createRemotePlayers(scene) {
           } else {
             walkLeg(leg, clearing && leg.side > 0 ? clearingKick * 1.5 : step);
           }
-          setLimb(leg.upper, leg.hip, leg.knee, .143, .138, delta);
-          setLimb(leg.lower, leg.knee, leg.ankle, .111, .117, delta);
+          setLegLimb(leg.upper, leg.hip, leg.knee, .143, .138, delta);
+          setLegLimb(leg.lower, leg.knee, leg.ankle, .111, .117, delta);
           leg.pad.position.copy(leg.knee); leg.pad.position.z += .09;
           leg.boot.position.copy(leg.ankle);
           leg.boot.rotation.x = seated ? 0 : -step * .145;
@@ -1278,4 +1278,17 @@ export function createRemotePlayers(scene) {
     },
     clear() { for (const id of players.keys()) remove(id); },
   };
+}
+
+// Keep the front of trouser legs fixed while the leg points downwards.
+const legBasis = new THREE.Matrix4();
+const legUp = new THREE.Vector3(), legFront = new THREE.Vector3(), legRight = new THREE.Vector3();
+function setLegLimb(part, start, end, width, depth, delta) {
+  setLimb(part, start, end, width, depth, delta);
+  legUp.subVectors(end, start).normalize();
+  legFront.set(0, 0, 1).addScaledVector(legUp, -legUp.z).normalize();
+  if (legFront.lengthSq() < .001) legFront.set(1, 0, 0);
+  legRight.crossVectors(legUp, legFront).normalize();
+  legFront.crossVectors(legRight, legUp).normalize();
+  part.quaternion.setFromRotationMatrix(legBasis.makeBasis(legRight, legUp, legFront));
 }
