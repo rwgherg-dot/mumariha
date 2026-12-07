@@ -96,8 +96,6 @@ export function createSnowmobileModel(scene) {
       mesh(root, hub, frame, side * 0.26, 0.228, z).rotation.z = Math.PI / 2;
     }
     mesh(body, new THREE.BoxGeometry(0.155, 0.085, 1.18), frame, side * 0.31, 0.42, -0.55);
-    strut(body, [side * 0.19, 0.56, 0.81], [side * 0.51, 0.125, 0.78], 0.032, frame);
-    strut(body, [side * 0.13, 0.39, 0.33], [side * 0.50, 0.145, 0.77], 0.024, trim);
     strut(body, [side * 0.17, 0.48, 0.56], [side * 0.48, 0.19, 0.81], 0.037, rubber);
   }
 
@@ -107,13 +105,27 @@ export function createSnowmobileModel(scene) {
     root.add(pivot);
     const runner = sideProfile(pivot, [[-0.50, 0.051], [0.55, 0.051], [0.78, 0.088], [0.91, 0.205], [0.83, 0.18], [0.70, 0.054], [0.51, 0.028], [-0.43, 0.025]], 0.163, trim, 0.01);
     runner.castShadow = true;
-    strut(pivot, [0, 0.09, 0.56], [0, 0.217, 0.78], 0.020, trim);
-    strut(pivot, [0, 0.061, 0.90], [0, 0.217, 0.78], 0.020, trim);
     return pivot;
   });
 
   sideProfile(body, [[-1.45, 0.40], [0.67, 0.41], [0.92, 0.52], [0.58, 0.66], [-1.34, 0.59], [-1.47, 0.53]], 0.65, trim, 0.037).castShadow = true;
   shapedHood(body, plastic);
+  const badgeCanvas = document.createElement('canvas');
+  badgeCanvas.width = 512; badgeCanvas.height = 128;
+  const badgeContext = badgeCanvas.getContext('2d');
+  badgeContext.clearRect(0, 0, 512, 128);
+  badgeContext.font = 'bold italic 94px sans-serif';
+  badgeContext.textAlign = 'center'; badgeContext.textBaseline = 'middle';
+  badgeContext.fillStyle = '#fff3d4'; badgeContext.fillText('БУРАН', 256, 68);
+  const badgeTexture = new THREE.CanvasTexture(badgeCanvas);
+  badgeTexture.colorSpace = THREE.SRGBColorSpace;
+  for (const side of [-1, 1]) {
+    const badge = new THREE.Mesh(new THREE.PlaneGeometry(.58, .145), new THREE.MeshBasicMaterial({ map: badgeTexture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+    badge.name = 'Buran side badge';
+    badge.position.set(side * .397, .585, .30);
+    badge.rotation.y = side * Math.PI / 2;
+    body.add(badge);
+  }
   sideProfile(body, [[-0.99, 0.59], [-0.17, 0.59], [0.06, 0.65], [0.01, 0.74], [-0.44, 0.81], [-0.91, 0.77], [-1.04, 0.69]], 0.49, rubber, 0.041).castShadow = true;
   sideProfile(body, [[-1.41, 0.53], [-1.03, 0.56], [-1.09, 0.66], [-1.42, 0.63]], 0.51, plastic, 0.024);
 
