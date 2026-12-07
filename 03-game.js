@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shared-world-2';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=held-fish-walk';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=shared-world-2';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=shared-snow-legs';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=shared-snow-legs';
 import { createTransport } from './js/11-transport.js?v=shared-world-2';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=remote-visibility-3';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shared-snow-legs';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
@@ -178,6 +178,7 @@ function buildGame() {
   const network = createPublicMultiplayer({
     onState(state) {
       roomState = state;
+      if (state.phase !== 'joined') fishing.setNetworkSnow(false);
       const labels = { offline: 'Нет соединения с общим сервером.', connecting: 'Подключение к общему серверу…', joined: 'Подключено к общему серверу.', error: 'Не удалось подключиться к общему серверу.' };
       find('room-status').textContent = state.message || labels[state.phase] || '';
       for (const label of document.querySelectorAll('[data-online-status]')) label.textContent = 'Общий сервер: ' + (state.phase === 'joined' ? 'онлайн · игроков ' + state.peers.length : state.message || labels[state.phase] || 'подключение');
@@ -188,6 +189,7 @@ function buildGame() {
       if (state.inviteUrl && ['hosting', 'joined'].includes(state.phase)) roomInvite.value = state.inviteUrl;
       if (state.phase === 'error') ui.toast(state.message || 'Ошибка подключения к комнате');
     },
+    onSnowState(holes) { fishing.applyNetworkSnow(holes); },
     onWorldClock(elapsed) { world.setNetworkClock(elapsed); },
     onRoster(roster, id, now, clockOffset) {
       fishing.setRemoteTipUps(roster);

@@ -1,6 +1,6 @@
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
-export function createPublicMultiplayer({ onState, onRoster, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
+export function createPublicMultiplayer({ onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
   let socket;
   let timer;
   let generation = 0;
@@ -61,6 +61,7 @@ export function createPublicMultiplayer({ onState, onRoster, onWorldClock = () =
           if (packet.type === 'welcome' || packet.type === 'players') {
             if (!Array.isArray(packet.players)) return;
             roster = packet.players;
+            if (Array.isArray(packet.holes)) onSnowState(packet.holes);
             const now = performance.now();
             // Estimate the clock difference using the quickest packet seen so far.
             if (Number.isFinite(packet.sentAt)) clockOffset = Math.min(clockOffset, now - packet.sentAt);
