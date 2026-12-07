@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { publicMessage, publicClose } from './public-room.js';
 
 const peers = new Map();
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -78,6 +79,7 @@ Bun.serve({
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) return api(request, server.requestIP(request)?.address || 'unknown');
     if (url.pathname === '/health') return Response.json({ ok: true });
+    if (url.pathname === '/public' && server.upgrade(request, { data: { kind: 'public' } })) return;
     if (url.pathname !== '/mqtt') return new Response('Mumarikha relay', { status: 200 });
     if (request.headers.get('sec-websocket-protocol')?.split(',').map(v => v.trim()).includes('mqtt') &&
         server.upgrade(request, { data: { connected: false, topic: null } })) return;
@@ -87,8 +89,9 @@ Bun.serve({
     maxPayloadLength: MAX_PACKET,
     idleTimeout: 60,
     message(ws, message) {
+      if (ws.data.kind === 'public') { publicMessage(ws, message); return; }
       try { handle(ws, message); } catch { ws.close(1008, 'Invalid packet'); }
     },
-    close(ws) { disconnect(ws); },
+    close(ws) { if (ws.data.kind === 'public') publicClose(ws); else disconnect(ws); },
   },
 });
