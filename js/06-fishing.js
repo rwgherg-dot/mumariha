@@ -331,6 +331,10 @@ export function createFishModel(specimen) {
   return instantiateFish(specimen, false);
 }
 
+export function remoteFishModelKey(specimen) {
+  return specimen ? `${specimen.id}/${specimen.scale}/${gltfFishTemplates.has(specimen.id)}` : '';
+}
+
 export function createRemoteFishModel(specimen) {
   return instantiateFish(specimen, true);
 }
