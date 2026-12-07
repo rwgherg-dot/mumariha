@@ -93,7 +93,7 @@ export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, 
     },
     tick(now, pose) {
       snapshot = pose;
-      if (!ready || now - lastSent < 100) return;
+      if (!ready || now - lastSent < 50 || socket?.bufferedAmount > 16 * 1024) return;
       lastSent = now;
       send({ type: 'pose', pose });
     },

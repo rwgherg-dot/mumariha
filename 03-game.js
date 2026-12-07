@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=smooth-rooms';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=hole-format';
-import { createTransport } from './js/11-transport.js?v=smooth-rooms';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=motion-walk-2';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=motion-walk-2';
+import { createTransport } from './js/11-transport.js?v=motion-walk-2';
 import { createFishing } from './js/06-fishing.js?v=top-five-records';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';

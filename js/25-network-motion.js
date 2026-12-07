@@ -42,7 +42,7 @@ function jumped(a, b, span) {
   });
 }
 
-export function createRosterInterpolator({ delay = 150, extrapolation = 100 } = {}) {
+export function createRosterInterpolator({ delay = 120, extrapolation = 150 } = {}) {
   const tracks = new Map();
   return {
     push(roster, now = performance.now()) {
