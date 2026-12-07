@@ -7,85 +7,153 @@ const MOUNT_RANGE = 3.5;
 const VEHICLE_HALF_WIDTH = .94;
 const VEHICLE_HALF_DEPTH = 1.74;
 
+// Если модель окажется чуть выше или ниже льда, подправь число (например -0.15 опустит на 15 см)
+const SNOWMOBILE_Y_OFFSET = {
+  weak: 0,
+  pro: 0,
+};
+
 const gltfLoader = new GLTFLoader();
 const snowmobileTemplates = new Map();
 const snowmobileCallbacks = new Map();
 
-function getTightSnowmobileBounds(root) {
+function hideFloorMeshes(root) {
+  root.updateMatrixWorld(true);
+  const meshes = [];
+  const sizes = [];
+  const meshBox = new THREE.Box3();
+  const meshSize = new THREE.Vector3();
+
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    meshBox.setFromObject(obj);
+    if (meshBox.isEmpty()) return;
+    meshBox.getSize(meshSize);
+    meshes.push({ obj, box: meshBox.clone(), size: meshSize.clone() });
+    sizes.push(Math.max(meshSize.x, meshSize.z));
+  });
+
+  if (meshes.length <= 1) return;
+  sizes.sort((a, b) => a - b);
+  const medianSpan = sizes[Math.floor(sizes.length * 0.5)] || 1;
+
+  for (const { obj, size } of meshes) {
+    if (/shadow|floor|ground|backdrop|pedestal|turntable|grid|studio|cyclorama|stage|platform/i.test(obj.name)) {
+      obj.visible = false;
+      continue;
+    }
+    const maxHoriz = Math.max(size.x, size.z);
+    if (maxHoriz > medianSpan * 2.8) {
+      obj.visible = false;
+    }
+  }
+}
+
+function getVisibleBounds(root) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
   const meshBox = new THREE.Box3();
-  const meshSize = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  const vertexYs = [];
-
   root.traverse((obj) => {
-    if (!obj.isMesh || !obj.visible || !obj.geometry) return;
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    if (mats.every(m => m && m.transparent && m.opacity < 0.08)) return;
-
-    obj.geometry.computeBoundingBox();
-    if (!obj.geometry.boundingBox) return;
-    meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
-    meshBox.getSize(meshSize);
-
-    // Игнорируем плоские подложки тени под лыжами
-    if (meshSize.y < 0.05 && Math.max(meshSize.x, meshSize.z) > 1.0) return;
-
-    box.union(meshBox);
-    const pos = obj.geometry.attributes?.position;
-    if (pos) {
-      const step = Math.max(1, Math.floor(pos.count / 1500));
-      for (let i = 0; i < pos.count; i += step) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
-        vertexYs.push(v.y);
-      }
-    }
+    if (!obj.isMesh || !obj.visible) return;
+    meshBox.setFromObject(obj);
+    if (!meshBox.isEmpty()) box.union(meshBox);
   });
-
   if (box.isEmpty()) box.setFromObject(root);
-  let groundY = box.min.y;
-  if (vertexYs.length > 20) {
-    vertexYs.sort((a, b) => a - b);
-    const p01 = vertexYs[Math.floor(vertexYs.length * 0.01)];
-    if (p01 - vertexYs[0] > 0.12) groundY = p01;
-  }
-  return { box, groundY };
+  return box;
 }
 
-function normalizeSnowmobileGltf(root) {
+function normalizeSnowmobileGltf(root, variant = 'weak') {
   const wrapper = new THREE.Group();
-  const { box } = getTightSnowmobileBounds(root);
-  const size = box.getSize(new THREE.Vector3());
+  hideFloorMeshes(root);
 
+  const box = getVisibleBounds(root);
+  const size = box.getSize(new THREE.Vector3());
   if (size.x > size.z) root.rotation.y = Math.PI / 2;
 
-  const aligned = getTightSnowmobileBounds(root);
-  const alignedSize = aligned.box.getSize(new THREE.Vector3());
+  const alignedBox = getVisibleBounds(root);
+  const alignedSize = alignedBox.getSize(new THREE.Vector3());
   const scale = 2.95 / Math.max(0.001, alignedSize.z);
   root.scale.multiplyScalar(scale);
 
-  const final = getTightSnowmobileBounds(root);
-  const center = final.box.getCenter(new THREE.Vector3());
-  root.position.set(-center.x, -final.groundY, -center.z);
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  const points = [];
+  let minY = Infinity;
+  let maxY = -Infinity;
 
   root.traverse((obj) => {
-    if (obj.isMesh) {
-      obj.castShadow = true;
-      obj.receiveShadow = true;
+    if (!obj.isMesh || !obj.visible || !obj.geometry) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    const pos = obj.geometry.attributes?.position;
+    if (!pos) return;
+    const step = Math.max(1, Math.floor(pos.count / 4000));
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i);
+      if (obj.isSkinnedMesh && obj.applyBoneTransform) obj.applyBoneTransform(i, v);
+      v.applyMatrix4(obj.matrixWorld);
+      points.push({ x: v.x, y: v.y, z: v.z });
+      if (v.y < minY) minY = v.y;
+      if (v.y > maxY) maxY = v.y;
     }
   });
 
+  const finalBox = getVisibleBounds(root);
+  let groundY = finalBox.min.y;
+  let centerX = (finalBox.min.x + finalBox.max.x) * 0.5;
+  let centerZ = (finalBox.min.z + finalBox.max.z) * 0.5;
+
+  if (points.length > 30 && maxY - minY > 0.1) {
+    const binCount = 60;
+    const binSize = (maxY - minY) / binCount;
+    const bins = new Array(binCount).fill(0);
+    for (const p of points) {
+      const idx = Math.min(binCount - 1, Math.max(0, Math.floor((p.y - minY) / binSize)));
+      bins[idx]++;
+    }
+    let peakBin = 0;
+    for (let i = 1; i < binCount; i++) {
+      if (bins[i] > bins[peakBin]) peakBin = i;
+    }
+    const minDensity = Math.max(3, Math.floor(points.length * 0.004));
+    let lowestBin = peakBin;
+    let emptyStreak = 0;
+    for (let i = peakBin; i >= 0; i--) {
+      if (bins[i] >= minDensity) {
+        lowestBin = i;
+        emptyStreak = 0;
+      } else {
+        emptyStreak++;
+        if (emptyStreak >= 2) break;
+      }
+    }
+    groundY = minY + lowestBin * binSize;
+
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of points) {
+      if (p.y < groundY - 0.02) continue;
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+    if (minX < maxX && minZ < maxZ) {
+      centerX = (minX + maxX) * 0.5;
+      centerZ = (minZ + maxZ) * 0.5;
+    }
+  }
+
+  root.position.set(-centerX, -groundY + (SNOWMOBILE_Y_OFFSET[variant] || 0), -centerZ);
   wrapper.add(root);
   return wrapper;
 }
 
 for (const variant of ['weak', 'pro']) {
- const url = new URL(`../assets/models/snowmobile_${variant}.glb`, import.meta.url).href;
+  const url = new URL(`../assets/models/snowmobile_${variant}.glb`, import.meta.url).href;
   gltfLoader.load(
     url,
     (gltf) => {
-      const normalized = normalizeSnowmobileGltf(gltf.scene);
+      const normalized = normalizeSnowmobileGltf(gltf.scene, variant);
       snowmobileTemplates.set(variant, normalized);
       const list = snowmobileCallbacks.get(variant) || [];
       for (const cb of list) cb(normalized.clone(true));
