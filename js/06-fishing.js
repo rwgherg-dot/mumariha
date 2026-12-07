@@ -953,7 +953,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       return false;
     }
     const tipUp = loadout?.getRig().tipup ?? ITEMS[STARTER.tipup];
-    const limit = tipUp.limit;
+    const limit = Math.min(4, tipUp.limit);
     if (tipUps.size >= limit) {
       announce('notice', 'Лимит жерлиц: ' + limit);
       return false;
@@ -1445,6 +1445,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         iceFishCount: iceFish.length,
         nearTipUp: tipUp ? { position: actionHole.position, ready: tipUp.ready, remaining: Math.max(0, tipUp.mark - sessionTime) } : null,
         tipUpCount: tipUps.size,
+        tipUpLimit: Math.min(4, loadout?.getRig().tipup?.limit ?? ITEMS[STARTER.tipup].limit),
         bait: baitInfo(),
         feedRemaining,
         canFeed: Boolean(actionHole && actionHole.snow < SNOW_BLOCK

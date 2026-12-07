@@ -40,6 +40,7 @@ class RelayLink extends Emitter {
     this.open = false;
     this.closed = false;
     this.lastSeen = Date.now();
+    this.connectTimer = null;
     this.dataChannel = { bufferedAmount: 0 };
   }
   send(data) {
@@ -48,6 +49,7 @@ class RelayLink extends Emitter {
   }
   close(notify = true) {
     if (this.closed) return;
+    clearInterval(this.connectTimer);
     this.closed = true;
     this.open = false;
     this.owner.links.delete(this.connectionId);
@@ -150,6 +152,7 @@ export class RelayPeer extends Emitter {
     if (!link || link.peer !== message.from) return;
     link.lastSeen = Date.now();
     if (message.type === 'accept' && !link.open) {
+      clearInterval(link.connectTimer);
       link.open = true;
       link.emit('open');
     } else if (message.type === 'data') {
@@ -164,7 +167,12 @@ export class RelayPeer extends Emitter {
   connect(peer) {
     const link = new RelayLink(this, peer, crypto.randomUUID());
     this.links.set(link.connectionId, link);
-    this.transmit(peer, { type: 'connect', connectionId: link.connectionId });
+    const request = () => {
+      if (link.closed || link.open) return;
+      this.transmit(peer, { type: 'connect', connectionId: link.connectionId });
+    };
+    request();
+    link.connectTimer = setInterval(request, 1200);
     return link;
   }
 
