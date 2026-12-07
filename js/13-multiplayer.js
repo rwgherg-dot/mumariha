@@ -23,7 +23,11 @@ export function parseRoomCode(input) {
 
 function inviteLink(code) {
   if (!/^https?:$/.test(location.protocol)) return code;
-  const address = new URL(location.href);
+  let address = new URL(location.href);
+  if (address.origin === 'https://rwgherg-dot.github.io') {
+    address = new URL('https://sdfsoejiph4213.gitverse.site/mumariha/');
+  }
+  if (address.pathname.endsWith('/mumariha')) address.pathname += '/';
   address.search = '';
   address.hash = '';
   address.searchParams.set('room', code);
