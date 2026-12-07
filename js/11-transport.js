@@ -342,17 +342,18 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         remotePlayers.update(dt);
       }
     },
-    snapshot() {
+  snapshot() {
       const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;
       const tracked = activeVehicle() || (tow === 'vehicle' ? hitchedVehicle : vehicles.find(v => rentedSet.has(v))) || vehicles[0] || null;
       const record = tracked ? tracked.getSnapshot() : null;
+      const encodeYaw = (a, variant) => wrapYaw(a) + (variant === 'pro' ? Math.PI * 4 : 0);
       return {
         sled: { x, y, z, yaw: wrapYaw(yaw), pitch, roll, tow, inventory, speed },
-        vehicle: record && { ...record, variant: tracked.variant, yaw: wrapYaw(record.yaw) },
+        vehicle: record && { ...record, variant: tracked.variant, yaw: encodeYaw(record.yaw, tracked.variant) },
         vehicles: vehicles.map(v => ({
           variant: v.variant,
           ...v.getSnapshot(),
-          yaw: wrapYaw(v.yaw),
+          yaw: encodeYaw(v.yaw, v.variant),
         })),
       };
     },
