@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=snowmobile-first-person';
 import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
-import { createTransport } from './js/11-transport.js?v=snowmobile-first-person';
+import { createTransport } from './js/11-transport.js?v=driver-hands';
 import { createFishing } from './js/06-fishing.js?v=phone-actions';
 import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
