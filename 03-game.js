@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=snowmobile-first-person';
-import { createMultiplayer } from './js/13-multiplayer.js?v=russian-relay';
+import { createMultiplayer, parseRoomCode } from './js/13-multiplayer.js?v=gitverse-rooms';
 import { createTransport } from './js/11-transport.js?v=driver-hands';
 import { createFishing } from './js/06-fishing.js?v=phone-actions';
 import { createEquipment } from './js/10-equipment.js?v=bag-menu-fix';
@@ -53,7 +53,8 @@ let touchDrilling = false;
 let spaceDrilling = false;
 let roomState = { phase: 'offline', peers: [] };
 const roomInvite = find('room-invite');
-roomInvite.value = new URLSearchParams(location.search).get('room') || '';
+const invitedRoom = parseRoomCode(new URLSearchParams(location.search).get('room'));
+roomInvite.value = invitedRoom;
 const siteMode = false;
 find('back').hidden = !siteMode;
 
@@ -112,7 +113,11 @@ function launch() {
   try {
     game = buildGame();
     resize();
-    if (account.hasAccount()) changeScreen('start');
+    if (invitedRoom) {
+      roomsReturn = 'start';
+      changeScreen('rooms');
+      find('room-status').textContent = 'Приглашение открыто. Укажи имя и нажми «Войти по ссылке».';
+    } else if (account.hasAccount()) changeScreen('start');
     else {
       accountReturn = 'start';
       changeScreen('account');
@@ -183,6 +188,7 @@ function buildGame() {
       find('room-players').textContent = state.peers?.length ? 'В комнате: ' + state.peers.map(p => p.name).join(', ') : '';
       find('room-copy').hidden = !state.inviteUrl || !['hosting', 'joined'].includes(state.phase);
       find('room-leave').hidden = !['hosting', 'joined', 'connecting'].includes(state.phase);
+      find('room-create').disabled = find('room-join').disabled = state.phase === 'connecting';
       if (state.inviteUrl && ['hosting', 'joined'].includes(state.phase)) roomInvite.value = state.inviteUrl;
       if (state.phase === 'error') ui.toast(state.message || 'Ошибка подключения к комнате');
     },
