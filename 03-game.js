@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shared-world-2';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=shared-world-2';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=remote-visibility-3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=shared-world-2';
 import { createTransport } from './js/11-transport.js?v=shared-world-2';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shared-world-2';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=remote-visibility-3';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
@@ -189,7 +189,10 @@ function buildGame() {
       if (state.phase === 'error') ui.toast(state.message || 'Ошибка подключения к комнате');
     },
     onWorldClock(elapsed) { world.setNetworkClock(elapsed); },
-    onRoster(roster, id, now, clockOffset) { transport.setRoster(roster, id, now, clockOffset); },
+    onRoster(roster, id, now, clockOffset) {
+      fishing.setRemoteTipUps(roster);
+      transport.setRoster(roster, id, now, clockOffset);
+    },
     onRide(owner) { transport.setPassenger(owner); },
     onRideDenied() { ui.toast('Корыто занято, движется или слишком далеко'); },
     onHole(hole) { return fishing.addRemoteHole(hole); },

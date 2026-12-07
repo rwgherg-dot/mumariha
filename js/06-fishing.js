@@ -809,7 +809,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       for (const hole of holes) {
         if (hole === activeHole && phase === 'clearing') continue;
         const fishing = hole === activeHole && lineInWater;
-        const shelter = hole.tipUp || fishing ? 0.10 : 1;
+        const shelter = hole.tipUp || hole.remoteTipUp || fishing ? 0.10 : 1;
         const ceiling = fishing ? SNOW_BLOCK - 0.06 : 1;
         if (hole.snow < ceiling) setHoleSnow(hole, Math.min(ceiling, hole.snow + drift * hole.drift.exposure * shelter));
       }
@@ -948,6 +948,10 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     const hole = phase === 'seated' ? activeHole : findNearby(position);
     if (!hole) {
       announce('notice', 'Для жерлицы нужна лунка');
+      return false;
+    }
+    if (hole.remoteTipUp) {
+      announce('notice', 'В этой лунке стоит жерлица другого рыбака');
       return false;
     }
     if (hole.tipUp?.ready) return hookTipUp(position);
@@ -1476,6 +1480,17 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     setWeather,
     toggleTipUp,
     hookTipUp,
+    setRemoteTipUps(roster) {
+      for (const hole of holes) hole.remoteTipUp = null;
+      for (const player of roster) {
+        for (const data of player.action?.tipUps ?? []) {
+          const hole = holes.find(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < .05);
+          if (!hole || hole.tipUp) continue;
+          hole.remoteTipUp = data;
+          if (Number.isFinite(data.snow)) setHoleSnow(hole, data.snow);
+        }
+      }
+    },
     networkAction() {
       const fish = heldCatch?.species;
       return {
@@ -1486,7 +1501,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         tipUps: [...tipUps].map(hole => {
           const t = hole.tipUp;
           return { x: t.model.position.x, y: t.model.position.y, z: t.model.position.z,
-            yaw: t.model.rotation.y, round: t.gear.id === 'round-tipup', ready: t.ready };
+            yaw: t.model.rotation.y, round: t.gear.id === 'round-tipup', ready: t.ready, snow: hole.snow };
         }),
       };
     },
