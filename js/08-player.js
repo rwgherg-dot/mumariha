@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=shared-world-2';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=remote-visibility-3';
 import { createRodHandle } from './21-tackle-models.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1216,7 +1216,7 @@ export function createRemotePlayers(scene) {
           arm.shoulder.set(side * .291, .493, 0).applyMatrix4(a.torso.matrix);
           arm.elbow.set(side * .404, seated ? .89 : 1.15, drilling ? .32 : seated ? .20 : .035);
           if (holding) {
-            arm.hand.set(side * .136, a.torso.position.y + .24, .37);
+            arm.hand.set(side * .136, a.torso.position.y + .24, .66);
           } else if (drilling) {
             arm.hand.set(side < 0 ? -.219 : .229, 1.327, 0);
             arm.hand.applyAxisAngle(UP, a.rotor.rotation.y).add(a.auger.position);
@@ -1243,8 +1243,8 @@ export function createRemotePlayers(scene) {
         a.heldFish.visible = Boolean(specimen);
         if (specimen) {
           a.heldFish.position.copy(a.arms[0].hand).lerp(a.arms[1].hand, .5);
-          a.heldFish.position.y += .062;
-          a.heldFish.position.z += .028;
+          a.heldFish.position.y += .10;
+          a.heldFish.position.z += .10;
           a.heldFish.rotation.set(0, .08, -.09 + Math.sin(a.clock * 3.6) * .026);
         }
         a.line.visible = fishing && Boolean(a.action?.target) && a.phase !== 'seated';
