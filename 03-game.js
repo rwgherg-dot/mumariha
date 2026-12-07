@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=smooth-rooms';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=public-world';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=hole-format';
 import { createTransport } from './js/11-transport.js?v=smooth-rooms';
 import { createFishing } from './js/06-fishing.js?v=top-five-records';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
@@ -192,7 +192,11 @@ function buildGame() {
     onRideDenied() { ui.toast('Корыто занято, движется или слишком далеко'); },
     onHole(hole) { return fishing.addRemoteHole(hole); },
     onSnowClear(hole) { fishing.clearRemoteSnow(hole); },
-    onRejectedHole(hole) { fishing.rejectRemoteHole(hole); ui.toast('Лунка слишком близко к другой'); },
+    onRejectedHole(hole, reason) {
+      fishing.rejectRemoteHole(hole);
+      const messages = { spacing: 'До другой лунки должно быть не меньше 3 м', full: 'На сервере достигнут лимит лунок', distance: 'Сервер ещё не получил твоё положение. Попробуй снова.', invalid: 'Не удалось сохранить лунку на сервере' };
+      ui.toast(messages[reason] || 'Сервер не подтвердил лунку. Попробуй снова.');
+    },
     onLeave() { remotePlayers.clear(); },
     getHoles() { return fishing.getHoles(); },
   });
