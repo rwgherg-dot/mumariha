@@ -630,7 +630,7 @@ const touchMove = new THREE.Vector2();
   let cameraPitch = view.pitch;
   let cameraRoll = 0;
   let cameraReady = false;
-  let chaseActive = false;
+  let driverView = false;
   let tension = 0;
   let reelProgress = 0;
   let reelHeld = false;
@@ -702,27 +702,22 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     stepResult.running = stepResult.moving && running && actualSpeed > 2.7;
   }
 
-  function followCamera(dt, { eyeHeight, eyeRoll = 0, driverCamera, surfaceHeight } = {}) {
-    const chasing = Boolean(driverCamera);
-    const blend = cameraReady && chaseActive === chasing ? 1 - Math.exp(-12 * dt) : 1;
-    if (chasing && Math.abs(driverCamera.speed) > 2.5 && !controls.recentlyLooked()) {
+  function followCamera(dt, { eyeHeight, eyeRoll = 0, driverCamera } = {}) {
+    const driving = Boolean(driverCamera);
+    const blend = cameraReady && driverView === driving ? 1 - Math.exp(-12 * dt) : 1;
+    if (driving && Math.abs(driverCamera.speed) > 2.5 && !controls.recentlyLooked()) {
       view.yaw = approachAngle(view.yaw, driverCamera.yaw + Math.PI, 1 - Math.exp(-3.6 * dt));
     }
     cameraYaw = approachAngle(cameraYaw, view.yaw, blend);
     const sitting = isSitting();
-    const targetPitch = chasing ? THREE.MathUtils.clamp(view.pitch, -.32, .82)
-      : sitting ? Math.max(view.pitch, 0.75) : pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
+    const targetPitch = sitting ? Math.max(view.pitch, 0.75) : pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
     cameraPitch = THREE.MathUtils.lerp(cameraPitch, targetPitch, blend);
-    if (chasing) {
-      // Follow the chassis without horizontal lag. Smooth the orbit heading and height.
-      const base = driverCamera.position;
-      const x = base.x + Math.sin(cameraYaw) * 4.4;
-      const z = base.z + Math.cos(cameraYaw) * 4.4;
-      const y = THREE.MathUtils.lerp(camera.position.y, base.y + 2.8, blend);
-      camera.position.set(x, Math.max(y, surfaceHeight(x, z) + .55), z);
+    center.set(position.x, position.y + (eyeHeight ?? (sitting ? 1.08 : 1.62)), position.z);
+    center.y += stride * Math.abs(Math.cos(phase)) * 0.012;
+    if (driving) {
+      // Keep the camera at the driver's seat when the snowmobile changes direction.
+      camera.position.set(center.x, THREE.MathUtils.lerp(camera.position.y, center.y, blend), center.z);
     } else {
-      center.set(position.x, position.y + (eyeHeight ?? (sitting ? 1.08 : 1.62)), position.z);
-      center.y += stride * Math.abs(Math.cos(phase)) * 0.012;
       camera.position.lerp(center, blend);
     }
     const horizontal = Math.cos(cameraPitch);
@@ -736,15 +731,15 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     camera.rotateZ(cameraRoll);
     camera.updateMatrixWorld(true);
 
-    updateFirstPersonHands(dt, sitting && pose !== 'holding', chasing);
+    updateFirstPersonHands(dt, sitting && pose !== 'holding');
     updateDrillHands();
     cameraReady = true;
-    chaseActive = chasing;
+    driverView = driving;
   }
 
-  function updateFirstPersonHands(dt, fishing, driving) {
+  function updateFirstPersonHands(dt, fishing) {
     const holding = pose === 'holding';
-    const carryingBag = !driving && hasBag && !fishing && !holding && pose !== 'drilling';
+    const carryingBag = hasBag && !fishing && !holding && pose !== 'drilling';
     firstPersonRod.visible = gripHand.visible = fishing;
     cameraBag.visible = carryingBag;
     sleeve.visible = cuff.visible = fishing || holding || carryingBag;
@@ -839,20 +834,20 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     }
   }
 
-  function animateLegs(blend, swing, driving) {
+  function animateLegs(blend, swing) {
     for (const leg of legs) {
       const step = leg.side * swing;
       const lift = Math.max(0, -step) * stride;
       leg.hip.set(leg.side * 0.145, torso.position.y - 0.025, torso.position.z);
       leg.knee.lerp(joint.set(
-        leg.side * (driving ? 0.29 : 0.158 + sittingAmount * 0.04),
-        THREE.MathUtils.lerp(0.5 + lift * 0.084, driving ? 0.59 : 0.387, sittingAmount),
+        leg.side * (0.158 + sittingAmount * 0.04),
+        THREE.MathUtils.lerp(0.5 + lift * 0.084, 0.387, sittingAmount),
         THREE.MathUtils.lerp(0.064 + step * stride * 0.144, 0.26, sittingAmount),
       ), blend);
       leg.ankle.lerp(joint.set(
-        leg.side * (driving ? 0.35 : 0.15 + sittingAmount * 0.073),
-        (driving ? 0.27 : 0.11) + lift * 0.13 * (1 - sittingAmount),
-        THREE.MathUtils.lerp(step * stride * 0.28, driving ? 0.22 : 0.441, sittingAmount),
+        leg.side * (0.15 + sittingAmount * 0.073),
+        0.11 + lift * 0.13 * (1 - sittingAmount),
+        THREE.MathUtils.lerp(step * stride * 0.28, 0.441, sittingAmount),
       ), blend);
       setLimb(leg.upper, leg.hip, leg.knee, 0.143, 0.138, delta);
       setLimb(leg.lower, leg.knee, leg.ankle, 0.111, 0.117, delta);
@@ -864,9 +859,9 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     }
   }
 
-  function animateAvatar(dt, driving = false) {
+  function animateAvatar(dt) {
     const blend = 1 - Math.exp(-14 * dt);
-    const sitting = driving || isSitting();
+    const sitting = isSitting();
     const gear = isGearPose();
     const holding = pose === 'holding';
     const drilling = pose === 'drilling';
@@ -880,7 +875,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     gearAmount = THREE.MathUtils.damp(gearAmount, gear ? 1 : 0, 11, dt);
     torso.position.set(
       swing * stride * 0.02,
-      0.89 - sittingAmount * (driving ? 0.08 : 0.35) - gearAmount * 0.14
+      0.89 - sittingAmount * 0.35 - gearAmount * 0.14
         + Math.abs(Math.cos(phase)) * stride * 0.043 + Math.sin(time * 2.5) * 0.006 / (1 + stride),
       -sittingAmount * 0.092,
     );
@@ -889,7 +884,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     torso.rotation.z = swing * stride * 0.043;
     torso.updateMatrix();
     head.rotation.x = THREE.MathUtils.damp(head.rotation.x, drilling || gear ? 0.23 : sitting ? 0.12 : 0, 12, dt);
-    stool.visible = !driving && (sitting || sittingAmount > 0.25);
+    stool.visible = sitting || sittingAmount > 0.25;
 
     if (hasTarget) root.worldToLocal(localTarget.copy(target));
     else localTarget.set(0, 0, 0.78);
@@ -910,15 +905,13 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       rotor.rotation.y = 0;
     }
 
-    animateLegs(blend, swing, driving);
+    animateLegs(blend, swing);
     for (const arm of arms) {
       const s = arm.side;
       arm.shoulder.set(s * 0.277, 0.493, 0).applyMatrix4(torso.matrix);
       arm.elbow.set(s * 0.355, 1.15 - 0.26 * sittingAmount - 0.14 * gearAmount,
         drilling ? 0.37 : 0.026 + 0.15 * sittingAmount + 0.15 * gearAmount);
-      if (driving) {
-        aim.set(s * 0.35, 1.08, 0.64);
-      } else if (drilling) {
+      if (drilling) {
         aim.set(s * 0.219, 1.326, 0).applyAxisAngle(UP, rotor.rotation.y).add(auger.position);
       } else if (holding) {
         aim.set(s * 0.136, torso.position.y + 0.24, 0.37);
@@ -955,7 +948,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       thirdPersonBag.position.y -= 0.02;
     }
 
-    const rodVisible = !driving && sitting && !holding;
+    const rodVisible = sitting && !holding;
     rod.visible = rodVisible;
     if (!rodVisible) return;
     rod.position.copy(arms[1].hand);
@@ -981,10 +974,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       time += dt;
       poseTime += dt;
       movePlayer(dt, movement);
-      const driving = Boolean(movement.driverCamera);
-      root.visible = driving;
-      if (driving) root.rotation.y = movement.driverCamera.yaw;
-      animateAvatar(dt, driving);
+      animateAvatar(dt);
       followCamera(dt, movement);
       return stepResult;
     },

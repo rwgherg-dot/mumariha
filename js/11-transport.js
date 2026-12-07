@@ -15,7 +15,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const seat = new THREE.Vector3();
   const sledAim = new THREE.Vector3();
   const viewDirection = new THREE.Vector3();
-  const driverCamera = { position: vehicle.position, yaw: 0, speed: 0 };
+  const driverCamera = { yaw: 0, speed: 0 };
   const exit = new THREE.Vector3();
   let roster = [];
   let localId = null;
@@ -204,7 +204,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         vehicle.getDriverPosition(anchor);
         driverCamera.yaw = vehicle.yaw;
         driverCamera.speed = vehicle.speed;
-        return { anchor, driverCamera };
+        return { anchor, eyeHeight: 1.46, driverCamera };
       } else if (passengerOf) {
         const sled = models.get(passengerOf)?.sled;
         if (sled) {
