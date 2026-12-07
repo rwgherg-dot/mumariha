@@ -3,7 +3,7 @@ import { createWorld } from './js/04-world.js?v=shared-world-2';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=shared-snow-legs';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=shared-snow-legs';
 import { createTransport } from './js/11-transport.js?v=shared-world-2';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shared-snow-legs';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shared-ice-fish';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
@@ -362,6 +362,7 @@ function touchAction(state, trader) {
     return stopped ? { code: 'KeyM', label: 'Слезть' } : { code: 'Space', label: 'Тормоз' };
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
+  if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : 'На лёд' };
   if (phase === 'drilling') {
@@ -406,6 +407,11 @@ function interact() {
   const { fishing, player, forward } = game;
   const trader = aimedTrader();
   if (trader) { openMarket(trader,'playing'); return; }
+  const tipUpState = fishing.state;
+  if ((tipUpState.phase === 'idle' || tipUpState.phase === 'seated') && tipUpState.nearTipUp) {
+    fishing.toggleTipUp(player.position);
+    return;
+  }
   if (hasBagInHands()) {
     fishing.collectFish(player.position);
     return;
