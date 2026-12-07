@@ -389,6 +389,24 @@ function setLimb(part, start, end, width, depth, delta) {
   part.quaternion.setFromUnitVectors(UP, delta.normalize());
 }
 
+// Rotate around the avatar's sideways axis so clothing follows each joint.
+function swingWalkJoint(point, pivot, angle) {
+  const y = point.y - pivot.y;
+  const z = point.z - pivot.z;
+  const sin = Math.sin(angle);
+  const cos = Math.cos(angle);
+  point.y = pivot.y + y * cos + z * sin;
+  point.z = pivot.z + z * cos - y * sin;
+}
+
+function walkLeg(leg, step) {
+  leg.knee.set(leg.side * .158, .5, .064);
+  leg.ankle.set(leg.side * .15, .11, 0);
+  swingWalkJoint(leg.ankle, leg.knee, -Math.max(0, -step) * .32);
+  swingWalkJoint(leg.knee, leg.hip, step * .34);
+  swingWalkJoint(leg.ankle, leg.hip, step * .34);
+}
+
 function approachAngle(angle, next, amount) {
   const delta = next - angle;
   return angle + Math.atan2(Math.sin(delta), Math.cos(delta)) * amount;
@@ -610,7 +628,6 @@ export function createPlayer(scene, camera, canvas) {
   const move = new THREE.Vector3();
   const aim = new THREE.Vector3();
   const delta = new THREE.Vector3();
-  const joint = new THREE.Vector3();
   const focus = new THREE.Vector3();
   const center = new THREE.Vector3();
   const rodPull = new THREE.Vector3(0, -1, 0);
@@ -790,13 +807,13 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       wrist.copy(glove.position).add(holdingWrist);
     } else if (carryingBag) {
       gripReady = false;
-      const swayX = Math.sin(phase) * stride * 0.016;
+      const sway = Math.sin(phase) * stride;
       const swayY = Math.abs(Math.cos(phase)) * stride * 0.014;
       const fullness = 1 + Math.min(0.45, bagCount * 0.06);
-      cameraBag.position.set(0.24 + swayX, -0.255 - swayY, -0.54);
-      cameraBag.rotation.set(0.08, -0.34, Math.sin(phase) * stride * 0.06);
+      cameraBag.position.set(0.24, -0.255 - swayY, -0.54 + sway * .02);
+      cameraBag.rotation.set(0.08 + sway * .06, -0.34, 0);
       cameraBagRig.body.scale.set(fullness, 1 + Math.min(0.22, bagCount * 0.03), fullness);
-      glove.position.set(0.24 + swayX, -0.215 - swayY, -0.52);
+      glove.position.set(0.24, -0.215 - swayY, -0.52 + sway * .02);
       wrist.copy(glove.position);
       wrist.y -= 0.048;
       wrist.z += 0.055;
@@ -834,27 +851,23 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     }
   }
 
-  function animateLegs(blend, swing) {
+  function animateLegs(swing) {
     for (const leg of legs) {
-      const step = leg.side * swing;
-      const lift = Math.max(0, -step) * stride;
+      const step = leg.side * swing * stride;
       leg.hip.set(leg.side * 0.145, torso.position.y - 0.025, torso.position.z);
-      leg.knee.lerp(joint.set(
-        leg.side * (0.158 + sittingAmount * 0.04),
-        THREE.MathUtils.lerp(0.5 + lift * 0.084, 0.387, sittingAmount),
-        THREE.MathUtils.lerp(0.064 + step * stride * 0.144, 0.26, sittingAmount),
-      ), blend);
-      leg.ankle.lerp(joint.set(
-        leg.side * (0.15 + sittingAmount * 0.073),
-        0.11 + lift * 0.13 * (1 - sittingAmount),
-        THREE.MathUtils.lerp(step * stride * 0.28, 0.441, sittingAmount),
-      ), blend);
+      walkLeg(leg, step);
+      leg.knee.set(leg.side * (.158 + sittingAmount * .04),
+        THREE.MathUtils.lerp(leg.knee.y, .387, sittingAmount),
+        THREE.MathUtils.lerp(leg.knee.z, .26, sittingAmount));
+      leg.ankle.set(leg.side * (.15 + sittingAmount * .073),
+        THREE.MathUtils.lerp(leg.ankle.y, .11, sittingAmount),
+        THREE.MathUtils.lerp(leg.ankle.z, .441, sittingAmount));
       setLimb(leg.upper, leg.hip, leg.knee, 0.143, 0.138, delta);
       setLimb(leg.lower, leg.knee, leg.ankle, 0.111, 0.117, delta);
       leg.pad.position.copy(leg.knee);
       leg.pad.position.z += 0.091;
       leg.boot.position.copy(leg.ankle);
-      leg.boot.rotation.x = -step * stride * 0.145 * (1 - sittingAmount);
+      leg.boot.rotation.x = -step * 0.145 * (1 - sittingAmount);
       leg.boot.rotation.y = leg.side * 0.09;
     }
   }
@@ -905,7 +918,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       rotor.rotation.y = 0;
     }
 
-    animateLegs(blend, swing);
+    animateLegs(swing);
     for (const arm of arms) {
       const s = arm.side;
       arm.shoulder.set(s * 0.277, 0.493, 0).applyMatrix4(torso.matrix);
@@ -924,7 +937,10 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       } else if (hasBag && s > 0) {
         aim.set(0.28, 0.88, 0.22);
       } else {
-        aim.set(s * 0.365, 0.862, 0.071 - s * swing * stride * 0.175);
+        const armSwing = -s * swing * stride * .27;
+        aim.set(s * 0.365, 0.862, 0.071);
+        swingWalkJoint(arm.elbow, arm.shoulder, armSwing);
+        swingWalkJoint(aim, arm.shoulder, armSwing);
       }
       arm.hand.lerp(aim, blend);
       setLimb(arm.upper, arm.shoulder, arm.elbow, 0.116, 0.111, delta);
@@ -1119,7 +1135,7 @@ export function createRemotePlayers(scene) {
     const texture = new THREE.CanvasTexture(labelCanvas);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }));
     label.scale.set(2.5, .47, 1); label.position.y = 2.05; avatar.root.add(label);
-    return { ...avatar, target: new THREE.Vector3(data.x, data.y, data.z), yaw: data.yaw, phase: data.phase, clock: 0, stride: 0, label, texture };
+    return { ...avatar, target: new THREE.Vector3(data.x, data.y, data.z), yaw: data.yaw, phase: data.phase, clock: 0, stride: 0, walkPhase: 0, label, texture };
   }
   function remove(id) {
     const a = players.get(id); if (!a) return;
@@ -1144,7 +1160,7 @@ export function createRemotePlayers(scene) {
     },
     update(dt) {
       for (const a of players.values()) {
-        const distance = a.root.position.distanceTo(a.target);
+        const distance = Math.hypot(a.root.position.x - a.target.x, a.root.position.z - a.target.z);
         const walking = !a.onTransport && a.phase === 'idle';
         a.stride = THREE.MathUtils.damp(a.stride, walking ? Math.min(distance / Math.max(dt, .001) * .42, 1) : 0, 6, dt);
         a.root.position.lerp(a.target, a.interpolated || a.onTransport ? 1 : 1 - Math.exp(-8 * dt));
@@ -1153,7 +1169,7 @@ export function createRemotePlayers(scene) {
         a.root.rotation.z = a.roll;
         // Advance the walk cycle by distance, keeping it still when the player stops.
         a.clock += dt * (2 + a.stride * 9);
-        a.walkPhase = (a.walkPhase ?? 0) + (walking ? Math.min(distance, 5 * dt) * 3.8 : 0);
+        if (walking) a.walkPhase += Math.min(distance, 5 * dt) * 3.8;
         const fishing = ['seated', 'waiting', 'bite', 'reeling'].includes(a.phase);
         const seated = fishing || a.onTransport;
         const drilling = a.phase === 'drilling';
@@ -1171,9 +1187,12 @@ export function createRemotePlayers(scene) {
         for (const leg of a.legs) {
           const step = leg.side * swing;
           leg.hip.set(leg.side * .145, a.torso.position.y, 0);
-          const lift = Math.max(0, -step);
-          leg.knee.set(leg.side * .16, seated ? .39 : .5 + lift * .084, seated ? .26 : .064 + step * .14);
-          leg.ankle.set(leg.side * .15, .11 + (seated ? 0 : lift * .13), seated ? .44 : step * .28);
+          if (seated) {
+            leg.knee.set(leg.side * .16, .39, .26);
+            leg.ankle.set(leg.side * .15, .11, .44);
+          } else {
+            walkLeg(leg, step);
+          }
           setLimb(leg.upper, leg.hip, leg.knee, .143, .138, delta);
           setLimb(leg.lower, leg.knee, leg.ankle, .111, .117, delta);
           leg.pad.position.copy(leg.knee); leg.pad.position.z += .09;
@@ -1183,12 +1202,17 @@ export function createRemotePlayers(scene) {
         for (const arm of a.arms) {
           const side = arm.side;
           arm.shoulder.set(side * .291, .493, 0).applyMatrix4(a.torso.matrix);
-          arm.elbow.set(side * .404, seated ? .89 : 1.15, drilling ? .32 : seated ? .20 : .035 - side * swing * .08);
+          arm.elbow.set(side * .404, seated ? .89 : 1.15, drilling ? .32 : seated ? .20 : .035);
           if (drilling) {
             arm.hand.set(side < 0 ? -.219 : .229, 1.327, 0);
             arm.hand.applyAxisAngle(UP, a.rotor.rotation.y).add(a.auger.position);
           } else {
-            arm.hand.set(side * .34, seated ? .80 : .86, seated ? .44 : .065 - side * swing * .17);
+            arm.hand.set(side * .34, seated ? .80 : .86, seated ? .44 : .065);
+            if (walking) {
+              const armSwing = -side * swing * .27;
+              swingWalkJoint(arm.elbow, arm.shoulder, armSwing);
+              swingWalkJoint(arm.hand, arm.shoulder, armSwing);
+            }
           }
           setLimb(arm.upper, arm.shoulder, arm.elbow, .116, .111, delta);
           setLimb(arm.lower, arm.elbow, arm.hand, .09, .088, delta);
