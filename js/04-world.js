@@ -753,7 +753,8 @@ export function createWorld(scene) {
     uniforms.glowStrength.value = light * (1 - .94 * storm);
     uniforms.weather.value = storm;
     uniforms.drift.value = elapsed * .009;
-    scene.fog.density = .00155 + darkness * .0013 + snowfall ** 2 * .006 + storm ** 2.3 * .114;
+    const baseFog = 1.59 / renderDistance;
+    scene.fog.density = baseFog + darkness * .0013 + snowfall ** 2 * .006 + storm ** 2.3 * .114;
     visibility = Math.round(1.59 / scene.fog.density);
     daylight.color.copy(warmDay).lerp(stormDay, storm).lerp(nightLight, darkness);
     daylight.intensity = (0.21 + 1.8 * light) * (1 - .77 * storm);
@@ -820,7 +821,20 @@ export function createWorld(scene) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);
     },
+   setRenderDistance(meters) {
+      renderDistance = THREE.MathUtils.clamp(Number(meters) || 950, 150, 1500);
+      localStorage.setItem('mumarikha_render_distance', String(renderDistance));
+    },
+    get renderDistance() {
+      return renderDistance;
+    },
     update(dt, camera) {
+      const targetFar = renderDistance + 80;
+      if (Math.abs(camera.far - targetFar) > 1) {
+        camera.far = targetFar;
+        camera.updateProjectionMatrix();
+        sky.scale.setScalar((targetFar * 0.9) / 1800);
+      }
       sky.position.copy(camera.position);
       updateWeather(dt, camera);
     },
