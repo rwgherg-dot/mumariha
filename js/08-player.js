@@ -1170,7 +1170,7 @@ export function createRemotePlayers(scene) {
     update(dt) {
       for (const a of players.values()) {
         const distance = Math.hypot(a.root.position.x - a.target.x, a.root.position.z - a.target.z);
-        const walking = !a.onTransport && a.phase === 'idle';
+        const walking = !a.onTransport && (a.phase === 'idle' || a.phase === 'holding' && !a.action?.seated);
         a.stride = THREE.MathUtils.damp(a.stride, walking ? Math.min(distance / Math.max(dt, .001) * .42, 1) : 0, 6, dt);
         a.root.position.lerp(a.target, a.interpolated || a.onTransport ? 1 : 1 - Math.exp(-8 * dt));
         a.root.rotation.y = a.interpolated ? a.yaw : approachAngle(a.root.rotation.y, a.yaw, 1 - Math.exp(-9 * dt));
@@ -1189,7 +1189,7 @@ export function createRemotePlayers(scene) {
         a.torso.position.set(0, seated ? .54 : .89, seated ? -.09 : 0);
         a.torso.rotation.x = seated ? .13 : a.phase === 'drilling' || clearing ? .23 : .03;
         a.torso.updateMatrix();
-        a.stool.visible = fishing;
+        a.stool.visible = fishing || holding && a.action?.seated === true;
         a.rod.visible = fishing;
         a.auger.visible = drilling;
         if (drilling) {
