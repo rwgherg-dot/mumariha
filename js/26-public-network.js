@@ -64,7 +64,7 @@ export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, 
           if (packet.type === 'hole') onHole(packet.hole);
           if (packet.type === 'snow-clear') onSnowClear(packet.hole);
           if (packet.type === 'ride-denied') onRideDenied();
-          if (packet.type === 'rejected-hole') onRejectedHole(packet.hole);
+          if (packet.type === 'rejected-hole' && packet.hole) onRejectedHole(packet.hole, packet.reason);
           if (packet.type === 'error') report('error', packet.message || 'Ошибка общего сервера.');
         };
         link.onclose = () => {
