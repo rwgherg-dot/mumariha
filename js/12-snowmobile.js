@@ -11,23 +11,63 @@ const gltfLoader = new GLTFLoader();
 const snowmobileTemplates = new Map();
 const snowmobileCallbacks = new Map();
 
+function getTightSnowmobileBounds(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  const meshSize = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const vertexYs = [];
+
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.visible || !obj.geometry) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    if (mats.every(m => m && m.transparent && m.opacity < 0.08)) return;
+
+    obj.geometry.computeBoundingBox();
+    if (!obj.geometry.boundingBox) return;
+    meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+    meshBox.getSize(meshSize);
+
+    // Игнорируем плоские подложки тени под лыжами
+    if (meshSize.y < 0.05 && Math.max(meshSize.x, meshSize.z) > 1.0) return;
+
+    box.union(meshBox);
+    const pos = obj.geometry.attributes?.position;
+    if (pos) {
+      const step = Math.max(1, Math.floor(pos.count / 1500));
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+        vertexYs.push(v.y);
+      }
+    }
+  });
+
+  if (box.isEmpty()) box.setFromObject(root);
+  let groundY = box.min.y;
+  if (vertexYs.length > 20) {
+    vertexYs.sort((a, b) => a - b);
+    const p01 = vertexYs[Math.floor(vertexYs.length * 0.01)];
+    if (p01 - vertexYs[0] > 0.12) groundY = p01;
+  }
+  return { box, groundY };
+}
+
 function normalizeSnowmobileGltf(root) {
   const wrapper = new THREE.Group();
-  const box = new THREE.Box3().setFromObject(root);
+  const { box } = getTightSnowmobileBounds(root);
   const size = box.getSize(new THREE.Vector3());
 
   if (size.x > size.z) root.rotation.y = Math.PI / 2;
 
-  root.updateMatrixWorld(true);
-  const alignedBox = new THREE.Box3().setFromObject(root);
-  const alignedSize = alignedBox.getSize(new THREE.Vector3());
+  const aligned = getTightSnowmobileBounds(root);
+  const alignedSize = aligned.box.getSize(new THREE.Vector3());
   const scale = 2.95 / Math.max(0.001, alignedSize.z);
   root.scale.multiplyScalar(scale);
 
-  root.updateMatrixWorld(true);
-  const finalBox = new THREE.Box3().setFromObject(root);
-  const center = finalBox.getCenter(new THREE.Vector3());
-  root.position.set(-center.x, -finalBox.min.y, -center.z);
+  const final = getTightSnowmobileBounds(root);
+  const center = final.box.getCenter(new THREE.Vector3());
+  root.position.set(-center.x, -final.groundY, -center.z);
 
   root.traverse((obj) => {
     if (obj.isMesh) {
