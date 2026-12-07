@@ -41,7 +41,7 @@ function normalizeSnowmobileGltf(root) {
 }
 
 for (const variant of ['weak', 'pro']) {
-  const url = new URL(`./assets/models/snowmobile_${variant}.glb`, import.meta.url).href;
+ const url = new URL(`../assets/models/snowmobile_${variant}.glb`, import.meta.url).href;
   gltfLoader.load(
     url,
     (gltf) => {
