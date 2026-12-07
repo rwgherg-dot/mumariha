@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createRemoteSled } from './10-equipment.js?v=winter-village';
+import { createRosterInterpolator } from './25-network-motion.js?v=smooth-rooms';
+import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
 import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=driver-hands';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -18,6 +19,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const driverCamera = { yaw: 0, speed: 0 };
   const exit = new THREE.Vector3();
   let roster = [];
+  let renderRoster = [];
+  const motion = createRosterInterpolator();
   let localId = null;
   let passengerOf = null;
   let rented = false;
@@ -82,7 +85,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
 
   function drawFriends(dt) {
     const visible = new Set();
-    for (const data of roster) {
+    renderRoster = motion.sample();
+    for (const data of renderRoster) {
       visible.add(data.id);
       let objects = models.get(data.id);
       if (!objects) { objects = {}; models.set(data.id, objects); }
@@ -93,11 +97,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
           objects.vehicle.root.rotation.y = data.vehicle.yaw;
         }
         const model = objects.vehicle;
-        const blend = 1 - Math.exp(-10 * dt);
-        model.root.position.x = THREE.MathUtils.lerp(model.root.position.x, data.vehicle.x, blend);
-        model.root.position.y = THREE.MathUtils.lerp(model.root.position.y, data.vehicle.y, blend);
-        model.root.position.z = THREE.MathUtils.lerp(model.root.position.z, data.vehicle.z, blend);
-        model.root.rotation.y += angleBetween(model.root.rotation.y, data.vehicle.yaw) * blend;
+        model.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
+        model.root.rotation.y = data.vehicle.yaw;
         model.setSteer(data.vehicle.steer);
       } else if (objects.vehicle) {
         objects.vehicle.dispose();
@@ -108,7 +109,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         let front = null;
         if (data.sled?.tow === 'vehicle' && objects.vehicle) front = objects.vehicle.getHitch(hitch);
         if (data.sled?.tow === 'hand') front = hitch.set(data.x + Math.cos(data.yaw) * .17, data.y + .77, data.z - Math.sin(data.yaw) * .17);
-        objects.sled.update(dt, data.sled, front);
+        objects.sled.update(dt, data.sled, front, true);
       }
     }
     for (const id of models.keys()) if (!visible.has(id)) removeModels(id);
@@ -142,7 +143,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       candidates.sort((a, b) => a.distance - b.distance);
       return candidates[0] || null;
     },
-    setRoster(values, id) { roster = values; localId = id ?? null; },
+    setRoster(values, id) { roster = values; motion.push(values); localId = id ?? null; },
     setPassenger,
     setBrake(active) { braking = active; },
     reset() {
@@ -225,7 +226,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (snagged) toast('Верёвка зацепилась и отстегнулась');
     },
     drawAvatars(dt) {
-      const poses = roster.map(data => {
+      const poses = renderRoster.map(data => {
         if (data.riding) {
           const sled = data.riding === localId ? equipment : models.get(data.riding)?.sled;
           if (sled) {
@@ -241,7 +242,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         }
         return data;
       });
-      remotePlayers.setRoster(poses);
+      remotePlayers.setRoster(poses, true);
       remotePlayers.update(dt);
     },
     snapshot() {

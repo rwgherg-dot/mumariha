@@ -1126,12 +1126,13 @@ export function createRemotePlayers(scene) {
     scene.remove(a.root); a.label.material.dispose(); a.texture.dispose(); players.delete(id);
   }
   return {
-    setRoster(roster) {
+    setRoster(roster, interpolated = false) {
       const ids = new Set();
       for (const data of roster) {
         ids.add(data.id);
         let a = players.get(data.id);
         if (!a) { a = makeRemote(data); players.set(data.id, a); }
+        a.interpolated = interpolated;
         a.target.set(data.x, data.y, data.z); a.yaw = data.yaw; a.phase = data.phase;
         a.pitch = data.pitch ?? 0;
         a.roll = data.roll ?? 0;
@@ -1144,9 +1145,10 @@ export function createRemotePlayers(scene) {
     update(dt) {
       for (const a of players.values()) {
         const distance = a.root.position.distanceTo(a.target);
-        a.stride = THREE.MathUtils.damp(a.stride, Math.min(distance * 3, 1), 6, dt);
-        a.root.position.lerp(a.target, a.onTransport ? 1 : 1 - Math.exp(-8 * dt));
-        a.root.rotation.y = approachAngle(a.root.rotation.y, a.yaw, 1 - Math.exp(-9 * dt));
+        const walking = !a.onTransport && a.phase === 'idle';
+        a.stride = THREE.MathUtils.damp(a.stride, walking ? Math.min(distance / Math.max(dt, .001) * .42, 1) : 0, 6, dt);
+        a.root.position.lerp(a.target, a.interpolated || a.onTransport ? 1 : 1 - Math.exp(-8 * dt));
+        a.root.rotation.y = a.interpolated ? a.yaw : approachAngle(a.root.rotation.y, a.yaw, 1 - Math.exp(-9 * dt));
         a.root.rotation.x = a.pitch;
         a.root.rotation.z = a.roll;
         a.clock += dt * (2 + a.stride * 9);

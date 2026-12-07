@@ -552,12 +552,12 @@ export function createRemoteSled(scene, world) {
   return {
     get state() { return root.visible ? sledPose(root) : null; },
     getSeatPosition(out = new THREE.Vector3()) { return seatPosition(root, out); },
-    update(dt, pose, hitch = null) {
+    update(dt, pose, hitch = null, interpolated = false) {
       if (!pose) {
         root.visible = rope.mesh.visible = false;
         return;
       }
-      const t = !root.visible || Math.hypot(pose.x - root.position.x, pose.z - root.position.z) > 16
+      const t = interpolated || !root.visible || Math.hypot(pose.x - root.position.x, pose.z - root.position.z) > 16
         ? 1 : 1 - Math.exp(-11 * dt);
       const yaw = pose.yaw - root.rotation.y;
       root.position.set(
