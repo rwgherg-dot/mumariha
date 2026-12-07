@@ -231,8 +231,10 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
 .market-card[data-market="fish"] .market-inspect { display: none; }
 #rig-open { margin-bottom: .65rem; }
 
-/* Control hints are available in settings. */
-.game-location, .desktop-controls, #travel-hint, #action-key, #action-detail, #jig-hint { display: none !important; }
+/* Keep the compact touch HUD and the full desktop hints. */
+@media (pointer: coarse) {
+  .game-location, .desktop-controls, #travel-hint, #action-key, #action-detail, #jig-hint { display: none !important; }
+}
 
 #account-screen input, #records-screen select {
   width: 100%; min-height: 42px; padding: .55rem .7rem;
