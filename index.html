@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=top-five-records">
+  <link rel="stylesheet" href="./02-style.css?v=public-world">
   <script type="importmap">
  {
     "imports": {
@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=top-five-records"></script>
+  <script type="module" src="./03-game.js?v=public-world"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -85,7 +85,7 @@
         <p>Возьми снасти из корыта, согрейся чаем и найди свою лунку.</p>
         <button id="start" class="button button-orange" type="button">Начать</button>
         <button class="button button-ghost" type="button" data-rig-menu="start">Удилище и оснастка</button>
-        <button class="button button-ghost" type="button" data-rooms>Играть с друзьями</button>
+        <p class="online-status" data-online-status>Общий сервер: подключение…</p>
         <button class="button button-ghost" type="button" data-account>Профиль</button>
         <button class="button button-ghost" type="button" data-records>Рекорды</button>
       </section>
@@ -107,7 +107,7 @@
             </section>
             <section class="menu-section" aria-labelledby="menu-game-title">
               <h3 id="menu-game-title">Игра</h3>
-              <button class="button button-ghost" type="button" data-rooms>Комната с друзьями</button>
+              <p class="online-status" data-online-status>Общий сервер: подключение…</p>
               <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
               <button id="finish" class="button button-ghost" type="button">Завершить сессию</button>
             </section>

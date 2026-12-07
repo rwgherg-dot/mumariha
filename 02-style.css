@@ -267,6 +267,7 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
 @media (max-width: 480px) { .record-entry { grid-template-columns: 1.7rem 3.6rem minmax(0, 1fr); gap: .4rem; padding: .5rem; } .record-fish { height: 2.8rem; } }
 
 .records-card { width: min(100%, 620px); }
+.online-status { margin: .45rem 0; color: #bde8df; font-size: .92rem; }
 
 #game[data-screen="pause"] .overlay {
   padding: 0;

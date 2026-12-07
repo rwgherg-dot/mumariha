@@ -209,6 +209,7 @@ export function createAccount(document, storage) {
   }
   return {
     hasAccount() { return Boolean(account?.token); },
+    playerName() { return account?.name || 'Рыбак'; },
     show({ welcome = false } = {}) {
       find('account-back').textContent = welcome ? 'Играть без входа' : 'Назад';
       updateView();

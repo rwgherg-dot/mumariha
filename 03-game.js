@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=smooth-rooms';
-import { createMultiplayer, parseRoomCode } from './js/13-multiplayer.js?v=reconnect-rooms';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=public-world';
 import { createTransport } from './js/11-transport.js?v=smooth-rooms';
 import { createFishing } from './js/06-fishing.js?v=top-five-records';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=rod-setup';
-import { createAccount } from './js/24-account.js?v=top-five-records';
+import { createAccount } from './js/24-account.js?v=public-world';
 import { createUI, bindTouch } from './js/15-ui.js?v=phone-actions';
 import { createMarketUI } from './js/23-market-ui.js?v=rod-setup';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -53,8 +53,6 @@ let touchDrilling = false;
 let spaceDrilling = false;
 let roomState = { phase: 'offline', peers: [] };
 const roomInvite = find('room-invite');
-const invitedRoom = parseRoomCode(new URLSearchParams(location.search).get('room'));
-roomInvite.value = invitedRoom;
 const siteMode = false;
 find('back').hidden = !siteMode;
 
@@ -113,11 +111,7 @@ function launch() {
   try {
     game = buildGame();
     resize();
-    if (invitedRoom) {
-      roomsReturn = 'start';
-      changeScreen('rooms');
-      find('room-status').textContent = 'Приглашение открыто. Укажи имя и нажми «Войти по ссылке».';
-    } else if (account.hasAccount()) changeScreen('start');
+    if (account.hasAccount()) changeScreen('start');
     else {
       accountReturn = 'start';
       changeScreen('account');
@@ -180,11 +174,12 @@ function buildGame() {
 
   const remotePlayers = createRemotePlayers(scene);
   const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast);
-  const network = createMultiplayer({
+  const network = createPublicMultiplayer({
     onState(state) {
       roomState = state;
-      const labels = { offline: 'Можно играть одному или с друзьями.', connecting: 'Подключаемся к сервису комнат…', hosting: 'Комната открыта. Скопируй ссылку и отправь другу.', joined: 'Ты подключился к комнате.', error: 'Не удалось подключиться.' };
+      const labels = { offline: 'Нет соединения с общим сервером.', connecting: 'Подключение к общему серверу…', joined: 'Подключено к общему серверу.', error: 'Не удалось подключиться к общему серверу.' };
       find('room-status').textContent = state.message || labels[state.phase] || '';
+      for (const label of document.querySelectorAll('[data-online-status]')) label.textContent = 'Общий сервер: ' + (state.phase === 'joined' ? 'онлайн · игроков ' + state.peers.length : state.message || labels[state.phase] || 'подключение');
       find('room-players').textContent = state.peers?.length ? 'В комнате: ' + state.peers.map(p => p.name).join(', ') : '';
       find('room-copy').hidden = !state.inviteUrl || !['hosting', 'joined'].includes(state.phase);
       find('room-leave').hidden = !['hosting', 'joined', 'connecting'].includes(state.phase);
@@ -201,6 +196,7 @@ function buildGame() {
     onLeave() { remotePlayers.clear(); },
     getHoles() { return fishing.getHoles(); },
   });
+  network.connect(account.playerName());
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, audio, player, equipment, npc, fishing, session, spawn, network, transport,
@@ -246,8 +242,8 @@ function finishTutorial() {
 function newSession(reset) {
   if (!game) return;
   game.audio.unlock();
+  game.network.connect(account.playerName());
   if (reset) {
-    game.network.leave();
     game.transport.reset();
     game.fishing.reset();
     game.equipment.reset(game.spawn);
