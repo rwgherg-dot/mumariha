@@ -7,46 +7,39 @@ const MOUNT_RANGE = 3.5;
 const VEHICLE_HALF_WIDTH = .94;
 const VEHICLE_HALF_DEPTH = 1.74;
 
-// Если модель окажется чуть выше или ниже льда, подправь число (например -0.15 опустит на 15 см)
+// Подстройка высоты над льдом (если нужно чуть опустить/поднять модель)
 const SNOWMOBILE_Y_OFFSET = {
   weak: 0,
-  pro: 0,
+  pro: -0.03,
 };
 
 const gltfLoader = new GLTFLoader();
 const snowmobileTemplates = new Map();
 const snowmobileCallbacks = new Map();
 
-function hideFloorMeshes(root) {
+function hideOnlyShadowPlanes(root) {
   root.updateMatrixWorld(true);
-  const meshes = [];
-  const sizes = [];
   const meshBox = new THREE.Box3();
   const meshSize = new THREE.Vector3();
 
   root.traverse((obj) => {
     if (!obj.isMesh || !obj.geometry) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    if (mats.every(m => m && m.transparent && m.opacity < 0.05)) {
+      obj.visible = false;
+      return;
+    }
     meshBox.setFromObject(obj);
     if (meshBox.isEmpty()) return;
     meshBox.getSize(meshSize);
-    meshes.push({ obj, box: meshBox.clone(), size: meshSize.clone() });
-    sizes.push(Math.max(meshSize.x, meshSize.z));
+
+    // Скрываем только плоские листы тени/пола, не трогая корпус и гусеницу
+    const isNamedFloor = /shadow|floor|ground|backdrop|pedestal|turntable|grid|studio|cyclorama|platform/i.test(obj.name);
+    const isPaperFlat = meshSize.y < 0.04 && Math.max(meshSize.x, meshSize.z) > 1.2;
+    if (isNamedFloor && isPaperFlat) {
+      obj.visible = false;
+    }
   });
-
-  if (meshes.length <= 1) return;
-  sizes.sort((a, b) => a - b);
-  const medianSpan = sizes[Math.floor(sizes.length * 0.5)] || 1;
-
-  for (const { obj, size } of meshes) {
-    if (/shadow|floor|ground|backdrop|pedestal|turntable|grid|studio|cyclorama|stage|platform/i.test(obj.name)) {
-      obj.visible = false;
-      continue;
-    }
-    const maxHoriz = Math.max(size.x, size.z);
-    if (maxHoriz > medianSpan * 2.8) {
-      obj.visible = false;
-    }
-  }
 }
 
 function getVisibleBounds(root) {
@@ -64,7 +57,7 @@ function getVisibleBounds(root) {
 
 function normalizeSnowmobileGltf(root, variant = 'weak') {
   const wrapper = new THREE.Group();
-  hideFloorMeshes(root);
+  hideOnlyShadowPlanes(root);
 
   const box = getVisibleBounds(root);
   const size = box.getSize(new THREE.Vector3());
@@ -103,8 +96,9 @@ function normalizeSnowmobileGltf(root, variant = 'weak') {
   let centerX = (finalBox.min.x + finalBox.max.x) * 0.5;
   let centerZ = (finalBox.min.z + finalBox.max.z) * 0.5;
 
+  // Идём вниз от основного корпуса до низа лыж/гусеницы и останавливаемся перед пустотой (если снизу есть невидимая тень)
   if (points.length > 30 && maxY - minY > 0.1) {
-    const binCount = 60;
+    const binCount = 80;
     const binSize = (maxY - minY) / binCount;
     const bins = new Array(binCount).fill(0);
     for (const p of points) {
@@ -115,11 +109,10 @@ function normalizeSnowmobileGltf(root, variant = 'weak') {
     for (let i = 1; i < binCount; i++) {
       if (bins[i] > bins[peakBin]) peakBin = i;
     }
-    const minDensity = Math.max(3, Math.floor(points.length * 0.004));
     let lowestBin = peakBin;
     let emptyStreak = 0;
     for (let i = peakBin; i >= 0; i--) {
-      if (bins[i] >= minDensity) {
+      if (bins[i] >= 2) {
         lowestBin = i;
         emptyStreak = 0;
       } else {
@@ -324,6 +317,7 @@ export function createSnowmobileModel(scene, variant = 'weak') {
   const gloveMaterial = surface(0x20272a, .92);
   const sleeveGeometry = new THREE.CylinderGeometry(1, 1, 1, 10);
   const gloveGeometry = new THREE.SphereGeometry(1, 12, 8);
+  let gripHalfWidth = 0.315;
   const arms = [-1, 1].map(side => {
     const upper = mesh(riderArms, sleeveGeometry, coat);
     const forearm = mesh(riderArms, sleeveGeometry, coat);
@@ -351,8 +345,8 @@ export function createSnowmobileModel(scene, variant = 'weak') {
   function updateRiderArms() {
     for (const arm of arms) {
       const { side, shoulder, bend, wrist, direction } = arm;
-      wrist.set(side * .315, .072, -.015).applyQuaternion(bars.quaternion).add(bars.position);
-      bend.set(side * .41 + (wrist.x - side * .315) * .3, 1.00, -.27);
+      wrist.set(side * gripHalfWidth, .072, -.015).applyQuaternion(bars.quaternion).add(bars.position);
+      bend.set(side * .41 + (wrist.x - side * gripHalfWidth) * .3, 1.00, -.27);
       fitSleeve(arm.upper, shoulder, bend, .089, direction);
       fitSleeve(arm.forearm, bend, wrist, .073, direction);
       arm.elbow.position.copy(bend);
@@ -372,9 +366,78 @@ export function createSnowmobileModel(scene, variant = 'weak') {
       if (child !== body) child.visible = false;
     }
     for (const child of body.children) {
-      if (child !== riderArms) child.visible = false;
+      if (child !== riderArms && child !== bars) child.visible = false;
     }
     body.add(modelClone);
+    body.updateMatrixWorld(true);
+
+    // Ищем позицию грипсов руля и сам меш руля в .glb, чтобы руль крутился вместе с руками
+    const v = new THREE.Vector3();
+    let minGripX = Infinity, maxGripX = -Infinity;
+    let sumGripY = 0, sumGripZ = 0, gripCount = 0;
+    const handlebarMeshes = [];
+    const meshBox = new THREE.Box3();
+    const meshSize = new THREE.Vector3();
+    const meshCenter = new THREE.Vector3();
+
+    modelClone.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible || !obj.geometry) return;
+      meshBox.setFromObject(obj);
+      if (meshBox.isEmpty()) return;
+      meshBox.getSize(meshSize);
+      meshBox.getCenter(meshCenter);
+
+      // Проверяем, является ли меш рулём (по имени или по размерам и расположению в кокпите)
+      const isNamedBar = /handle|bar|steer|руль|rul/i.test(obj.name) && !/bumper|front|guard/i.test(obj.name);
+      const isCockpitBar =
+        Math.abs(meshCenter.x) < 0.12 &&
+        meshCenter.y > 0.78 && meshCenter.y < 1.32 &&
+        meshCenter.z > -0.18 && meshCenter.z < 0.52 &&
+        meshSize.x > 0.42 && meshSize.x < 1.05 &&
+        meshSize.y < 0.35 && meshSize.z < 0.45;
+
+      if (isNamedBar || isCockpitBar) {
+        handlebarMeshes.push(obj);
+      }
+
+      const pos = obj.geometry.attributes?.position;
+      if (!pos) return;
+      const step = Math.max(1, Math.floor(pos.count / 2500));
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i);
+        if (obj.isSkinnedMesh && obj.applyBoneTransform) obj.applyBoneTransform(i, v);
+        v.applyMatrix4(obj.matrixWorld);
+        // Конвертируем в локальные координаты body
+        body.worldToLocal(v);
+        if (v.y > 0.80 && v.y < 1.32 && v.z > -0.15 && v.z < 0.50 && Math.abs(v.x) > 0.20 && Math.abs(v.x) < 0.52) {
+          if (v.x < minGripX) minGripX = v.x;
+          if (v.x > maxGripX) maxGripX = v.x;
+          sumGripY += v.y;
+          sumGripZ += v.z;
+          gripCount++;
+        }
+      }
+    });
+
+    if (gripCount > 10 && maxGripX - minGripX > 0.35) {
+      const avgY = sumGripY / gripCount;
+      const avgZ = sumGripZ / gripCount;
+      bars.position.set(0, avgY - 0.072, avgZ + 0.015);
+      gripHalfWidth = THREE.MathUtils.clamp((maxGripX - minGripX) * 0.44, 0.24, 0.40);
+    }
+
+    if (handlebarMeshes.length > 0) {
+      // Прячем стандартный руль и прикрепляем настоящий руль из .glb к поворотному узлу bars
+      for (const barChild of bars.children) barChild.visible = false;
+      for (const hb of handlebarMeshes) {
+        bars.attach(hb);
+      }
+    } else {
+      // Если в .glb руль слит с корпусом в один меш, оставляем только кисти рук на грипсах
+      for (const barChild of bars.children) barChild.visible = false;
+    }
+
+    updateRiderArms();
   }
 
   if (snowmobileTemplates.has(variant)) {
@@ -391,9 +454,9 @@ export function createSnowmobileModel(scene, variant = 'weak') {
     getHitch(out) { return root.localToWorld(out.copy(hitch)); },
     getDriverPosition(out) { return root.localToWorld(out.copy(driver)); },
     setSteer(value) {
-      bars.rotation.y = -value * 0.37;
+      bars.rotation.y = -value * 0.44;
       updateRiderArms();
-      for (const ski of skis) ski.rotation.y = -value * 0.36;
+      for (const ski of skis) ski.rotation.y = -value * 0.38;
     },
     setSuspension(lean, pitch) {
       body.rotation.z = lean;
@@ -449,6 +512,11 @@ export function createSnowmobile(scene, world, spawn, {
     yaw = Math.PI;
     speed = steering = lean = pitch = 0;
     position.copy(parked);
+    // Если точка спавна задевает стену/берег, сдвигаем чуть ближе к открытому льду
+    if (world.advanceFootprint(position.x, position.z, position.x, position.z - 0.5,
+      VEHICLE_HALF_WIDTH, VEHICLE_HALF_DEPTH, yaw, 0) < 1) {
+      position.set(spawn.x + (offsetX > 0 ? 1.5 : -0.5), 0, spawn.z - 5.5);
+    }
     forward.set(0, 0, -1);
     velocity.set(0, 0, 0);
     updatePose();
