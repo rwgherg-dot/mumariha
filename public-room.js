@@ -26,7 +26,7 @@ function pose(value) {
   return {
     ...player, phase: value.phase,
     action: cleanAction(value.action, player),
-    drillAngle: number(value.drillAngle, 50), drillProgress: Math.max(0, number(value.drillProgress, 1)),
+    drillAngle: number(value.drillAngle, 1000000), drillProgress: Math.max(0, number(value.drillProgress, 1)),
     catchCount: Number.isInteger(value.catchCount) ? Math.max(0, Math.min(99999, value.catchCount)) : 0,
     sled: sled && { ...sled, tow: TOW_MODES.has(value.sled.tow) ? value.sled.tow : 'none',
       pitch: number(value.sled.pitch, .8), roll: number(value.sled.roll, .8), speed: number(value.sled.speed, 30),
