@@ -9,7 +9,6 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const toast = typeof remotePlayersOrToast === 'function' ? remotePlayersOrToast : (maybeToast || (() => {}));
   const remotePlayers = typeof remotePlayersOrToast === 'function' ? null : remotePlayersOrToast;
 
-  // Оба снегохода стоят рядом на открытом льду (вдали от левой стены проката)
   const vehicles = [
     createSnowmobile(scene, world, spawn, {
       variant: 'weak',
@@ -139,7 +138,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         removed?.model.dispose();
       }
 
-   for (let i = 0; i < list.length; i++) {
+      for (let i = 0; i < list.length; i++) {
         const vData = list[i];
         const isProByYaw = typeof vData.yaw === 'number' && vData.yaw > 6;
         const variant = vData.variant || (isProByYaw ? 'pro' : (i === 1 ? 'pro' : 'weak'));
@@ -153,12 +152,20 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
           objects.vehicles[i] = entry;
         }
         const model = entry.model;
+        const prevX = model.root.position.x;
+        const prevZ = model.root.position.z;
         const blend = 1 - Math.exp(-10 * dt);
         model.root.position.x = THREE.MathUtils.lerp(model.root.position.x, vData.x, blend);
         model.root.position.y = THREE.MathUtils.lerp(model.root.position.y, vData.y, blend);
         model.root.position.z = THREE.MathUtils.lerp(model.root.position.z, vData.z, blend);
         model.root.rotation.y += angleBetween(model.root.rotation.y, vData.yaw) * blend;
         model.setSteer(vData.steer ?? 0);
+        if (dt > 0) {
+          const dx = model.root.position.x - prevX;
+          const dz = model.root.position.z - prevZ;
+          const fwdSpeed = (dx * Math.sin(model.root.rotation.y) + dz * Math.cos(model.root.rotation.y)) / dt;
+          model.advanceTrack(dt, fwdSpeed);
+        }
         model.setRiderVisible(data.phase === 'vehicle' && (!data.vehicle || data.vehicle.variant === variant || list.length === 1));
       }
 
@@ -282,7 +289,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       let yaw;
       let eyeHeight;
       let eyeRoll;
-   const current = activeVehicle();
+      const current = activeVehicle();
       const input = current ? player.travelInput(false) : null;
       for (const v of vehicles) {
         if (v === current) {
@@ -342,7 +349,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         remotePlayers.update(dt);
       }
     },
-  snapshot() {
+    snapshot() {
       const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;
       const tracked = activeVehicle() || (tow === 'vehicle' ? hitchedVehicle : vehicles.find(v => rentedSet.has(v))) || vehicles[0] || null;
       const record = tracked ? tracked.getSnapshot() : null;
