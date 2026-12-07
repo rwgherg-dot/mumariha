@@ -225,12 +225,12 @@ export function createUI(document) {
       const holdingSeated = !lastTravel && phase === 'holding' && seated;
       const holdingStanding = !lastTravel && phase === 'holding' && !seated;
 
-      touchUse.dataset.action = lastTravel === 'driver' ? 'Space' : lastTravel ? 'KeyX' : context.touchTarget?.code || (holdingSeated ? 'KeyR' : 'KeyE');
+      touchUse.dataset.action = context.touchTarget?.code ?? (lastTravel === 'passenger' ? 'KeyX' : holdingSeated ? 'KeyR' : 'KeyE');
 
       text(
         touchUse,
-        lastTravel === 'driver' ? 'Тормоз' : lastTravel ? 'Слезть'
-          : context.touchTarget?.label ? context.touchTarget.label
+        context.touchTarget?.label ? context.touchTarget.label
+          : lastTravel === 'passenger' ? 'Слезть'
           : holdingSeated ? 'Встать'
           : holdingStanding ? 'На лёд'
           : lastTrader === 'fish' ? 'Продать'

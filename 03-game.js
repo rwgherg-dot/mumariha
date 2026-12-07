@@ -9,7 +9,7 @@ import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js';
 import { createStorage } from './js/17-storage.js?v=profiles-records';
 import { createAccount } from './js/24-account.js?v=game-menu-records';
-import { createUI, bindTouch } from './js/15-ui.js?v=game-menu-records';
+import { createUI, bindTouch } from './js/15-ui.js?v=stopped-snowmobile';
 import { createMarketUI } from './js/23-market-ui.js';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -322,6 +322,10 @@ function touchAction(state, trader) {
   const { player, equipment, transport } = game;
   const phase = state.phase;
   const mode = transport.mode();
+  if (mode === 'driver') {
+    const stopped = Math.round(Math.abs(transport.getVehicleSpeed()) * 3.6) === 0;
+    return stopped ? { code: 'KeyM', label: 'Слезть' } : { code: 'Space', label: 'Тормоз' };
+  }
   if (mode) return null;
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : 'На лёд' };
