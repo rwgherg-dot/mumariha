@@ -1,6 +1,6 @@
 const MAX_PLAYERS = 24;
 const MAX_HOLES = 180;
-const PHASES = new Set(['idle', 'drilling', 'seated', 'waiting', 'bite', 'reeling', 'vehicle']);
+const PHASES = new Set(['idle', 'drilling', 'seated', 'waiting', 'bite', 'reeling', 'vehicle', 'holding', 'clearing']);
 const TOW_MODES = new Set(['none', 'hand', 'vehicle']);
 const clients = new Map();
 const holes = [];
@@ -23,12 +23,35 @@ function pose(value) {
   const vehicle = position(value.vehicle);
   return {
     ...player, phase: value.phase,
+    action: cleanAction(value.action, player),
     drillAngle: number(value.drillAngle, 50), drillProgress: Math.max(0, number(value.drillProgress, 1)),
     catchCount: Number.isInteger(value.catchCount) ? Math.max(0, Math.min(99999, value.catchCount)) : 0,
     sled: sled && { ...sled, tow: TOW_MODES.has(value.sled.tow) ? value.sled.tow : 'none',
       pitch: number(value.sled.pitch, .8), roll: number(value.sled.roll, .8), speed: number(value.sled.speed, 30),
       inventory: Object.fromEntries(['drill', 'chair', 'rod', 'bucket'].map(key => [key, value.sled.inventory?.[key] === true])) },
     vehicle: vehicle && { ...vehicle, steer: number(value.vehicle.steer, 1) },
+  };
+}
+
+
+function cleanAction(value, player) {
+  if (!value || typeof value !== 'object') return null;
+  const point = p => p && [p.x, p.y, p.z].every(Number.isFinite) &&
+    Math.hypot(p.x - player.x, p.z - player.z) < 6 && Math.abs(p.y) < 250
+    ? { x: p.x, y: p.y, z: p.z } : null;
+  const fish = value.fish;
+  return {
+    target: point(value.target), seated: value.seated === true,
+    progress: Math.max(0, number(value.progress, 1)),
+    jigLift: Math.max(0, number(value.jigLift, 1)),
+    jigNod: number(value.jigNod, 2), tension: Math.max(0, number(value.tension, 1)),
+    reelHeld: value.reelHeld === true,
+    fish: fish && ['perch', 'pike', 'bream', 'burbot'].includes(fish.id)
+      ? { id: fish.id, scale: Math.max(.2, Math.min(3, number(fish.scale, 3) || 1)) } : null,
+    tipUps: Array.isArray(value.tipUps) ? value.tipUps.slice(0, 4).filter(t =>
+      t && [t.x, t.y, t.z, t.yaw].every(Number.isFinite) && Math.abs(t.x) < 5000 && Math.abs(t.z) < 5000 && Math.abs(t.y) < 250
+    ).map(t => ({ x: t.x, y: t.y, z: t.z, yaw: number(t.yaw, Math.PI),
+      round: t.round === true, ready: t.ready === true })) : [],
   };
 }
 
