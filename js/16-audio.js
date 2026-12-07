@@ -392,7 +392,7 @@ function setWind(strength) {
     sledSource.playbackRate.setTargetAtTime(0.8 + motion * 0.4, context.currentTime, 0.25);
   }
 
-  return {
+ return {
     unlock() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Context) return;
@@ -402,17 +402,30 @@ function setWind(strength) {
         master.gain.value = muted ? 0 : volume * 0.90;
         master.connect(context.destination);
         windGain = context.createGain();
-        windGain.gain.value = windStrength * 0.58;
+        windGain.gain.value = Math.max(0.15, windStrength * 0.55) * LEVELS.wind;
         windGain.connect(master);
+        blizzardGain = context.createGain();
+        blizzardGain.gain.value = 0;
+        blizzardGain.connect(master);
         for (const name of files.keys()) load(name);
       }
       startEngine().catch((error) => console.warn('[audio] Не удалось запустить двигатель:', error));
       startSled().catch((error) => console.warn('[audio] Не удалось запустить звук корыта:', error));
       if (context.state !== 'running') context.resume().then(startWind).catch(() => {});
-      else if (!windSource) startWind();
+      else if (!windSource || !blizzardSource) startWind();
     },
     async play(name, intensity = 1) {
-      if (!context || muted || !files.has(name) || name === 'wind' || name === 'sled' || name.startsWith('snowmobile-')) return;
+      if (!context || muted || !files.has(name) || name === 'wind' || name === 'blizzard' || name === 'sled' || name.startsWith('snowmobile-')) return;
+      if (name.startsWith('lake-ice') || name === 'ice-crack') {
+        const now = context.currentTime;
+        if (lastIceCrack < 0) {
+          lastIceCrack = now - Math.random() * 30;
+          return;
+        }
+        const minGap = 230 + Math.random() * 30;
+        if (now - lastIceCrack < minGap) return;
+        lastIceCrack = now;
+      }
       const buffer = await load(name);
       if (!buffer || muted || context.state !== 'running') return;
       const source = context.createBufferSource();
