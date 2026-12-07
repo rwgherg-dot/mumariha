@@ -97,23 +97,50 @@ export function createGameAudio() {
     return sounds.get(name);
   }
 
-  function setWind(strength) {
+function setWind(strength) {
     windStrength = Math.max(0, Math.min(1, Number(strength) || 0));
-    if (windGain && context) {
-      windGain.gain.setTargetAtTime(windStrength * 0.58, context.currentTime, 1.1);
+    if (!context) return;
+    const now = context.currentTime;
+    const stormTarget = windStrength > 0.55 ? Math.min(1, (windStrength - 0.55) / 0.35) : 0;
+    if (windGain) {
+      const baseWind = (0.20 + windStrength * 0.45) * (1 - stormTarget * 0.45) * LEVELS.wind;
+      windGain.gain.setTargetAtTime(baseWind, now, 1.2);
+    }
+    if (blizzardGain) {
+      // При начале бури звук метели плавно усиливается ~15 секунд, а при стихании плавно затухает
+      const rampTime = stormTarget > 0 ? 5.0 : 2.8;
+      blizzardGain.gain.setTargetAtTime(stormTarget * LEVELS.blizzard, now, rampTime);
     }
   }
 
   async function startWind() {
-    const buffer = await load('wind');
-    if (!buffer || windSource || !context || context.state !== 'running') return;
-    windSource = context.createBufferSource();
-    windSource.buffer = buffer;
-    windSource.loop = true;
-    windSource.loopStart = 0.18;
-    windSource.loopEnd = Math.max(0.2, buffer.duration - 0.18);
-    windSource.connect(windGain);
-    windSource.start();
+    if (!context || context.state !== 'running') return;
+    if (!windSource) {
+      const windBuffer = await load('wind');
+      if (windBuffer && !windSource && context.state === 'running') {
+        const pad = Math.min(0.15, windBuffer.duration * 0.05);
+        windSource = context.createBufferSource();
+        windSource.buffer = windBuffer;
+        windSource.loop = true;
+        windSource.loopStart = pad;
+        windSource.loopEnd = Math.max(pad + 0.1, windBuffer.duration - pad);
+        windSource.connect(windGain);
+        windSource.start();
+      }
+    }
+    if (!blizzardSource) {
+      const blizzardBuffer = await load('blizzard');
+      if (blizzardBuffer && !blizzardSource && context.state === 'running') {
+        const pad = Math.min(0.15, blizzardBuffer.duration * 0.05);
+        blizzardSource = context.createBufferSource();
+        blizzardSource.buffer = blizzardBuffer;
+        blizzardSource.loop = true;
+        blizzardSource.loopStart = pad;
+        blizzardSource.loopEnd = Math.max(pad + 0.1, blizzardBuffer.duration - pad);
+        blizzardSource.connect(blizzardGain);
+        blizzardSource.start();
+      }
+    }
   }
 
   function stopMoveNode() {
