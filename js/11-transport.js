@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-2';
+import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
 import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=driver-hands';
 
@@ -143,7 +143,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       candidates.sort((a, b) => a.distance - b.distance);
       return candidates[0] || null;
     },
-    setRoster(values, id) { roster = values; motion.push(values); localId = id ?? null; },
+    setRoster(values, id, now, clockOffset) { roster = values; motion.push(values, now, clockOffset); localId = id ?? null; },
     setPassenger,
     setBrake(active) { braking = active; },
     reset() {

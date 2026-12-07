@@ -42,19 +42,27 @@ function jumped(a, b, span) {
   });
 }
 
-export function createRosterInterpolator({ delay = 120, extrapolation = 150 } = {}) {
+export function createRosterInterpolator({ delay = 180, extrapolation = 100 } = {}) {
   const tracks = new Map();
   return {
-    push(roster, now = performance.now()) {
+    push(roster, now = performance.now(), clockOffset) {
       const ids = new Set();
       for (const player of roster) {
         ids.add(player.id);
         let history = tracks.get(player.id);
         if (!history) { history = []; tracks.set(player.id, history); }
         const previous = history.at(-1);
-        if (previous && now <= previous.time) continue;
-        if (previous && (now - previous.time > 600 || jumped(previous.pose, player, now - previous.time))) history.length = 0;
-        history.push({ time: now, pose: copy(player) });
+        const timed = Number.isFinite(clockOffset) && Number.isFinite(player.poseTime);
+        const duplicate = timed && previous?.pose.poseTime === player.poseTime;
+        // A broadcast can repeat the last pose. Only a ride change makes that a new sample.
+        if (duplicate) {
+          previous.pose.riding = player.riding;
+          continue;
+        }
+        const time = timed ? Math.min(now, player.poseTime + clockOffset) : now;
+        if (previous && time <= previous.time) continue;
+        if (previous && (time - previous.time > 600 || jumped(previous.pose, player, time - previous.time))) history.length = 0;
+        history.push({ time, pose: copy(player) });
         if (history.length > 32) history.shift();
       }
       for (const id of tracks.keys()) if (!ids.has(id)) tracks.delete(id);
@@ -72,7 +80,9 @@ export function createRosterInterpolator({ delay = 120, extrapolation = 150 } = 
         const b = history[index];
         const span = b.time - a.time;
         const late = time > b.time;
-        const sampleTime = late ? b.time + Math.min(time - b.time, extrapolation) : time;
+        // Ease the prediction to a stop if updates are late.
+        const extra = late ? Math.min(time - b.time, extrapolation) : 0;
+        const sampleTime = late && extrapolation > 0 ? b.time + extra * (1 - extra / (2 * extrapolation)) : late ? b.time : time;
         result.push(blendPlayer(a.pose, b.pose, (sampleTime - a.time) / span, span, late));
       }
       return result;

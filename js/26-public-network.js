@@ -10,6 +10,8 @@ export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, 
   let roster = [];
   let snapshot = { x: 0, y: 0, z: 0, yaw: Math.PI, phase: 'idle', catchCount: 0 };
   let lastSent = -Infinity;
+  let clockOffset = Infinity;
+  let rosterKey = null;
 
   function report(phase, message = '') {
     onState({ phase, message, roomCode: '', inviteUrl: '', peers: ready ? roster.map(({ id, name, catchCount }) => ({ id, name, catchCount })) : [] });
@@ -29,6 +31,9 @@ export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, 
     ready = false;
     id = null;
     roster = [];
+    lastSent = -Infinity;
+    clockOffset = Infinity;
+    rosterKey = null;
     onRoster([]);
     onRide(null);
     onLeave?.();
@@ -56,16 +61,26 @@ export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, 
           if (packet.type === 'welcome' || packet.type === 'players') {
             if (!Array.isArray(packet.players)) return;
             roster = packet.players;
-            onRoster(roster.filter(player => player.id !== id), id);
+            const now = performance.now();
+            // Estimate the clock difference using the quickest packet seen so far.
+            if (Number.isFinite(packet.sentAt)) clockOffset = Math.min(clockOffset, now - packet.sentAt);
+            onRoster(roster.filter(player => player.id !== id), id, now, clockOffset);
             const own = roster.find(player => player.id === id);
             onRide(own?.riding ?? null);
-            report('joined');
+            const key = JSON.stringify(roster.map(({ id, name, catchCount }) => [id, name, catchCount]));
+            if (key !== rosterKey) {
+              rosterKey = key;
+              report('joined');
+            }
           }
           if (packet.type === 'hole') onHole(packet.hole);
           if (packet.type === 'snow-clear') onSnowClear(packet.hole);
           if (packet.type === 'ride-denied') onRideDenied();
           if (packet.type === 'rejected-hole' && packet.hole) onRejectedHole(packet.hole, packet.reason);
-          if (packet.type === 'error') report('error', packet.message || 'Ошибка общего сервера.');
+          if (packet.type === 'error') {
+            rosterKey = null;
+            report('error', packet.message || 'Ошибка общего сервера.');
+          }
         };
         link.onclose = () => {
           if (current !== generation) return;
@@ -93,8 +108,8 @@ export function createPublicMultiplayer({ onState, onRoster, onRide = () => {}, 
     },
     tick(now, pose) {
       snapshot = pose;
-      if (!ready || now - lastSent < 50 || socket?.bufferedAmount > 16 * 1024) return;
-      lastSent = now;
+      if (!ready || now - lastSent < 100 || socket?.bufferedAmount > 16 * 1024) return;
+      lastSent = Math.max(lastSent + 100, now - 20);
       send({ type: 'pose', pose });
     },
     shareHole(hole) { if (ready) send({ type: 'hole', hole }); },

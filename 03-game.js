@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=market-parking';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=motion-walk-2';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=motion-walk-2';
-import { createTransport } from './js/11-transport.js?v=motion-walk-2';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=motion-walk-3';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=motion-walk-3';
+import { createTransport } from './js/11-transport.js?v=motion-walk-3';
 import { createFishing } from './js/06-fishing.js?v=top-five-records';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
@@ -187,7 +187,7 @@ function buildGame() {
       if (state.inviteUrl && ['hosting', 'joined'].includes(state.phase)) roomInvite.value = state.inviteUrl;
       if (state.phase === 'error') ui.toast(state.message || 'Ошибка подключения к комнате');
     },
-    onRoster(roster, id) { transport.setRoster(roster, id); },
+    onRoster(roster, id, now, clockOffset) { transport.setRoster(roster, id, now, clockOffset); },
     onRide(owner) { transport.setPassenger(owner); },
     onRideDenied() { ui.toast('Корыто занято, движется или слишком далеко'); },
     onHole(hole) { return fishing.addRemoteHole(hole); },
