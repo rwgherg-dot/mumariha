@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createAuth } from './auth.js';
 import { recordCatch, checkRewards } from './rewards.js';
 
-const allowedOrigin = 'https://rwgherg-dot.github.io';
+const allowedOrigins = new Set(['https://rwgherg-dot.github.io', 'https://sdfsoejiph4213.gitverse.site']);
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 }) : null;
 const auth = pool && createAuth(pool);
 let initialization;
@@ -19,14 +19,14 @@ async function initialize() {
 }
 
 function reply(body, status = 200) {
-  return Response.json(body, { status, headers: { 'Access-Control-Allow-Origin': allowedOrigin, 'Cache-Control': 'no-store' } });
+  return Response.json(body, { status, headers: { 'Access-Control-Allow-Origin': request.headers.get('origin'), 'Cache-Control': 'no-store' } });
 }
 
 export async function api(request, ip) {
   const url = new URL(request.url);
-  if (request.headers.get('origin') !== allowedOrigin) return reply({ error: 'Forbidden' }, 403);
+  if (!allowedOrigins.has(request.headers.get('origin'))) return reply({ error: 'Forbidden' }, 403);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
-    'Access-Control-Allow-Origin': allowedOrigin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Origin': request.headers.get('origin'), 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600',
   }});
   if (url.pathname === '/api/health' && request.method === 'GET') {
