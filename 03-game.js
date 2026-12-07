@@ -20,6 +20,15 @@ const ui = createUI(document);
 const storage = createStorage();
 const account = createAccount(document, storage);
 const marketUI = createMarketUI(document,storage,closeMarket);
+const menuBalances = document.querySelectorAll('[data-menu-balance]');
+const formatMoney = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
+function updateMenuBalance() {
+  const cash = Number(storage.state.market?.cash || 0);
+  const label = formatMoney.format(Number.isFinite(cash) ? cash : 0);
+  for (const element of menuBalances) element.textContent = label;
+}
+window.addEventListener('account-profile-updated', updateMenuBalance);
+updateMenuBalance();
 let marketReturn = 'playing';
 const volume = find('volume');
 const sensitivity = find('sensitivity');
@@ -71,6 +80,7 @@ function stopControls() {
 }
 
 function changeScreen(next) {
+  updateMenuBalance();
   if (screen === 'market' && next !== 'market') marketUI.hide();
   if (screen === 'playing' && next !== 'playing') stopControls();
   const menuBackground = next === 'pause' || next === 'settings' || next === 'catch'

@@ -24,7 +24,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=phone-actions"></script>
+  <script type="module" src="./03-game.js?v=menu-balance"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -81,6 +81,7 @@
       <section id="start-screen" class="menu-card" hidden aria-labelledby="start-title">
         <p class="eyebrow">Рыболовная сессия</p>
         <h2 id="start-title">Выход на лёд</h2>
+        <p>Деньги: <strong data-menu-balance>—</strong></p>
         <p>Возьми снасти из корыта, согрейся чаем и найди свою лунку.</p>
         <button id="start" class="button button-orange" type="button">Начать</button>
         <button class="button button-ghost" type="button" data-rig-menu="start">Удилище и оснастка</button>
@@ -98,6 +99,7 @@
           <div class="menu-sections">
             <section class="menu-section" aria-labelledby="menu-player-title">
               <h3 id="menu-player-title">Рыбак</h3>
+              <p>Деньги: <strong data-menu-balance>—</strong></p>
               <button class="button button-ghost" type="button" data-rig-menu="pause">Удилище и оснастка</button>
               <button class="button button-ghost" type="button" data-account>Профиль</button>
               <button class="button button-ghost" type="button" data-records>Рекорды</button>
