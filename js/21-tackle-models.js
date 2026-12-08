@@ -115,12 +115,26 @@ export function createRodHandle(item) {
     bar(root,[-.027,-.050,z],[.026,-.050,z],radius,dark);
     bar(root,[.024,-.050,z],[.035,-.050,z],radius*.86,steel);
     bar(root,[.036,-.050,z],[.041,-.050,z],radius*.57,accent);
-    const crank = new THREE.Group();
+  const crank = new THREE.Group();
     crank.name = 'crank';
     crank.position.set(.041,-.050,z);
     root.add(crank);
     bar(crank,[0,0,0],[.008,-.032,0],.004,steel);
     oval(crank,dark,[.013,-.032,0],[.011,.009,.009]);
+  } else if (item.style === 'rod6') {
+    // СЛОТ 6 — вставь сюда свою модель (ручка, катушка, crank при необходимости)
+  } else if (item.style === 'rod7') {
+    // СЛОТ 7
+  } else if (item.style === 'rod8') {
+    // СЛОТ 8
+  } else if (item.style === 'rod9') {
+    // СЛОТ 9
+  } else if (item.style === 'rod10') {
+    // СЛОТ 10
+  } else if (item.style === 'rod11') {
+    // СЛОТ 11
+  } else if (item.style === 'rod12') {
+    // СЛОТ 12
   }
   return root;
 }
