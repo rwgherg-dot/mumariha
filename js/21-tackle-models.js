@@ -92,7 +92,7 @@ export function createRodHandle(item) {
     crank.add(knob);
 
     root.add(crank);
-  } else {
+} else if (['telescopic', 'perch', 'split', 'zander'].includes(item.style)) {
     const accent = { telescopic: 0xa2533d, perch: 0xc58435, split: 0x718f64, zander: 0x7996ac }[item.style];
     const grip = item.style === 'zander' ? dark : cork;
     if (item.style === 'split') {
