@@ -48,11 +48,11 @@ export function createRodHandle(item) {
     handle.castShadow = true;
     root.add(handle);
 
-    const stem = new THREE.Mesh(
+   const stem = new THREE.Mesh(
       new THREE.BoxGeometry(0.015, 0.045, 0.025),
       new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.6, roughness: 0.4 }),
     );
-    stem.position.set(0, 0.05, 0.02);
+    stem.position.set(0, -0.04, 0.035);
     stem.castShadow = true;
     root.add(stem);
 
@@ -61,7 +61,7 @@ export function createRodHandle(item) {
       new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.4, roughness: 0.6 }),
     );
     reel.rotation.z = Math.PI / 2;
-    reel.position.set(0.015, 0.075, 0.02);
+    reel.position.set(0.015, -0.06, 0.035);
     reel.castShadow = true;
     root.add(reel);
 
@@ -80,14 +80,14 @@ export function createRodHandle(item) {
       new THREE.BoxGeometry(0.004, 0.024, 0.005),
       new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.8, roughness: 0.2 }),
     );
-    arm.position.set(0.015, 0.011, 0);
+    arm.position.set(0.015, -0.011, 0);
     crank.add(arm);
 
     const knob = new THREE.Mesh(
       new THREE.CylinderGeometry(0.006, 0.006, 0.015, 8),
       new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.7 }),
     );
-    knob.position.set(0.021, 0.021, 0);
+    knob.position.set(0.021, -0.021, 0);
     knob.rotation.z = Math.PI / 2;
     crank.add(knob);
 
