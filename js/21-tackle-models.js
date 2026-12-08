@@ -39,10 +39,59 @@ export function createRodHandle(item) {
   const dark = 0x22282b, steel = 0xa5b2b4, cork = 0xb09068;
   const axis = (from, to, width, color) => bar(root,[0,0,from],[0,0,to],width,color);
   if (item.style === 'balalaika') {
-    oval(root, 0xb4302b, [0,0,.015], [.047,.039,.078]);
-    bar(root,[-.048,0,.003],[.048,0,.003],.030,dark);
-    bar(root,[.047,0,.003],[.054,0,.003],.017,steel);
-    axis(.07,.116,.012,dark);
+    const handle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.028, 0.202, 12),
+      new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 }),
+    );
+    handle.rotation.x = Math.PI / 2;
+    handle.position.z = 0.007;
+    handle.castShadow = true;
+    root.add(handle);
+
+    const stem = new THREE.Mesh(
+      new THREE.BoxGeometry(0.015, 0.045, 0.025),
+      new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.6, roughness: 0.4 }),
+    );
+    stem.position.set(0, 0.05, 0.02);
+    stem.castShadow = true;
+    root.add(stem);
+
+    const reel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.035, 0.025, 16),
+      new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.4, roughness: 0.6 }),
+    );
+    reel.rotation.z = Math.PI / 2;
+    reel.position.set(0.015, 0.075, 0.02);
+    reel.castShadow = true;
+    root.add(reel);
+
+    const crank = new THREE.Group();
+    crank.name = 'crank';
+    crank.position.copy(reel.position);
+
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.005, 0.005, 0.034, 8),
+      new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.8, roughness: 0.2 }),
+    );
+    shaft.rotation.z = Math.PI / 2;
+    crank.add(shaft);
+
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.004, 0.024, 0.005),
+      new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.8, roughness: 0.2 }),
+    );
+    arm.position.set(0.015, 0.011, 0);
+    crank.add(arm);
+
+    const knob = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006, 0.006, 0.015, 8),
+      new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.7 }),
+    );
+    knob.position.set(0.021, 0.021, 0);
+    knob.rotation.z = Math.PI / 2;
+    crank.add(knob);
+
+    root.add(crank);
   } else {
     const accent = { telescopic: 0xa2533d, perch: 0xc58435, split: 0x718f64, zander: 0x7996ac }[item.style];
     const grip = item.style === 'zander' ? dark : cork;
