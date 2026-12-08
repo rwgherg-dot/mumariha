@@ -188,9 +188,82 @@ export function createRodHandle(item) {
     nut.rotation.x = Math.PI / 2;
     nut.position.z = 0.103;
     root.add(nut);
-  } else if (['perch', 'split', 'zander'].includes(item.style)) {
-    // СЛОТЫ 3–5 (текущие магазинные стили: perch, split, zander)
-    const accent = { perch: 0xc58435, split: 0x718f64, zander: 0x7996ac }[item.style];
+ } else if (item.style === 'perch') {
+    // СЛОТ 3 — 3-я удочка в магазине (perch)
+    const hColor = item.handleColor || 0x2a2a2a;
+    const rColor = item.reelColor || 0x1a1a1a;
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8, roughness: 0.3 });
+
+    const handle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.024, 0.202, 12),
+      new THREE.MeshStandardMaterial({ color: hColor, roughness: 0.8 }),
+    );
+    handle.rotation.x = Math.PI / 2;
+    handle.position.z = 0.007;
+    root.add(handle);
+
+    const accentRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0245, 0.0245, 0.04, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1c3f6e, roughness: 0.5 }),
+    );
+    accentRing.rotation.x = Math.PI / 2;
+    accentRing.position.z = -0.02;
+    root.add(accentRing);
+
+    const butt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026, 0.026, 0.01, 12),
+      metalMat,
+    );
+    butt.rotation.x = Math.PI / 2;
+    butt.position.z = -0.094;
+    root.add(butt);
+
+    const stem = new THREE.Mesh(
+      new THREE.BoxGeometry(0.008, 0.03, 0.02),
+      metalMat,
+    );
+    stem.position.set(0, -0.035, 0.03);
+    root.add(stem);
+
+    const reelBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.028, 0.018, 16),
+      new THREE.MeshStandardMaterial({ color: rColor, metalness: 0.5, roughness: 0.5 }),
+    );
+    reelBody.rotation.z = Math.PI / 2;
+    reelBody.position.set(0.012, -0.055, 0.03);
+    root.add(reelBody);
+
+    const crank = new THREE.Group();
+    crank.name = 'crank';
+    crank.position.set(0.022, -0.055, 0.03);
+
+    const crankArm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.004, 0.02, 0.006),
+      metalMat,
+    );
+    crankArm.position.set(0.008, 0.008, 0);
+    crank.add(crankArm);
+
+    const knob = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.005, 0.005, 0.012, 8),
+      new THREE.MeshStandardMaterial({ color: 0x111111 }),
+    );
+    knob.rotation.x = Math.PI / 2;
+    knob.position.set(0.008, 0.016, 0);
+    crank.add(knob);
+
+    root.add(crank);
+
+    const nut = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, 0.008, 6),
+      metalMat,
+    );
+    nut.rotation.x = Math.PI / 2;
+    nut.position.z = 0.103;
+    root.add(nut);
+  } else if (['split', 'zander'].includes(item.style)) {
+    // СЛОТЫ 4–5 (текущие магазинные стили: split, zander)
+    const accent = { split: 0x718f64, zander: 0x7996ac }[item.style];
     const grip = item.style === 'zander' ? dark : cork;
     if (item.style === 'split') {
       axis(-.124,-.083,.027,cork);
