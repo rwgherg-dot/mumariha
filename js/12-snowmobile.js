@@ -652,7 +652,8 @@ export function createSnowmobile(scene, world, spawn) {
   let steering = 0;
   let lean = 0;
   let pitch = 0;
-
+  let headlight = true;
+  
   function updatePose() {
     position.y = world.surfaceHeight(position.x, position.z);
     model.root.rotation.y = yaw;
