@@ -364,6 +364,8 @@ function touchAction(state, trader) {
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
+  const cabinAction = game.world.cabin?.getNearbyAction(player.position);
+  if (phase === 'idle' && cabinAction) return { code: 'KeyE', label: cabinAction.getLabel() };
   if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : 'На лёд' };
   if (phase === 'drilling') {
     return { code: 'DrillTurn', label: 'Бурить', secondary: { code: 'CancelDrill', label: 'Отменить' } };
