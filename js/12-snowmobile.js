@@ -765,6 +765,12 @@ export function createSnowmobile(scene, world, spawn) {
     toggle,
     update,
     reset,
+    toggleHeadlight() {
+      headlight = !headlight;
+      model.setHeadlight(headlight);
+      return headlight;
+    },
+    setHeadlight: model.setHeadlight,
     get riding() { return riding; },
     get yaw() { return yaw; },
     get speed() { return speed; },
