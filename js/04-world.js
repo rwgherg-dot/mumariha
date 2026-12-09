@@ -804,8 +804,8 @@ function canFit(x, z, halfWidth, halfDepth = 0, yaw = 0) {
     return 1;
   }
 
-  function canStretchRope(x, z, endX, endZ) {
-    return !village.blocksRope(x, z, endX, endZ);
+function canStretchRope(x, z, endX, endZ) {
+    return !village.blocksRope(x, z, endX, endZ) && !cabin.blocksRope(x, z, endX, endZ);
   }
 
   return {
