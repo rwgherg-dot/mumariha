@@ -509,7 +509,7 @@ const actions = {
 function press(code) {
   if (screen !== 'playing' || !actions[code]) return;
   const mode = game.transport.mode();
-  if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'HitchSled' || code === 'Space'))) return;
+if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'KeyL' || code === 'HitchSled' || code === 'Space'))) return;
   if (hasBagInHands() && code !== 'KeyE' && code !== 'KeyQ' && code !== 'Tab') {
     game.equipment.putAwayBag();
     ui.toast('Пакет убран');
