@@ -840,9 +840,11 @@ function canStretchRope(x, z, endX, endZ) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);
     },
+cabin,
     update(dt, camera) {
       sky.position.copy(camera.position);
       updateWeather(dt, camera);
+      cabin.update(dt);
     },
   };
 }
