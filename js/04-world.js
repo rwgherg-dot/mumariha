@@ -786,9 +786,10 @@ export function createWorld(scene) {
     updateSnow(dt, camera, storm, snowfall, elapsed);
   }
 
-  function canFit(x, z, halfWidth, halfDepth = 0, yaw = 0) {
+function canFit(x, z, halfWidth, halfDepth = 0, yaw = 0) {
     return x > area.west + 18 && x < area.east - 18 && z > area.north + 18 && z < area.south - 18 &&
-      !village.blocks(x, z, halfWidth, halfDepth, yaw);
+      !village.blocks(x, z, halfWidth, halfDepth, yaw) &&
+      !cabin.blocks(x, z, halfWidth, halfDepth, yaw);
   }
 
   function advanceFootprint(x, z, nextX, nextZ, halfWidth, halfDepth = 0, yaw = 0, turn = 0) {
