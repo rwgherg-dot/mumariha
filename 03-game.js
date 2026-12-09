@@ -479,6 +479,12 @@ const actions = {
     else changeScreen('gear');
   },
   KeyG: () => { if (game.fishing.state.phase === 'idle') toggleRope(); },
+  KeyL: () => {
+    if (game.transport.mode() === 'driver') {
+      const on = game.transport.toggleHeadlight();
+      ui.toast(on ? 'Фары включены' : 'Фары выключены');
+    }
+  },
   HitchSled: () => {
     if (game.transport.canHitchAimed(game.camera)) game.transport.useRope();
   },
