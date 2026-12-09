@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=biased-bites';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=biased-bites';
 import { createTackleModel } from './21-tackle-models.js';
 
 const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
 const price = value => rubles.format(value) + ' ₽';
 const mass = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-const ACTION_LABELS = { light: 'Лёгкий', versatile: 'Универсальный', heavy: 'Тяжёлый' };
 
 function createPreview(canvas) {
   let renderer, unavailable = false, current, active = false, gesture;
@@ -180,7 +179,10 @@ export function createMarketUI(document, storage, close) {
       });
       tab.setAttribute('aria-pressed', key === slot);
     }
-    const visible = TACKLE.filter(item => item.slot === slot && (kind !== 'rig' || slot === 'supply' || owned(item.id)));
+    const slotPool = slot === 'rod'
+      ? ALL_RODS.map(r => ITEMS[r.id]).filter(Boolean)
+      : TACKLE.filter(item => item.slot === slot);
+    const visible = slotPool.filter(item => kind !== 'rig' || slot === 'supply' || owned(item.id));
     const item = visible.find(item => item.id === selected) ?? visible[0];
     selected = item.id;
     for (const entry of visible) {
@@ -198,8 +200,8 @@ export function createMarketUI(document, storage, close) {
     preview(item);
     node('h3', item.name, detail);
     if (item.slot === 'rod') {
-      const actionLabel = ACTION_LABELS[item.action] || item.action;
-      node('p', `Длина ${Math.round(item.length * 100)} см · Строй: ${actionLabel} · Контроль: +${Math.round(item.control * 1000)} · Гибкость: ${item.flex}`, detail);
+      node('p', `Цена: ${price(item.price)}`, detail);
+      node('p', `Леска: ${item.line} · Комфортный вес: ${item.comfort}`, detail);
     }
     node('p', item.description, detail);
     if (item.preference) {
