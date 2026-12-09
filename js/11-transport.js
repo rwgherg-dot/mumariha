@@ -147,6 +147,9 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     setRoster(values, id, now, clockOffset) { roster = values; motion.push(values, now, clockOffset); localId = id ?? null; },
     setPassenger,
     setBrake(active) { braking = active; },
+    toggleHeadlight() {
+      return vehicle.toggleHeadlight?.();
+    },
     reset() {
       setPassenger(null);
       vehicle.reset();
