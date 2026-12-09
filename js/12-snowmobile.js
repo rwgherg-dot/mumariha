@@ -611,6 +611,9 @@ export function createSnowmobileModel(scene, options = {}) {
     setBraking(braking) {
       matTail.color.setHex(braking ? 0xff2a1a : 0x7a1008);
     },
+    setHeadlight(on) {
+      matLamp.color.setHex(on ? 0xfff2c4 : 0x4a4a44);
+    },
     stepMotion(dt = 0.016, speed = 0) {
       if (dt <= 0) return;
       animTime += dt;
