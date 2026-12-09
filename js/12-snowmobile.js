@@ -665,6 +665,8 @@ export function createSnowmobile(scene, world, spawn) {
   function reset() {
     riding = false;
     model.setRiderVisible(false);
+    headlight = true;
+    model.setHeadlight(headlight);
     model.setBraking(false);
     yaw = 0;
     speed = steering = lean = pitch = 0;
