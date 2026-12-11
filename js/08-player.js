@@ -979,7 +979,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     rod.position.copy(arms[1].hand);
     rod.position.y += 0.026;
     aim.copy(localTarget);
-    aim.y += (reeling ? 0.72 + reelProgress * 0.32 : 0.30) + castMotion * 1.12 - tug * 0.08;
+    aim.y += (reeling ? 0.72 + reelProgress * 0.32 : 0.06) + castMotion * 1.12 - tug * 0.08;
     aim.sub(rod.position).normalize();
     rod.quaternion.setFromUnitVectors(ROD_AXIS, aim);
     const bend = reeling ? 0.43 + tension * 1.06 : bite ? 0.14 + Math.abs(tug) * 0.34 : 0.11;
