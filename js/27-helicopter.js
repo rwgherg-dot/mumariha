@@ -72,9 +72,9 @@ function buildHelicopter(scene) {
     body.add(nav);
   }
   scene.add(root);
-  return {root,body,step(dt,speed=0) {
-    rotor.rotation.y+=dt*31;
-    tailRotor.rotation.x+=dt*47;
+  return {root,body,step(dt,speed=0,running=true) {
+    rotor.rotation.y+=running?dt*31:0;
+    tailRotor.rotation.x+=running?dt*47:0;
     body.rotation.x=THREE.MathUtils.damp(body.rotation.x,-Math.min(.16,Math.abs(speed)*.004),5,dt);
   },dispose() {
     root.removeFromParent();
@@ -100,7 +100,7 @@ export function createAdminHelicopter(scene,world,player,toast) {
   const button=(label)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className='hud-button';b.style.cssText='min-height:44px;padding:8px;touch-action:none';panel.append(b);return b;};
   const board=button('Вертолёт · H'),up=button('↑ Взлёт'),down=button('↓ Снижение');
   document.getElementById('hud').append(panel);
-  function hide() {active=false;speed=rise=0;if(local)local.root.visible=false;}
+  function hide(remove=false) {active=false;speed=rise=0;if(local&&remove)local.root.visible=false;}
   function toggle(canBoard=true) {
     if(!allowed)return;
     if(active) {
@@ -115,11 +115,12 @@ export function createAdminHelicopter(scene,world,player,toast) {
       hide();player.position.copy(exit);toast('Ты вышел из вертолёта');return;
     }
     if(!canBoard){toast('Сначала закончи рыбалку или выйди из транспорта');return;}
-    if(Math.hypot(player.position.x-pad.x,player.position.z-pad.z)>4) {toast('Подойди к площадке между УАЗом и Газелью');return;}
+    const boardingPoint=local?.root.visible ? local.root.position : pad;
+    if(Math.hypot(player.position.x-boardingPoint.x,player.position.z-boardingPoint.z)>4) {toast('Подойди к площадке между УАЗом и Газелью');return;}
     local ||= buildHelicopter(scene);
-    local.root.position.copy(pad);
-    local.root.rotation.y=yaw=0;local.root.visible=active=true;speed=0;
-    player.face(0,.08);
+    if(!local.root.visible || !local.root.userData.spawned) {local.root.position.copy(pad);local.root.rotation.y=yaw=0;}
+    local.root.userData.spawned=true;local.root.visible=active=true;speed=0;
+    player.face(yaw,.08);
     toast('Вертолёт: WASD — полёт, пробел — вверх, Shift — вниз, H — выход после посадки');
   }
   board.addEventListener('click',()=>toggle(canBoardNow));
@@ -133,7 +134,7 @@ export function createAdminHelicopter(scene,world,player,toast) {
     get active(){return active;},
     toggle,
     setVertical(value){rise=value;},
-    setAllowed(value){allowed=value===true;if(!allowed)hide();},
+    setAllowed(value){allowed=value===true;if(!allowed)hide(true);},
     reset(){hide();},
     roster(players) {
       const visible=new Set();
@@ -143,7 +144,7 @@ export function createAdminHelicopter(scene,world,player,toast) {
         visible.add(p.id);
         let remote=remotes.get(p.id);
         if(!remote){remote={model:buildHelicopter(scene),target:new THREE.Vector3(),yaw:state.yaw};remotes.set(p.id,remote);remote.model.root.position.set(state.x,state.y,state.z);}
-        remote.target.set(state.x,state.y,state.z);remote.yaw=state.yaw;
+        remote.target.set(state.x,state.y,state.z);remote.yaw=state.yaw;remote.occupied=state.occupied!==false;
       }
       for(const [id,r] of remotes)if(!visible.has(id)){r.model.dispose();remotes.delete(id);}
     },
@@ -156,12 +157,12 @@ export function createAdminHelicopter(scene,world,player,toast) {
       for(const r of remotes.values()) {
         r.model.root.position.lerp(r.target,1-Math.exp(-12*dt));
         const turn=Math.atan2(Math.sin(r.yaw-r.model.root.rotation.y),Math.cos(r.yaw-r.model.root.rotation.y));
-        r.model.root.rotation.y+=turn*(1-Math.exp(-12*dt));r.model.step(dt);
+        r.model.root.rotation.y+=turn*(1-Math.exp(-12*dt));r.model.step(dt,0,r.occupied);
       }
-      if(!active)return null;
+      if(!active){if(local?.root.visible)local.step(dt,0,false);return null;}
       const p=local.root.position,input=player.travelInput(false);
       if(playing) {
-        yaw+=input.steer*dt*.85;
+        yaw-=input.steer*dt*.85;
         speed=THREE.MathUtils.damp(speed,input.throttle*38,1.6,dt);
         const nx=p.x+Math.sin(yaw)*speed*dt,nz=p.z+Math.cos(yaw)*speed*dt;
         const ground=world.surfaceHeight(nx,nz);
@@ -170,9 +171,9 @@ export function createAdminHelicopter(scene,world,player,toast) {
         p.y=THREE.MathUtils.clamp(p.y+(rise-(input.brake?1:0))*7*dt,floor,130);
       } else {rise=0;speed=THREE.MathUtils.damp(speed,0,5,dt);}
       local.root.rotation.y=yaw;local.step(dt,speed);
-      anchor.set(0,.25,1.15);local.root.localToWorld(anchor);
-      return {anchor,eyeHeight:1.55,driverCamera:{yaw,speed}};
+      anchor.set(0,.10,.55);local.root.localToWorld(anchor);
+      return {anchor,eyeHeight:1.45,driverCamera:{yaw,speed}};
     },
-    snapshot(){if(!active)return null;const p=local.root.position;return {x:p.x,y:p.y,z:p.z,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw))};},
+    snapshot(){if(!local?.root.visible)return null;const p=local.root.position;return {x:p.x,y:p.y,z:p.z,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),occupied:active};},
   };
 }

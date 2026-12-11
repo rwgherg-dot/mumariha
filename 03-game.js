@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shared-world-2';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=distinct-tackle-1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=admin-perks-1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
-import { createTransport } from './js/11-transport.js?v=shop-catalog-2';
+import { createTransport } from './js/11-transport.js?v=admin-perks-1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=tipup-quantity-1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=tipup-quantity-1';
+import { createStorage } from './js/17-storage.js?v=admin-perks-1';
 import { createAccount } from './js/24-account.js?v=admin-flight-1';
 import { createUI, bindTouch } from './js/15-ui.js?v=online-headlights-1';
 import { createMarketUI } from './js/23-market-ui.js?v=tipup-quantity-1';
-import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-flight-1';
+import { createAdminControls } from './js/28-admin.js?v=admin-perks-1';
+import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-perks-1';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);
@@ -76,6 +77,7 @@ function stopControls() {
   game?.fishing.setJigging?.(false);
   game?.transport.setBrake(false);
   game?.helicopter.setVertical(0);
+  game?.admin.stop();
   game?.audio.setMovementSound(null);
   resetTouch();
 }
@@ -177,9 +179,10 @@ function buildGame() {
   const remoteTipUps = createRemoteTipUps(scene);
   const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast);
   const helicopter = createAdminHelicopter(scene, world, player, ui.toast);
+  const admin = createAdminControls(storage, player, transport, helicopter, ui.toast);
   const network = createPublicMultiplayer({
     getToken: () => account.sessionToken(),
-    onPermissions: allowed => helicopter.setAllowed(allowed),
+    onPermissions: allowed => admin.setAllowed(allowed),
     onState(state) {
       roomState = state;
       if (state.phase !== 'joined') fishing.setNetworkSnow(false);
@@ -214,7 +217,7 @@ function buildGame() {
   });
   applySettings(player, audio);
   return {
-    renderer, scene, camera, world, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter,
+    renderer, scene, camera, world, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
     traders: [
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
@@ -487,6 +490,8 @@ const actions = {
   },
   KeyG: () => { if (game.fishing.state.phase === 'idle') toggleRope(); },
   KeyH: () => game.helicopter.toggle(!game.transport.mode() && game.fishing.state.phase === 'idle'),
+  KeyP: () => game.admin.toggleDance(),
+  KeyV: () => game.admin.setWheelie(true),
   KeyL: () => {
     if (game.transport.mode() === 'driver') {
       const on = game.transport.toggleHeadlight();
@@ -519,7 +524,7 @@ function press(code) {
   if (screen !== 'playing' || !actions[code]) return;
   if (game.helicopter.active && !['KeyH', 'Space', 'Tab'].includes(code)) return;
   const mode = game.transport.mode();
-if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'KeyL' || code === 'HitchSled' || code === 'Space'))) return;
+if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'KeyL' || code === 'KeyV' || code === 'HitchSled' || code === 'Space'))) return;
   if (hasBagInHands() && code !== 'KeyE' && code !== 'KeyQ' && code !== 'Tab') {
     game.equipment.putAwayBag();
     ui.toast('Пакет убран');
@@ -529,6 +534,7 @@ if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === '
 }
 
 function release(code) {
+  if (code === 'KeyV') game?.admin.setWheelie(false);
   if (code === 'DrillTurn') touchDrilling = false;
   if (code === 'KeyC') game?.fishing.setJigging?.(false);
   if (code === 'Space') {
@@ -701,7 +707,8 @@ function frame(now) {
     const state = fishing.state;
     let currentFishing = state;
     const step = simulationActive ? dt : 0;
-    const phase = state.phase === 'waiting' ? 'fishing' : state.phase;
+    game.admin.update(playing, state.phase, transport.mode());
+    const phase = game.admin.dancing ? 'dance' : state.phase === 'waiting' ? 'fishing' : state.phase;
     const weather = world.state;
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
     const ride = helicopterRide || transport.update(dt, simulationActive);
@@ -716,7 +723,7 @@ function frame(now) {
     const walk = player.update(step, {
       canWalk: world.canWalk,
       surfaceHeight: world.surfaceHeight,
-      busy: !playing || !canWalkNow || game.helicopter.active,
+      busy: !playing || !canWalkNow || game.helicopter.active || game.admin.dancing,
       speedFactor: 0.58 + session.warmth * 0.42,
       ...ride,
     });
@@ -767,7 +774,7 @@ function frame(now) {
     const networkPhase = mode === 'driver' ? 'vehicle' : ['drilling', 'seated', 'waiting', 'bite', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
     game.network.tick(now, { x: player.position.x, y: player.position.y, z: player.position.z,
       yaw: Math.atan2(forward.x, forward.z), phase: networkPhase, catchCount: currentFishing.catchCount,
-      action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), ...(game.helicopter.active ? { vehicle: null } : {}) });
+      action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) });
     transport.drawAvatars(dt);
     remoteTipUps.update(transport.getRenderRoster(), dt);
     renderer.render(scene, camera);

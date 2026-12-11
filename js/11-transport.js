@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
-import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=shop-catalog-2';
+import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=admin-perks-1';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -100,6 +100,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         model.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
         model.root.rotation.y = data.vehicle.yaw;
         model.setSteer(data.vehicle.steer);
+        model.setSuspension(0, data.admin ? data.vehicle.pitch || 0 : 0);
         model.setHeadlight(data.vehicle.headlight !== false);
         const prev = objects.prevVehicle || { x: data.vehicle.x, z: data.vehicle.z };
         const vdx = data.vehicle.x - prev.x;
@@ -166,6 +167,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       }
     },
     setPassenger,
+    setAdmin(value) { vehicle.setAdmin(value); },
+    setWheelie(value) { vehicle.setWheelie(value); },
     setBrake(active) { braking = active; },
     get headlight() { return vehicle.headlight; },
     toggleHeadlight() {
@@ -264,10 +267,14 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
             return { ...data, x: seat.x, y: seat.y - .43, z: seat.z, yaw, pitch, roll, phase: 'passenger' };
           }
         }
+        if (data.helicopter?.occupied !== false && data.helicopter) {
+          const h=data.helicopter;
+          return {...data,x:h.x+Math.sin(h.yaw)*.55,y:h.y+.10,z:h.z+Math.cos(h.yaw)*.55,yaw:h.yaw,phase:'vehicle',pitch:0,roll:0};
+        }
         const model = models.get(data.id)?.vehicle;
         if (data.phase === 'vehicle' && model) {
           model.getDriverPosition(seat);
-          return { ...data, x: seat.x, y: seat.y, z: seat.z, yaw: model.root.rotation.y };
+          return { ...data, x: seat.x, y: seat.y, z: seat.z, yaw: model.root.rotation.y, pitch: data.admin ? data.vehicle.pitch || 0 : 0 };
         }
         return data;
       });

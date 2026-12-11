@@ -562,6 +562,36 @@ const poseAliases = {
   retrievingGear: 'retrieving',
 };
 
+
+const danceDelta = new THREE.Vector3();
+function animateAdminDance(avatar,time) {
+  const beat=time*5.5;
+  avatar.torso.position.set(Math.sin(beat)*.07,.89+Math.abs(Math.sin(beat))*.08,0);
+  avatar.torso.rotation.set(.03,Math.sin(beat*.5)*.16,Math.sin(beat)*.13);
+  avatar.torso.updateMatrix();
+  avatar.head.rotation.z=Math.sin(beat+.6)*.12;
+  avatar.stool.visible=avatar.rod.visible=avatar.auger.visible=false;
+  for(const leg of avatar.legs) {
+    const lift=Math.max(0,Math.sin(beat+leg.side*Math.PI/2));
+    leg.hip.set(leg.side*.145,avatar.torso.position.y,0);
+    leg.knee.set(leg.side*(.18+lift*.08),.43+lift*.12,.07);
+    leg.ankle.set(leg.side*(.20+lift*.13),.10+lift*.13,.04);
+    setLegLimb(leg.upper,leg.hip,leg.knee,.143,.138,danceDelta);
+    setLegLimb(leg.lower,leg.knee,leg.ankle,.111,.117,danceDelta);
+    leg.pad.position.copy(leg.knee);leg.pad.position.z+=.09;
+    leg.boot.position.copy(leg.ankle);
+  }
+  for(const arm of avatar.arms) {
+    const wave=Math.sin(beat+arm.side);
+    arm.shoulder.set(arm.side*.291,.493,0).applyMatrix4(avatar.torso.matrix);
+    arm.elbow.set(arm.side*.50,1.35+wave*.15,.12);
+    arm.hand.set(arm.side*.58,1.65+wave*.20,.15);
+    setLimb(arm.upper,arm.shoulder,arm.elbow,.116,.111,danceDelta);
+    setLimb(arm.lower,arm.elbow,arm.hand,.09,.088,danceDelta);
+    arm.mitten.position.copy(arm.hand);
+  }
+}
+
 export function createPlayer(scene, camera, canvas) {
   const m = makeAvatarMaterials();
   const camouflage = camouflageMaterial();
@@ -574,6 +604,8 @@ export function createPlayer(scene, camera, canvas) {
   m.pack = material(0x424b3a);
   m.strap = material(0x29382c);
   const { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle } = makeAvatar(scene, m);
+  const skinState = new Map([...new Set([m.coat,m.yoke,m.pants,m.hat,m.knee,m.trim,m.skin,m.cheek,m.mitten])]
+    .map(mat=>[mat,{color:mat.color.clone(),map:mat.map}]));
   const position = root.position;
   position.set(0, 0, 5);
   const controls = addControls(canvas);
@@ -1014,11 +1046,20 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
 
   return {
     position,
+    setAdmin(value) {
+      for(const [mat,original] of skinState) {
+        mat.color.copy(original.color);
+        mat.map=value?null:original.map;
+        if(value)mat.color.setHex(0xcf2433);
+        mat.needsUpdate=true;
+      }
+    },
     update(dt, movement) {
       time += dt;
       poseTime += dt;
       movePlayer(dt, movement);
       animateAvatar(dt);
+      if (pose === 'dance') animateAdminDance({torso,head,legs,arms,stool,rod,auger},time);
       followCamera(dt, movement);
       return stepResult;
     },
@@ -1151,6 +1192,11 @@ export function createRemotePlayers(scene) {
     m.coat = m.yoke = m.pants = camo;
     m.knee = material(0x434c38); m.hat = material(0x343d2f);
     m.trim = material(0x606b51); m.pack = material(0x424b3a); m.strap = material(0x29382c);
+    if(data.admin) {
+      m.coat=m.yoke=m.pants=material(0xc92434);
+      m.hat=m.knee=m.trim=material(0x8e1426);
+      m.skin=m.cheek=material(0xed5862);m.mitten=material(0xa41f32);
+    }
     const avatar = makeAvatar(scene, m);
     avatar.root.position.set(data.x, data.y, data.z);
     avatar.root.rotation.y = data.yaw;
@@ -1158,8 +1204,9 @@ export function createRemotePlayers(scene) {
     labelCanvas.width = 512; labelCanvas.height = 96;
     const ctx = labelCanvas.getContext('2d');
     ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
-    ctx.lineWidth = 7; ctx.strokeStyle = '#1b3039'; ctx.fillStyle = '#fff';
-    ctx.strokeText(data.name, 256, 58); ctx.fillText(data.name, 256, 58);
+    ctx.lineWidth = 7; ctx.strokeStyle = '#1b3039'; ctx.fillStyle = data.admin ? '#ff4656' : '#fff';
+    const displayName=(data.admin ? '[Админ] ' : '')+data.name;
+    ctx.strokeText(displayName, 256, 58); ctx.fillText(displayName, 256, 58);
     const texture = new THREE.CanvasTexture(labelCanvas);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }));
     label.scale.set(2.5, .47, 1); label.position.y = 2.05; avatar.root.add(label);
@@ -1182,7 +1229,9 @@ export function createRemotePlayers(scene) {
       for (const data of roster) {
         ids.add(data.id);
         let a = players.get(data.id);
-        if (!a) { a = makeRemote(data); players.set(data.id, a); }
+        if (a && a.admin !== Boolean(data.admin)) {remove(data.id);a=null;}
+        if (!a) { a = makeRemote(data);a.admin=Boolean(data.admin); players.set(data.id, a); }
+        a.dancing=data.admin===true && data.dance===true;
         a.interpolated = interpolated;
         a.action = data.action ?? null;
         a.target.set(data.x, data.y, data.z); a.yaw = data.yaw; a.phase = data.phase;
@@ -1197,7 +1246,7 @@ export function createRemotePlayers(scene) {
     update(dt) {
       for (const a of players.values()) {
         const distance = Math.hypot(a.root.position.x - a.target.x, a.root.position.z - a.target.z);
-        const walking = !a.onTransport && (a.phase === 'idle' || a.phase === 'holding' && !a.action?.seated);
+        const walking = !a.dancing && !a.onTransport && (a.phase === 'idle' || a.phase === 'holding' && !a.action?.seated);
         a.stride = THREE.MathUtils.damp(a.stride, walking ? Math.min(distance / Math.max(dt, .001) * .42, 1) : 0, 6, dt);
         a.root.position.lerp(a.target, a.interpolated || a.onTransport ? 1 : 1 - Math.exp(-8 * dt));
         a.root.rotation.y = a.interpolated ? a.yaw : approachAngle(a.root.rotation.y, a.yaw, 1 - Math.exp(-9 * dt));
@@ -1265,6 +1314,8 @@ export function createRemotePlayers(scene) {
           arm.mitten.position.copy(arm.hand);
           arm.mitten.quaternion.copy(arm.lower.quaternion);
         }
+        if(a.dancing) animateAdminDance(a,a.clock);
+        else a.head.rotation.z=0;
         const specimen = holding ? a.action?.fish : null;
         const fishKey = remoteFishModelKey(specimen);
         if (fishKey !== a.fishKey) {

@@ -608,6 +608,7 @@ export function createSnowmobileModel(scene, options = {}) {
   const hitch = new THREE.Vector3(0, 0.333, -1.50);
   const driver = new THREE.Vector3(0, 0.04, -0.47);
   let animTime = 0;
+  let suspensionHeight = 0;
 
   return {
     root,
@@ -618,7 +619,7 @@ export function createSnowmobileModel(scene, options = {}) {
       return root.localToWorld(out.copy(hitch));
     },
     getDriverPosition(out) {
-      return root.localToWorld(out.copy(driver));
+      return chassis.localToWorld(out.copy(driver));
     },
     setSteer(value) {
       bars.rotation.y = -value * 0.45;
@@ -629,6 +630,8 @@ export function createSnowmobileModel(scene, options = {}) {
     setSuspension(lean, pitch) {
       chassis.rotation.z = lean;
       chassis.rotation.x = pitch;
+      suspensionHeight = Math.max(0, -.8 * Math.sin(pitch));
+      chassis.position.z = -.8 + .8 * Math.cos(pitch);
     },
     setBraking(braking) {
       matTail.color.setHex(braking ? 0xff2a1a : 0x7a1008);
@@ -645,7 +648,7 @@ export function createSnowmobileModel(scene, options = {}) {
       for (const w of wheels) w.mesh.rotation.x += (speed * dt) / w.r;
       updateLugs();
       const vib = 0.0012 + Math.min(Math.abs(speed) / MAX_SPEED_MPS, 1) * 0.0018;
-      chassis.position.y = (Math.sin(animTime * 55) + 0.6 * Math.sin(animTime * 31)) * vib;
+      chassis.position.y = suspensionHeight + (Math.sin(animTime * 55) + 0.6 * Math.sin(animTime * 31)) * vib;
     },
     dispose() {
       root.removeFromParent();
@@ -678,6 +681,7 @@ export function createSnowmobile(scene, world, spawn) {
   let lean = 0;
   let pitch = 0;
   let headlight = true;
+  let admin = false, wheelieHeld = false, wheelieAngle = 0;
   
   function updatePose() {
     position.y = world.surfaceHeight(position.x, position.z);
@@ -694,7 +698,8 @@ export function createSnowmobile(scene, world, spawn) {
     model.setHeadlight(headlight);
     model.setBraking(false);
     yaw = 0;
-    speed = steering = lean = pitch = 0;
+    speed = steering = lean = pitch = wheelieAngle = 0;
+    wheelieHeld = false;
     position.copy(parked);
     forward.set(0, 0, 1);
     velocity.set(0, 0, 0);
@@ -736,16 +741,17 @@ export function createSnowmobile(scene, world, spawn) {
     steering = THREE.MathUtils.damp(steering, steer, 8, dt);
 
     const oldSpeed = speed;
-    const speedRatio = Math.abs(speed) / MAX_SPEED_MPS;
+    const maximumSpeed = admin ? 200 / 3.6 : MAX_SPEED_MPS;
+    const speedRatio = Math.abs(speed) / maximumSpeed;
     const braking = brake || throttle * speed < -0.7;
     model.setBraking(riding && braking);
 
     const resistance = braking ? 4.6 : throttle ? 0.36 : 0.57;
-    const acceleration = braking ? 0 : (throttle >= 0 ? 11.5 : 4.5) * throttle;
+    const acceleration = braking ? 0 : (throttle >= 0 ? (admin ? 24 : 11.5) : 4.5) * throttle;
     speed = THREE.MathUtils.clamp(
       speed * Math.exp(-resistance * dt) + acceleration * dt,
       MAX_REVERSE_MPS,
-      MAX_SPEED_MPS,
+      maximumSpeed,
     );
     if (Math.abs(speed) < 0.025 && !throttle) speed = 0;
 
@@ -776,7 +782,10 @@ export function createSnowmobile(scene, world, spawn) {
     }
 
     lean = THREE.MathUtils.damp(lean, THREE.MathUtils.clamp(turn * speed * 0.039, -0.21, 0.21), 7, dt);
-    pitch = THREE.MathUtils.damp(pitch, THREE.MathUtils.clamp(((speed - oldSpeed) / dt) * 0.012, -0.14, 0.10), 7, dt);
+    pitch = THREE.MathUtils.damp(pitch + wheelieAngle, THREE.MathUtils.clamp(((speed - oldSpeed) / dt) * 0.012, -0.14, 0.10), 7, dt);
+    wheelieAngle = THREE.MathUtils.damp(wheelieAngle,
+      admin && riding && wheelieHeld && speed > 2 && !braking ? 70 * Math.PI / 180 : 0, 3.2, dt);
+    pitch = Math.max(-70*Math.PI/180, pitch - wheelieAngle);
     updatePose();
     model.stepMotion(dt, speed);
   }
@@ -790,6 +799,8 @@ export function createSnowmobile(scene, world, spawn) {
     toggle,
     update,
     reset,
+    setAdmin(value) { admin = value === true; if (!admin) {wheelieHeld = false; speed = Math.min(speed, MAX_SPEED_MPS);} },
+    setWheelie(value) { wheelieHeld = admin && value === true; },
     toggleHeadlight() {
       headlight = !headlight;
       model.setHeadlight(headlight);
@@ -801,6 +812,6 @@ export function createSnowmobile(scene, world, spawn) {
     get yaw() { return yaw; },
     get speed() { return speed; },
     getDriverPosition: model.getDriverPosition,
-    getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight }; },
+    getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight, pitch: -wheelieAngle }; },
   };
 }
