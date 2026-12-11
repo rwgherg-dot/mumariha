@@ -945,12 +945,8 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     usedBait = BAIT[index];
     useBait(index);
     rig = loadout ? { ...loadout.getRig() } : null;
-    biteTiming = usedBait.delay * tackleTiming(rig, usedBait.id);
     biteWindow = BITE_SECONDS + tackleReactionBonus(rig, usedBait.id);
-
-    biteTargetIdeal = 20 + Math.random() * 40;
-    biteTargetMedium = 40 + Math.random() * 30;
-    biteTargetIdle = 100;
+    nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * usedBait.delay * weatherFactor;
     resetJigging();
 
     changePhase('waiting');
