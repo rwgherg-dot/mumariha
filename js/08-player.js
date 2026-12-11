@@ -739,9 +739,15 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     if (driving && Math.abs(driverCamera.speed) > 2.5 && !controls.recentlyLooked()) {
       view.yaw = approachAngle(view.yaw, driverCamera.yaw + Math.PI, 1 - Math.exp(-3.6 * dt));
     }
-    cameraYaw = approachAngle(cameraYaw, view.yaw, blend);
-    const sitting = isSitting();
-     const targetPitch = pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
+   const sitting = isSitting();
+    let targetYaw = view.yaw;
+    if (sitting && hasTarget) {
+      const toHole = Math.atan2(target.x - position.x, target.z - position.z);
+      const diff = Math.atan2(Math.sin(targetYaw - toHole), Math.cos(targetYaw - toHole));
+      targetYaw = toHole + Math.max(-1.48, Math.min(1.48, diff));
+    }
+    cameraYaw = approachAngle(cameraYaw, targetYaw, blend);
+    const targetPitch = pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
     cameraPitch = THREE.MathUtils.lerp(cameraPitch, targetPitch, blend);
     center.set(position.x, position.y + (eyeHeight ?? (sitting ? 1.08 : 1.62)), position.z);
     center.y += stride * Math.abs(Math.cos(phase)) * 0.012;
