@@ -393,7 +393,7 @@ export function createSnowmobileModel(scene, options = {}) {
       const beam = new THREE.SpotLight(0xffedce, intensity, distance, angle, .72, 2);
       beam.position.set(0, yl + .012, zl + .055);
       beam.target.position.set(0, height, zl + reach);
-      beam.castShadow = headlights.length === 0;
+      beam.castShadow = headlights.length === 0 && options.shadows !== false;
       if (beam.castShadow) {
         beam.shadow.mapSize.set(1024, 1024);
         beam.shadow.camera.near = .15;
@@ -805,6 +805,6 @@ export function createSnowmobile(scene, world, spawn) {
     get yaw() { return yaw; },
     get speed() { return speed; },
     getDriverPosition: model.getDriverPosition,
-    getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed }; },
+    getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight }; },
   };
 }

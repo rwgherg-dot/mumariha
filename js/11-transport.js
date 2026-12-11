@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
-import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=night-headlights-1';
+import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=online-headlights-1';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -92,7 +92,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (!objects) { objects = {}; models.set(data.id, objects); }
       if (data.vehicle) {
         if (!objects.vehicle) {
-          objects.vehicle = createSnowmobileModel(scene);
+          objects.vehicle = createSnowmobileModel(scene, { illuminate: true, shadows: false });
           objects.vehicle.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
           objects.vehicle.root.rotation.y = data.vehicle.yaw;
         }
@@ -100,6 +100,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         model.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
         model.root.rotation.y = data.vehicle.yaw;
         model.setSteer(data.vehicle.steer);
+        model.setHeadlight(data.vehicle.headlight !== false);
         const prev = objects.prevVehicle || { x: data.vehicle.x, z: data.vehicle.z };
         const vdx = data.vehicle.x - prev.x;
         const vdz = data.vehicle.z - prev.z;
