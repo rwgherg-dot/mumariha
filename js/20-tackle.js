@@ -44,28 +44,37 @@ function physicsFor(cat, tier) {
   };
 }
 
+const ROD_PHYSICS = {
+  U1: { style: 'telescopic', length: 0.43, flex: 0.94, control: 0.022, action: 'versatile' },
+  U2: { style: 'split',      length: 0.54, flex: 0.86, control: 0.042, action: 'versatile' },
+  U3: { style: 'rod8',       length: 0.65, flex: 0.78, control: 0.062, action: 'versatile' },
+  U4: { style: 'rod7',       length: 0.76, flex: 0.70, control: 0.082, action: 'versatile' },
+  U5: { style: 'rod12',      length: 0.87, flex: 0.62, control: 0.102, action: 'versatile' },
+  P1: { style: 'zander',     length: 0.43, flex: 0.94, control: 0.022, action: 'heavy' },
+  P2: { style: 'rod11',      length: 0.54, flex: 0.86, control: 0.042, action: 'heavy' },
+  P3: { style: 'zander',     length: 0.65, flex: 0.78, control: 0.062, action: 'heavy' },
+  P4: { style: 'rod11',      length: 0.76, flex: 0.70, control: 0.082, action: 'heavy' },
+  P5: { style: 'rod12',      length: 0.87, flex: 0.62, control: 0.102, action: 'heavy' },
+  M1: { style: 'perch',      length: 0.43, flex: 0.94, control: 0.022, action: 'light' },
+  M2: { style: 'rod6',       length: 0.54, flex: 0.86, control: 0.042, action: 'light' },
+  M3: { style: 'rod6',       length: 0.65, flex: 0.78, control: 0.062, action: 'light' },
+  M4: { style: 'rod10',      length: 0.76, flex: 0.70, control: 0.082, action: 'light' },
+  M5: { style: 'rod6',       length: 0.87, flex: 0.62, control: 0.102, action: 'light' },
+  S1: { style: 'rod9',       length: 0.43, flex: 0.94, control: 0.022, action: 'versatile' },
+  S2: { style: 'rod10',      length: 0.54, flex: 0.86, control: 0.042, action: 'versatile' },
+  S3: { style: 'telescopic', length: 0.65, flex: 0.78, control: 0.062, action: 'versatile' },
+  S4: { style: 'rod11',      length: 0.76, flex: 0.70, control: 0.082, action: 'versatile' },
+  S5: { style: 'rod12',      length: 0.87, flex: 0.62, control: 0.102, action: 'versatile' },
+};
+
 const ROD_ITEMS = ALL_RODS.map(item => {
-  const phys = physicsFor(item.cat, item.tier);
+  const phys = ROD_PHYSICS[item.id] || ROD_PHYSICS.U1;
   return {
-    id: item.id,
-    name: item.name,
-    price: item.price,
-    tier: item.tier,
-    line: item.line,
-    comfort: item.comfort,
-    cat: item.cat,
+    ...item,
     slot: 'rod',
-    style: phys.style,
-    length: phys.length,
-    flex: phys.flex,
-    control: phys.control,
-    action: phys.action,
-    sensitivity: item.sens ?? item.sensitivity ?? 4,
-    hookWindow: item.hookWindow ?? 1.2,
-    biteBonus: item.biteBonus ?? 0,
-    hColor: item.hColor ?? 0x2a2a2a,
-    rColor: item.rColor ?? 0x3b4348,
-    description: item.desc ?? item.description ?? '',
+    sensitivity: item.sens,
+    description: item.desc,
+    ...phys,
   };
 });
 
