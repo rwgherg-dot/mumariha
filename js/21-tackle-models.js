@@ -120,83 +120,95 @@ function addReelAssembly(root, {
 
 export function createRodHandle(item) {
   const root = new THREE.Group();
-  if (item.style === 'balalaika') {
-    const handle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.025, 0.028, 0.202, 12),
-      new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 }),
-    );
-    handle.rotation.x = Math.PI / 2;
-    handle.position.z = 0.007;
-    handle.castShadow = true;
-    root.add(handle);
 
-    const stem = new THREE.Mesh(
-      new THREE.BoxGeometry(0.015, 0.045, 0.025),
-      new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.6, roughness: 0.4 }),
-    );
-    stem.position.set(0, -0.04, 0.035);
-    stem.castShadow = true;
-    root.add(stem);
+  let hColor = 0x222222;
+  let rColor = 0x111111;
+  let metalness = 0.2;
+  let roughness = 0.8;
 
-    const reel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.035, 0.035, 0.025, 16),
-      new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.4, roughness: 0.6 }),
-    );
-    reel.rotation.z = Math.PI / 2;
-    reel.position.set(0.015, -0.06, 0.035);
-    reel.castShadow = true;
-    root.add(reel);
+  if (item.cat === 'universal') { hColor = 0x5c3a21; metalness = 0.1; }
+  if (item.cat === 'predator') { hColor = 0x1a1a1a; roughness = 0.5; }
+  if (item.cat === 'peaceful') { hColor = 0x1c3f6e; metalness = 0.4; roughness = 0.3; }
+  if (item.cat === 'special') { hColor = 0x2b2b2b; metalness = 0.8; roughness = 0.2; }
 
-    const crank = new THREE.Group();
-    crank.name = 'crank';
-    crank.position.copy(reel.position);
+  const isPremium = (item.tier ?? 0) >= 4;
+  const metalMat = new THREE.MeshStandardMaterial({
+    color: isPremium ? 0xc0a060 : 0x777777,
+    metalness: isPremium ? 0.9 : 0.6,
+    roughness: isPremium ? 0.2 : 0.5,
+  });
 
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.005, 0.005, 0.034, 8),
-      new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.8, roughness: 0.2 }),
-    );
-    shaft.rotation.z = Math.PI / 2;
-    crank.add(shaft);
+  let handleRadiusTop = 0.026;
+  let handleRadiusBottom = 0.028;
+  const handleLength = 0.202;
+  if (item.cat === 'predator') { handleRadiusTop = 0.030; handleRadiusBottom = 0.033; }
+  if (item.cat === 'peaceful') { handleRadiusTop = 0.020; handleRadiusBottom = 0.022; }
 
-    const arm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.004, 0.024, 0.005),
-      new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.8, roughness: 0.2 }),
-    );
-    arm.position.set(0.015, -0.011, 0);
-    crank.add(arm);
+  const handleGeo = new THREE.CylinderGeometry(handleRadiusTop, handleRadiusBottom, handleLength, 12);
+  const handleMat = new THREE.MeshStandardMaterial({ color: hColor, roughness, metalness });
+  const handle = new THREE.Mesh(handleGeo, handleMat);
+  handle.rotation.x = Math.PI / 2;
+  handle.position.z = 0.007;
+  handle.castShadow = true;
+  root.add(handle);
 
-    const knob = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.006, 0.006, 0.015, 8),
-      new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.7 }),
-    );
-    knob.position.set(0.021, -0.021, 0);
-    knob.rotation.z = Math.PI / 2;
-    crank.add(knob);
+  const buttGeo = new THREE.CylinderGeometry(handleRadiusBottom * 1.05, handleRadiusBottom * 1.05, 0.015, 12);
+  const butt = new THREE.Mesh(buttGeo, metalMat);
+  butt.rotation.x = Math.PI / 2;
+  butt.position.z = -0.094;
+  root.add(butt);
 
-    root.add(crank);
-  } else if (item.style === 'telescopic') {
-    addReelAssembly(root, { hColor: 0x262b2e, rColor: 0x454e54, accentColor: 0xa2533d });
-  } else if (item.style === 'perch') {
-    addReelAssembly(root, { hColor: 0x3b332c, rColor: 0x2b363d, reelRadius: 0.029, accentColor: 0xc58435 });
-  } else if (item.style === 'split') {
-    addReelAssembly(root, { hColor: 0x4a3b2b, rColor: 0x3d4942, reelRadius: 0.037, accentColor: 0x718f64 });
-  } else if (item.style === 'zander') {
-    addReelAssembly(root, { hColor: 0x1e252a, rColor: 0x354450, reelRadius: 0.042, reelWidth: 0.025, accentColor: 0x7996ac });
-  } else if (item.style === 'rod6') {
-    addReelAssembly(root, { hColor: 0x2f383d, rColor: 0x465259, reelRadius: 0.030, accentColor: 0x4aa3b5 });
-  } else if (item.style === 'rod7') {
-    addReelAssembly(root, { hColor: 0x42352b, rColor: 0x323b42, reelRadius: 0.032, accentColor: 0xd98a3c });
-  } else if (item.style === 'rod8') {
-    addReelAssembly(root, { hColor: 0x232d29, rColor: 0x3c4d45, reelRadius: 0.035, accentColor: 0x67b378 });
-  } else if (item.style === 'rod9') {
-    addReelAssembly(root, { hColor: 0x2b2936, rColor: 0x454257, reelRadius: 0.036, accentColor: 0x8b7ad6 });
-  } else if (item.style === 'rod10') {
-    addReelAssembly(root, { hColor: 0x362421, rColor: 0x4d332f, reelRadius: 0.039, reelWidth: 0.024, accentColor: 0xd45b4a });
-  } else if (item.style === 'rod11') {
-    addReelAssembly(root, { hColor: 0x1e262c, rColor: 0x2d3b46, reelRadius: 0.041, reelWidth: 0.024, accentColor: 0x56a8d8 });
-  } else if (item.style === 'rod12') {
-    addReelAssembly(root, { hColor: 0x1b2024, rColor: 0x3d3522, reelRadius: 0.044, reelWidth: 0.026, accentColor: 0xe6b84c });
+  if (item.cat === 'predator' || item.cat === 'special') {
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 1.0 });
+    for (let i = 0; i < 3; i++) {
+      const gripGeo = new THREE.CylinderGeometry(handleRadiusTop + 0.001, handleRadiusTop + 0.001, 0.008, 12);
+      const grip = new THREE.Mesh(gripGeo, gripMat);
+      grip.rotation.x = Math.PI / 2;
+      grip.position.z = -0.06 + (i * 0.02);
+      root.add(grip);
+    }
   }
+
+  const stemHeight = item.cat === 'predator' ? 0.05 : 0.035;
+  const stemGeo = new THREE.BoxGeometry(0.012, stemHeight, 0.025);
+  const stem = new THREE.Mesh(stemGeo, metalMat);
+  stem.position.set(0, stemHeight / 2 + handleRadiusTop, 0.02);
+  root.add(stem);
+
+  let reelRadius = 0.035;
+  if (item.cat === 'predator') reelRadius = 0.045;
+  if (item.cat === 'peaceful') reelRadius = 0.025;
+
+  const reelGeo = new THREE.CylinderGeometry(reelRadius, reelRadius, 0.02, 16);
+  const reelMat = new THREE.MeshStandardMaterial({ color: rColor, metalness: 0.5, roughness: 0.5 });
+  const reelBody = new THREE.Mesh(reelGeo, reelMat);
+  reelBody.rotation.z = Math.PI / 2;
+  reelBody.position.set(0.015, stem.position.y + 0.02, 0.02);
+  root.add(reelBody);
+
+  const crank = new THREE.Group();
+  crank.name = 'crank';
+  crank.position.set(0.028, reelBody.position.y, 0.02);
+
+  const crankArmGeo = new THREE.BoxGeometry(0.005, item.cat === 'predator' ? 0.04 : 0.025, 0.008);
+  const crankArm = new THREE.Mesh(crankArmGeo, metalMat);
+  crankArm.position.set(0.01, 0.012, 0);
+  crank.add(crankArm);
+
+  const knobGeo = new THREE.CylinderGeometry(0.007, 0.007, 0.015, 8);
+  const knob = new THREE.Mesh(knobGeo, new THREE.MeshStandardMaterial({ color: 0x111111 }));
+  knob.rotation.x = Math.PI / 2;
+  knob.position.set(0.01, item.cat === 'predator' ? 0.03 : 0.022, 0);
+  crank.add(knob);
+
+  root.add(crank);
+
+  const nutGeo = new THREE.CylinderGeometry(handleRadiusTop * 0.8, handleRadiusTop * 0.8, 0.01, 6);
+  const nut = new THREE.Mesh(nutGeo, metalMat);
+  nut.rotation.x = Math.PI / 2;
+  nut.position.z = 0.103;
+  root.add(nut);
+
   return root;
 }
 
