@@ -327,7 +327,7 @@ function addControls(canvas) {
   const rotate = (dx, dy) => {
     if (dx || dy) lastLook = performance.now();
     view.yaw -= dx * 0.005 * sensitivity;
-    view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity, -1.12, 1.24);
+   view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity, -0.55, 0.85);
   };
 
   window.addEventListener('keydown', event => {
