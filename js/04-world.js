@@ -826,11 +826,19 @@ export function createWorld(scene) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);
     },
-cabin,
+getSpawnPoint() {
+      return new THREE.Vector3(spawnX, surfaceHeight(spawnX, spawnZ), spawnZ);
+    },
+    getParkingSpot(index) {
+      const spots = [[1.8, -4.1], [-1.8, -4.1], [4.5, -4.1]];
+      const [dx, dz] = spots[((index % spots.length) + spots.length) % spots.length];
+      const x = spawnX + dx;
+      const z = spawnZ + dz;
+      return new THREE.Vector3(x, surfaceHeight(x, z), z);
+    },
     update(dt, camera) {
       sky.position.copy(camera.position);
       updateWeather(dt, camera);
-      cabin.update(dt);
     },
   };
 }
