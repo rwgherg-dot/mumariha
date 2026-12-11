@@ -1,28 +1,31 @@
 export const ALL_RODS = [
-  // --- УНИВЕРСАЛЬНЫЕ ---
-  { id: 'U1', cat: 'universal', name: 'Новичок', price: 0, tier: 1, line: 3.0, comfort: 1.0, sens: 4, hookWindow: 1.2, biteBonus: 0.0, desc: 'Базовый баланс для первых шагов.' },
-  { id: 'U2', cat: 'universal', name: 'Стандарт', price: 3500, tier: 2, line: 5.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Надежная удочка без перекосов.' },
-  { id: 'U3', cat: 'universal', name: 'Профи', price: 9000, tier: 3, line: 7.0, comfort: 3.5, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Отличный выбор для любого места.' },
-  { id: 'U4', cat: 'universal', name: 'Мастер', price: 25000, tier: 4, line: 9.0, comfort: 5.0, sens: 7, hookWindow: 1.5, biteBonus: 0.15, desc: 'Высококлассный карбон.' },
-  { id: 'U5', cat: 'universal', name: 'Легенда', price: 60000, tier: 5, line: 12.0, comfort: 7.0, sens: 8, hookWindow: 1.6, biteBonus: 0.20, desc: 'Снасть, не знающая промаха.' },
-  // --- ХИЩНЫЕ ---
-  { id: 'P1', cat: 'predator', name: 'Щучка', price: 1200, tier: 1, line: 5.0, comfort: 2.0, sens: 3, hookWindow: 1.0, biteBonus: 0.0, desc: 'Жесткая палка для зубастых.' },
-  { id: 'P2', cat: 'predator', name: 'Хищник', price: 4000, tier: 2, line: 8.0, comfort: 3.5, sens: 4, hookWindow: 1.0, biteBonus: 0.05, desc: 'Создана для вываживания из-под льда.' },
-  { id: 'P3', cat: 'predator', name: 'Трофейщик', price: 11000, tier: 3, line: 12.0, comfort: 5.5, sens: 5, hookWindow: 1.1, biteBonus: 0.10, desc: 'Мощный хлыст, крупная катушка.' },
-  { id: 'P4', cat: 'predator', name: 'Крокодил', price: 28000, tier: 4, line: 18.0, comfort: 8.0, sens: 5, hookWindow: 1.2, biteBonus: 0.15, desc: 'Вытащит даже бревно.' },
-  { id: 'P5', cat: 'predator', name: 'Убийца', price: 65000, tier: 5, line: 25.0, comfort: 12.0, sens: 7, hookWindow: 1.4, biteBonus: 0.20, desc: 'Предел прочности.' },
-  // --- МОРМЫШЕЧНЫЕ ---
-  { id: 'M1', cat: 'peaceful', name: 'Окунек', price: 1000, tier: 1, line: 1.5, comfort: 0.5, sens: 7, hookWindow: 1.5, biteBonus: 0.08, desc: 'Тонкий хлыстик.' },
-  { id: 'M2', cat: 'peaceful', name: 'Лещик', price: 3800, tier: 2, line: 2.0, comfort: 1.0, sens: 8, hookWindow: 1.6, biteBonus: 0.12, desc: 'Ощутит осторожное касание.' },
-  { id: 'M3', cat: 'peaceful', name: 'Спортсмен', price: 10000, tier: 3, line: 2.5, comfort: 1.5, sens: 9, hookWindow: 1.7, biteBonus: 0.16, desc: 'Для ловли на скорость.' },
-  { id: 'M4', cat: 'peaceful', name: 'Ювелир', price: 26000, tier: 4, line: 3.0, comfort: 2.0, sens: 10, hookWindow: 1.8, biteBonus: 0.20, desc: 'Невесомая снасть.' },
-  { id: 'M5', cat: 'peaceful', name: 'Бог Мормышки', price: 62000, tier: 5, line: 4.0, comfort: 3.0, sens: 12, hookWindow: 2.0, biteBonus: 0.25, desc: 'Легендарная снасть.' },
-  // --- СПЕЦИАЛИЗИРОВАННЫЕ ---
-  { id: 'S1', cat: 'special', name: 'Ночная', price: 1500, tier: 1, line: 4.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Бонус ночью.' },
-  { id: 'S2', cat: 'special', name: 'Глубинная', price: 4500, tier: 2, line: 6.0, comfort: 3.0, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Быстрое погружение.' },
-  { id: 'S3', cat: 'special', name: 'Телескоп', price: 12000, tier: 3, line: 5.0, comfort: 2.5, sens: 7, hookWindow: 1.5, biteBonus: 0.12, desc: 'Компактная.' },
-  { id: 'S4', cat: 'special', name: 'Экстрактор', price: 30000, tier: 4, line: 10.0, comfort: 6.0, sens: 6, hookWindow: 1.5, biteBonus: 0.15, desc: 'Для злых поклевок.' },
-  { id: 'S5', cat: 'special', name: 'Универсальный Солдат', price: 70000, tier: 5, line: 15.0, comfort: 9.0, sens: 9, hookWindow: 1.8, biteBonus: 0.22, desc: 'Лучшие черты всех классов.' },
+  // --- УНИВЕРСАЛЬНЫЕ (Баланс) ---
+  { id: 'U1', cat: 'universal', name: 'Новичок', price: 0, tier: 1, line: 3.0, comfort: 1.0, sens: 4, hookWindow: 1.2, biteBonus: 0.0, desc: 'Бесплатная база. Леска 3 кг выдержит окуня и мелкого леща, но крупная щука её порвет.' },
+  { id: 'U2', cat: 'universal', name: 'Стандарт', price: 3500, tier: 2, line: 5.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Первый серьезный апгрейд. Леска 5 кг и комфорт 2 кг позволяют уверенно тащить щуку. Хорошая чувствительность.' },
+  { id: 'U3', cat: 'universal', name: 'Профи', price: 9000, tier: 3, line: 7.0, comfort: 3.5, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Золотая середина. Справляется с рыбой до 3.5 кг. Клёв быстрее на 10% благодаря правильному балансу снасти.' },
+  { id: 'U4', cat: 'universal', name: 'Мастер', price: 25000, tier: 4, line: 9.0, comfort: 5.0, sens: 7, hookWindow: 1.5, biteBonus: 0.15, desc: 'Карбоновая снасть с леской 9 кг. Вытащит трофейного налима или щуку на 5 кг. Отличное окно подсечки — 1.5 сек.' },
+  { id: 'U5', cat: 'universal', name: 'Легенда', price: 60000, tier: 5, line: 12.0, comfort: 7.0, sens: 8, hookWindow: 1.6, biteBonus: 0.20, desc: 'Топовый универсал. Леска 12 кг и прочность на 7 кг. Снасть прощает ошибки на вываживании и дает +20% к скорости клёва.' },
+
+  // --- ХИЩНЫЕ (Мощные, для щуки и налима) ---
+  { id: 'P1', cat: 'predator', name: 'Щучка', price: 1200, tier: 1, line: 5.0, comfort: 2.0, sens: 3, hookWindow: 1.0, biteBonus: 0.0, desc: 'Дешевая палка под хищника. Держит щуку на 2 кг, но низкая чувствительность (3/10) и окно 1.0 сек — легко проспать поклевку.' },
+  { id: 'P2', cat: 'predator', name: 'Хищник', price: 4000, tier: 2, line: 8.0, comfort: 3.5, sens: 4, hookWindow: 1.0, biteBonus: 0.05, desc: 'Леска 8 кг. Создана для жесткой борьбы со щукой. Мирную рыбу (леща) на нее ловить сложнее из-за грубости снасти.' },
+  { id: 'P3', cat: 'predator', name: 'Трофейщик', price: 11000, tier: 3, line: 12.0, comfort: 5.5, sens: 5, hookWindow: 1.1, biteBonus: 0.10, desc: 'Мощный хлыст и катушка. Выдержит щуку до 5.5 кг. Чувствительность средняя, но бонус к клёву хищника уже +10%.' },
+  { id: 'P4', cat: 'predator', name: 'Крокодил', price: 28000, tier: 4, line: 18.0, comfort: 8.0, sens: 5, hookWindow: 1.2, biteBonus: 0.15, desc: 'Убийца трофеев. Леска 18 кг не оставляет шансов даже 8-килограммовой щуке. Но для окуня она слишком грубая.' },
+  { id: 'P5', cat: 'predator', name: 'Убийца', price: 65000, tier: 5, line: 25.0, comfort: 12.0, sens: 7, hookWindow: 1.4, biteBonus: 0.20, desc: 'Предел прочности. Леска 25 кг. Вытащит из лунки что угодно, включая 12-килограммового налима. Для мирной рыбы не подходит.' },
+
+  // --- МОРМЫШЕЧНЫЕ (Тонкие, для окуня и леща) ---
+  { id: 'M1', cat: 'peaceful', name: 'Окунек', price: 1000, tier: 1, line: 1.5, comfort: 0.5, sens: 7, hookWindow: 1.5, biteBonus: 0.08, desc: 'Тонкий хлыстик (1.5 кг). Отлично передает поклевки окуня (чувствительность 7/10), дает 1.5 сек на подсечку. Щука порвет.' },
+  { id: 'M2', cat: 'peaceful', name: 'Лещик', price: 3800, tier: 2, line: 2.0, comfort: 1.0, sens: 8, hookWindow: 1.6, biteBonus: 0.12, desc: 'Снасть для мирной рыбы. Леска 2 кг, комфорт 1 кг. Ощутит даже осторожное касание леща. Бонус к клёву +12%.' },
+  { id: 'M3', cat: 'peaceful', name: 'Спортсмен', price: 10000, tier: 3, line: 2.5, comfort: 1.5, sens: 9, hookWindow: 1.7, biteBonus: 0.16, desc: 'Для ловли на скорость. Высочайшая чувствительность (9/10) и окно подсечки 1.7 сек. Идеально для спортивного вываживания окуня.' },
+  { id: 'M4', cat: 'peaceful', name: 'Ювелир', price: 26000, tier: 4, line: 3.0, comfort: 2.0, sens: 10, hookWindow: 1.8, biteBonus: 0.20, desc: 'Невесомая снасть. Чувствительность 10/10. Леска 3 кг. Вы почувствуете, как рыба дышит на приманку. Окно подсечки почти 2 секунды.' },
+  { id: 'M5', cat: 'peaceful', name: 'Бог Мормышки', price: 62000, tier: 5, line: 4.0, comfort: 3.0, sens: 12, hookWindow: 2.0, biteBonus: 0.25, desc: 'Легендарная снасть. Леска 4 кг и комфорт 3 кг. Сенсорика 12/10. Клёв быстрее на 25%, а на подсечку дается целых 2 секунды.' },
+
+  // --- СПЕЦИАЛИЗИРОВАННЫЕ (Уникальные) ---
+  { id: 'S1', cat: 'special', name: 'Ночная', price: 1500, tier: 1, line: 4.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Средняя снасть (леска 4 кг, комфорт 2 кг). Имеет бонус к клёву ночью (когда стемнеет, шансы на налима возрастают).' },
+  { id: 'S2', cat: 'special', name: 'Глубинная', price: 4500, tier: 2, line: 6.0, comfort: 3.0, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Крепкий середняк. Леска 6 кг, комфорт 3 кг. Хорошая чувствительность (6/10) и бонус к клёву +10%. Универсальна в любой лунке.' },
+  { id: 'S3', cat: 'special', name: 'Телескоп', price: 12000, tier: 3, line: 5.0, comfort: 2.5, sens: 7, hookWindow: 1.5, biteBonus: 0.12, desc: 'Сбалансированная удочка. Леска 5 кг, комфорт 2.5 кг. Высокая чувствительность (7/10) и отличное окно подсечки (1.5 сек).' },
+  { id: 'S4', cat: 'special', name: 'Экстрактор', price: 30000, tier: 4, line: 10.0, comfort: 6.0, sens: 6, hookWindow: 1.5, biteBonus: 0.15, desc: 'Специальный хлыст для злых поклевок. Леска 10 кг, комфорт 6 кг. Позволяет быстро вытащить крупную рыбу из лунки без лишних церемоний.' },
+  { id: 'S5', cat: 'special', name: 'Универсальный Солдат', price: 70000, tier: 5, line: 15.0, comfort: 9.0, sens: 9, hookWindow: 1.8, biteBonus: 0.22, desc: 'Вобрала в себя лучшие черты. Леска 15 кг, комфорт 9 кг. Чувствительность 9/10, окно подсечки 1.8 сек и бонус к клёву +22%.' }
 ];
 
 // Физика удочек (жесткость, длина, стиль)
