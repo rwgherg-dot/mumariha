@@ -96,10 +96,19 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
           objects.vehicle.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
           objects.vehicle.root.rotation.y = data.vehicle.yaw;
         }
-       const model = objects.vehicle;
+         const model = objects.vehicle;
         model.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
         model.root.rotation.y = data.vehicle.yaw;
         model.setSteer(data.vehicle.steer);
+        const prev = objects.prevVehicle || { x: data.vehicle.x, z: data.vehicle.z };
+        const vdx = data.vehicle.x - prev.x;
+        const vdz = data.vehicle.z - prev.z;
+        const headingX = Math.sin(data.vehicle.yaw);
+        const headingZ = Math.cos(data.vehicle.yaw);
+        const signedDistance = vdx * headingX + vdz * headingZ;
+        const derivedSpeed = dt > 0 ? signedDistance / dt : 0;
+        model.stepMotion(dt, derivedSpeed);
+        objects.prevVehicle = { x: data.vehicle.x, z: data.vehicle.z };
         model.stepMotion(dt, data.vehicle.speed || 0);
       } else if (objects.vehicle) {
         objects.vehicle.dispose();
