@@ -26,6 +26,7 @@ function pose(value, client = null) {
   const vehicle = position(value.vehicle);
   return {
     ...player, phase: value.phase,
+    dance: client?.identity?.helicopter === true && value.dance === true && value.phase === 'idle' && !value.helicopter?.occupied,
     helicopter: cleanHelicopter(value.helicopter, client),
     action: cleanAction(value.action, player),
     drillAngle: number(value.drillAngle, 1000000), drillProgress: Math.max(0, number(value.drillProgress, 1)),
@@ -33,7 +34,10 @@ function pose(value, client = null) {
     sled: sled && { ...sled, tow: TOW_MODES.has(value.sled.tow) ? value.sled.tow : 'none',
       pitch: number(value.sled.pitch, .8), roll: number(value.sled.roll, .8), speed: number(value.sled.speed, 30),
       inventory: Object.fromEntries(['drill', 'chair', 'rod', 'bucket'].map(key => [key, value.sled.inventory?.[key] === true])) },
-    vehicle: vehicle && { ...vehicle, steer: number(value.vehicle.steer, 1) },
+    vehicle: vehicle && { ...vehicle, steer: number(value.vehicle.steer, 1),
+      speed: number(value.vehicle.speed, client?.identity?.helicopter ? 200/3.6 : 75/3.6),
+      headlight: value.vehicle.headlight !== false,
+      pitch: client?.identity?.helicopter ? Math.max(-70*Math.PI/180, Math.min(0, number(value.vehicle.pitch, 70*Math.PI/180))) : 0 },
   };
 }
 
@@ -74,7 +78,7 @@ function send(ws, data) {
 }
 
 function players() {
-  return [...clients.values()].map(({ id, name, pose, riding, lastPoseAt }) => ({ id, name, ...pose, riding, poseTime: lastPoseAt }));
+  return [...clients.values()].map(({ id, name, pose, riding, lastPoseAt, identity }) => ({ id, name: identity?.name || name, ...pose, admin: identity?.helicopter === true, riding, poseTime: lastPoseAt }));
 }
 
 function broadcast(data, except = null) {
@@ -181,10 +185,16 @@ export function publicClose(ws) {
 }
 
 function cleanHelicopter(value, client) {
-  if (!client?.identity?.helicopter || !value) return null;
+  if (!client?.identity?.helicopter) return null;
+  if (!value) return client.pose?.helicopter ? { ...client.pose.helicopter, occupied: false } : null;
   const next = position(value);
   if (!next || next.y < 0 || next.y > 140) return null;
+  next.occupied = value.occupied !== false;
   const old = client.pose?.helicopter;
+  if (old && !old.occupied) {
+    if (!next.occupied) return old;
+    if (Math.hypot(client.pose.x-old.x,client.pose.z-old.z)>5) return old;
+  }
   if (!old) {
     const padX = (527.5 - 590.64) * (3 / 1.38);
     const padZ = (226 - 223.2) * (3 / 1.40);
