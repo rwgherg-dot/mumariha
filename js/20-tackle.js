@@ -31,20 +31,24 @@ export const ALL_RODS = [
   { id: 'S5', cat: 'special', name: 'Универсальный Солдат', price: 70000, tier: 5, line: 15.0, comfort: 9.0, sens: 9, hookWindow: 1.8, biteBonus: 0.22, desc: 'Вобрала лучшие черты всех классов.' }
 ];
 
-const ROD_PHYSICS = {
-  R0: { style: 'balalaika', length: .23, flex: 1.00, control: 0.000, action: 'light' },
-  R1: { style: 'telescopic', length: .55, flex: .86, control: 0.022, action: 'heavy' },
-  R2: { style: 'perch', length: .45, flex: .94, control: 0.028, action: 'light' },
-  R3: { style: 'split', length: .51, flex: .80, control: 0.045, action: 'versatile' },
-  R4: { style: 'zander', length: .68, flex: .72, control: 0.058, action: 'heavy' },
-  R5: { style: 'rod6', length: .36, flex: .96, control: 0.066, action: 'light' },
-  R6: { style: 'rod7', length: .76, flex: .67, control: 0.075, action: 'heavy' },
-  R7: { style: 'rod8', length: .62, flex: .74, control: 0.082, action: 'versatile' },
-  R8: { style: 'rod9', length: .72, flex: .69, control: 0.088, action: 'heavy' },
-  R10: { style: 'rod10', length: .58, flex: .88, control: 0.096, action: 'light' },
-  R9: { style: 'rod11', length: .88, flex: .62, control: 0.102, action: 'heavy' },
-  R11: { style: 'rod12', length: .96, flex: .60, control: 0.112, action: 'versatile' },
-};
+function physicsFor(cat, tier) {
+  const t = Math.max(1, Math.min(5, tier ?? 1));
+  const styleByCat = {
+    universal: ['telescopic', 'split', 'rod8', 'rod7', 'rod12'],
+    predator:  ['zander', 'rod11', 'zander', 'rod11', 'rod12'],
+    peaceful:  ['perch', 'rod6', 'rod6', 'rod10', 'rod6'],
+    special:   ['rod9', 'rod10', 'telescopic', 'rod11', 'rod12'],
+  };
+  const actionByCat = { universal: 'versatile', predator: 'heavy', peaceful: 'light', special: 'versatile' };
+  const list = styleByCat[cat] || styleByCat.universal;
+  return {
+    style: list[t - 1] || 'telescopic',
+    length: 0.32 + t * 0.11,
+    flex: 1.02 - t * 0.08,
+    control: 0.02 + t * 0.02,
+    action: actionByCat[cat] || 'versatile',
+  };
+}
 
 const ROD_ITEMS = ALL_RODS.map(item => {
   const phys = ROD_PHYSICS[item.id] || ROD_PHYSICS.R0;
