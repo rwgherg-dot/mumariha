@@ -1448,9 +1448,10 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     heldCatch = null;
     lastCatch = null;
     reelHeld = false;
-    resetJigging();
+   resetJigging();
     baitIndex = 0;
     usedBait = BAIT[0];
+    nextBiteInterval = 60;
     feedRemaining = 4;
     totalMassKg = 0;
     changePhase('idle');
