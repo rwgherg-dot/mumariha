@@ -900,7 +900,12 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     const swing = Math.sin(phase);
     sittingAmount = THREE.MathUtils.damp(sittingAmount, sitting ? 1 : 0, 12, dt);
     gearAmount = THREE.MathUtils.damp(gearAmount, gear ? 1 : 0, 11, dt);
-   -sittingAmount * 0.32,
+     torso.position.set(
+      0,
+      0.89 - sittingAmount * 0.35 - gearAmount * 0.14
+        + Math.abs(Math.cos(phase)) * stride * 0.043 + Math.sin(time * 2.5) * 0.006 / (1 + stride),
+      -sittingAmount * 0.32,
+    );
     torso.rotation.x = THREE.MathUtils.damp(torso.rotation.x,
       0.03 + stride * 0.07 + sittingAmount * 0.13 + gearAmount * 0.32 + (drilling ? 0.24 : 0), 11, dt);
     torso.rotation.z = 0;
