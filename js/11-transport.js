@@ -153,6 +153,10 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     reset() {
       setPassenger(null);
       vehicle.reset();
+      const slot = (localId ? [...localId].reduce((a, c) => a + c.charCodeAt(0), 0) : 0) % 3;
+      const spot = world.getParkingSpot(slot);
+      vehicle.position.copy(spot);
+      garage.copy(spot);
       rented = false;
       previousYaw = null;
     },
