@@ -487,6 +487,7 @@ function addSky(scene) {
       zenith: { value: color(0x8cabc0) },
       bank: { value: color(0xc6d7e1) },
       glowStrength: { value: 1 },
+      night: { value: 0 },
       weather: { value: 0 },
       drift: { value: 0 },
     }]),
@@ -504,6 +505,7 @@ function addSky(scene) {
       uniform vec3 bank;
       uniform vec3 fogColor;
       uniform float glowStrength;
+      uniform float night;
       uniform float weather;
       uniform float drift;
 
@@ -534,6 +536,22 @@ function addSky(scene) {
         float litCloud = mix(.48, 1.0, 1.0 - coverage);
         sky += vec3(.30, .203, .124) * pow(glow, 11.0) * glowStrength * litCloud * smoothstep(.0, .08, elevation);
         sky += vec3(1.14, .96, .74) * pow(glow, 384.0) * glowStrength * .37 * litCloud;
+        // Fixed celestial directions avoid stars swimming as the camera moves.
+        vec3 moonDirection = normalize(vec3(-46.0, 26.0, -36.0));
+        float moonDistance = length(ray - moonDirection);
+        float clearSky = (1.0 - coverage) * (1.0 - weather);
+        float moonDisc = 1.0 - smoothstep(.0080, .0093, moonDistance);
+        float halo = exp(-moonDistance * 38.0) * .022;
+        sky += vec3(.64, .75, .94) * (moonDisc * 1.8 + halo) * night * clearSky;
+        // A spherical grid uses longitude/latitude rather than a stretched horizon plane.
+        vec2 starUv = vec2(atan(ray.z, ray.x) / 6.2831853 + .5, asin(clamp(ray.y, -1.0, 1.0)) / 3.1415927 + .5);
+        vec2 starGrid = starUv * vec2(760.0, 380.0);
+        vec2 cell = floor(starGrid);
+        vec2 offset = vec2(hash(cell + 17.0), hash(cell + 43.0));
+        float star = 1.0 - smoothstep(.035, .16, length(fract(starGrid) - (.2 + offset * .6)));
+        float rare = step(.995, hash(cell));
+        sky += vec3(.48, .57, .72) * star * rare * night * clearSky
+          * smoothstep(.04, .25, elevation);
         sky = mix(sky, horizon, weather * (.92 - elevation * .09));
         gl_FragColor = vec4(sky, 1.0);
         #include <tonemapping_fragment>
@@ -588,6 +606,7 @@ function addSnowfall(scene) {
     wind: { value: new THREE.Vector2() },
     weather: { value: 0 },
     density: { value: 0.2 },
+    illumination: { value: 1 },
     fallTime: { value: 0 },
     elapsed: { value: 0 },
     pixelScale: { value: 540 },
@@ -631,6 +650,7 @@ function addSnowfall(scene) {
     `,
     fragmentShader: `
       #include <fog_pars_fragment>
+      uniform float illumination;
       varying vec2 streakAxis;
       varying float strength;
       varying float shape;
@@ -641,7 +661,7 @@ function addSnowfall(scene) {
         float flake = 1.0 - smoothstep(.054, .48, length(rotated));
         float alpha = strength * flake;
         if (alpha < .012) discard;
-        gl_FragColor = vec4(.91, .97, 1.0, alpha);
+        gl_FragColor = vec4(vec3(.79, .87, 1.0) * illumination, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -650,7 +670,8 @@ function addSnowfall(scene) {
   }));
   flakes.frustumCulled = false;
   scene.add(flakes);
-  return (dt, camera, storm, snowfall, time) => {
+  return (dt, camera, storm, snowfall, time, light) => {
+    uniforms.illumination.value = .12 + .88 * light;
     const gust = 1 + (storm * (.74 + .18 * Math.sin(time * .65) + .07 * Math.sin(time * 1.78))) * 18;
     uniforms.wind.value.set(gust, gust * (.29 + .075 * Math.sin(time * .14)));
     uniforms.windTravel.value.addScaledVector(uniforms.wind.value, dt);
@@ -696,10 +717,12 @@ export function createWorld(scene) {
   const warmDay = new THREE.Color(0xffeedb);
   const stormDay = new THREE.Color(0xcbdbeb);
   const twilight = new THREE.Color(0xc0a3a6);
-  const nightSky = new THREE.Color(0x233951);
-  const nightHaze = new THREE.Color(0x61768b);
-  const nightStorm = new THREE.Color(0x788994);
+  const nightSky = new THREE.Color(0x050b18);
+  const nightHaze = new THREE.Color(0x172638);
+  const nightStorm = new THREE.Color(0x101c2a);
   const nightLight = new THREE.Color(0x9bb6df);
+  const dayAmbient = new THREE.Color(0xe5efff);
+  const dayGround = new THREE.Color(0x91acbc);
   let elapsed = 0;
   let storm = 0;
   let snowfall = 0.17;
@@ -758,20 +781,23 @@ export function createWorld(scene) {
     uniforms.zenith.value.copy(zenith).lerp(highSky, light).lerp(snowSky, storm).lerp(nightSky, darkness);
     uniforms.bank.value.copy(day).lerp(nightHaze, darkness).lerp(nightStorm, darkness * storm);
     uniforms.glowStrength.value = light * (1 - .94 * storm);
+    uniforms.night.value = darkness * darkness;
     uniforms.weather.value = storm;
     uniforms.drift.value = elapsed * .009;
     scene.fog.density = .00155 + darkness * .0013 + snowfall ** 2 * .006 + storm ** 2.3 * .114;
     visibility = Math.round(1.59 / scene.fog.density);
     daylight.color.copy(warmDay).lerp(stormDay, storm).lerp(nightLight, darkness);
-    daylight.intensity = (0.21 + 1.8 * light) * (1 - .77 * storm);
+    daylight.intensity = (0.12 + 1.89 * light) * (1 - .77 * storm);
     daylight.shadow.intensity = (0.27 + 0.25 * light) * (1 - .78 * storm);
-    ambient.intensity = 0.67 + 1.32 * light - .18 * storm;
-    scene.environmentIntensity = .25 - .09 * storm;
+    ambient.intensity = (.19 + 1.8 * light) * (1 - .25 * storm);
+    ambient.color.setHex(0x779aca).lerp(dayAmbient, light);
+    ambient.groundColor.setHex(0x25364e).lerp(dayGround, light);
+    scene.environmentIntensity = (.018 + .232 * light) * (1 - .36 * storm);
     const x = Math.round(camera.position.x * 2) / 2;
     const z = Math.round(camera.position.z * 2) / 2;
     daylight.target.position.set(x, 0, z);
     daylight.position.set(x - 46, 26 + light * 19, z - 36);
-    updateSnow(dt, camera, storm, snowfall, elapsed);
+    updateSnow(dt, camera, storm, snowfall, elapsed, light);
   }
 
  function canFit(x, z, halfWidth, halfDepth = 0, yaw = 0) {
