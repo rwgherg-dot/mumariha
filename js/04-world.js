@@ -4,6 +4,8 @@ import { waterOutline } from './18-shoreline.js';
 import { createVillage } from './19-village.js?v=market-parking';
 
 const TAU = Math.PI * 2;
+// Temporary night preview: restore 480 for the usual 08:00 start.
+const START_TIME = 22 * 60;
 const FOG = 0xbbcdd7;
 const mapMargin = 145;
 const xs = waterOutline.map(([x]) => x);
@@ -729,8 +731,8 @@ export function createWorld(scene) {
   let visibility = 1100;
   let stormAt;
   let stormUntil;
-  let time = 480;
-  let light = 0.8;
+  let time = START_TIME;
+  let light = 0;
 
   function planStorm(wait, base = elapsed) {
     stormAt = base + wait;
@@ -744,8 +746,8 @@ export function createWorld(scene) {
     snowfall = 0.17;
     visibility = 1100;
     snowCover.value = 0;
-    time = 480;
-    light = 0.8;
+    time = START_TIME;
+    light = 0;
     planStorm(34 + weatherRandom() * 19);
   }
   reset();
@@ -769,7 +771,7 @@ export function createWorld(scene) {
     const laying = THREE.MathUtils.smoothstep(snowfall, .28, 1);
     const change = dt * (laying * .031 - (1 - laying) * .0028);
     snowCover.value = THREE.MathUtils.clamp(snowCover.value + change, 0, 1);
-    time = (480 + elapsed * 0.25) % 1440;
+    time = (START_TIME + elapsed * 0.25) % 1440;
     const sunrise = THREE.MathUtils.smoothstep(time, 390, 535);
     const sunset = THREE.MathUtils.smoothstep(time, 945, 1110);
     light = sunrise * (1 - sunset);
