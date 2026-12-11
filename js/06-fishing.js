@@ -4,6 +4,40 @@ import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTim
 import { createDrillMinigame } from './07-drilling.js';
 import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js';
 
+const TIER_BITE_INTERVAL = [[60, 120], [50, 110], [45, 95], [40, 85], [35, 75], [30, 65]];
+const TIER_REAL_CHANCE = [0.80, 0.83, 0.86, 0.89, 0.92, 0.95];
+
+function getRodTier(rod) {
+  if (Number.isFinite(rod?.tier)) return Math.min(5, Math.max(0, rod.tier | 0));
+  const match = String(rod?.id ?? '').match(/(\d+)/);
+  if (match) return Math.min(5, parseInt(match[1], 10));
+  return 0;
+}
+
+function getBiteInterval(rod) {
+  const tier = getRodTier(rod);
+  const [min, max] = TIER_BITE_INTERVAL[tier];
+  const base = min + Math.random() * (max - min);
+  const bonus = Math.min(0.9, Math.max(0, Number(rod?.biteBonus ?? 0)));
+  return Math.max(5, base * (1 - bonus));
+}
+
+function getRealBiteChance(rod) {
+  return TIER_REAL_CHANCE[getRodTier(rod)];
+}
+
+function calculateFishLoss(rod, fishWeight) {
+  if (!rod) return 0;
+  const comfort = Math.max(0.1, Number(rod.comfort ?? 1));
+  const line = Math.max(0.1, Number(rod.line ?? 1));
+  const weight = Math.max(0.01, Number(fishWeight) || 0.01);
+  let loss = weight / (weight + comfort);
+  if (weight > line) {
+    const over = (weight - line) / line;
+    loss += Math.min(0.7, over * 0.6);
+  }
+  return Math.min(0.95, Math.max(0, loss));
+}
 const BITE_SECONDS = 1.55;
 const LAND_SECONDS = 1.25;
 const DANGER_TENSION = 0.84;
