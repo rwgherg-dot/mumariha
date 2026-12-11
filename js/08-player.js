@@ -983,6 +983,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     aim.sub(rod.position).normalize();
     rod.quaternion.setFromUnitVectors(ROD_AXIS, aim);
     const bend = reeling ? 0.43 + tension * 1.06 : bite ? 0.14 + Math.abs(tug) * 0.34 : 0.11;
+     tackle.flex(flexAmount, rodPull, bite ? .32 + tug * .55 : 0);
     flexAmount = THREE.MathUtils.damp(flexAmount, bend, 13, dt);
     tackle.flex(flexAmount, rodPull, bite ? .32 + tug * .55 : 0);
     crankSpeed = THREE.MathUtils.damp(crankSpeed, reeling && reelHeld ? 6.8 : 0, 13, dt);
