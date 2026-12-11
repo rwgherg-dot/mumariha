@@ -28,15 +28,42 @@ export const ALL_RODS = [
   { id: 'S5', cat: 'special', name: 'Универсальный Солдат', price: 70000, tier: 5, maxLine: 15.0, comfort: 9.0, sens: 9, hookWindow: 1.8, biteBonus: 0.22, desc: 'Вобрала в себя лучшие черты. Тест до 15 кг. Чувствительность 9/10, окно подсечки 1.8 сек и бонус к клёву +22%.' }
 ];
 
+// Rod descriptions concern the rod itself; line specifications belong to the line shelf.
+const rodPurpose = {
+  universal: 'Универсальная зимняя удочка для смешанной ловли.',
+  predator: 'Мощная зимняя удочка для щуки и налима.',
+  peaceful: 'Чувствительная мормышечная удочка для окуня и леща.',
+  special: 'Зимняя удочка для точной проводки на глубине.',
+};
+for (const rod of ALL_RODS) {
+  rod.sens = Math.min(10, rod.sens);
+  rod.desc = rodPurpose[rod.cat];
+}
+for (const [cat, prefix, names] of [
+  ['universal', 'UX', ['Походная', 'Озёрная', 'Север']],
+  ['predator', 'PX', ['Судачья', 'Таймыр', 'Арктика']],
+  ['peaceful', 'MX', ['Балалайка', 'Плотвичка', 'Тихий клёв']],
+  ['special', 'SX', ['Коротыш', 'Глубокий залив', 'Полярная']],
+]) {
+  names.forEach((name, i) => {
+    const base = ALL_RODS.find(r => r.cat === cat && r.tier === i + 2);
+    ALL_RODS.push({ ...base, id: prefix + (i + 1), name, price: Math.round(base.price * 1.18),
+      sens: Math.min(10, base.sens + 1), comfort: base.comfort * .94,
+      desc: rodPurpose[cat] + ' Более чувствительный хлыст; немного меньше запас при вываживании.' });
+  });
+}
 const ROD_ITEMS = ALL_RODS.map(item => {
-  const phys = ROD_PHYSICS[item.id] || ROD_PHYSICS.U1;
-  return {
-    ...item,
-    slot: 'rod',
-    sensitivity: item.sens,
-    description: item.desc,
-    ...phys,
+  const t = item.tier;
+  const styles = {
+    universal: ['telescopic', 'split', 'rod8', 'rod7', 'rod12'],
+    predator: ['zander', 'rod11', 'zander', 'rod11', 'rod12'],
+    peaceful: ['perch', 'rod6', 'rod6', 'rod10', 'rod6'],
+    special: ['rod9', 'rod10', 'telescopic', 'rod11', 'rod12'],
   };
+  return { ...item, slot: 'rod', line: item.maxLine, sensitivity: item.sens,
+    description: item.desc, style: styles[item.cat][t - 1],
+    length: .32 + t * .11, flex: 1.02 - t * .08, control: .002 + t * .02,
+    action: item.cat === 'predator' ? 'heavy' : item.cat === 'peaceful' ? 'light' : 'versatile' };
 });
 
 // Функция миграции старых сохранений (чтобы игра не вылетала)
@@ -78,13 +105,93 @@ export const TACKLE = [
   { id: 'salmo-2', slot: 'lure', name: 'Lucky John SALMO-2 42 мм', price: 820, shape: 'spoon', weight: 3, profile: 'medium', color: 0xc1c9c6, preference: { perch: 2.1, bream: 0.33, pike: 1.72, burbot: 0.67 }, description: 'Вертикальная блесна для окуня и щуки.' },
   { id: 'rapala', slot: 'lure', name: 'Rapala Jigging Rap W3', price: 1650, shape: 'balance', weight: 6, profile: 'medium', color: 0x65855f, preference: { perch: 1.03, bream: 0.2, pike: 3.2, burbot: 0.89 }, description: 'Балансир на щуку и окуня.' },
   { id: 'mebaru', slot: 'lure', name: 'Lucky John MEBARU 67 мм', price: 3250, shape: 'balance', weight: 18, profile: 'heavy', color: 0x8b6952, preference: { perch: 0.48, bream: 0.07, pike: 4.1, burbot: 2.3 }, description: 'Тяжёлый балансир под мощную удочку.' },
-  { id: 'base-tipup', slot: 'tipup', name: 'Жерлица на планке', price: 0, limit: 3, responseTime: 20, description: 'До трёх жерлиц.' },
-  { id: 'round-tipup', slot: 'tipup', name: 'Жерлица «Тонар» на подставке', price: 1080, limit: 4, responseTime: 26, description: 'До четырёх жерлиц.' },
+  { id: 'base-tipup', slot: 'tipup', name: 'Жерлица на планке', price: 0, limit: 3, responseTime: 120, description: 'До трёх жерлиц.' },
+  { id: 'round-tipup', slot: 'tipup', name: 'Жерлица «Тонар» на подставке', price: 1080, limit: 4, responseTime: 120, description: 'До четырёх жерлиц.' },
   { id: 'bloodworm', slot: 'supply', hook: 'hook-16', preference: { perch: 1.04, bream: 3.1, pike: 0.13, burbot: 0.55 }, name: 'Мотыль', price: 75, quantity: 8, color: 0xa83a38, description: '8 порций. Чаще клюёт лещ.' },
   { id: 'worm', slot: 'supply', hook: 'hook-12', preference: { perch: 0.65, bream: 1.24, pike: 0.36, burbot: 4.15 }, name: 'Червь', price: 85, quantity: 6, color: 0x925e52, description: '6 порций. Подходит для налима.' },
   { id: 'minnow', slot: 'supply', hook: 'hook-8', preference: { perch: 0.4, bream: 0.08, pike: 4, burbot: 1.76 }, name: 'Живец', price: 145, quantity: 4, color: 0x98aa9d, description: '4 рыбки. Чаще клюёт щука.' },
   { id: 'feed', slot: 'supply', name: 'Зимняя прикормка', price: 115, quantity: 5, color: 0x8e7352, description: '5 порций. Ускоряет клёв в лунке на 32 секунды.' },
 ];
+
+
+const variants = [
+  ['lavsan-soft', 'nod-lavsan-015', 'Лавсановый кивок 0,1–0,3 г', 140, { range: [.1, .3], flex: 1.3 }],
+  ['lavsan-soft', 'nod-lavsan-04', 'Лавсановый кивок 0,3–0,6 г', 220, { range: [.3, .6], flex: 1.05 }],
+  ['lavsan-mid', 'nod-lavsan-08', 'Лавсановый кивок 0,6–1,2 г', 300, { range: [.6, 1.2], flex: .78 }],
+  ['steel-nod', 'nod-steel-2', 'Стальной кивок 1–2 г', 420, { range: [1, 2], flex: .6 }],
+  ['steel-nod', 'nod-steel-4', 'Стальной кивок 2–4 г', 560, { range: [2, 4], flex: .43 }],
+  ['steel-nod', 'nod-steel-6', 'Стальной кивок 3–6 г', 720, { range: [3, 6], flex: .32 }],
+  ['mono-010', 'mono-008', 'Зимняя мононить 0,08 мм', 160, { limit: 0, diameter: .08 }],
+  ['mono-010', 'mono-012', 'Зимняя мононить 0,12 мм', 190, { limit: .008, diameter: .12 }],
+  ['mono-014', 'mono-016', 'Зимняя мононить 0,16 мм', 300, { limit: .023, diameter: .16 }],
+  ['mono-020', 'mono-018', 'Зимняя мононить 0,18 мм', 380, { limit: .029, diameter: .18 }],
+  ['mono-020', 'mono-022', 'Зимняя мононить 0,22 мм', 590, { limit: .04, diameter: .22 }],
+  ['mono-020', 'mono-025', 'Зимняя мононить 0,25 мм', 760, { limit: .048, diameter: .25 }],
+  ['mono-020', 'mono-028', 'Зимняя мононить 0,28 мм', 980, { limit: .055, diameter: .28 }],
+  ['hook-16', 'hook-18', 'Крючок №18, тонкий', 90, { size: .62 }],
+  ['hook-16', 'hook-14', 'Крючок №14, тонкий', 115, { size: .84 }],
+  ['hook-12', 'hook-10', 'Крючок №10, усиленный', 180, { size: 1.12 }],
+  ['hook-8', 'hook-6', 'Крючок №6, усиленный', 320, { size: 1.4 }],
+  ['leader-steel', 'leader-steel-15', 'Стальной поводок 15 см', 250, { protection: .025 }],
+  ['leader-steel', 'leader-steel-25', 'Стальной поводок 25 см', 410, { protection: .04 }],
+  ['leader-steel', 'leader-titanium', 'Титановый поводок 20 см', 920, { protection: .045 }],
+  ['leader-none', 'leader-fluoro', 'Флюорокарбоновый поводок 20 см', 480, { protection: .012 }],
+  ['drop', 'drop-silver', 'Капля серебро 0,2 г', 150, { weight: .2, color: 0xc3cbd1 }],
+  ['drop', 'drop-copper', 'Капля медь 0,5 г', 210, { weight: .5, color: 0xb87948 }],
+  ['uralka', 'uralka-black', 'Уралка чёрная 0,6 г', 260, { weight: .6, color: 0x20252b }],
+  ['uralka', 'uralka-gold', 'Уралка золото 1,2 г', 360, { weight: 1.2, color: 0xc5a24b }],
+  ['devil', 'devil-mini', 'Чёртик мини 0,8 г', 390, { weight: .8 }],
+  ['devil', 'devil-heavy', 'Чёртик глубинный 2 г', 640, { weight: 2 }],
+  ['salmo-2', 'spoon-silver', 'Блесна серебристая 4 г', 940, { weight: 4, color: 0xd2d8de }],
+  ['salmo-2', 'spoon-copper', 'Блесна медная 5 г', 1100, { weight: 5, color: 0xa96841 }],
+  ['salmo-2', 'spoon-heavy', 'Блесна глубинная 9 г', 1500, { weight: 9, profile: 'heavy' }],
+  ['rapala', 'balance-perch', 'Балансир окуневый 5 г', 1400, { weight: 5, color: 0x8caa54 }],
+  ['rapala', 'balance-blue', 'Балансир синий 8 г', 1900, { weight: 8, color: 0x497eac }],
+  ['mebaru', 'balance-heavy', 'Балансир глубинный 14 г', 2700, { weight: 14 }],
+  ['base-tipup', 'tipup-fold', 'Жерлица складная', 650, { limit: 3, round: false }],
+  ['round-tipup', 'tipup-insulated', 'Жерлица с утеплённым диском', 1650, { limit: 4, round: true }],
+  ['round-tipup', 'tipup-bright', 'Жерлица с высоким флажком', 2100, { limit: 4, round: true }],
+];
+for (const [baseId, id, name, price, properties] of variants) {
+  const base = TACKLE.find(item => item.id === baseId);
+  TACKLE.push({ ...base, ...properties, id, name, price });
+}
+for (const item of TACKLE) {
+  if (item.slot === 'rod') item.category = item.cat;
+  if (item.slot === 'nod') {
+    item.category = item.id.includes('steel') ? 'steel' : 'lavsan';
+    item.description = 'Рабочий вес приманки: ' + item.range.join('–') + ' г. Совпадение веса улучшает регистрацию поклёвки.';
+  }
+  if (item.slot === 'line') {
+    item.category = item.limit < .025 ? 'fine' : 'strong';
+    item.description = 'Мононить для зимней ловли. ' + (item.limit < .025
+      ? 'Меньше сопротивление лёгкой приманке, небольшой запас при рывках.'
+      : 'Больше запас при рывках; лёгкая приманка играет менее свободно.');
+  }
+  if (item.slot === 'hook') {
+    item.category = item.size < .95 ? 'small' : item.size <= 1.15 ? 'medium' : 'large';
+    item.description = item.category === 'small' ? 'Тонкий крючок для мотыля и осторожных поклёвок.'
+      : item.category === 'medium' ? 'Средний крючок для червя.' : 'Крупный крючок для живца.';
+  }
+  if (item.slot === 'leader') {
+    item.protection ??= item.id === 'leader-steel' ? .035 : 0;
+    item.category = item.id === 'leader-none' ? 'none' : item.id === 'leader-fluoro' ? 'fluoro' : 'metal';
+    item.description = item.category === 'none' ? 'Прямая оснастка без дополнительного поводка.'
+      : 'Дополнительный запас при вываживании щуки; оснастка становится грубее.';
+  }
+  if (item.slot === 'lure') {
+    item.category = item.shape === 'balance' ? 'balance' : item.shape === 'spoon' ? 'spoon' : 'jig';
+    item.description = (item.category === 'balance' ? 'Балансир' : item.category === 'spoon' ? 'Вертикальная блесна' : 'Мормышка')
+      + ', вес ' + item.weight + ' г. ' + (item.profile === 'heavy' ? 'Для глубины и мощной удочки.' : 'Подберите удочку и кивок под рабочий вес.');
+  }
+  if (item.slot === 'tipup') {
+    item.round ??= item.id === 'round-tipup';
+    item.category = item.round ? 'disc' : 'bar';
+    item.responseTime = 120;
+    item.description = 'До ' + item.limit + ' установленных жерлиц. Ожидание поклёвки — 5 минут. После флажка — 2 минуты на подсечку. Нужен живец.';
+  }
+  if (item.slot === 'supply') item.category = item.id === 'feed' ? 'feed' : 'bait';
+}
 
 export const ITEMS = Object.fromEntries(TACKLE.map(item => [item.id, item]));
 export const SLOT_NAMES = {
@@ -128,9 +235,9 @@ export function tackleTiming(rig, bait) {
   const { rod, lure, nod, line, leader, hook } = rig;
   const subtle = bait === 'bloodworm' || (bait === 'jig' && lure.weight < 1);
   const lineDrag = subtle ? 1 + line.limit * 4 : 1;
-  const leaderDrag = subtle && leader.id === 'leader-steel' ? 1.09 : 1;
+  const leaderDrag = subtle && leader.protection > 0 ? 1.09 : 1;
   if (bait !== 'jig') {
-    const matchingHook = hook.id === ITEMS[bait]?.hook;
+    const matchingHook = Math.abs(hook.size - (ITEMS[ITEMS[bait]?.hook]?.size ?? 0)) <= .15;
     return (matchingHook ? .94 : 1.12) * lineDrag * leaderDrag;
   }
   const nodTiming = lure.weight > 3 ? 1 : matchingNod(nod, lure) ? .91 : 1.10;

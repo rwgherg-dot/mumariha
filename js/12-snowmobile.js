@@ -410,10 +410,6 @@ export function createSnowmobileModel(scene, options = {}) {
     L.cyl(0.042, 0.042, 0.012, 12, 0xffffff, [s * 0.085, yl + 0.52 * 0.02, zl + 0.85 * 0.02], lampRot);
   }
 
-  for (const s of [-1, 1]) {
-    B.between([s * 0.24, 1.05, 0.22], [s * 0.34, 1.22, 0.26], 0.01, C.BLACK, 5);
-    B.box(0.10, 0.06, 0.015, C.BLACK, [s * 0.36, 1.24, 0.27], [0, s * 0.25, 0]);
-  }
   B.box(0.50, 0.025, 0.03, C.BLACK, [0, 1.0, 0.36]);
 
   B.cyl(0.055, 0.055, 0.50, 10, C.METAL, [-0.36, 0.73, -0.45], [Math.PI / 2, 0, 0]);

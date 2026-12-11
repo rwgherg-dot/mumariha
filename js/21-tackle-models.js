@@ -283,7 +283,7 @@ export function createTackleModel(item) {
       } else hook(root, .66, steel, [.006, -.038, 0]);
     }
   } else if (item.slot === 'tipup') {
-    if (item.id === 'round-tipup') bar(root, [0, 0, 0], [0, .020, 0], .12, dark);
+    if (item.round) bar(root, [0, 0, 0], [0, .020, 0], .12, dark);
     else box(root, 0x846840, [0, .012, 0], [.30, .024, .07]);
     bar(root, [0, .02, 0], [0, .16, 0], .007, steel);
     bar(root, [-.011, .075, 0], [.021, .075, 0], .041, dark);

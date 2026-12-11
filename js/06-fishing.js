@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=biased-bites';
+import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=shop-catalog-2';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js';
 
@@ -743,7 +743,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   }
 
   function biteDelay(hole, bait, tipUp = false) {
-    if (tipUp) return 80 + Math.random() * 30;
+    if (tipUp) return 300;
     const baited = hole.fedUntil > sessionTime ? 0.68 : 1;
     const quality = 1.16 - hole.quality * 0.31;
     const base = 2.65 + Math.random() * 4.65;
@@ -774,7 +774,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (hole === activeHole && phase === 'waiting') {
       biteAccum += Math.min(0.18, (1 - biteAccum) * 0.65);
     }
-    if (hole.tipUp && !hole.tipUp.ready) hole.tipUp.mark = sessionTime + (hole.tipUp.mark - sessionTime) * 0.68;
+    // Groundbait affects rod fishing; tip-up waiting time stays at five minutes.
     sound.play('cast', 0.45);
     announce('feed', 'Лунка прикормлена');
     return true;
@@ -1006,7 +1006,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     }
     useBait(minnow);
     const bait = BAIT[minnow];
-    const model = (tipUp.id === 'round-tipup' ? roundFlagTemplate : flagTemplate).clone();
+    const model = (tipUp.round ? roundFlagTemplate : flagTemplate).clone();
     model.position.copy(hole.position);
     model.rotation.y = Math.atan2(position.x - hole.position.x, position.z - hole.position.z);
     scene.add(model);
@@ -1015,7 +1015,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       bait, gear: tipUp, ready: false, mark: sessionTime + biteDelay(hole, bait, true),
     };
     tipUps.add(hole);
-    announce('tipup-set', 'Жерлица установлена (клёв 80–110с)');
+    announce('tipup-set', 'Жерлица установлена: поклёвка через 5 минут, после флажка — 2 минуты на подсечку');
     return true;
   }
 
@@ -1024,7 +1024,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       const tipUp = hole.tipUp;
       if (!tipUp.ready && sessionTime >= tipUp.mark) {
         tipUp.ready = true;
-        tipUp.mark = sessionTime + tipUp.gear.responseTime;
+        tipUp.mark = sessionTime + 120;
         if (hole.position.distanceToSquared(position) < 625) {
           sound.play('bite', 0.67);
           announce('tipup-bite', 'На жерлице поднялся флажок');
@@ -1082,7 +1082,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     model.position.y = -depth;
     scene.add(model);
     const cushion = Math.min(.985 - DANGER_TENSION, (tackle?.rod.control || 0) + (tackle?.line.limit || 0)
-      + (species.id === 'pike' && tackle?.leader.id === 'leader-steel' ? .035 : 0));
+      + (species.id === 'pike' && tackle?.leader.protection > 0 ? tackle.leader.protection : 0));
     fight = {
       cushion, species, model, bounds, tail: model.getObjectByName('tail'), startDepth: depth, depth,
       tension: 0.43, overload: 0, slack: 0, swimAngle: Math.random() * Math.PI * 2,
@@ -1559,7 +1559,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         tipUps: [...tipUps].map(hole => {
           const t = hole.tipUp;
           return { x: t.model.position.x, y: t.model.position.y, z: t.model.position.z,
-            yaw: t.model.rotation.y, round: t.gear.id === 'round-tipup', ready: t.ready, snow: hole.snow };
+            yaw: t.model.rotation.y, round: t.gear.round, ready: t.ready, snow: hole.snow };
         }),
       };
     },

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=14';
-import { createTackleModel } from './21-tackle-models.js?v=14';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=shop-catalog-2';
+import { createTackleModel } from './21-tackle-models.js?v=shop-catalog-2';
 
 const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
@@ -99,6 +99,16 @@ export function createMarketUI(document, storage, close) {
   const market = storage.state.market;
   let kind, slot, selected;
   let rodCategory = 'all';
+  const categories = {
+    rod: [['universal','Универсальные'],['predator','Для хищника'],['peaceful','Мормышечные'],['special','Специальные']],
+    lure: [['jig','Мормышки'],['spoon','Блёсны'],['balance','Балансиры']],
+    nod: [['lavsan','Лавсановые'],['steel','Стальные']],
+    line: [['fine','Тонкие'],['strong','Усиленные']],
+    hook: [['small','Мелкие'],['medium','Средние'],['large','Крупные']],
+    leader: [['none','Без поводка'],['metal','Металлические'],['fluoro','Флюорокарбон']],
+    tipup: [['bar','На планке'],['disc','На диске']],
+    supply: [['bait','Наживка'],['feed','Прикормка']],
+  };
 
   screen.querySelector('[data-close]').addEventListener('click', close);
   rigBait.addEventListener('change', () => storage.setBait(rigBait.value));
@@ -126,7 +136,7 @@ export function createMarketUI(document, storage, close) {
     const artificial = node('option', 'Мормышка, блесна или балансир', rigBait);
     artificial.value = 'jig';
     for (const item of TACKLE.filter(item => item.hook)) {
-      const stock = market.supplies[item.id];
+      const stock = (market.supplies[item.id] || 0);
       const option = node('option', item.name + ' · ' + stock + ' шт.', rigBait);
       option.value = item.id;
       option.disabled = stock <= 0;
@@ -151,6 +161,7 @@ export function createMarketUI(document, storage, close) {
     if (kind === 'rig') renderRigSetup();
     wallet.textContent = 'Баланс ' + price(market.cash);
     
+    screen.querySelector('.rod-categories')?.replaceChildren();
     filters.replaceChildren();
     list.replaceChildren();
     detail.replaceChildren();
@@ -177,6 +188,7 @@ export function createMarketUI(document, storage, close) {
     for (const [key, label] of Object.entries(SLOT_NAMES)) {
       const tab = button(filters, label, () => {
         slot = key;
+        rodCategory = 'all';
         selected = kind === 'rig' ? market.equipped[key] : null;
         render();
         filters.querySelector('[aria-pressed="true"]').focus();
@@ -194,36 +206,22 @@ export function createMarketUI(document, storage, close) {
     }
     catFilters.replaceChildren();
 
-    if (slot === 'rod') {
-      catFilters.style.display = 'flex';
-      const cats = [
-        ['all', 'Все'],
-        ['universal', 'Универсальные'],
-        ['predator', 'Хищные'],
-        ['peaceful', 'Мормышечные'],
-        ['special', 'Специальные'],
-      ];
-      for (const [key, label] of cats) {
-        const tab = button(catFilters, label, () => {
-          rodCategory = key;
-          selected = null;
-          render();
-          catFilters.querySelector('[aria-pressed="true"]')?.focus();
-        });
-        tab.setAttribute('aria-pressed', key === rodCategory);
-      }
-    } else {
-      catFilters.style.display = 'none';
+    catFilters.style.display = 'flex';
+    for (const [key, label] of [['all', 'Все'], ...(categories[slot] || [])]) {
+      const tab = button(catFilters, label, () => {
+        rodCategory = key;
+        selected = null;
+        render();
+        catFilters.querySelector('[aria-pressed="true"]')?.focus();
+      });
+      tab.setAttribute('aria-pressed', key === rodCategory);
     }
-
-    const slotPool = slot === 'rod'
-      ? ALL_RODS.filter(r => rodCategory === 'all' || r.cat === rodCategory)
-          .map(r => ITEMS[r.id]).filter(Boolean)
-      : TACKLE.filter(item => item.slot === slot);
+    const slotPool = TACKLE.filter(item => item.slot === slot &&
+      (rodCategory === 'all' || item.category === rodCategory));
     const visible = slotPool.filter(item => kind !== 'rig' || slot === 'supply' || owned(item.id));
     
     if (visible.length === 0) {
-      node('p', 'В этой категории пока нет удочек.', list);
+      node('p', 'В этой категории пока нет доступных снастей.', list);
       return;
     }
 
@@ -248,29 +246,17 @@ export function createMarketUI(document, storage, close) {
     if (item.slot === 'rod') {
       node('p', `Цена: ${price(item.price)}`, detail).style.fontWeight = 'bold';
       
-      // Создаем список преимуществ
       const list = document.createElement('ul');
-      list.style.cssText = 'margin: 10px 0; padding-left: 20px; color: #ccc; font-size: 14px; line-height: 1.6;';
-      
-      const addAdvantage = (text) => {
+      list.style.cssText = 'margin:10px 0;padding-left:20px;line-height:1.6';
+      const addAdvantage = value => {
         const li = document.createElement('li');
-        li.textContent = text;
+        li.textContent = value;
         list.appendChild(li);
       };
-
-      // 1. Леска
-      addAdvantage(`Прочность лески: ${item.line} кг (выдержит рыбу до этого веса).`);
-      // 2. Комфортный вес
-      addAdvantage(`Комфортный вес: ${item.comfort} кг (тяжелее — риск схода).`);
-      // 3. Чувствительность и подсечка
-      addAdvantage(`Чувствительность ${item.sensitivity}/10. Время на подсечку: ${item.hookWindow.toFixed(1)} сек.`);
-      // 4. Бонус
-      if (item.biteBonus > 0) {
-        addAdvantage(`Бонус к скорости клёва: +${percent.format(item.biteBonus)}.`);
-      } else {
-        addAdvantage(`Без бонуса к скорости клёва.`);
-      }
-
+      addAdvantage('Длина удочки: ' + Math.round(item.length * 100) + ' см.');
+      addAdvantage('Чувствительность: ' + item.sensitivity + '/10.');
+      addAdvantage('Комфортное вываживание: до ' + mass.format(item.comfort) + ' кг; результат зависит от всей оснастки.');
+      addAdvantage('Бонус к скорости клёва: ' + percent.format(item.biteBonus) + '.');
       detail.appendChild(list);
     }
     node('p', item.description, detail);
@@ -301,6 +287,7 @@ export function createMarketUI(document, storage, close) {
     open(type) {
       kind = type;
       slot = 'rod';
+      rodCategory = 'all';
       selected = kind === 'rig' ? market.equipped.rod : null;
       status.textContent = '';
       render();
