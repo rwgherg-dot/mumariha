@@ -2,18 +2,33 @@ const rod = (id, name, price, tier, line, comfort, style, length, flex, control,
   ({ id, name, price, tier, line, comfort, slot: 'rod', style, length, flex, control, action, sensitivity, hookWindow, biteBonus, hColor, rColor, description });
 
 export const ALL_RODS = [
-  { id: 'R0', name: 'Стартовая', price: 0, tier: 0, line: 2, comfort: 0.8, sensitivity: 3, hookWindow: 1.2, biteBonus: 0, hColor: 0x5c3a21, rColor: 0x1a1a1a, description: 'Деревянная дедовская балалайка. Ловит окуня, но крупная рыба ее порвет.' },
-  { id: 'R1', name: 'Начальная балансирная', price: 900, tier: 1, line: 4, comfort: 2.0, sensitivity: 4, hookWindow: 1.1, biteBonus: 0.05, hColor: 0x222222, rColor: 0x444444, description: 'Пластиковая рукоять с боковой катушкой. Уже можно охотиться на щуку.' },
-  { id: 'R2', name: 'Чувствительная мормышка', price: 1100, tier: 1, line: 1.5, comfort: 0.6, sensitivity: 6, hookWindow: 1.5, biteBonus: 0.08, hColor: 0x2a2a2a, rColor: 0x1a1a1a, description: 'Тонкая снасть для окуня и леща. Много поклевок, но крупняк рвет леску.' },
-  { id: 'R3', name: 'Универсал T2', price: 2500, tier: 2, line: 3, comfort: 1.5, sensitivity: 5, hookWindow: 1.3, biteBonus: 0.07, hColor: 0x4a3b2b, rColor: 0x555555, description: 'Рабочая лошадка. Хороший баланс между прочностью и чувствительностью.' },
-  { id: 'R4', name: 'Усиленный балансир', price: 3200, tier: 2, line: 6, comfort: 3.5, sensitivity: 4, hookWindow: 1.0, biteBonus: 0.05, hColor: 0x1a1a1a, rColor: 0x333333, description: 'Жесткая удочка с крупной катушкой. Создана для вываживания щук.' },
-  { id: 'R5', name: 'Спортивная мормышка', price: 6000, tier: 3, line: 1.2, comfort: 0.5, sensitivity: 8, hookWindow: 1.7, biteBonus: 0.12, hColor: 0x0f2b45, rColor: 0x888888, description: 'Очень тонкая и звонкая. Идеальна для спортивной ловли мелочи.' },
-  { id: 'R6', name: 'Щучья балансирная', price: 7500, tier: 3, line: 8, comfort: 5.0, sensitivity: 5, hookWindow: 1.1, biteBonus: 0.10, hColor: 0x111111, rColor: 0x222222, description: 'Мощный хлыст и надежная катушка. Не оставляет щуке шансов.' },
-  { id: 'R7', name: 'Универсал «Волга»', price: 14000, tier: 3, line: 5, comfort: 3.0, sensitivity: 7, hookWindow: 1.5, biteBonus: 0.12, hColor: 0x3a2a1a, rColor: 0x666666, description: 'Отличная универсальная удочка для любых условий на Волге.' },
-  { id: 'R8', name: 'Налимья ночная', price: 16000, tier: 4, line: 7, comfort: 4.5, sensitivity: 6, hookWindow: 1.4, biteBonus: 0.20, hColor: 0x1a2a1a, rColor: 0x222222, description: 'Специализированная ночная снасть с усиленной леской для налима.' },
-  { id: 'R9', name: 'Трофейная балансирная', price: 32000, tier: 4, line: 10, comfort: 7.0, sensitivity: 6, hookWindow: 1.2, biteBonus: 0.12, hColor: 0x000000, rColor: 0x555555, description: 'Тяжелая артиллерия. Создана для поимки трофейных щук и налимов.' },
-  { id: 'R10', name: 'Трофейная мормышка', price: 28000, tier: 5, line: 3, comfort: 1.2, sensitivity: 9, hookWindow: 1.8, biteBonus: 0.15, hColor: 0x0a0a0a, rColor: 0x999999, description: 'Максимальная чувствительность. Для тех, кто виртуозно вываживает крупную рыбу на тонкую леску.' },
-  { id: 'R11', name: 'Премиум-универсал', price: 45000, tier: 5, line: 8, comfort: 5.0, sensitivity: 8, hookWindow: 1.6, biteBonus: 0.15, hColor: 0x2b2b2b, rColor: 0xc0a060, description: 'Эндгейм-удочка. Карбон, золотые кольца и превосходная работа с любой рыбой.' },
+  // --- УНИВЕРСАЛЬНЫЕ (Баланс всего) ---
+  { id: 'U1', cat: 'universal', name: 'Новичок', price: 0, tier: 1, line: 3.0, comfort: 1.0, sens: 4, hookWindow: 1.2, biteBonus: 0.0, desc: 'Базовый баланс для первых шагов.' },
+  { id: 'U2', cat: 'universal', name: 'Стандарт', price: 3500, tier: 2, line: 5.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Надежная удочка без перекосов.' },
+  { id: 'U3', cat: 'universal', name: 'Профи', price: 9000, tier: 3, line: 7.0, comfort: 3.5, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Отличный выбор для любого места.' },
+  { id: 'U4', cat: 'universal', name: 'Мастер', price: 25000, tier: 4, line: 9.0, comfort: 5.0, sens: 7, hookWindow: 1.5, biteBonus: 0.15, desc: 'Высококлассный карбон.' },
+  { id: 'U5', cat: 'universal', name: 'Легенда', price: 60000, tier: 5, line: 12.0, comfort: 7.0, sens: 8, hookWindow: 1.6, biteBonus: 0.20, desc: 'Снасть, не знающая промаха.' },
+
+  // --- ХИЩНЫЕ (Мощные, толстая леска) ---
+  { id: 'P1', cat: 'predator', name: 'Щучка', price: 1200, tier: 1, line: 5.0, comfort: 2.0, sens: 3, hookWindow: 1.0, biteBonus: 0.0, desc: 'Жесткая палка для зубастых.' },
+  { id: 'P2', cat: 'predator', name: 'Хищник', price: 4000, tier: 2, line: 8.0, comfort: 3.5, sens: 4, hookWindow: 1.0, biteBonus: 0.05, desc: 'Создана для вываживания из-под льда.' },
+  { id: 'P3', cat: 'predator', name: 'Трофейщик', price: 11000, tier: 3, line: 12.0, comfort: 5.5, sens: 5, hookWindow: 1.1, biteBonus: 0.10, desc: 'Мощный хлыст, крупная катушка.' },
+  { id: 'P4', cat: 'predator', name: 'Крокодил', price: 28000, tier: 4, line: 18.0, comfort: 8.0, sens: 5, hookWindow: 1.2, biteBonus: 0.15, desc: 'Вытащит даже бревно.' },
+  { id: 'P5', cat: 'predator', name: 'Убийца', price: 65000, tier: 5, line: 25.0, comfort: 12.0, sens: 7, hookWindow: 1.4, biteBonus: 0.20, desc: 'Предел прочности в мире зимней рыбалки.' },
+
+  // --- МОРМЫШЕЧНЫЕ (Тонкие, звонкие) ---
+  { id: 'M1', cat: 'peaceful', name: 'Окунек', price: 1000, tier: 1, line: 1.5, comfort: 0.5, sens: 7, hookWindow: 1.5, biteBonus: 0.08, desc: 'Тонкий хлыстик для спортивной ловли.' },
+  { id: 'M2', cat: 'peaceful', name: 'Лещик', price: 3800, tier: 2, line: 2.0, comfort: 1.0, sens: 8, hookWindow: 1.6, biteBonus: 0.12, desc: 'Ощутит даже осторожное прикосновение.' },
+  { id: 'M3', cat: 'peaceful', name: 'Спортсмен', price: 10000, tier: 3, line: 2.5, comfort: 1.5, sens: 9, hookWindow: 1.7, biteBonus: 0.16, desc: 'Для тех, кто ловит на скорость.' },
+  { id: 'M4', cat: 'peaceful', name: 'Ювелир', price: 26000, tier: 4, line: 3.0, comfort: 2.0, sens: 10, hookWindow: 1.8, biteBonus: 0.20, desc: 'Невесомая снасть с идеальной чуйкой.' },
+  { id: 'M5', cat: 'peaceful', name: 'Бог Мормышки', price: 62000, tier: 5, line: 4.0, comfort: 3.0, sens: 12, hookWindow: 2.0, biteBonus: 0.25, desc: 'Легендарная снасть для мирной рыбы.' },
+
+  // --- СПЕЦИАЛИЗИРОВАННЫЕ ---
+  { id: 'S1', cat: 'special', name: 'Ночная', price: 1500, tier: 1, line: 4.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Светящиеся кольца, бонус ночью.' },
+  { id: 'S2', cat: 'special', name: 'Глубинная', price: 4500, tier: 2, line: 6.0, comfort: 3.0, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Быстрое погружение на глубину.' },
+  { id: 'S3', cat: 'special', name: 'Телескоп', price: 12000, tier: 3, line: 5.0, comfort: 2.5, sens: 7, hookWindow: 1.5, biteBonus: 0.12, desc: 'Компактная, идеальна для переходов.' },
+  { id: 'S4', cat: 'special', name: 'Экстрактор', price: 30000, tier: 4, line: 10.0, comfort: 6.0, sens: 6, hookWindow: 1.5, biteBonus: 0.15, desc: 'Специальный хлыст для злых поклевок.' },
+  { id: 'S5', cat: 'special', name: 'Универсальный Солдат', price: 70000, tier: 5, line: 15.0, comfort: 9.0, sens: 9, hookWindow: 1.8, biteBonus: 0.22, desc: 'Вобрала лучшие черты всех классов.' }
 ];
 
 const ROD_PHYSICS = {
