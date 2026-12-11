@@ -681,8 +681,9 @@ export function createWorld(scene) {
   const spawnX = (544 - 590.64) * (3 / 1.38);
   const spawnZ = (225 - 223.2) * (3 / 1.40);
 
-  addForest(scene, village);
+ addForest(scene, village);
   addShoreDetails(scene, village);
+  const updateSnow = addSnowfall(scene);
   let weatherRandom = randomSequence(84508);
   let networkClock = null;
   const morning = new THREE.Color(0xcbd9eb);
