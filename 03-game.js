@@ -147,8 +147,7 @@ function buildGame() {
   const world = createWorld(scene);
   const audio = createGameAudio();
   const player = createPlayer(scene, camera, canvas);
-  const [x, z] = spawnPoint;
-  const spawn = new THREE.Vector3(x, world.surfaceHeight(x, z), z);
+ const spawn = world.getSpawnPoint();
   player.position.copy(spawn);
   const equipment = createEquipment(scene, world, spawn);
   const npc = createNPCs(scene, world, spawn);
