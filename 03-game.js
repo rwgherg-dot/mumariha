@@ -408,12 +408,6 @@ function interact() {
   const { fishing, player, forward } = game;
   const trader = aimedTrader();
   if (trader) { openMarket(trader,'playing'); return; }
-  const cabinAction = game.world.cabin?.getNearbyAction(player.position);
-  if (cabinAction) {
-    const msg = cabinAction.onInteract();
-    if (msg) ui.toast(msg);
-    return;
-  }
   const tipUpState = fishing.state;
   if ((tipUpState.phase === 'idle' || tipUpState.phase === 'seated') && tipUpState.nearTipUp) {
     fishing.toggleTipUp(player.position);
