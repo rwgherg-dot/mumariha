@@ -1058,8 +1058,17 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   }
 
   function beginFight(bait, tackle = rig, tipUp = null) {
-    const lure = bait.id === 'jig' ? tackle?.lure ?? ITEMS[STARTER.lure] : ITEMS[bait.id];
+ const lure = bait.id === 'jig' ? tackle?.lure ?? ITEMS[STARTER.lure] : ITEMS[bait.id];
     const species = rollFish(lure, darkness);
+    if (!tipUp && tackle?.rod) {
+      const lossChance = calculateFishLoss(tackle.rod, species.massKg);
+      if (Math.random() < lossChance) {
+        sound.play('miss');
+        changePhase('seated');
+        announce('miss', 'Сход! Рыба сошла с крючка');
+        return;
+      }
+    }
     species.recordDetails = {
       method: tipUp ? 'Жерлица' : 'Зимняя удочка',
       tackle: tipUp?.name ?? tackle?.rod.name ?? ITEMS[STARTER.rod].name,
