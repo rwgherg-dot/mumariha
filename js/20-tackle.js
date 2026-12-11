@@ -51,26 +51,28 @@ function physicsFor(cat, tier) {
 }
 
 const ROD_ITEMS = ALL_RODS.map(item => {
-  const phys = ROD_PHYSICS[item.id] || ROD_PHYSICS.R0;
-  return rod(
-    item.id,
-    item.name,
-    item.price,
-    item.tier,
-    item.line,
-    item.comfort,
-    phys.style,
-    phys.length,
-    phys.flex,
-    phys.control,
-    phys.action,
-    item.sensitivity ?? 4,
-    item.hookWindow ?? 1.2,
-    item.biteBonus ?? 0,
-    item.hColor ?? 0x2a2a2a,
-    item.rColor ?? 0x3b4348,
-    item.description,
-  );
+  const phys = physicsFor(item.cat, item.tier);
+  return {
+    id: item.id,
+    name: item.name,
+    price: item.price,
+    tier: item.tier,
+    line: item.line,
+    comfort: item.comfort,
+    cat: item.cat,
+    slot: 'rod',
+    style: phys.style,
+    length: phys.length,
+    flex: phys.flex,
+    control: phys.control,
+    action: phys.action,
+    sensitivity: item.sens ?? item.sensitivity ?? 4,
+    hookWindow: item.hookWindow ?? 1.2,
+    biteBonus: item.biteBonus ?? 0,
+    hColor: item.hColor ?? 0x2a2a2a,
+    rColor: item.rColor ?? 0x3b4348,
+    description: item.desc ?? item.description ?? '',
+  };
 });
 
 export const TACKLE = [
