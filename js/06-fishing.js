@@ -484,7 +484,8 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   let baitIndex = 0;
   let feedRemaining = 4;
   let usedBait = BAIT[0];
-  let rig = null, biteTiming = 1, biteWindow = BITE_SECONDS;
+ let rig = null, biteWindow = BITE_SECONDS;
+  let nextBiteInterval = 60;
   let weatherFactor = 1;
   let flurry = 0;
   let clearStartSnow = 0;
