@@ -775,6 +775,6 @@ export function createSnowmobile(scene, world, spawn) {
     get yaw() { return yaw; },
     get speed() { return speed; },
     getDriverPosition: model.getDriverPosition,
-    getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering }; },
+    getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed }; },
   };
 }
