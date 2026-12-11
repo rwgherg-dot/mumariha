@@ -1389,13 +1389,21 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (phase === 'drilling' && drillState.done) finishHole();
     if (phase === 'waiting') {
       const { tier } = jigInfo();
-      const targetSeconds = tier === 'ideal' ? biteTargetIdeal : tier === 'medium' ? biteTargetMedium : biteTargetIdle;
-      const feedBonus = activeHole.fedUntil > sessionTime ? 0.85 : 1;
-      biteAccum += dt / Math.max(1, targetSeconds * biteTiming * feedBonus);
+      const jigMult = tier === 'ideal' ? 0.65 : tier === 'medium' ? 0.85 : 1.0;
+      const feedMult = activeHole.fedUntil > sessionTime ? 0.85 : 1;
+      biteAccum += dt / Math.max(1, nextBiteInterval * feedMult * jigMult);
       if (biteAccum >= 1) {
-        changePhase('bite');
-        sound.play('bite');
-        announce('bite', 'Кивок дрогнул! Подсекай');
+        const rod = rig?.rod ?? ITEMS[STARTER.rod];
+        if (Math.random() < getRealBiteChance(rod)) {
+          changePhase('bite');
+          sound.play('bite');
+          announce('bite', 'Кивок дрогнул! Подсекай');
+        } else {
+          biteAccum = 0;
+          nextBiteInterval = Math.max(5, nextBiteInterval * 0.6);
+          sound.play('miss');
+          announce('notice', 'Пустой тычок');
+        }
       }
     }
     if (phase === 'bite' && elapsed >= biteWindow) {
