@@ -705,9 +705,12 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     }
     if (surfaceHeight) position.y = surfaceHeight(position.x, position.z);
 
-    if (!active && hasTarget) {
+   if (!active && hasTarget) {
       aim.set(target.x - position.x, 0, target.z - position.z);
-       if (isSitting() && hasTarget) {
+    } else {
+      aim.copy(move);
+    }
+    if (isSitting() && hasTarget) {
       const dx = target.x - position.x;
       const dz = target.z - position.z;
       const dist = Math.hypot(dx, dz);
@@ -716,9 +719,6 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
         position.x += (dx / dist) * Math.min((dist - want) * 0.12, dt * 2);
         position.z += (dz / dist) * Math.min((dist - want) * 0.12, dt * 2);
       }
-    }
-    } else {
-      aim.copy(move);
     }
     if (aim.lengthSq() > 0.005) {
       root.rotation.y = approachAngle(root.rotation.y, Math.atan2(aim.x, aim.z), 1 - Math.exp(-11 * dt));
