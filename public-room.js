@@ -1,3 +1,4 @@
+import { publicIdentity } from './api.js';
 const MAX_PLAYERS = 24;
 const MAX_HOLES = 180;
 const PHASES = new Set(['idle', 'drilling', 'seated', 'waiting', 'bite', 'reeling', 'vehicle', 'holding', 'clearing']);
@@ -18,13 +19,14 @@ function number(value, limit) {
   return Number.isFinite(value) ? Math.max(-limit, Math.min(limit, value)) : 0;
 }
 
-function pose(value) {
+function pose(value, client = null) {
   const player = position(value);
   if (!player || !PHASES.has(value.phase)) return null;
   const sled = position(value.sled);
   const vehicle = position(value.vehicle);
   return {
     ...player, phase: value.phase,
+    helicopter: cleanHelicopter(value.helicopter, client),
     action: cleanAction(value.action, player),
     drillAngle: number(value.drillAngle, 1000000), drillProgress: Math.max(0, number(value.drillProgress, 1)),
     catchCount: Number.isInteger(value.catchCount) ? Math.max(0, Math.min(99999, value.catchCount)) : 0,
@@ -105,7 +107,7 @@ function updatePlayers() {
 
 setInterval(updatePlayers, 100).unref?.();
 
-export function publicMessage(ws, message) {
+export async function publicMessage(ws, message) {
   if (typeof message !== 'string' || message.length > 50000) { ws.close(1008, 'Invalid message'); return; }
   let packet;
   try { packet = JSON.parse(message); } catch { return; }
@@ -114,20 +116,26 @@ export function publicMessage(ws, message) {
   if (!client) {
     if (packet.type !== 'hello') return;
     if (clients.size >= MAX_PLAYERS) { send(ws, { type: 'error', message: 'Общий сервер заполнен. Повторяем подключение…' }); ws.close(); return; }
+    if (ws.data.authenticating) return;
+    ws.data.authenticating = true;
+    let identity = null;
+    try { identity = await publicIdentity(packet.token); } catch {}
+    ws.data.authenticating = false;
+    if (ws.readyState !== WebSocket.OPEN) return;
     const initialPose = pose(packet.pose);
     if (!initialPose) return;
     client = { id: 'mumarikha-player-' + crypto.randomUUID().replaceAll('-', '').slice(0, 20),
       name: String(packet.name || 'Рыбак').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 22) || 'Рыбак',
-      pose: initialPose, riding: null, lastPoseAt: performance.now() };
+      identity, pose: initialPose, riding: null, lastPoseAt: performance.now() };
     clients.set(ws, client);
-    send(ws, { type: 'welcome', id: client.id, players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed() });
+    send(ws, { type: 'welcome', id: client.id, helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed() });
     updatePlayers();
     return;
   }
   if (packet.type === 'pose') {
     const now = performance.now();
     if (now - client.lastPoseAt < 50) return;
-    const next = pose(packet.pose);
+    const next = pose(packet.pose, client);
     if (next) { client.pose = next; client.lastPoseAt = now; }
   } else if (packet.type === 'hole') {
     const next = hole(packet.hole);
@@ -170,4 +178,22 @@ export function publicClose(ws) {
   clients.delete(ws);
   for (const other of clients.values()) if (other.riding === client.id) other.riding = null;
   updatePlayers();
+}
+
+function cleanHelicopter(value, client) {
+  if (!client?.identity?.helicopter || !value) return null;
+  const next = position(value);
+  if (!next || next.y < 0 || next.y > 140) return null;
+  const old = client.pose?.helicopter;
+  if (!old) {
+    const padX = (527.5 - 590.64) * (3 / 1.38);
+    const padZ = (226 - 223.2) * (3 / 1.40);
+    if (Math.hypot(client.pose.x-padX, client.pose.z-padZ) > 6 ||
+        Math.hypot(next.x-padX, next.z-padZ) > 4) return null;
+  } else {
+    const seconds = Math.max(.05, Math.min(1, (performance.now()-client.lastPoseAt)/1000));
+    if (Math.hypot(next.x-old.x,next.z-old.z) > seconds*55+2 ||
+        Math.abs(next.y-old.y) > seconds*12+1) return old;
+  }
+  return next;
 }

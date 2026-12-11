@@ -122,3 +122,13 @@ export async function api(request, ip) {
 }
 
 if (pool) setInterval(() => initialize().then(() => checkRewards(pool)).catch(error => console.error('Reward check:', error.message)), 60 * 1000).unref();
+
+// WebSocket permissions come from the authenticated account, never the display nickname.
+const helicopterAdmins = new Set(['admin777', 'admin_2']);
+export async function publicIdentity(token) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  await initialize();
+  const player = await auth.current(token);
+  return player && { id: player.id, name: player.name,
+    helicopter: helicopterAdmins.has(player.name.normalize('NFKC').trim().toLowerCase()) };
+}

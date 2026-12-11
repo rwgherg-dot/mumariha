@@ -89,7 +89,7 @@ Bun.serve({
     maxPayloadLength: MAX_PACKET,
     idleTimeout: 60,
     message(ws, message) {
-      if (ws.data.kind === 'public') { publicMessage(ws, message); return; }
+      if (ws.data.kind === 'public') { void publicMessage(ws, message).catch(() => ws.close(1011, 'Server error')); return; }
       try { handle(ws, message); } catch { ws.close(1008, 'Invalid packet'); }
     },
     close(ws) { if (ws.data.kind === 'public') publicClose(ws); else disconnect(ws); },
