@@ -98,6 +98,7 @@ export function createMarketUI(document, storage, close) {
   const preview = createPreview(canvas);
   const market = storage.state.market;
   let kind, slot, selected;
+  let rodCategory = 'all';
 
   screen.querySelector('[data-close]').addEventListener('click', close);
   rigBait.addEventListener('change', () => storage.setBait(rigBait.value));
