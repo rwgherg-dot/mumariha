@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=remote-visibility-3';
-import { createRodHandle } from './21-tackle-models.js';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=distinct-tackle-1';
+import { createRodHandle } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ROD_AXIS = new THREE.Vector3(0, 0, 1);

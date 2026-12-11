@@ -193,6 +193,29 @@ for (const item of TACKLE) {
   if (item.slot === 'supply') item.category = item.id === 'feed' ? 'feed' : 'bait';
 }
 
+// Each shelf model has its own dimensions, trim and construction details.
+const shelfIndex = {};
+for (const item of TACKLE) {
+  item.modelIndex = shelfIndex[item.slot] || 0;
+  shelfIndex[item.slot] = item.modelIndex + 1;
+  item.trimColor = [0xc98d36, 0x397e9c, 0xb64c3c, 0x6f9158, 0x9370a8, 0xd4c596][item.modelIndex % 6];
+}
+const tipUpFeatures = {
+  'base-tipup': { limit: 3, fightCushion: 0, slackBonus: 0, noticeRange: 25, design: 'wood', flagHeight: .47 },
+  'tipup-fold': { limit: 4, fightCushion: .02, slackBonus: .12, noticeRange: 35, design: 'fold', flagHeight: .55 },
+  'round-tipup': { limit: 5, fightCushion: .035, slackBonus: .20, noticeRange: 45, design: 'disc', flagHeight: .62 },
+  'tipup-insulated': { limit: 6, fightCushion: .05, slackBonus: .32, noticeRange: 55, design: 'insulated', flagHeight: .70 },
+  'tipup-bright': { limit: 6, fightCushion: .065, slackBonus: .45, noticeRange: 85, design: 'beacon', flagHeight: .90 },
+};
+for (const item of TACKLE.filter(item => item.slot === 'tipup')) {
+  Object.assign(item, tipUpFeatures[item.id]);
+  item.description = 'Ожидание поклёвки — 5 минут. На подсечку после флажка — 2 минуты. Нужен живец. '
+    + 'Можно поставить до ' + item.limit + ' жерлиц. Сигнал поклёвки в радиусе ' + item.noticeRange + ' м. '
+    + (item.price ? 'Запас по натяжению +' + Math.round(item.fightCushion * 100)
+      + ' п.п.; допустимая слабина дольше на ' + item.slackBonus.toFixed(2) + ' с.'
+      : 'Базовая катушка без дополнительных допусков при вываживании.');
+}
+
 export const ITEMS = Object.fromEntries(TACKLE.map(item => [item.id, item]));
 export const SLOT_NAMES = {
   rod: 'Удочки', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',

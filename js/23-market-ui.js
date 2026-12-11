@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=shop-catalog-2';
-import { createTackleModel } from './21-tackle-models.js?v=shop-catalog-2';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=distinct-tackle-1';
+import { createTackleModel } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });

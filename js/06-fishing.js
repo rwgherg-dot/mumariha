@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=shop-catalog-2';
+import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=distinct-tackle-1';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js';
 
@@ -382,38 +383,9 @@ function rollFish(tackle, dark) {
   return { ...species, massKg, scale: 0.79 + 0.33 * Math.cbrt(sample) };
 }
 
-function makeTipUp(round = false) {
-  const model = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x766653, roughness: 0.84 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x4e5553, roughness: 0.40, metalness: 0.56 });
-  const cork = new THREE.MeshStandardMaterial({ color: 0xaa7047, roughness: 0.95 });
-  const red = new THREE.MeshStandardMaterial({ color: 0xcc4a27, side: THREE.DoubleSide, roughness: 0.92 });
-  const beam = new THREE.Mesh(round ? new THREE.CylinderGeometry(.26,.28,.028,24) : new THREE.BoxGeometry(0.64, 0.028, 0.088), wood);
-  beam.position.y = 0.023;
-  model.add(beam);
-  const cleat = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.13, 0.072), wood);
-  cleat.position.set(-0.15, 0.091, 0);
-  model.add(cleat);
-  const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.039, 14), cork);
-  reel.rotation.x = Math.PI * 0.5;
-  reel.position.set(-0.117, 0.14, 0.038);
-  model.add(reel);
-  const drum = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.011, 6, 14), steel);
-  drum.position.set(-0.117, 0.14, 0.06);
-  model.add(drum);
-  const arm = new THREE.Group();
-  arm.name = 'arm';
-  arm.position.set(0.217, 0.032, -0.012);
-  arm.rotation.z = 1.31;
-  const spring = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.010, 0.47, 7), steel);
-  spring.position.y = 0.230;
-  arm.add(spring);
-  const flag = finShape([[0,0],[0.168,0.012],[0.144,0.081],[0,0.112]], red);
-  flag.name = 'flag';
-  flag.position.set(0, 0.355, 0.001);
-  arm.add(flag);
-  model.add(arm);
-  return model;
+function makeTipUp(gear = false) {
+  const item = typeof gear === 'boolean' ? ITEMS[gear ? 'round-tipup' : 'base-tipup'] : gear;
+  return createTipUpModel(item);
 }
 
 export function createFishing(scene, { canDrill, depthAt, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
@@ -432,8 +404,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     else baitStock[index]--;
   }
   const holeTemplate = makeHoleTemplate();
-  const flagTemplate = makeTipUp();
-  const roundFlagTemplate = loadout ? makeTipUp(true) : null;
+  const tipUpTemplates = new Map();
   const linePoints = 9;
   const lineVertices = new Float32Array(linePoints * 3);
   const lineShape = new THREE.BufferGeometry();
@@ -994,7 +965,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       return false;
     }
     const tipUp = loadout?.getRig().tipup ?? ITEMS[STARTER.tipup];
-    const limit = Math.min(4, tipUp.limit);
+    const limit = Math.min(6, tipUp.limit);
     if (tipUps.size >= limit) {
       announce('notice', 'Лимит жерлиц: ' + limit);
       return false;
@@ -1006,7 +977,8 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     }
     useBait(minnow);
     const bait = BAIT[minnow];
-    const model = (tipUp.round ? roundFlagTemplate : flagTemplate).clone();
+    if (!tipUpTemplates.has(tipUp.id)) tipUpTemplates.set(tipUp.id, makeTipUp(tipUp));
+    const model = tipUpTemplates.get(tipUp.id).clone(true);
     model.position.copy(hole.position);
     model.rotation.y = Math.atan2(position.x - hole.position.x, position.z - hole.position.z);
     scene.add(model);
@@ -1025,7 +997,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       if (!tipUp.ready && sessionTime >= tipUp.mark) {
         tipUp.ready = true;
         tipUp.mark = sessionTime + 120;
-        if (hole.position.distanceToSquared(position) < 625) {
+        if (hole.position.distanceToSquared(position) < (tipUp.gear.noticeRange || 25) ** 2) {
           sound.play('bite', 0.67);
           announce('tipup-bite', 'На жерлице поднялся флажок');
         }
@@ -1081,10 +1053,10 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     model.position.copy(activeHole.position);
     model.position.y = -depth;
     scene.add(model);
-    const cushion = Math.min(.985 - DANGER_TENSION, (tackle?.rod.control || 0) + (tackle?.line.limit || 0)
+    const cushion = Math.min(.985 - DANGER_TENSION, (tackle?.rod.control || 0) + (tackle?.line.limit || 0) + (tipUp?.fightCushion || 0)
       + (species.id === 'pike' && tackle?.leader.protection > 0 ? tackle.leader.protection : 0));
     fight = {
-      cushion, species, model, bounds, tail: model.getObjectByName('tail'), startDepth: depth, depth,
+      cushion, slackBonus: tipUp?.slackBonus || 0, species, model, bounds, tail: model.getObjectByName('tail'), startDepth: depth, depth,
       tension: 0.43, overload: 0, slack: 0, swimAngle: Math.random() * Math.PI * 2,
       landingFrom: null, landingTime: 0,
     };
@@ -1278,7 +1250,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       releaseFish('Леска оборвалась от натяжения');
       return;
     }
-    if (fight.slack >= 1.82) {
+    if (fight.slack >= 1.82 + fight.slackBonus) {
       releaseFish('Леска ослабла, рыба ушла');
       return;
     }
@@ -1497,7 +1469,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         iceFishCount: iceFish.length,
         nearTipUp: tipUp ? { position: actionHole.position, ready: tipUp.ready, remaining: Math.max(0, tipUp.mark - sessionTime) } : null,
         tipUpCount: tipUps.size,
-        tipUpLimit: Math.min(4, loadout?.getRig().tipup?.limit ?? ITEMS[STARTER.tipup].limit),
+        tipUpLimit: Math.min(6, loadout?.getRig().tipup?.limit ?? ITEMS[STARTER.tipup].limit),
         bait: baitInfo(),
         feedRemaining,
         canFeed: Boolean(actionHole && actionHole.snow < SNOW_BLOCK
@@ -1559,7 +1531,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         tipUps: [...tipUps].map(hole => {
           const t = hole.tipUp;
           return { x: t.model.position.x, y: t.model.position.y, z: t.model.position.z,
-            yaw: t.model.rotation.y, round: t.gear.round, ready: t.ready, snow: hole.snow };
+            yaw: t.model.rotation.y, gearId: t.gear.id, round: t.gear.round, ready: t.ready, snow: hole.snow };
         }),
       };
     },
@@ -1593,7 +1565,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
 }
 
 export function createRemoteTipUps(scene) {
-  const templates = [makeTipUp(), makeTipUp(true)];
+  const templates = new Map();
   const models = new Map();
   const effects = new Map();
   const groundFish = new Map();
@@ -1638,11 +1610,13 @@ export function createRemoteTipUps(scene) {
           effect.points.geometry.attributes.position.needsUpdate = true;
         }
         for (const data of player.action?.tipUps ?? []) {
-          const key = player.id + '/' + data.x + '/' + data.z + '/' + data.round;
+          const key = player.id + '/' + data.x + '/' + data.z + '/' + (data.gearId || data.round);
           visible.add(key);
           let model = models.get(key);
           if (!model) {
-            model = templates[data.round ? 1 : 0].clone(true);
+            const gear = ITEMS[data.gearId]?.slot === 'tipup' ? ITEMS[data.gearId] : ITEMS[data.round ? 'round-tipup' : 'base-tipup'];
+            if (!templates.has(gear.id)) templates.set(gear.id, makeTipUp(gear));
+            model = templates.get(gear.id).clone(true);
             models.set(key, model);
             scene.add(model);
           }

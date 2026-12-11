@@ -92,6 +92,7 @@ function addReelAssembly(root, {
   reelBody.castShadow = true;
   root.add(reelBody);
 
+
   const crank = new THREE.Group();
   crank.name = 'crank';
   crank.position.set(...crankPos);
@@ -121,6 +122,7 @@ function addReelAssembly(root, {
 export function createRodHandle(item) {
   const root = new THREE.Group();
 
+  const variant = item.modelIndex || 0;
   let hColor = 0x222222;
   let rColor = 0x111111;
   let metalness = 0.2;
@@ -131,6 +133,8 @@ export function createRodHandle(item) {
   if (item.cat === 'peaceful') { hColor = 0x1c3f6e; metalness = 0.4; roughness = 0.3; }
   if (item.cat === 'special') { hColor = 0x2b2b2b; metalness = 0.8; roughness = 0.2; }
 
+  hColor = item.trimColor || hColor;
+  rColor = [0x182b38, 0x7b382c, 0x3e5544, 0x867354][variant % 4];
   const isPremium = (item.tier ?? 0) >= 4;
   const metalMat = new THREE.MeshStandardMaterial({
     color: isPremium ? 0xc0a060 : 0x777777,
@@ -140,7 +144,7 @@ export function createRodHandle(item) {
 
   let handleRadiusTop = 0.026;
   let handleRadiusBottom = 0.028;
-  const handleLength = 0.202;
+  const handleLength = .17 + (item.tier || 1) * .012 + (variant % 3) * .012;
   if (item.cat === 'predator') { handleRadiusTop = 0.030; handleRadiusBottom = 0.033; }
   if (item.cat === 'peaceful') { handleRadiusTop = 0.020; handleRadiusBottom = 0.022; }
 
@@ -179,12 +183,23 @@ export function createRodHandle(item) {
   if (item.cat === 'predator') reelRadius = 0.045;
   if (item.cat === 'peaceful') reelRadius = 0.025;
 
+  reelRadius *= .88 + (variant % 5) * .075;
   const reelGeo = new THREE.CylinderGeometry(reelRadius, reelRadius, 0.02, 16);
   const reelMat = new THREE.MeshStandardMaterial({ color: rColor, metalness: 0.5, roughness: 0.5 });
   const reelBody = new THREE.Mesh(reelGeo, reelMat);
   reelBody.rotation.z = Math.PI / 2;
   reelBody.position.set(0.015, stem.position.y + 0.02, 0.02);
   root.add(reelBody);
+  for (let i=0;i<3+(variant%4);i++) {
+    const angle=i*Math.PI*2/(3+(variant%4));
+    oval(root,0x0d1820,[.027,reelBody.position.y+Math.cos(angle)*reelRadius*.62,.02+Math.sin(angle)*reelRadius*.62],[.003,.005,.005]);
+  }
+  if (item.style === 'split' || variant % 3 === 1) {
+    for (const z of [-.06,.06]) {
+      const grip=ring(root,[0,0,z],handleRadiusTop+.002,.004,item.trimColor || 0x977044);
+      grip.rotation.x=Math.PI/2;
+    }
+  }
 
   const crank = new THREE.Group();
   crank.name = 'crank';
@@ -225,7 +240,72 @@ function hook(group, thickness, color, offset = [0, 0, 0], yaw = 0) {
   bar(shape, [.045 * thickness, .018 * thickness, 0], [.040 * thickness, .011 * thickness, 0], .0016 * thickness, color);
 }
 
+
+export function createTipUpModel(item) {
+  const root = new THREE.Group();
+  const design = item.design || (item.round ? 'disc' : 'wood');
+  const trim = item.trimColor || 0xcc4a27;
+  const height = item.flagHeight || .47;
+  const baseColor = design === 'wood' ? 0x846840 : design === 'insulated' ? 0x33536a : 0x27343e;
+  if (design === 'wood') box(root, baseColor, [0,.025,0], [.64,.035,.09]);
+  else if (design === 'fold') {
+    for (const turn of [-.65,.65]) {
+      const leg = box(root, 0x5d6570, [0,.025,0], [.56,.028,.065]);
+      leg.rotation.y = turn;
+    }
+    bar(root, [0,.028,0], [0,.042,0], .033, trim);
+  } else {
+    const thickness = design === 'insulated' ? .07 : .028;
+    bar(root,[0,0,0],[0,thickness,0],design === 'beacon' ? .30 : .28,baseColor);
+    if (design === 'insulated') {
+      bar(root,[0,.02,0],[0,.055,0],.29,0xc0c6b8);
+      bar(root,[0,.055,0],[0,.075,0],.26,baseColor);
+    }
+    const rim = ring(root,[0,thickness+.004,0],.25,.007,trim);
+    rim.rotation.x=Math.PI/2;
+    box(root,trim,[.17,thickness+.015,0],[.10,.025,.05]);
+  }
+  box(root,baseColor,[-.12,.12,0],[.08,.18,.07]);
+  const radius = design === 'wood' ? .065 : design === 'fold' ? .072 : design === 'disc' ? .08 : .09;
+  bar(root,[-.12,.17,.025],[-.12,.17,.075],radius,trim);
+  const spool = ring(root,[-.12,.17,.08],radius*.72,.008,0xaab5b9);
+  for (let i=0;i<(item.price ? 5 : 3);i++) {
+    const angle=i*Math.PI*2/(item.price ? 5 : 3);
+    oval(root,0x263039,[-.12+Math.cos(angle)*radius*.48,.17+Math.sin(angle)*radius*.48,.084],[.009,.009,.004]);
+  }
+  bar(root,[-.12,.17,.09],[-.12,.17+radius*.65,.09],.007,0xb7bdbe);
+  oval(root,0x171e25,[-.12,.17+radius*.65,.10],[.013,.018,.012]);
+  const arm=new THREE.Group();
+  arm.name='arm';
+  arm.position.set(.20,.045,-.012);
+  arm.rotation.z=1.31;
+  bar(arm,[0,0,0],[0,height,0],.006,0xaab5b9);
+  const flag=new THREE.Group();
+  flag.name='flag';
+  flag.position.set(0,height*.77,0);
+  const flagShape=new THREE.Shape();
+  flagShape.moveTo(0,0);
+  flagShape.lineTo(design==='beacon' ? .23 : .16,.015);
+  flagShape.lineTo(design==='fold' ? .12 : .18,.10);
+  flagShape.lineTo(0,.12);
+  flagShape.closePath();
+  const cloth=new THREE.Mesh(new THREE.ShapeGeometry(flagShape),
+    new THREE.MeshStandardMaterial({color:design==='beacon'?0xe9f84f:trim,side:THREE.DoubleSide,roughness:.8}));
+  flag.add(cloth);
+  if(design==='beacon') {
+    for(const y of [.12,.32,.52,.72]) {
+      const strip=box(arm,0xeaf77b,[0,y,0],[.024,.045,.012]);
+      strip.material=new THREE.MeshStandardMaterial({color:0xeaf77b,emissive:0xa8bb35,emissiveIntensity:.35});
+    }
+    box(flag,0xffffff,[.025,.06,.003],[.025,.11,.004]);
+  }
+  arm.add(flag);
+  root.add(arm);
+  return root;
+}
+
 export function createTackleModel(item) {
+  if (item.slot === 'tipup') return createTipUpModel(item);
   const root = new THREE.Group();
   const dark = 0x2c3438, steel = 0xabb8b8;
   if (item.slot === 'rod') {
@@ -241,12 +321,30 @@ export function createTackleModel(item) {
   } else if (item.slot === 'hook') {
     hook(root, item.size, steel);
   } else if (item.slot === 'nod') {
-    const length = .12 + item.flex * .055;
-    bar(root, [0, 0, 0], [0, -.011, length], .007, item.color);
-    box(root, dark, [0, 0, 0], [.022, .023, .028]);
-    ring(root, [0, -.012, length], .007, .002, item.color);
+    const length=.10+item.flex*.075;
+    if(item.category==='steel') {
+      const points=[];
+      for(let i=0;i<=100;i++) {
+        const t=i/100, angle=t*Math.PI*2*(7+(item.modelIndex%5));
+        points.push(new THREE.Vector3(Math.cos(angle)*.005,Math.sin(angle)*.005,t*length));
+      }
+      mesh(root,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),100,.0015,5,false),
+        item.color,[0,0,0],[1,1,1],.6);
+    } else {
+      const blade=box(root,item.color,[0,-.004,length/2],[.012,.002,length]);
+      blade.rotation.x=.06;
+    }
+    box(root,item.trimColor,[0,0,0],[.022,.023,.028]);
+    ring(root,[0,-.012,length],.006,.0018,item.trimColor);
   } else if (item.slot === 'line') {
+    const spoolSize=.88+(item.modelIndex%4)*.12;
+    root.scale.set(spoolSize,1+(item.modelIndex%3)*.18,spoolSize);
     bar(root, [0, -.016, 0], [0, .016, 0], .039, item.color);
+    for(let i=0;i<5+(item.modelIndex%5);i++) {
+      const winding=ring(root,[0,-.012+i*.003,0],.039,.001,item.color);
+      winding.rotation.x=Math.PI/2;
+    }
+    box(root,item.trimColor,[0,.026,0],[.045,.003,.025]);
     for (const side of [-1, 1]) {
       bar(root, [0, side * .016, 0], [0, side * .021, 0], .046, dark);
       const hoop = ring(root, [0, side * .023, 0], .038, .002, steel);
@@ -254,10 +352,19 @@ export function createTackleModel(item) {
     }
   } else if (item.slot === 'leader') {
     const coil = ring(root, [0, 0, 0], .052, .0023, dark);
-    coil.scale.set(.96, .8, 1);
+    coil.scale.set(.75+(item.modelIndex%4)*.15, .65+(item.modelIndex%3)*.15, 1);
+    if(item.category==='metal') {
+      for(let i=0;i<2+(item.modelIndex%3);i++) {
+        const strand=ring(root,[0,0,i*.003],.052,.001,steel);
+        strand.scale.copy(coil.scale);
+      }
+    }
     for (const x of [-.051, .051]) ring(root, [x, .005, 0], .008, .0018, steel);
   } else if (item.slot === 'lure') {
     const color = item.color;
+    const weightScale=Math.pow(item.weight/3,.22);
+    root.scale.setScalar(weightScale);
+    root.scale.x*=.88+(item.modelIndex%4)*.09;
     if (item.shape === 'balance') {
       const scale = item.profile === 'heavy' ? 1.4 : 1;
       oval(root, color, [0, 0, 0], [.018, .025, .062 * scale], .28);
