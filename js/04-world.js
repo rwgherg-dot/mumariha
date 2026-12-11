@@ -677,24 +677,12 @@ export function createWorld(scene) {
 
   // Дом рыбака правее от торговцев (торговцы стоят на u=523..532, v=226; дом ставим на u=544, v=225)
   const cabinX = (544 - 590.64) * (3 / 1.38);
-  const cabinZ = (225 - 223.2) * (3 / 1.40);
-  const cabinY = Math.max(
-    surfaceHeight(cabinX, cabinZ),
-    surfaceHeight(cabinX - 4.5, cabinZ - 3.5),
-    surfaceHeight(cabinX + 4.5, cabinZ + 3.5)
-  ) + 0.08;
-  const cabin = createFishingCabin({ x: cabinX, y: cabinY, z: cabinZ, yaw: 0.10 });
-  scene.add(cabin.group);
+// СТАЛО:
+  const spawnX = (544 - 590.64) * (3 / 1.38);
+  const spawnZ = (225 - 223.2) * (3 / 1.40);
 
-  const areaWithCabin = {
-    clearsTree(tx, tz, radius) {
-      return village.clearsTree(tx, tz, radius) || cabin.clearsTree(tx, tz, radius);
-    },
-  };
-  addForest(scene, areaWithCabin);
-  addShoreDetails(scene, areaWithCabin);
+  addForest(scene, village);
   addShoreDetails(scene, village);
-  const updateSnow = addSnowfall(scene);
   let weatherRandom = randomSequence(84508);
   let networkClock = null;
   const morning = new THREE.Color(0xcbd9eb);
