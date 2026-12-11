@@ -208,6 +208,7 @@ export function createAccount(document, storage) {
     else void refresh();
   }
   return {
+    sessionToken() { return account?.token || null; },
     hasAccount() { return Boolean(account?.token); },
     playerName() { return account?.name || 'Рыбак'; },
     show({ welcome = false } = {}) {

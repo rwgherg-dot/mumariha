@@ -23,7 +23,7 @@ function decodePlayer(player) {
 
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
-export function createPublicMultiplayer({ onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
+export function createPublicMultiplayer({ getToken = () => null, onPermissions = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
   let socket;
   let timer;
   let generation = 0;
@@ -52,6 +52,7 @@ export function createPublicMultiplayer({ onState, onRoster, onSnowState = () =>
       old.close();
     }
     ready = false;
+    onPermissions(false);
     id = null;
     roster = [];
     lastSent = -Infinity;
@@ -70,7 +71,7 @@ export function createPublicMultiplayer({ onState, onRoster, onSnowState = () =>
       try {
         const link = new WebSocket(URL);
         socket = link;
-        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, pose: encodePose(snapshot) }); };
+        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, token: getToken(), pose: encodePose(snapshot) }); };
         link.onmessage = ({ data }) => {
           if (current !== generation) return;
           let packet;
@@ -78,6 +79,7 @@ export function createPublicMultiplayer({ onState, onRoster, onSnowState = () =>
           if (!packet || typeof packet !== 'object') return;
           if (packet.type === 'welcome') {
             id = packet.id;
+            onPermissions(packet.helicopterAllowed === true);
             ready = true;
             if (Array.isArray(packet.holes)) for (const hole of packet.holes) onHole(hole);
           }
