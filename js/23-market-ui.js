@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=biased-bites';
-import { createTackleModel } from './21-tackle-models.js';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=14';
+import { createTackleModel } from './21-tackle-models.js?v=14';
 
 const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
@@ -97,7 +97,7 @@ export function createMarketUI(document, storage, close) {
   const canvas = screen.querySelector('canvas');
   const preview = createPreview(canvas);
   const market = storage.state.market;
-    let kind, slot, selected;
+  let kind, slot, selected;
   let rodCategory = 'all';
 
   screen.querySelector('[data-close]').addEventListener('click', close);
@@ -150,9 +150,11 @@ export function createMarketUI(document, storage, close) {
     rigSetup.hidden = kind !== 'rig';
     if (kind === 'rig') renderRigSetup();
     wallet.textContent = 'Баланс ' + price(market.cash);
+    
     filters.replaceChildren();
     list.replaceChildren();
     detail.replaceChildren();
+
     if (kind === 'fish') {
       preview(null);
       if (!market.unsold.length) {
@@ -170,6 +172,7 @@ export function createMarketUI(document, storage, close) {
       }
       return;
     }
+
     const owned = id => !ITEMS[id].price || market.owned.includes(id);
     for (const [key, label] of Object.entries(SLOT_NAMES)) {
       const tab = button(filters, label, () => {
@@ -180,7 +183,19 @@ export function createMarketUI(document, storage, close) {
       });
       tab.setAttribute('aria-pressed', key === slot);
     }
- if (slot === 'rod') {
+
+    // --- ИСПРАВЛЕНИЕ КАТЕГОРИЙ ---
+    let catFilters = screen.querySelector('.rod-categories');
+    if (!catFilters) {
+      catFilters = document.createElement('div');
+      catFilters.className = 'rod-categories';
+      catFilters.style.cssText = 'display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;';
+      filters.parentNode.insertBefore(catFilters, filters.nextSibling);
+    }
+    catFilters.replaceChildren();
+
+    if (slot === 'rod') {
+      catFilters.style.display = 'flex';
       const cats = [
         ['all', 'Все'],
         ['universal', 'Универсальные'],
@@ -189,21 +204,32 @@ export function createMarketUI(document, storage, close) {
         ['special', 'Специальные'],
       ];
       for (const [key, label] of cats) {
-        const tab = button(filters, label, () => {
+        const tab = button(catFilters, label, () => {
           rodCategory = key;
           selected = null;
           render();
+          catFilters.querySelector('[aria-pressed="true"]')?.focus();
         });
         tab.setAttribute('aria-pressed', key === rodCategory);
       }
+    } else {
+      catFilters.style.display = 'none';
     }
+
     const slotPool = slot === 'rod'
       ? ALL_RODS.filter(r => rodCategory === 'all' || r.cat === rodCategory)
           .map(r => ITEMS[r.id]).filter(Boolean)
       : TACKLE.filter(item => item.slot === slot);
     const visible = slotPool.filter(item => kind !== 'rig' || slot === 'supply' || owned(item.id));
+    
+    if (visible.length === 0) {
+      node('p', 'В этой категории пока нет удочек.', list);
+      return;
+    }
+
     const item = visible.find(item => item.id === selected) ?? visible[0];
     selected = item.id;
+    
     for (const entry of visible) {
       const side = entry.slot === 'supply'
         ? kind === 'rig' ? market.supplies[entry.id] + ' шт.' : price(entry.price)
@@ -215,6 +241,7 @@ export function createMarketUI(document, storage, close) {
       });
       row.setAttribute('aria-pressed', entry.id === selected);
     }
+    
     canvas.setAttribute('aria-label', '3D-модель ' + item.name + '. Поворот стрелками или перетаскиванием.');
     preview(item);
     node('h3', item.name, detail);
