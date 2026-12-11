@@ -144,7 +144,16 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       candidates.sort((a, b) => a.distance - b.distance);
       return candidates[0] || null;
     },
-    setRoster(values, id, now, clockOffset) { roster = values; motion.push(values, now, clockOffset); localId = id ?? null; },
+    setRoster(values, id, now, clockOffset) {
+      const previousId = localId;
+      roster = values; motion.push(values, now, clockOffset); localId = id ?? null;
+      if (localId && localId !== previousId && !vehicle.riding) {
+        const slot = [...localId].reduce((a, c) => a + c.charCodeAt(0), 0) % 3;
+        const spot = world.getParkingSpot(slot);
+        vehicle.position.copy(spot);
+        garage.copy(spot);
+      }
+    },
     setPassenger,
     setBrake(active) { braking = active; },
     toggleHeadlight() {
