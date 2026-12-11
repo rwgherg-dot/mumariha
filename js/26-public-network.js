@@ -1,3 +1,26 @@
+// The public relay keeps known numeric vehicle fields but may strip new keys.
+// Carry the light bit in a reserved steering band and decode before rendering.
+function encodePose(pose) {
+  if (!pose.vehicle) return pose;
+  const vehicle = pose.vehicle;
+  const steer = Math.max(-1, Math.min(1, vehicle.steer || 0));
+  return { ...pose, vehicle: { ...vehicle,
+    steer: (vehicle.headlight === false ? -.7 : .7) + steer * .05,
+  } };
+}
+
+function decodePlayer(player) {
+  const vehicle = player.vehicle;
+  if (!vehicle || !Number.isFinite(vehicle.steer)) return player;
+  const encoded = vehicle.steer;
+  if (Math.abs(encoded) < .649 || Math.abs(encoded) > .751) return player;
+  const on = encoded > 0;
+  return { ...player, vehicle: { ...vehicle,
+    headlight: on,
+    steer: Math.max(-1, Math.min(1, (encoded - (on ? .7 : -.7)) / .05)),
+  } };
+}
+
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
 export function createPublicMultiplayer({ onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
@@ -47,7 +70,7 @@ export function createPublicMultiplayer({ onState, onRoster, onSnowState = () =>
       try {
         const link = new WebSocket(URL);
         socket = link;
-        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, pose: snapshot }); };
+        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, pose: encodePose(snapshot) }); };
         link.onmessage = ({ data }) => {
           if (current !== generation) return;
           let packet;
@@ -60,7 +83,7 @@ export function createPublicMultiplayer({ onState, onRoster, onSnowState = () =>
           }
           if (packet.type === 'welcome' || packet.type === 'players') {
             if (!Array.isArray(packet.players)) return;
-            roster = packet.players;
+            roster = packet.players.map(decodePlayer);
             if (Array.isArray(packet.holes)) onSnowState(packet.holes);
             const now = performance.now();
             // Estimate the clock difference using the quickest packet seen so far.
@@ -116,7 +139,7 @@ export function createPublicMultiplayer({ onState, onRoster, onSnowState = () =>
       snapshot = pose;
       if (!ready || now - lastSent < 100 || socket?.bufferedAmount > 16 * 1024) return;
       lastSent = Math.max(lastSent + 100, now - 20);
-      send({ type: 'pose', pose });
+      send({ type: 'pose', pose: encodePose(pose) });
     },
     shareHole(hole) { if (ready) send({ type: 'hole', hole }); },
     shareSnowClear(hole) { if (ready) send({ type: 'snow-clear', hole }); },

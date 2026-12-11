@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shared-world-2';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=manual-auger';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=shared-snow-legs';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=headlight-relay-2';
 import { createTransport } from './js/11-transport.js?v=online-headlights-1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shared-ice-fish';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
