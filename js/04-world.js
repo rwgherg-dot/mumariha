@@ -2,7 +2,6 @@ import * as THREE from 'three';
 
 import { waterOutline } from './18-shoreline.js';
 import { createVillage } from './19-village.js?v=market-parking';
-import { createFishingCabin } from './FishingCabin.js';
 
 const TAU = Math.PI * 2;
 const FOG = 0xbbcdd7;
