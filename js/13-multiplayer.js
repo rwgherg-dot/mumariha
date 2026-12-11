@@ -68,7 +68,7 @@ function cleanSnapshot(value) {
       speed: boundedNumber(sled.speed, 30),
       inventory: Object.fromEntries(['drill', 'chair', 'rod', 'bucket'].map(key => [key, sled.inventory?.[key] === true])),
     },
-    vehicle: vehiclePosition && { ...vehiclePosition, steer: boundedNumber(vehicle.steer, 1) },
+  vehicle: vehiclePosition && { ...vehiclePosition, steer: boundedNumber(vehicle.steer, 1), speed: boundedNumber(vehicle.speed, 30) },
   };
 }
 
