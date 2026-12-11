@@ -707,6 +707,16 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
 
     if (!active && hasTarget) {
       aim.set(target.x - position.x, 0, target.z - position.z);
+       if (isSitting() && hasTarget) {
+      const dx = target.x - position.x;
+      const dz = target.z - position.z;
+      const dist = Math.hypot(dx, dz);
+      const want = 0.75;
+      if (dist > want + 0.05) {
+        position.x += (dx / dist) * Math.min((dist - want) * 0.12, dt * 2);
+        position.z += (dz / dist) * Math.min((dist - want) * 0.12, dt * 2);
+      }
+    }
     } else {
       aim.copy(move);
     }
