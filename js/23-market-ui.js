@@ -180,8 +180,26 @@ export function createMarketUI(document, storage, close) {
       });
       tab.setAttribute('aria-pressed', key === slot);
     }
+ if (slot === 'rod') {
+      const cats = [
+        ['all', 'Все'],
+        ['universal', 'Универсальные'],
+        ['predator', 'Хищные'],
+        ['peaceful', 'Мормышечные'],
+        ['special', 'Специальные'],
+      ];
+      for (const [key, label] of cats) {
+        const tab = button(filters, label, () => {
+          rodCategory = key;
+          selected = null;
+          render();
+        });
+        tab.setAttribute('aria-pressed', key === rodCategory);
+      }
+    }
     const slotPool = slot === 'rod'
-      ? ALL_RODS.map(r => ITEMS[r.id]).filter(Boolean)
+      ? ALL_RODS.filter(r => rodCategory === 'all' || r.cat === rodCategory)
+          .map(r => ITEMS[r.id]).filter(Boolean)
       : TACKLE.filter(item => item.slot === slot);
     const visible = slotPool.filter(item => kind !== 'rig' || slot === 'supply' || owned(item.id));
     const item = visible.find(item => item.id === selected) ?? visible[0];
