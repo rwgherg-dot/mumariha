@@ -246,10 +246,32 @@ export function createMarketUI(document, storage, close) {
     preview(item);
     node('h3', item.name, detail);
     if (item.slot === 'rod') {
-      node('p', `Цена: ${price(item.price)}`, detail);
-      node('p', `Леска: ${item.line} кг · Комфорт: ${item.comfort} кг`, detail);
-      node('p', `Чувствительность: ${item.sensitivity}/10 · Окно подсечки: ${item.hookWindow.toFixed(1)} с`, detail);
-      node('p', `Бонус к скорости клёва: ${percent.format(item.biteBonus)}`, detail);
+      node('p', `Цена: ${price(item.price)}`, detail).style.fontWeight = 'bold';
+      
+      // Создаем список преимуществ
+      const list = document.createElement('ul');
+      list.style.cssText = 'margin: 10px 0; padding-left: 20px; color: #ccc; font-size: 14px; line-height: 1.6;';
+      
+      const addAdvantage = (text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        list.appendChild(li);
+      };
+
+      // 1. Леска
+      addAdvantage(`Прочность лески: ${item.line} кг (выдержит рыбу до этого веса).`);
+      // 2. Комфортный вес
+      addAdvantage(`Комфортный вес: ${item.comfort} кг (тяжелее — риск схода).`);
+      // 3. Чувствительность и подсечка
+      addAdvantage(`Чувствительность ${item.sensitivity}/10. Время на подсечку: ${item.hookWindow.toFixed(1)} сек.`);
+      // 4. Бонус
+      if (item.biteBonus > 0) {
+        addAdvantage(`Бонус к скорости клёва: +${percent.format(item.biteBonus)}.`);
+      } else {
+        addAdvantage(`Без бонуса к скорости клёва.`);
+      }
+
+      detail.appendChild(list);
     }
     node('p', item.description, detail);
     if (item.preference) {
