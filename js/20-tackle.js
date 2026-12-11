@@ -1,6 +1,3 @@
-const rod = (id, name, price, tier, line, comfort, style, length, flex, control, action, sensitivity, hookWindow, biteBonus, hColor, rColor, description) =>
-  ({ id, name, price, tier, line, comfort, slot: 'rod', style, length, flex, control, action, sensitivity, hookWindow, biteBonus, hColor, rColor, description });
-
 export const ALL_RODS = [
   // --- УНИВЕРСАЛЬНЫЕ (Баланс всего) ---
   { id: 'U1', cat: 'universal', name: 'Новичок', price: 0, tier: 1, line: 3.0, comfort: 1.0, sens: 4, hookWindow: 1.2, biteBonus: 0.0, desc: 'Базовый баланс для первых шагов.' },
