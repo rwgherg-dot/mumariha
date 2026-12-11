@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
-import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=admin-perks-1';
+import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=rider-seat-2';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -12,8 +12,12 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const garage = vehicle.position.clone();
   const models = new Map();
   const anchor = new THREE.Vector3();
+  const cameraAnchor = new THREE.Vector3();
   const hitch = new THREE.Vector3();
   const seat = new THREE.Vector3();
+  const riderRotation = new THREE.Quaternion();
+  const inverseRiderRotation = new THREE.Quaternion();
+  const gripLeft = new THREE.Vector3(), gripRight = new THREE.Vector3();
   const sledAim = new THREE.Vector3();
   const viewDirection = new THREE.Vector3();
   const driverCamera = { yaw: 0, speed: 0 };
@@ -111,7 +115,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         const derivedSpeed = dt > 0 ? signedDistance / dt : 0;
         model.stepMotion(dt, derivedSpeed);
         objects.prevVehicle = { x: data.vehicle.x, z: data.vehicle.z };
-        model.stepMotion(dt, data.vehicle.speed || 0);
+
       } else if (objects.vehicle) {
         objects.vehicle.dispose();
         objects.vehicle = null;
@@ -235,9 +239,10 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         const input = player.travelInput(false);
         vehicle.update(playing ? dt : 0, { ...input, brake: input.brake || braking });
         vehicle.getDriverPosition(anchor);
+        vehicle.getDriverEyePosition(cameraAnchor);
         driverCamera.yaw = vehicle.yaw;
         driverCamera.speed = vehicle.speed;
-        return { anchor, eyeHeight: 1.46, driverCamera };
+        return { anchor, cameraAnchor, eyeHeight: 1.25, driverCamera };
       } else if (passengerOf) {
         const sled = models.get(passengerOf)?.sled;
         if (sled) {
@@ -258,7 +263,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (snagged) toast('Верёвка зацепилась и отстегнулась');
     },
     drawAvatars(dt) {
-      const poses = renderRoster.map(data => {
+      // Pilots have no avatar or name sprite inside the helicopter.
+      const poses = renderRoster.filter(data => !data.helicopter || data.helicopter.occupied === false).map(data => {
         if (data.riding) {
           const sled = data.riding === localId ? equipment : models.get(data.riding)?.sled;
           if (sled) {
@@ -267,14 +273,17 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
             return { ...data, x: seat.x, y: seat.y - .43, z: seat.z, yaw, pitch, roll, phase: 'passenger' };
           }
         }
-        if (data.helicopter?.occupied !== false && data.helicopter) {
-          const h=data.helicopter;
-          return {...data,x:h.x+Math.sin(h.yaw)*.55,y:h.y+.10,z:h.z+Math.cos(h.yaw)*.55,yaw:h.yaw,phase:'vehicle',pitch:0,roll:0};
-        }
         const model = models.get(data.id)?.vehicle;
         if (data.phase === 'vehicle' && model) {
           model.getDriverPosition(seat);
-          return { ...data, x: seat.x, y: seat.y, z: seat.z, yaw: model.root.rotation.y, pitch: data.admin ? data.vehicle.pitch || 0 : 0 };
+          model.getRiderQuaternion(riderRotation);
+          inverseRiderRotation.copy(riderRotation).invert();
+          model.getRiderGrip(-1, gripLeft).sub(seat).applyQuaternion(inverseRiderRotation);
+          model.getRiderGrip(1, gripRight).sub(seat).applyQuaternion(inverseRiderRotation);
+          return { ...data, x: seat.x, y: seat.y, z: seat.z, yaw: model.root.rotation.y,
+            snowmobileRider: true, riderQuaternion: riderRotation.toArray(),
+            riderGrips: [gripLeft.toArray(), gripRight.toArray()],
+            pitch: data.admin ? data.vehicle.pitch || 0 : 0 };
         }
         return data;
       });

@@ -574,7 +574,7 @@ export function createSnowmobileModel(scene, options = {}) {
       cuff,
       elbow,
       mitten,
-      shoulder: new THREE.Vector3(side * 0.23, 1.27, -0.43),
+      shoulder: new THREE.Vector3(side * 0.29, 1.50, -0.58),
       bend: new THREE.Vector3(),
       wrist: new THREE.Vector3(),
       direction: new THREE.Vector3(),
@@ -591,8 +591,10 @@ export function createSnowmobileModel(scene, options = {}) {
   function updateRiderArms() {
     for (const arm of arms) {
       const { side, shoulder, bend, wrist, direction } = arm;
-      wrist.set(side * 0.315, 0.072, -0.015).applyQuaternion(bars.quaternion).add(bars.position);
-      bend.set(side * 0.41 + (wrist.x - side * 0.315) * 0.3, 1.00, -0.27);
+      wrist.set(side * 0.315, 0.072, -0.015);
+      bars.localToWorld(wrist);
+      chassis.worldToLocal(wrist);
+      bend.set(side * 0.42 + (wrist.x - side * 0.315) * 0.25, 1.29, -0.28);
       fitSleeve(arm.upper, shoulder, bend, 0.089, direction);
       fitSleeve(arm.forearm, bend, wrist, 0.073, direction);
       arm.elbow.position.copy(bend);
@@ -606,7 +608,8 @@ export function createSnowmobileModel(scene, options = {}) {
   updateRiderArms();
 
   const hitch = new THREE.Vector3(0, 0.333, -1.50);
-  const driver = new THREE.Vector3(0, 0.04, -0.47);
+  // This reference sits beneath the pelvis; the avatar hip is 0.54 m above it.
+  const driver = new THREE.Vector3(0, 0.50, -0.60);
   let animTime = 0;
   let suspensionHeight = 0;
 
@@ -617,6 +620,13 @@ export function createSnowmobileModel(scene, options = {}) {
     },
     getHitch(out) {
       return root.localToWorld(out.copy(hitch));
+    },
+    getDriverEyePosition(out) {
+      return chassis.localToWorld(out.copy(driver).addScaledVector(UP, 1.25));
+    },
+    getRiderQuaternion(out) { return chassis.getWorldQuaternion(out); },
+    getRiderGrip(side, out) {
+      return bars.localToWorld(out.set(side * .315, .072, -.015));
     },
     getDriverPosition(out) {
       return chassis.localToWorld(out.copy(driver));
@@ -812,6 +822,7 @@ export function createSnowmobile(scene, world, spawn) {
     get yaw() { return yaw; },
     get speed() { return speed; },
     getDriverPosition: model.getDriverPosition,
+    getDriverEyePosition: model.getDriverEyePosition,
     getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight, pitch: -wheelieAngle }; },
   };
 }

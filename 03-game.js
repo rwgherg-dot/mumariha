@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shared-world-2';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=admin-perks-1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rider-seat-2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
-import { createTransport } from './js/11-transport.js?v=admin-perks-1';
+import { createTransport } from './js/11-transport.js?v=rider-seat-2';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=tipup-quantity-1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
@@ -714,6 +714,7 @@ function frame(now) {
     const ride = helicopterRide || transport.update(dt, simulationActive);
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
+    player.setPilotHidden(game.helicopter.active);
     player.setEquipment(equipment.state.inventory, state.catchCount || 0);
     const rig = state.castRig ?? storage.getRig();
     player.setTackle(rig.rod,rig.nod);

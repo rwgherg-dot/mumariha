@@ -606,6 +606,7 @@ export function createPlayer(scene, camera, canvas) {
   const { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle } = makeAvatar(scene, m);
   const skinState = new Map([...new Set([m.coat,m.yoke,m.pants,m.hat,m.knee,m.trim,m.skin,m.cheek,m.mitten])]
     .map(mat=>[mat,{color:mat.color.clone(),map:mat.map}]));
+  let hiddenPilot = false;
   const position = root.position;
   position.set(0, 0, 5);
   const controls = addControls(canvas);
@@ -765,7 +766,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     stepResult.running = stepResult.moving && running && actualSpeed > 2.7;
   }
 
-  function followCamera(dt, { eyeHeight, eyeRoll = 0, driverCamera, anchor } = {}) {
+  function followCamera(dt, { eyeHeight, eyeRoll = 0, driverCamera, anchor, cameraAnchor } = {}) {
     const driving = Boolean(driverCamera);
     const blend = cameraReady && driverView === driving ? 1 - Math.exp(-12 * dt) : 1;
     if (driving && Math.abs(driverCamera.speed) > 2.5 && !controls.recentlyLooked()) {
@@ -784,6 +785,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     const targetPitch = pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
     cameraPitch = THREE.MathUtils.lerp(cameraPitch, targetPitch, blend);
     center.set(position.x, position.y + (eyeHeight ?? (sitting ? 1.08 : 1.62)), position.z);
+    if(cameraAnchor) center.copy(cameraAnchor);
     center.y += stride * Math.abs(Math.cos(phase)) * 0.012;
     if (anchor) {
       // The seat is already interpolated; another camera delay causes sliding in turns.
@@ -804,6 +806,10 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
 
     updateFirstPersonHands(dt, sitting && pose !== 'holding');
     updateDrillHands();
+    if(hiddenPilot) {
+      for(const part of [firstPersonRod,gripHand,sleeve,cuff,glove,fishHand,cameraBag,cameraFish]) part.visible=false;
+      for(const hand of drillHands) hand.sleeve.visible=hand.mitten.visible=false;
+    }
     cameraReady = true;
     driverView = driving;
   }
@@ -1046,6 +1052,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
 
   return {
     position,
+    setPilotHidden(value) { hiddenPilot = value === true; },
     setAdmin(value) {
       for(const [mat,original] of skinState) {
         mat.color.copy(original.color);
@@ -1232,6 +1239,10 @@ export function createRemotePlayers(scene) {
         if (a && a.admin !== Boolean(data.admin)) {remove(data.id);a=null;}
         if (!a) { a = makeRemote(data);a.admin=Boolean(data.admin); players.set(data.id, a); }
         a.dancing=data.admin===true && data.dance===true;
+        a.snowmobileRider=data.snowmobileRider===true;
+        a.riderQuaternion=data.riderQuaternion;
+        a.riderGrips=data.riderGrips;
+        a.root.visible=!(data.helicopter && data.helicopter.occupied!==false);
         a.interpolated = interpolated;
         a.action = data.action ?? null;
         a.target.set(data.x, data.y, data.z); a.yaw = data.yaw; a.phase = data.phase;
@@ -1252,6 +1263,7 @@ export function createRemotePlayers(scene) {
         a.root.rotation.y = a.interpolated ? a.yaw : approachAngle(a.root.rotation.y, a.yaw, 1 - Math.exp(-9 * dt));
         a.root.rotation.x = a.pitch;
         a.root.rotation.z = a.roll;
+        if(a.snowmobileRider && a.riderQuaternion) a.root.quaternion.fromArray(a.riderQuaternion);
         // Advance the walk cycle by distance, keeping it still when the player stops.
         a.clock += dt * (2 + a.stride * 9);
         if (walking) a.walkPhase += Math.min(distance, 5 * dt) * 3.8;
@@ -1263,7 +1275,7 @@ export function createRemotePlayers(scene) {
         const drilling = a.phase === 'drilling';
         const swing = Math.sin(a.walkPhase) * a.stride;
         a.torso.position.set(0, seated ? .54 : .89, seated ? -.09 : 0);
-        a.torso.rotation.x = seated ? .13 : a.phase === 'drilling' || clearing ? .23 : .03;
+        a.torso.rotation.x = a.snowmobileRider ? .10 + Math.max(0,-a.pitch)*.18 : seated ? .13 : a.phase === 'drilling' || clearing ? .23 : .03;
         a.torso.updateMatrix();
         a.stool.visible = fishing || holding && a.action?.seated === true;
         a.rod.visible = fishing;
@@ -1280,7 +1292,11 @@ export function createRemotePlayers(scene) {
         for (const leg of a.legs) {
           const step = leg.side * swing;
           leg.hip.set(leg.side * .145, a.torso.position.y, 0);
-          if (seated) {
+          if (a.snowmobileRider) {
+            leg.hip.z=-.09;
+            leg.knee.set(leg.side * .38, .30, .18);
+            leg.ankle.set(leg.side * .43, -.04, .34);
+          } else if (seated) {
             leg.knee.set(leg.side * .16, .39, .26);
             leg.ankle.set(leg.side * .15, .11, .44);
           } else {
@@ -1296,7 +1312,10 @@ export function createRemotePlayers(scene) {
           const side = arm.side;
           arm.shoulder.set(side * .291, .493, 0).applyMatrix4(a.torso.matrix);
           arm.elbow.set(side * .404, seated ? .89 : 1.15, drilling ? .32 : seated ? .20 : .035);
-          if (holding) {
+          if (a.snowmobileRider && a.riderGrips) {
+            arm.hand.fromArray(a.riderGrips[side < 0 ? 0 : 1]);
+            arm.elbow.set(side * .42, .78, .23);
+          } else if (holding) {
             arm.hand.set(side * .136, a.torso.position.y + .24, .66);
           } else if (drilling) {
             setAugerGrip(arm.hand, side);
