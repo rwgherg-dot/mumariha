@@ -30,6 +30,16 @@ export function createUI(document) {
   const touchSecondary = find('touch-secondary');
   const touchFeed = find('touch-feed');
   const touchHitch = find('touch-hitch');
+  const touchHeadlight = document.createElement('button');
+  touchHeadlight.type = 'button';
+  touchHeadlight.id = 'touch-headlight';
+  touchHeadlight.dataset.action = 'KeyL';
+  touchHeadlight.hidden = true;
+  touchHeadlight.style.gridColumn = '1 / -1';
+  touchHeadlight.setAttribute('aria-label', 'Фары снегохода');
+  touchHeadlight.setAttribute('aria-pressed', 'true');
+  touchHeadlight.textContent = 'Фары: вкл';
+  touchHitch.parentElement.appendChild(touchHeadlight);
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
   const screens = new Map(['loading', 'start', 'pause', 'settings', 'tutorial', 'account', 'records', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market']
@@ -109,6 +119,9 @@ export function createUI(document) {
     const seated = Boolean(fishing.seated);
     const hasBag = Boolean(context.inventory.bag);
     const isTouch = hud.classList.contains('is-touch');
+    touchHeadlight.hidden = !(isTouch && context.travelMode === 'driver');
+    touchHeadlight.setAttribute('aria-pressed', String(Boolean(context.headlight)));
+    text(touchHeadlight, context.headlight ? 'Фары: вкл' : 'Фары: выкл');
     const showHitch = isTouch && context.canHitch;
     if (touchHitch.hidden === showHitch) touchHitch.hidden = !showHitch;
     const limits = fishing.tensionLimits;

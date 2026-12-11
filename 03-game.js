@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shared-world-2';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=manual-auger';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=shared-snow-legs';
-import { createTransport } from './js/11-transport.js?v=buran-ski-mounts';
+import { createTransport } from './js/11-transport.js?v=night-headlights-1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shared-ice-fish';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=rod-setup';
 import { createAccount } from './js/24-account.js?v=public-world';
-import { createUI, bindTouch } from './js/15-ui.js?v=phone-actions';
+import { createUI, bindTouch } from './js/15-ui.js?v=night-headlights-1';
 import { createMarketUI } from './js/23-market-ui.js?v=rod-setup';
 import { spawnPoint } from './js/18-shoreline.js';
 
@@ -735,6 +735,7 @@ function frame(now) {
         trader,
         touchTarget: target,
         canHitch: playing && mode === 'driver' && transport.canHitchAimed(camera),
+        headlight: transport.headlight,
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
       });

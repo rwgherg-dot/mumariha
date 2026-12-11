@@ -310,6 +310,7 @@ export function createSnowmobileModel(scene, options = {}) {
     primary = 0xe8501c,
     secondary = 0x1b1e24,
     accent = 0xffc21a,
+    illuminate = false,
   } = options;
 
   const root = new THREE.Group();
@@ -330,7 +331,10 @@ export function createSnowmobileModel(scene, options = {}) {
     roughness: 0.2,
     metalness: 0.1,
   });
-  const matLamp = new THREE.MeshBasicMaterial({ color: 0xfff2c4 });
+  const matLamp = new THREE.MeshStandardMaterial({
+    color: 0xfff0d7, emissive: 0xffe6b5, emissiveIntensity: 2,
+    roughness: .22, metalness: .15,
+  });
   const matTail = new THREE.MeshBasicMaterial({ color: 0x7a1008 });
 
   const B = new Builder();
@@ -379,6 +383,28 @@ export function createSnowmobileModel(scene, options = {}) {
   const lampRot = [Math.PI / 2 - 0.55, 0, 0];
   const yl = hoodTop(1.22) + 0.01;
   const zl = 1.22;
+  // Long warm centre and broad near-field wash; only the local vehicle adds lights.
+  const headlights = [];
+  if (illuminate) {
+    for (const [intensity, distance, angle, reach, height] of [
+      [1050, 95, .23, 38, .12],
+      [140, 32, .62, 9, .02],
+    ]) {
+      const beam = new THREE.SpotLight(0xffedce, intensity, distance, angle, .72, 2);
+      beam.position.set(0, yl + .012, zl + .055);
+      beam.target.position.set(0, height, zl + reach);
+      beam.castShadow = headlights.length === 0;
+      if (beam.castShadow) {
+        beam.shadow.mapSize.set(1024, 1024);
+        beam.shadow.camera.near = .15;
+        beam.shadow.camera.far = distance;
+        beam.shadow.bias = -.00015;
+        beam.shadow.normalBias = .025;
+      }
+      chassis.add(beam, beam.target);
+      headlights.push(beam);
+    }
+  }
   for (const s of [-1, 1]) {
     B.cyl(0.055, 0.055, 0.035, 12, C.BLACK, [s * 0.085, yl, zl], lampRot);
     L.cyl(0.042, 0.042, 0.012, 12, 0xffffff, [s * 0.085, yl + 0.52 * 0.02, zl + 0.85 * 0.02], lampRot);
@@ -612,7 +638,9 @@ export function createSnowmobileModel(scene, options = {}) {
       matTail.color.setHex(braking ? 0xff2a1a : 0x7a1008);
     },
     setHeadlight(on) {
-      matLamp.color.setHex(on ? 0xfff2c4 : 0x4a4a44);
+      matLamp.color.setHex(on ? 0xfff0d7 : 0x525a60);
+      matLamp.emissiveIntensity = on ? 2 : 0;
+      for (const beam of headlights) beam.visible = Boolean(on);
     },
     stepMotion(dt = 0.016, speed = 0) {
       if (dt <= 0) return;
@@ -625,6 +653,7 @@ export function createSnowmobileModel(scene, options = {}) {
     },
     dispose() {
       root.removeFromParent();
+      for (const beam of headlights) beam.dispose();
       const geometries = new Set();
       const materials = new Set();
       root.traverse(part => {
@@ -639,7 +668,7 @@ export function createSnowmobileModel(scene, options = {}) {
 }
 
 export function createSnowmobile(scene, world, spawn) {
-  const model = createSnowmobileModel(scene);
+  const model = createSnowmobileModel(scene, { illuminate: true });
   model.root.name = 'Snowmobile rental';
   const parked = new THREE.Vector3(spawn.x - 1.8, 0, spawn.z - 4.1);
   const forward = new THREE.Vector3(0, 0, 1);
@@ -771,6 +800,7 @@ export function createSnowmobile(scene, world, spawn) {
       return headlight;
     },
     setHeadlight: model.setHeadlight,
+    get headlight() { return headlight; },
     get riding() { return riding; },
     get yaw() { return yaw; },
     get speed() { return speed; },
