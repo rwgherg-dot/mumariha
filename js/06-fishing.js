@@ -508,10 +508,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   let jigLift = 0;
   let jigNod = 0;
   let jigHint = 'Подъём C: 0.3–0.5с';
-  let biteAccum = 0;
-  let biteTargetIdeal = 40;
-  let biteTargetMedium = 55;
-  let biteTargetIdle = 100;
+ let biteAccum = 0;
 
   const drillDirection = new THREE.Vector3();
   const castPoint = new THREE.Vector3();
