@@ -220,7 +220,9 @@ export function createMarketUI(document, storage, close) {
     node('h3', item.name, detail);
     if (item.slot === 'rod') {
       node('p', `Цена: ${price(item.price)}`, detail);
-      node('p', `Леска: ${item.line} · Комфортный вес: ${item.comfort}`, detail);
+      node('p', `Леска: ${item.line} кг · Комфорт: ${item.comfort} кг`, detail);
+      node('p', `Чувствительность: ${item.sensitivity}/10 · Окно подсечки: ${item.hookWindow.toFixed(1)} с`, detail);
+      node('p', `Бонус к скорости клёва: ${percent.format(item.biteBonus)}`, detail);
     }
     node('p', item.description, detail);
     if (item.preference) {
