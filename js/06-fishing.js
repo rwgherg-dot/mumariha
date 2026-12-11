@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=distinct-tackle-1';
+import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=tipup-quantity-1';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js';
 
@@ -965,9 +965,10 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       return false;
     }
     const tipUp = loadout?.getRig().tipup ?? ITEMS[STARTER.tipup];
-    const limit = Math.min(6, tipUp.limit);
-    if (tipUps.size >= limit) {
-      announce('notice', 'Лимит жерлиц: ' + limit);
+    const limit = loadout?.state.market.tipupCounts?.[tipUp.id] ?? 1;
+    const placed = [...tipUps].filter(hole => hole.tipUp.gear.id === tipUp.id).length;
+    if (placed >= limit) {
+      announce('notice', 'Все жерлицы этой модели уже стоят (' + limit + ' шт.). Сними одну или купи ещё.');
       return false;
     }
     const minnow = BAIT.findIndex(({ id }) => id === 'minnow');
@@ -1469,7 +1470,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         iceFishCount: iceFish.length,
         nearTipUp: tipUp ? { position: actionHole.position, ready: tipUp.ready, remaining: Math.max(0, tipUp.mark - sessionTime) } : null,
         tipUpCount: tipUps.size,
-        tipUpLimit: Math.min(6, loadout?.getRig().tipup?.limit ?? ITEMS[STARTER.tipup].limit),
+        tipUpLimit: Object.values(loadout?.state.market.tipupCounts || { base: 1 }).reduce((sum, count) => sum + count, 0),
         bait: baitInfo(),
         feedRemaining,
         canFeed: Boolean(actionHole && actionHole.snow < SNOW_BLOCK

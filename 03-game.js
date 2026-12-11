@@ -3,14 +3,14 @@ import { createWorld } from './js/04-world.js?v=shared-world-2';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=distinct-tackle-1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=headlight-relay-2';
 import { createTransport } from './js/11-transport.js?v=shop-catalog-2';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=distinct-tackle-1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=tipup-quantity-1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=distinct-tackle-1';
+import { createStorage } from './js/17-storage.js?v=tipup-quantity-1';
 import { createAccount } from './js/24-account.js?v=public-world';
 import { createUI, bindTouch } from './js/15-ui.js?v=online-headlights-1';
-import { createMarketUI } from './js/23-market-ui.js?v=distinct-tackle-1';
+import { createMarketUI } from './js/23-market-ui.js?v=tipup-quantity-1';
 import { spawnPoint } from './js/18-shoreline.js';
 
 const find = (id) => document.getElementById(id);

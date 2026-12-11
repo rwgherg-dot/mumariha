@@ -1,11 +1,11 @@
-import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=distinct-tackle-1';
+import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=tipup-quantity-1';
 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
 
 function fresh() {
   return { settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0,
-    market: { cash: 0, unsold: [], owned: [], bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
+    market: { cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
   };
 }
 
@@ -43,6 +43,10 @@ export function createStorage() {
         }
         if (Array.isArray(oldMarket.owned)) {
           market.owned = [...new Set(oldMarket.owned.filter(id => Object.hasOwn(ITEMS, id) && ITEMS[id].price && ITEMS[id].slot !== 'supply'))];
+        }
+        for (const item of Object.values(ITEMS).filter(item => item.slot === 'tipup')) {
+          market.tipupCounts[item.id] = Math.floor(clamp(oldMarket.tipupCounts?.[item.id], 0, 999,
+            item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0));
         }
         for (const slot of Object.keys(STARTER)) {
           const item = ITEMS[oldMarket.equipped?.[slot]];
@@ -104,8 +108,13 @@ export function createStorage() {
   function buy(id) {
     if (!Object.hasOwn(ITEMS, id)) return false;
     const item = ITEMS[id];
-    if (!item.price || market.cash < item.price || market.owned.includes(id)) return false;
-    if (item.slot === 'supply') {
+    if (!item.price || market.cash < item.price || (item.slot !== 'tipup' && market.owned.includes(id))) return false;
+    if (item.slot === 'tipup') {
+      market.tipupCounts ||= { [STARTER.tipup]: 1 };
+      if ((market.tipupCounts[id] || 0) >= 999) return false;
+      market.tipupCounts[id] = (market.tipupCounts[id] || 0) + 1;
+      if (!market.owned.includes(id)) market.owned.push(id);
+    } else if (item.slot === 'supply') {
       if (market.supplies[id] + item.quantity > 9999) return false;
       market.supplies[id] += item.quantity;
     } else market.owned.push(id);
@@ -149,6 +158,8 @@ export function createStorage() {
   function applyRemote(remote) {
     if (!remote || typeof remote !== 'object' || !remote.market || !remote.settings) return false;
     Object.assign(market, remote.market);
+    market.tipupCounts ||= Object.fromEntries(Object.values(ITEMS).filter(item => item.slot === 'tipup')
+      .map(item => [item.id, item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0]));
     if (!validBait(market.bait)) market.bait = 'bloodworm';
     const rodItem = ITEMS[market.equipped?.rod];
     if (!rodItem || rodItem.slot !== 'rod' || (rodItem.price && !market.owned.includes(rodItem.id))) {

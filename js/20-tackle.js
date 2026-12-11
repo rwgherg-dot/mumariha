@@ -210,7 +210,7 @@ const tipUpFeatures = {
 for (const item of TACKLE.filter(item => item.slot === 'tipup')) {
   Object.assign(item, tipUpFeatures[item.id]);
   item.description = 'Ожидание поклёвки — 5 минут. На подсечку после флажка — 2 минуты. Нужен живец. '
-    + 'Можно поставить до ' + item.limit + ' жерлиц. Сигнал поклёвки в радиусе ' + item.noticeRange + ' м. '
+    + 'Цена за 1 штуку. Одна купленная жерлица — одна установка. Сигнал поклёвки в радиусе ' + item.noticeRange + ' м. '
     + (item.price ? 'Запас по натяжению +' + Math.round(item.fightCushion * 100)
       + ' п.п.; допустимая слабина дольше на ' + item.slackBonus.toFixed(2) + ' с.'
       : 'Базовая катушка без дополнительных допусков при вываживании.');

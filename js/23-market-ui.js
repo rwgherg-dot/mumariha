@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=distinct-tackle-1';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=tipup-quantity-1';
 import { createTackleModel } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const rubles = new Intl.NumberFormat('ru-RU');
@@ -260,6 +260,7 @@ export function createMarketUI(document, storage, close) {
       detail.appendChild(list);
     }
     node('p', item.description, detail);
+    if (item.slot === 'tipup') node('p', 'В наличии: ' + (market.tipupCounts?.[item.id] || 0) + ' шт. Цена указана за одну жерлицу.', detail);
     if (item.preference) {
       const weights = Object.entries(fishWeights(item));
       const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
@@ -268,8 +269,8 @@ export function createMarketUI(document, storage, close) {
       node('p', 'Кто клюёт днём · ' + chances.join(' · '), detail);
     }
     if (item.slot === 'supply') node('p', 'В запасе ' + market.supplies[item.id] + ' шт.', detail);
-    if (kind === 'shop' && (item.slot === 'supply' || !owned(item.id))) {
-      button(detail, 'Купить · ' + price(item.price), () => {
+    if (kind === 'shop' && (item.slot === 'supply' || (item.slot === 'tipup' && item.price > 0) || !owned(item.id))) {
+      button(detail, (item.slot === 'tipup' ? 'Купить 1 шт. · ' : 'Купить · ') + price(item.price), () => {
         if (storage.buy(item.id)) announce('Куплено: ' + item.name);
       }, market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999));
     }
