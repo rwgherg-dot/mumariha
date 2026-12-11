@@ -731,7 +731,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     }
     cameraYaw = approachAngle(cameraYaw, view.yaw, blend);
     const sitting = isSitting();
-    const targetPitch = sitting ? Math.max(view.pitch, 0.75) : pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
+     const targetPitch = pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
     cameraPitch = THREE.MathUtils.lerp(cameraPitch, targetPitch, blend);
     center.set(position.x, position.y + (eyeHeight ?? (sitting ? 1.08 : 1.62)), position.z);
     center.y += stride * Math.abs(Math.cos(phase)) * 0.012;
