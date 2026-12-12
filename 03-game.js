@@ -1,17 +1,17 @@
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=day3';
+import { createWorld } from './js/04-world.js?v=clock24';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rider-seat-2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
 import { createTransport } from './js/11-transport.js?v=track3';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=camp2';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=clock24';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=camp2';
 import { createAccount } from './js/24-account.js?v=bay1';
 import { createUI, bindTouch } from './js/15-ui.js?v=track3';
-import { createMarketUI } from './js/23-market-ui.js?v=day3';
+import { createMarketUI } from './js/23-market-ui.js?v=clock24';
 import { createAdminControls } from './js/28-admin.js?v=admin-perks-1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-perks-1';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -715,7 +715,7 @@ function frame(now) {
     const step = simulationActive ? dt : 0;
     game.admin.update(playing, state.phase, transport.mode());
     const phase = game.admin.dancing ? 'dance' : state.phase === 'waiting' ? 'fishing' : state.phase;
-    const weather = world.state;
+    let weather = world.state;
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
     const ride = helicopterRide || transport.update(dt, simulationActive);
     const mode = transport.mode();
@@ -738,6 +738,7 @@ function frame(now) {
     player.getRodTip(rodTip);
     if (simulationActive) {
       world.update(dt, camera);
+      weather = world.state;
       transport.updateSled(dt, forward);
       audio.setSled(equipment.state.speed);
       npc.update(dt, player.position);

@@ -2,7 +2,7 @@ import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=tipup-quantity-1';
+import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=clock24';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
 
@@ -459,7 +459,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   let flurry = 0;
   let clearStartSnow = 0;
   let resumeAfterClearing = 'idle';
-  let darkness = false;
+  let darkness = false, nightBite = false;
   let nearHole = null;
   let activeHole = null;
   let nearIceFish = null;
@@ -702,7 +702,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     const temperature = Number(weather?.temperature ?? weather?.temp);
     const wind = Number(weather?.wind ?? weather?.windSpeed);
     const light = Number(weather?.daylight ?? weather?.light);
-    darkness = Boolean(weather?.night || kind === 'night' || (Number.isFinite(light) && light < 0.33));
+    darkness = weather?.night ?? (kind === 'night' || (Number.isFinite(light) && light < 0.33));
     const extremes = (Number.isFinite(temperature) ? THREE.MathUtils.clamp((-14 - temperature) * 0.013, -0.09, 0.30) : 0)
       + (Number.isFinite(wind) ? THREE.MathUtils.clamp((wind - 4) * 0.014, -0.05, 0.20) : 0);
     const storm = Number.isFinite(weather?.storm) ? THREE.MathUtils.clamp(weather.storm, 0, 1)
@@ -934,10 +934,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     if (phase !== 'idle' && phase !== 'seated') return false;
     const hole = phase === 'seated' ? activeHole : findNearby(position);
     if (!hole?.tipUp?.ready) return false;
-    const { bait, gear } = hole.tipUp;
+    const { bait, gear, nightBite: flagAtNight } = hole.tipUp;
     removeTipUp(hole);
     activeHole = hole;
-    beginFight(bait, null, gear);
+    beginFight(bait, null, gear, flagAtNight);
     return true;
   }
 
@@ -995,6 +995,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       const tipUp = hole.tipUp;
       if (!tipUp.ready && sessionTime >= tipUp.mark) {
         tipUp.ready = true;
+        tipUp.nightBite = darkness;
         tipUp.mark = sessionTime + 120;
         if (hole.position.distanceToSquared(position) < (tipUp.gear.noticeRange || 25) ** 2) {
           sound.play('bite', 0.67);
@@ -1028,9 +1029,9 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     beginFight(usedBait);
   }
 
-  function beginFight(bait, tackle = rig, tipUp = null) {
+  function beginFight(bait, tackle = rig, tipUp = null, bittenAtNight = nightBite) {
  const lure = bait.id === 'jig' ? tackle?.lure ?? ITEMS[STARTER.lure] : ITEMS[bait.id];
-    const species = rollFish(lure, darkness);
+    const species = rollFish(lure, darkness && bittenAtNight);
     if (!tipUp && tackle?.rod) {
       const lossChance = calculateFishLoss(tackle.rod, species.massKg);
       if (Math.random() < lossChance) {
@@ -1226,6 +1227,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   }
 
   function updateFight(dt, position) {
+    if (!darkness && fight.species.id === 'burbot') {
+      releaseFish('Рассвело. Налим ушёл на глубину');
+      return;
+    }
     if (fight.landingFrom) {
       guideFishToHand(dt, position);
       return;
@@ -1381,6 +1386,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       if (biteAccum >= 1) {
         const rod = rig?.rod ?? ITEMS[STARTER.rod];
         if (Math.random() < getRealBiteChance(rod)) {
+          nightBite = darkness;
           changePhase('bite');
           sound.play('bite');
           announce('bite', 'Кивок дрогнул! Подсекай');

@@ -21,7 +21,7 @@ export const ALL_RODS = [
   { id: 'M5', cat: 'peaceful', name: 'Бог Мормышки', price: 62000, tier: 5, maxLine: 4.0, comfort: 3.0, sens: 12, hookWindow: 2.0, biteBonus: 0.25, desc: 'Легендарная снасть. Тест до 4 кг. Сенсорика 12/10. Клёв быстрее на 25%, а на подсечку дается целых 2 секунды.' },
 
   // --- СПЕЦИАЛИЗИРОВАННЫЕ (Уникальные) ---
-  { id: 'S1', cat: 'special', name: 'Ночная', price: 1500, tier: 1, maxLine: 4.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Тест до 4 кг. Средняя снасть. Имеет бонус к клёву ночью (когда стемнеет, шансы на налима возрастают).' },
+  { id: 'S1', cat: 'special', name: 'Ночная', price: 1500, tier: 1, maxLine: 4.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Тест до 4 кг. Средняя снасть. Имеет бонус к клёву ночью (налим клюёт только ночью).' },
   { id: 'S2', cat: 'special', name: 'Глубинная', price: 4500, tier: 2, maxLine: 6.0, comfort: 3.0, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Крепкий середняк. Тест до 6 кг, комфорт 3 кг. Хорошая чувствительность (6/10) и бонус к клёву +10%. Универсальна.' },
   { id: 'S3', cat: 'special', name: 'Телескоп', price: 12000, tier: 3, maxLine: 5.0, comfort: 2.5, sens: 7, hookWindow: 1.5, biteBonus: 0.12, desc: 'Сбалансированная удочка. Тест до 5 кг, комфорт 2.5 кг. Высокая чувствительность (7/10) и отличное окно подсечки.' },
   { id: 'S4', cat: 'special', name: 'Экстрактор', price: 30000, tier: 4, maxLine: 10.0, comfort: 6.0, sens: 6, hookWindow: 1.5, biteBonus: 0.15, desc: 'Специальный хлыст для злых поклевок. Тест до 10 кг. Позволяет быстро вытащить крупную рыбу из лунки без лишних церемоний.' },
@@ -235,7 +235,7 @@ export const FISH_STOCK = {
 
 export function fishWeights(tackle, dark = false) {
   return Object.fromEntries(Object.entries(FISH_STOCK).map(([id, { weight }]) => [
-    id, weight * tackle.preference[id] * (id === 'burbot' && dark ? 1.58 : 1),
+    id, id === 'burbot' && !dark ? 0 : weight * tackle.preference[id] * (id === 'burbot' ? 1.58 : 1),
   ]));
 }
 

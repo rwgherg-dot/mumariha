@@ -1,6 +1,6 @@
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=camp2';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=clock24';
 import { createTackleModel } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const rubles = new Intl.NumberFormat('ru-RU');
@@ -319,11 +319,12 @@ export function createMarketUI(document, storage, close) {
     if (item.slot === 'light') node('p','Y — включить или выключить. U — поставить или забрать. На телефоне нажми «Ещё». У лунки луч направится на неё. Каждый вид можно поставить отдельно.',detail);
     if (item.slot === 'tipup') node('p', 'В наличии: ' + (market.tipupCounts?.[item.id] || 0) + ' шт. Цена указана за одну жерлицу.', detail);
     if (item.preference) {
-      const weights = Object.entries(fishWeights(item));
+      const weights = Object.entries(fishWeights(item)).filter(([, weight]) => weight > 0);
       const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
       const chances = weights.sort((a, b) => b[1] - a[1])
         .map(([id, weight]) => FISH_STOCK[id].name + ' ' + percent.format(weight / total));
       node('p', 'Кто клюёт днём · ' + chances.join(' · '), detail);
+      if (item.preference.burbot > 0) node('p', 'Налим клюёт только ночью, с 22:00 до 06:00.', detail);
     }
     if (item.slot === 'supply') node('p', 'В запасе ' + market.supplies[item.id] + ' шт.', detail);
     if (kind === 'shop' && (item.slot === 'supply' || (item.slot === 'tipup' && item.price > 0) || !owned(item.id))) {

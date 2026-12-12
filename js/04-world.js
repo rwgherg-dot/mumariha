@@ -5,10 +5,10 @@ import { createVillage } from './19-village.js?v=camp2';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
-// Keep a 96-minute shared day. The 06:00–18:00 interval lasts 72 real minutes.
+// One real second advances the shared clock by one game minute.
+const DAWN = 6 * 60, NIGHTFALL = 22 * 60;
 function fishingTime(seconds) {
-  const minute = (seconds / 60 + (START_TIME - 360) / 10) % 96;
-  return minute < 72 ? 360 + minute * 10 : (1080 + (minute - 72) * 30) % 1440;
+  return (START_TIME + seconds) % 1440;
 }
 const FOG = 0xbbcdd7;
 const mapMargin = 145;
@@ -809,8 +809,8 @@ export function createWorld(scene) {
     const change = dt * (laying * .031 - (1 - laying) * .0028);
     snowCover.value = THREE.MathUtils.clamp(snowCover.value + change, 0, 1);
     time = fishingTime(elapsed);
-    const sunrise = THREE.MathUtils.smoothstep(time, 390, 535);
-    const sunset = THREE.MathUtils.smoothstep(time, 945, 1110);
+    const sunrise = THREE.MathUtils.smoothstep(time, DAWN - 30, DAWN + 30);
+    const sunset = THREE.MathUtils.smoothstep(time, NIGHTFALL - 30, NIGHTFALL + 30);
     light = sunrise * (1 - sunset);
     const darkness = 1 - light;
     snowCover.skyLight.set(darkness * darkness, 1 - storm);
@@ -868,7 +868,7 @@ export function createWorld(scene) {
       if (Number.isFinite(value) && value >= 0) networkClock = { elapsed: value, receivedAt: performance.now() };
     },
     get state() {
-      const night = light < 0.33;
+      const night = time >= NIGHTFALL || time < DAWN;
       const kind = storm > 0.55 ? 'storm' : night ? 'night' : 'clear';
       return {
         storm,
