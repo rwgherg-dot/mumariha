@@ -1,16 +1,17 @@
+import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=paper1';
+import { createWorld } from './js/04-world.js?v=camp2';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rider-seat-2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
 import { createTransport } from './js/11-transport.js?v=track3';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=paper1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=camp2';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=admin-perks-1';
+import { createStorage } from './js/17-storage.js?v=camp2';
 import { createAccount } from './js/24-account.js?v=bay1';
 import { createUI, bindTouch } from './js/15-ui.js?v=track3';
-import { createMarketUI } from './js/23-market-ui.js?v=paper1';
+import { createMarketUI } from './js/23-market-ui.js?v=camp2';
 import { createAdminControls } from './js/28-admin.js?v=admin-perks-1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-perks-1';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -149,6 +150,7 @@ function buildGame() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(52, 1, 0.045, 2000);
   const world = createWorld(scene);
+  const campLights = createCampLights(scene,world,storage);
   const audio = createGameAudio();
   const player = createPlayer(scene, camera, canvas);
  const spawn = world.getSpawnPoint();
@@ -158,6 +160,7 @@ function buildGame() {
   const session = { catches: [], warmth: 0.85, servings: 5 };
   const fishing = createFishing(scene, {
     canDrill: (x, z) => world.canDrill(x, z) && !npc.isOccupied(x, z),
+    setBore: world.setBore,
     depthAt: world.depthAt,
     surfaceHeight: world.surfaceHeight,
     loadout: storage,
@@ -217,7 +220,7 @@ function buildGame() {
   });
   applySettings(player, audio);
   return {
-    renderer, scene, camera, world, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
+    renderer, scene, camera, world, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
     traders: [
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
@@ -261,6 +264,7 @@ function newSession(reset) {
   if (!game) return;
   game.audio.unlock();
   if (reset) {
+    game.campLights.reset();
     game.helicopter.reset();
     game.transport.reset();
     game.fishing.reset();
@@ -460,6 +464,8 @@ function say() {
 }
 
 const actions = {
+  KeyY: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,false)),
+  KeyU: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,true)),
   KeyE: interact,
   KeyF: cast,
   KeyR: () => {
@@ -779,6 +785,7 @@ function frame(now) {
       action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) });
     transport.drawAvatars(dt);
     remoteTipUps.update(transport.getRenderRoster(), dt);
+    game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);

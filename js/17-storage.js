@@ -1,4 +1,4 @@
-import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=tipup-quantity-1';
+import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=camp2';
 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
@@ -48,7 +48,7 @@ export function createStorage() {
           market.tipupCounts[item.id] = Math.floor(clamp(oldMarket.tipupCounts?.[item.id], 0, 999,
             item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0));
         }
-        for (const slot of Object.keys(STARTER)) {
+        for (const slot of [...Object.keys(STARTER), 'light']) {
           const item = ITEMS[oldMarket.equipped?.[slot]];
           if (item?.slot === slot && (!item.price || market.owned.includes(item.id))) market.equipped[slot] = item.id;
         }
@@ -118,6 +118,7 @@ export function createStorage() {
       if (market.supplies[id] + item.quantity > 9999) return false;
       market.supplies[id] += item.quantity;
     } else market.owned.push(id);
+    if (item.slot === 'light') market.equipped.light = id;
     market.cash -= item.price;
     save();
     return true;
@@ -150,6 +151,7 @@ export function createStorage() {
   const rig = Object.fromEntries(Object.entries(STARTER).map(([slot, id]) => [slot, ITEMS[id]]));
   function getRig() {
     for (const [slot, id] of Object.entries(market.equipped)) {
+      if (slot === 'light') continue;
       rig[slot] = ITEMS[id] || ITEMS[STARTER[slot]];
     }
     return rig;

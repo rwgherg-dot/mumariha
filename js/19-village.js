@@ -1,3 +1,4 @@
+import { marketLights } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createMarketVan, createTrader } from './22-market-scene.js';
 
@@ -420,6 +421,7 @@ function addShoreParking(scene, height, collisions) {
     const van = createMarketVan(supplies);
     van.position.set(x, height(x, z), z);
     van.rotation.y = yaw;
+    marketLights(van,supplies);
     parking.add(van);
     collisions.add(x, z, 1.26, depth, yaw);
 

@@ -25,7 +25,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=paper1"></script>
+  <script type="module" src="./03-game.js?v=camp2"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -185,7 +185,7 @@
         <details>
           <summary class="button button-ghost">Назначение кнопок</summary>
           <p>WASD — движение, мышь — обзор. Esc — меню.</p>
-          <p>E — действие, F — удочка, пробел — бурение, подсечка и подмотка, Q — корыто. L — фары снегохода.</p>
+          <p>E — действие, F — удочка, пробел — бурение, подсечка и подмотка, Q — корыто. L — фары снегохода. Y — переносной свет, U — поставить или забрать.</p>
           <p>R — сесть или встать, T — жерлица, V — сменить наживку, C — прикормить или играть приманкой, H — термос, B — поговорить.</p>
           <p>M — снегоход, G — верёвка, X — сесть в корыто или выйти, J — дневник, Tab — дополнительные действия. Shift или пробел — тормоз.</p>
         </details>
@@ -276,6 +276,8 @@
 
       <section id="actions-screen" class="menu-card" hidden aria-labelledby="actions-title">
         <h2 id="actions-title">На льду</h2>
+        <button class="button button-ghost" type="button" data-game-action="KeyY">Включить / выключить свет <kbd>Y</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyU">Поставить / забрать свет <kbd>U</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто / убрать пакет <kbd>Q</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>

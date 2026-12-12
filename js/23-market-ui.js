@@ -1,5 +1,6 @@
+import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=tipup-quantity-1';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=camp2';
 import { createTackleModel } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const rubles = new Intl.NumberFormat('ru-RU');
@@ -75,7 +76,7 @@ function createPreview(canvas) {
       }
     }
     if (!cache.has(item.id)) {
-      const mesh = createTackleModel(item);
+      const mesh = item.slot === 'light' ? portableModel(item.id) : createTackleModel(item);
       const bounds = new THREE.Box3().setFromObject(mesh);
       const rig = new THREE.Group();
       mesh.position.sub(bounds.getCenter(new THREE.Vector3()));
@@ -296,6 +297,7 @@ export function createMarketUI(document, storage, close) {
       }
     }
     node('p', item.description, detail);
+    if (item.slot === 'light') node('p','Y — включить или выключить. U — поставить или забрать. На телефоне нажми «Ещё». У лунки луч направится на неё. Каждый вид можно поставить отдельно.',detail);
     if (item.slot === 'tipup') node('p', 'В наличии: ' + (market.tipupCounts?.[item.id] || 0) + ' шт. Цена указана за одну жерлицу.', detail);
     if (item.preference) {
       const weights = Object.entries(fishWeights(item));

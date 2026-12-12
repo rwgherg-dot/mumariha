@@ -15,6 +15,7 @@ export function makeHoleTemplate() {
   const water = horizontalMesh(new THREE.CircleGeometry(HOLE_RADIUS, 28), new THREE.MeshStandardMaterial({
     color: 0x132c3b, roughness: 0.12, metalness: 0.18, emissive: 0x061623, emissiveIntensity: 0.58,
   }), 0.012);
+  water.name = 'holeWater';
   water.receiveShadow = true;
   hole.add(water);
   const ring = horizontalMesh(new THREE.RingGeometry(HOLE_RADIUS * 0.94, HOLE_RADIUS * 1.28, 29), new THREE.MeshStandardMaterial({
@@ -112,3 +113,37 @@ export function setHoleSnow(hole, value) {
   hole.drift.mesh.position.y = 0.025 + hole.snow * 0.029;
 }
 
+
+// The surface opening stays fixed while the auger and the bottom descend together.
+export function makeBore(template) {
+  const root=template.clone();
+  const floor=root.getObjectByName('holeWater');
+  floor.material=new THREE.MeshStandardMaterial({color:0x91abb6,roughness:.72});
+  const chips=root.getObjectByName('iceChips');
+  const limit=chips.count;
+  const radius=HOLE_RADIUS*.94;
+  const geometry=new THREE.CylinderGeometry(radius,radius,1,64,16,true);
+  geometry.translate(0,-.5,0);
+  const pos=geometry.attributes.position;
+  const tint=new THREE.Color(), colors=[];
+  for(let n=0;n<pos.count;n++) {
+    const y=pos.getY(n), a=Math.atan2(pos.getZ(n),pos.getX(n));
+    const grooves=.91+.08*Math.sin(42*y+2*a)+.035*Math.cos(11*a);
+    tint.setHex(0xbde0e9).multiplyScalar((1+.86*y)*grooves);
+    colors.push(tint.r,tint.g,tint.b);
+  }
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const wall=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
+    vertexColors:true,side:THREE.BackSide,roughness:.38,emissive:0x07121a,emissiveIntensity:.22
+  }));
+  wall.position.y=.016;
+  root.add(wall);
+  root.visible=false;
+  return {root,radius,advance(progress) {
+    const depth=.005+.315*progress;
+    wall.scale.y=depth+.016;
+    floor.position.y=-depth;
+    floor.material.color.setHex(0xacc7d1).multiplyScalar(1-.87*progress);
+    chips.count=Math.floor(limit*progress);
+  }};
+}

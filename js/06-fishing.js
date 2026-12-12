@@ -4,7 +4,7 @@ import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
 import { createGameAudio } from './16-audio.js';
 import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=tipup-quantity-1';
 import { createDrillMinigame } from './07-drilling.js';
-import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=paper1';
+import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
 
 const TIER_BITE_INTERVAL = [[60, 120], [50, 110], [45, 95], [40, 85], [35, 75], [30, 65]];
 const TIER_REAL_CHANCE = [0.80, 0.83, 0.86, 0.89, 0.92, 0.95];
@@ -389,7 +389,7 @@ function makeTipUp(gear = false) {
   return createTipUpModel(item);
 }
 
-export function createFishing(scene, { canDrill, depthAt, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
+export function createFishing(scene, { setBore, canDrill, depthAt, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
   const sound = audio;
   const drillGame = createDrillMinigame({ audio: sound });
   const holes = [];
@@ -443,11 +443,9 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   scene.add(droplets);
 
   const shavings = createIceSpray(scene);
-  const cutting = holeTemplate.clone();
-  cutting.visible = false;
+  const bore = makeBore(holeTemplate);
+  const cutting = bore.root;
   scene.add(cutting);
-  const cutChips = cutting.getObjectByName('iceChips');
-  const chipLimit = cutChips.count;
 
   let phase = 'idle';
   let elapsed = 0;
@@ -1283,10 +1281,9 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (cutting.visible) {
       const depth = THREE.MathUtils.clamp(drill.progress || 0, 0, 1);
       cutting.position.copy(activeHole.position);
-      const radius = .48 + .52 * Math.sqrt(depth);
-      cutting.scale.set(radius, .32 + .68 * depth, radius);
-      cutChips.count = Math.floor(chipLimit * depth);
+      bore.advance(depth);
     }
+    setBore?.(cutting.visible ? cutting.position : null, bore.radius);
     const target = breakthrough ? nearHole : (clearing || phase === 'drilling') ? activeHole : null;
     const kick = breakthrough ? 1 : !target ? 0 : clearing
       ? Math.sin(Math.PI * Math.min(1, elapsed / CLEAR_SECONDS)) : Math.min(1, Math.abs(drill.speed) / 9);
@@ -1436,6 +1433,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     totalMassKg = 0;
     changePhase('idle');
     cutting.visible = false;
+    setBore?.(null);
     shavings.reset();
     for (const effect of [line, ripple, fishShadow, droplets]) effect.visible = false;
   }

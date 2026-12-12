@@ -87,6 +87,9 @@ export function migrateSave(saveData) {
 }
 
 export const TACKLE = [
+  {id:'camp-torch',slot:'light',name:'Ручной фонарь',price:280,description:'Узкий луч до 32 м. Светит по направлению взгляда.'},
+  {id:'camp-lantern',slot:'light',name:'Лампа «Тёплый круг»',price:560,description:'Мягкий янтарный свет во все стороны. Радиус до 5 м.'},
+  {id:'camp-flood',slot:'light',name:'Прожектор на треноге',price:1200,description:'Широкий свет до 14 м для нескольких лунок.'},
   ...ROD_ITEMS,
   { id: 'lavsan-soft', slot: 'nod', name: 'Лавсановый кивок 0,2–0,5 г', price: 0, flex: 1.15, range: [.2, .5], color: 0xef7134, description: 'С лёгкой мормышкой 0,2–0,5 г поклёвка приходит быстрее.' },
   { id: 'lavsan-mid', slot: 'nod', name: 'Лавсановый кивок 0,5–1 г', price: 180, flex: .85, range: [.5, 1], color: 0xe4d053, description: 'С мормышкой 0,5–1 г поклёвка приходит быстрее.' },
@@ -218,7 +221,7 @@ for (const item of TACKLE.filter(item => item.slot === 'tipup')) {
 
 export const ITEMS = Object.fromEntries(TACKLE.map(item => [item.id, item]));
 export const SLOT_NAMES = {
-  rod: 'Удочки', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',
+  rod: 'Удочки', light: 'Свет', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',
   line: 'Леска', leader: 'Поводки', tipup: 'Жерлицы', supply: 'Наживка и прикормка',
 };
 export const STARTER = Object.fromEntries(TACKLE.filter(item => !item.price).map(item => [item.slot, item.id]));

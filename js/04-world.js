@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage } from './19-village.js?v=market-parking';
+import { createVillage } from './19-village.js?v=camp2';
 
 const TAU = Math.PI * 2;
 // Temporary night preview: restore 480 for the usual 08:00 start.
@@ -186,17 +186,20 @@ function addLake(scene, texture) {
   for (let i = 0; i < points.count; i++) {
     uv.setXY(i, points.getX(i) / 45, points.getZ(i) / 45);
   }
-  const accumulation = { value: 0 };
+  const accumulation = { value: 0, bore: new THREE.Vector3(0,0,0) };
   const skyLight = new THREE.Vector2(1, 1);
   accumulation.skyLight = skyLight;
   const ice = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.67, bumpMap: texture, bumpScale: 0.017 });
   // A second, rotated sampling scale breaks up repeated patches on the broad ice.
   ice.onBeforeCompile = (shader) => {
     shader.uniforms.accumulation = accumulation;
+    shader.uniforms.bore = {value:accumulation.bore};
     shader.uniforms.iceSky = { value: skyLight };
-    shader.fragmentShader = 'uniform float accumulation; uniform vec2 iceSky;\n' + shader.fragmentShader;
+    shader.fragmentShader = 'uniform vec3 bore; uniform float accumulation; uniform vec2 iceSky;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_fragment>', `
+        vec2 offsetFromBore = vMapUv * 45.0 - bore.xy;
+        if (dot(offsetFromBore, offsetFromBore) < bore.z) discard;
         vec2 snowUv = mat2(0.79, -0.61, 0.61, 0.79) * vMapUv * 0.54 + vec2(0.34, 0.63);
         vec3 iceGrain = texture2D(map, vMapUv).rgb;
         vec3 windPacked = texture2D(map, snowUv * vec2(1.2, 2.8)).rgb;
@@ -879,6 +882,10 @@ export function createWorld(scene) {
     canFit,
     advanceFootprint,
     canStretchRope,
+    setBore(position, radius) {
+      if (position) snowCover.bore.set(position.x,position.z,radius*radius);
+      else snowCover.bore.z = 0;
+    },
     canDrill(x, z) {
       return shoreDistance(x, z) < -0.65;
     },
