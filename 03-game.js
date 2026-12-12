@@ -1,6 +1,6 @@
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=camp2';
+import { createWorld } from './js/04-world.js?v=day3';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rider-seat-2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
 import { createTransport } from './js/11-transport.js?v=track3';
@@ -11,7 +11,7 @@ import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=camp2';
 import { createAccount } from './js/24-account.js?v=bay1';
 import { createUI, bindTouch } from './js/15-ui.js?v=track3';
-import { createMarketUI } from './js/23-market-ui.js?v=camp2';
+import { createMarketUI } from './js/23-market-ui.js?v=day3';
 import { createAdminControls } from './js/28-admin.js?v=admin-perks-1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-perks-1';
 import { spawnPoint } from './js/18-shoreline.js';

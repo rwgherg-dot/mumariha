@@ -4,8 +4,12 @@ import { waterOutline } from './18-shoreline.js';
 import { createVillage } from './19-village.js?v=camp2';
 
 const TAU = Math.PI * 2;
-// Temporary night preview: restore 480 for the usual 08:00 start.
-const START_TIME = 22 * 60;
+const START_TIME = 9 * 60;
+// Keep a 96-minute shared day. The 06:00–18:00 interval lasts 72 real minutes.
+function fishingTime(seconds) {
+  const minute = (seconds / 60 + (START_TIME - 360) / 10) % 96;
+  return minute < 72 ? 360 + minute * 10 : (1080 + (minute - 72) * 30) % 1440;
+}
 const FOG = 0xbbcdd7;
 const mapMargin = 145;
 const xs = waterOutline.map(([x]) => x);
@@ -765,7 +769,7 @@ export function createWorld(scene) {
   let stormAt;
   let stormUntil;
   let time = START_TIME;
-  let light = 0;
+  let light = 1;
 
   function planStorm(wait, base = elapsed) {
     stormAt = base + wait;
@@ -780,7 +784,7 @@ export function createWorld(scene) {
     visibility = 1100;
     snowCover.value = 0;
     time = START_TIME;
-    light = 0;
+    light = 1;
     planStorm(34 + weatherRandom() * 19);
   }
   reset();
@@ -804,7 +808,7 @@ export function createWorld(scene) {
     const laying = THREE.MathUtils.smoothstep(snowfall, .28, 1);
     const change = dt * (laying * .031 - (1 - laying) * .0028);
     snowCover.value = THREE.MathUtils.clamp(snowCover.value + change, 0, 1);
-    time = (START_TIME + elapsed * 0.25) % 1440;
+    time = fishingTime(elapsed);
     const sunrise = THREE.MathUtils.smoothstep(time, 390, 535);
     const sunset = THREE.MathUtils.smoothstep(time, 945, 1110);
     light = sunrise * (1 - sunset);

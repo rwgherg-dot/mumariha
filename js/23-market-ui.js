@@ -100,6 +100,24 @@ export function createMarketUI(document, storage, close) {
   const filters = screen.querySelector('[data-filters]');
   const list = screen.querySelector('[data-list]');
   const detail = screen.querySelector('[data-detail]');
+  const mobile = window.matchMedia('(pointer: coarse) and (max-width: 1024px), (hover: none) and (max-width: 1024px)');
+  const dock = document.createElement('div');
+  dock.className = 'purchase-dock';
+  screen.append(dock);
+  function positionActions() {
+    if (screen.dataset.market !== "shop") return;
+    if (!mobile.matches) {
+      detail.append(...dock.querySelectorAll('button'));
+      dock.replaceChildren();
+      return;
+    }
+    const buttons = detail.querySelectorAll('button');
+    if (!buttons.length) return;
+    const label = document.createElement('strong');
+    label.textContent = detail.querySelector('h3').textContent;
+    dock.replaceChildren(label, ...buttons);
+  }
+  mobile.addEventListener('change', positionActions);
   const status = screen.querySelector('[role="status"]');
   const canvas = screen.querySelector('canvas');
   const preview = createPreview(canvas);
@@ -187,6 +205,7 @@ export function createMarketUI(document, storage, close) {
     filters.replaceChildren();
     list.replaceChildren();
     detail.replaceChildren();
+    dock.replaceChildren();
 
     if (kind === 'fish') {
       preview(null);
@@ -320,6 +339,7 @@ export function createMarketUI(document, storage, close) {
         if (kind === 'rig') list.querySelector('[aria-pressed="true"]')?.focus();
       }, equipped);
     }
+    positionActions();
   }
 
   return {
