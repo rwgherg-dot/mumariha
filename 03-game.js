@@ -1,22 +1,23 @@
-import { mobile, createResolutionControl } from './js/33-mobile.js?v=1';
-import { createCatchView } from './js/31-catch.js?v=mobile1';
+import { createCatchView } from './js/31-catch.js?v=graphics1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=mobile1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=mobile1';
+import { createWorld } from './js/04-world.js?v=graphics1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=graphics1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
-import { createTransport } from './js/11-transport.js?v=mobile1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=mobile1';
+import { createTransport } from './js/11-transport.js?v=graphics1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=graphics1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
-import { createNPCs } from './js/09-fishermen.js?v=mobile1';
+import { createNPCs } from './js/09-fishermen.js?v=graphics1';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=targets2';
 import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=festival1';
+import { createUI, bindTouch } from './js/15-ui.js?v=graphics1';
 import { createMarketUI } from './js/23-market-ui.js?v=targets2';
 import { createAdminControls } from './js/28-admin.js?v=admin-perks-1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-perks-1';
 import { spawnPoint } from './js/18-shoreline.js';
+
+import { createGraphics } from './js/33-graphics.js?v=graphics1';
 
 const find = (id) => document.getElementById(id);
 const canvas = find('viewport');
@@ -39,6 +40,11 @@ const volume = find('volume');
 const sensitivity = find('sensitivity');
 const travelHint = find('travel-hint');
 let game;
+const graphics = createGraphics(() => {
+  if (!game) return;
+  graphics.apply(game);
+  resize();
+});
 let screen = 'site';
 let resumeScreen = 'start';
 let journalReturn = 'pause';
@@ -66,11 +72,12 @@ function resize() {
   const width = root.clientWidth;
   const height = root.clientHeight;
   if (width < 1 || height < 1) return;
-  if (game.resolution) game.resolution.resize();
-  else {
-    game.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    game.renderer.setSize(width, height, false);
+  const ratio = graphics.pixelRatio();
+  if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)
+      || game.renderer.getPixelRatio() !== ratio) {
+    game.renderer.setDrawingBufferSize(width, height, ratio);
   }
+  game.world.setViewportHeight(canvas.height);
   game.camera.aspect = width / height;
   game.camera.updateProjectionMatrix();
 }
@@ -92,7 +99,7 @@ function changeScreen(next) {
   updateMenuBalance();
   if (screen === 'market' && next !== 'market') marketUI.hide();
   if (screen === 'playing' && next !== 'playing') stopControls();
-  const menuBackground = next === 'pause' || next === 'settings' || next === 'catch'
+  const menuBackground = next === 'pause' || next === 'settings' || next === 'graphics' || next === 'catch'
     || (next === 'records' && recordsReturn === 'pause')
     || (next === 'account' && accountReturn === 'pause')
     || (next === 'rooms' && roomsReturn === 'pause')
@@ -120,6 +127,7 @@ function launch() {
   changeScreen('loading');
   try {
     game = buildGame();
+    graphics.apply(game);
     resize();
     if (account.hasAccount()) changeScreen('start');
     else {
@@ -145,8 +153,7 @@ function home() {
 }
 
 function buildGame() {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
-  const resolution = mobile ? createResolutionControl(renderer, root) : null;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: graphics.antialias, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -231,7 +238,7 @@ function buildGame() {
   });
   applySettings(player, audio);
   return {
-    renderer, resolution, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
+    renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
     traders: [
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
@@ -570,6 +577,7 @@ function openJournal(from) {
 function escape() {
   if (screen === 'market') closeMarket();
   else if (screen === 'playing') changeScreen('pause');
+  else if (screen === 'graphics') changeScreen('settings');
   else if (screen === 'settings') changeScreen('pause');
   else if (screen === 'account') changeScreen(accountReturn);
   else if (screen === 'records') changeScreen(recordsReturn);
@@ -621,6 +629,8 @@ find('start').addEventListener('click', () => newSession(false));
 find('again').addEventListener('click', () => newSession(true));
 find('pause').addEventListener('click', () => changeScreen('pause'));
 find('resume').addEventListener('click', () => changeScreen('playing'));
+find('graphics-open').addEventListener('click', () => changeScreen('graphics'));
+find('graphics-back').addEventListener('click', () => changeScreen('settings'));
 find('settings').addEventListener('click', () => changeScreen('settings'));
 find('tutorial-open').addEventListener('click', () => showTutorial('settings'));
 find('tutorial-skip').addEventListener('click', finishTutorial);
@@ -710,13 +720,11 @@ window.addEventListener('keyup', (event) => release(event.code));
 
 function frame(now) {
   const dt = game.previousTime === null ? 0 : Math.min(.05, (now - game.previousTime) / 1000);
-  if (mobile) game.resolution.frame(now - (game.previousTime ?? now), screen === 'playing' && !document.hidden);
   game.previousTime = now;
   if (!root.hidden) {
     const { world, player, audio, npc, equipment, fishing, camera, renderer, scene, rodTip, forward, session, transport, remoteTipUps } = game;
     const playing = screen === 'playing';
-    if (mobile) scene.userData.pixelHeight = canvas.height;
-    const menuActive = screen === 'pause' || screen === 'settings'
+    const menuActive = screen === 'pause' || screen === 'settings' || screen === 'graphics'
       || (screen === 'records' && recordsReturn === 'pause')
       || (screen === 'account' && accountReturn === 'pause')
       || (screen === 'journal' && journalReturn === 'pause')
@@ -800,10 +808,10 @@ function frame(now) {
     transport.drawAvatars(dt);
     remoteTipUps.update(transport.getRenderRoster(), dt);
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
-    if (screen === 'specimen') game.catchView.draw(renderer, now);
-    else if (!mobile || (!root.classList.contains('menu-background') &&
-      screen !== 'start' && screen !== 'account' && screen !== 'loading')) {
-      renderer.render(scene, camera);
+    // Limit GPU work only. Never skip controls, bites or network updates.
+    if (graphics.shouldRender(now, screen)) {
+      if (screen === 'specimen') game.catchView.draw(renderer, now);
+      else renderer.render(scene, camera);
     }
   }
   requestAnimationFrame(frame);

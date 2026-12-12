@@ -1,6 +1,5 @@
-import { mobile, inView } from './33-mobile.js?v=1';
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=mobile1';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=graphics1';
 import { createRodHandle } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1237,10 +1236,6 @@ export function createRemotePlayers(scene) {
       for (const data of roster) {
         ids.add(data.id);
         let a = players.get(data.id);
-        if (mobile && !inView(data, 3.5, 245)) {
-          if (a) a.root.visible=false;
-          continue;
-        }
         if (a && a.admin !== Boolean(data.admin)) {remove(data.id);a=null;}
         if (!a) { a = makeRemote(data);a.admin=Boolean(data.admin); players.set(data.id, a); }
         a.dancing=data.admin===true && data.dance===true;
@@ -1261,7 +1256,6 @@ export function createRemotePlayers(scene) {
     },
     update(dt) {
       for (const a of players.values()) {
-        if (mobile && !a.root.visible) continue;
         const distance = Math.hypot(a.root.position.x - a.target.x, a.root.position.z - a.target.z);
         const walking = !a.dancing && !a.onTransport && (a.phase === 'idle' || a.phase === 'holding' && !a.action?.seated);
         a.stride = THREE.MathUtils.damp(a.stride, walking ? Math.min(distance / Math.max(dt, .001) * .42, 1) : 0, 6, dt);

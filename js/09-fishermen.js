@@ -1,6 +1,5 @@
-import { mobile, inView } from './33-mobile.js?v=1';
 import * as THREE from 'three';
-import { addUshanka, makeUshankaFur } from './08-player.js?v=mobile1';
+import { addUshanka, makeUshankaFur } from './08-player.js?v=graphics1';
 
 const people = [
   {
@@ -285,10 +284,6 @@ export function createNPCs(scene, world, spawn = [0, 0]) {
       if (talkative && clock > talkative.npc.remarkAt) say(talkative.npc, 'talk');
       for (const [index, npc] of group.entries()) {
         npc.elapsed += dt;
-        if (mobile) {
-          npc.root.visible=inView(npc.root.position,3,155);
-          if (!npc.root.visible) continue;
-        }
         const t = npc.elapsed + index * 2.04;
         const activity = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 0.17 + index));
         const occasionalPull = Math.pow(Math.max(0, Math.sin(t * 0.39 + Math.sin(t * 0.11))), 18);
