@@ -187,11 +187,14 @@ function addLake(scene, texture) {
     uv.setXY(i, points.getX(i) / 45, points.getZ(i) / 45);
   }
   const accumulation = { value: 0 };
+  const skyLight = new THREE.Vector2(1, 1);
+  accumulation.skyLight = skyLight;
   const ice = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.67, bumpMap: texture, bumpScale: 0.017 });
   // A second, rotated sampling scale breaks up repeated patches on the broad ice.
   ice.onBeforeCompile = (shader) => {
     shader.uniforms.accumulation = accumulation;
-    shader.fragmentShader = 'uniform float accumulation;\n' + shader.fragmentShader;
+    shader.uniforms.iceSky = { value: skyLight };
+    shader.fragmentShader = 'uniform float accumulation; uniform vec2 iceSky;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 snowUv = mat2(0.79, -0.61, 0.61, 0.79) * vMapUv * 0.54 + vec2(0.34, 0.63);
@@ -201,9 +204,24 @@ function addLake(scene, texture) {
         float powder = smoothstep(0.48, 0.89, iceGrain.g * .57 + windPacked.g * .31 + sweep * .12 + accumulation * .18);
         float crystals = texture2D(map, vMapUv * 18.9 + vec2(0.73, 0.37)).r;
         vec3 crust = mix(iceGrain * vec3(.86, .91, .98), vec3(.83, .89, .94), powder);
-        diffuseColor.rgb *= crust * (.89 + .17 * crystals);
+        float glaze = (1.0 - powder) * smoothstep(.36, .77, sweep);
+        diffuseColor.rgb *= mix(crust, iceGrain * vec3(.51,.68,.83), glaze) * (.89 + .17 * crystals);
       `)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(.29, .92, powder);`);
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(.22, .89, powder) - .055 * glaze;`)
+      .replace('#include <opaque_fragment>', `
+        vec3 iceView = normalize(vViewPosition);
+        vec3 iceUp = normalize(mat3(viewMatrix) * vec3(0.,1.,0.));
+        vec3 moonRay = normalize(mat3(viewMatrix) * vec3(-46.,26.,-36.));
+        float lunar = max(0., dot(reflect(-iceView,iceUp),moonRay));
+        float grazing = pow(1.0 - clamp(dot(iceView,iceUp),0.,1.), 4.);
+        float sparkle = smoothstep(.72,.91,crystals) * smoothstep(.62,.81,windPacked.r);
+        float glints = pow(max(0.,dot(normal,normalize(iceView+moonRay))),90.);
+        outgoingLight += vec3(.41,.64,1.) * iceSky.x * iceSky.y *
+          (pow(lunar,48.) * (.016 + .13 * glaze) * (.3 + sweep) + grazing * .012);
+        outgoingLight += vec3(.76,.88,1.) * glints * sparkle * iceSky.y *
+          mix(.8,.09,iceSky.x) * (1.-smoothstep(4.,38.,length(vViewPosition)));
+        #include <opaque_fragment>
+      `);
   };
   const lake = new THREE.Mesh(geometry, ice);
   lake.receiveShadow = true;
@@ -543,7 +561,18 @@ function addSky(scene) {
         float moonDistance = length(ray - moonDirection);
         float clearSky = (1.0 - coverage) * (1.0 - weather);
         float moonDisc = 1.0 - smoothstep(.0080, .0093, moonDistance);
-        float halo = exp(-moonDistance * 38.0) * .022;
+        float halo = exp(-moonDistance * 31.0) * .042 + exp(-moonDistance * 7.0) * .006;
+        halo += .006 * exp(-abs(moonDistance-.098)*140.0);
+        moonDisc *= .62 + .38 * noise(ray.xz * 420.);
+        // Thin moving curtains low in the northern sky, obscured by clouds.
+        float north = smoothstep(.05,.75,ray.z);
+        vec2 curtain = vec2(ray.x * 5.0 + drift * .28, drift * .42);
+        float fold = noise(curtain) * .18 + noise(curtain * 2.7) * .035;
+        float h = elevation - .085 - fold;
+        float veil = smoothstep(-.018,.019,h) * exp(-max(h,0.) * 10.);
+        float shafts = noise(vec2(ray.x * 102. - h * 6. + drift,drift*.75));
+        sky += mix(vec3(.012,.098,.069),vec3(.039,.026,.097),smoothstep(.0,.17,h))
+          * veil * (.28 + shafts * .72) * north * clearSky * night;
         sky += vec3(.64, .75, .94) * (moonDisc * 1.8 + halo) * night * clearSky;
         // A spherical grid uses longitude/latitude rather than a stretched horizon plane.
         vec2 starUv = vec2(atan(ray.z, ray.x) / 6.2831853 + .5, asin(clamp(ray.y, -1.0, 1.0)) / 3.1415927 + .5);
@@ -719,6 +748,7 @@ export function createWorld(scene) {
   const warmDay = new THREE.Color(0xffeedb);
   const stormDay = new THREE.Color(0xcbdbeb);
   const twilight = new THREE.Color(0xc0a3a6);
+  const sunsetLight = new THREE.Color(0xffbb81);
   const nightSky = new THREE.Color(0x050b18);
   const nightHaze = new THREE.Color(0x172638);
   const nightStorm = new THREE.Color(0x101c2a);
@@ -776,7 +806,8 @@ export function createWorld(scene) {
     const sunset = THREE.MathUtils.smoothstep(time, 945, 1110);
     light = sunrise * (1 - sunset);
     const darkness = 1 - light;
-    const dusk = 4 * sunset * (1 - sunset) * (1 - storm);
+    snowCover.skyLight.set(darkness * darkness, 1 - storm);
+    const dusk = 4 * (sunrise * (1 - sunrise) + sunset * (1 - sunset)) * (1 - storm);
     const uniforms = sky.material.uniforms;
     scene.fog.color.copy(clearFog).lerp(nightHaze, darkness).lerp(stormFog, storm * light).lerp(nightStorm, storm * darkness);
     uniforms.horizon.value.copy(morning).lerp(day, light).lerp(nightHaze, darkness).lerp(twilight, dusk * 0.44).lerp(scene.fog.color, storm);
@@ -789,8 +820,9 @@ export function createWorld(scene) {
     scene.fog.density = .00155 + darkness * .0013 + snowfall ** 2 * .006 + storm ** 2.3 * .114;
     visibility = Math.round(1.59 / scene.fog.density);
     daylight.color.copy(warmDay).lerp(stormDay, storm).lerp(nightLight, darkness);
-    daylight.intensity = (0.12 + 1.89 * light) * (1 - .77 * storm);
-    daylight.shadow.intensity = (0.27 + 0.25 * light) * (1 - .78 * storm);
+    daylight.color.lerp(sunsetLight, dusk * .58);
+    daylight.intensity = (0.19 + 1.82 * light) * (1 - .77 * storm);
+    daylight.shadow.intensity = (0.42 + 0.18 * light) * (1 - .78 * storm);
     ambient.intensity = (.19 + 1.8 * light) * (1 - .25 * storm);
     ambient.color.setHex(0x779aca).lerp(dayAmbient, light);
     ambient.groundColor.setHex(0x25364e).lerp(dayGround, light);

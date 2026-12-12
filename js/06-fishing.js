@@ -1,9 +1,10 @@
+import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
 import { createGameAudio } from './16-audio.js';
 import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=tipup-quantity-1';
 import { createDrillMinigame } from './07-drilling.js';
-import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js';
+import { makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=paper1';
 
 const TIER_BITE_INTERVAL = [[60, 120], [50, 110], [45, 95], [40, 85], [35, 75], [30, 65]];
 const TIER_REAL_CHANCE = [0.80, 0.83, 0.86, 0.89, 0.92, 0.95];
@@ -441,13 +442,12 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
   droplets.visible = false;
   scene.add(droplets);
 
-  const shavingsVertices = new Float32Array(26 * 3);
-  const shavingsShape = new THREE.BufferGeometry();
-  shavingsShape.setAttribute('position', new THREE.BufferAttribute(shavingsVertices, 3).setUsage(THREE.DynamicDrawUsage));
-  const shavings = new THREE.Points(shavingsShape, new THREE.PointsMaterial({ color: 0xf4faff, size: 0.047 }));
-  shavings.frustumCulled = false;
-  shavings.visible = false;
-  scene.add(shavings);
+  const shavings = createIceSpray(scene);
+  const cutting = holeTemplate.clone();
+  cutting.visible = false;
+  scene.add(cutting);
+  const cutChips = cutting.getObjectByName('iceChips');
+  const chipLimit = cutChips.count;
 
   let phase = 'idle';
   let elapsed = 0;
@@ -1277,14 +1277,20 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     }
   }
 
-  function updateShavings(drill) {
+  function updateShavings(drill, dt, breakthrough) {
     const clearing = phase === 'clearing';
-    const kick = clearing ? Math.sin(Math.PI * Math.min(1, elapsed / CLEAR_SECONDS)) : Math.min(1, Math.abs(drill.speed) / 9);
-    shavings.visible = (phase === 'drilling' || clearing) && kick > 0.075;
-    if (!shavings.visible) return;
-    shavings.position.copy(activeHole.position);
-    fillSnowParticles(shavingsVertices, elapsed, kick);
-    shavingsShape.attributes.position.needsUpdate = true;
+    cutting.visible = phase === 'drilling' && Boolean(activeHole);
+    if (cutting.visible) {
+      const depth = THREE.MathUtils.clamp(drill.progress || 0, 0, 1);
+      cutting.position.copy(activeHole.position);
+      const radius = .48 + .52 * Math.sqrt(depth);
+      cutting.scale.set(radius, .32 + .68 * depth, radius);
+      cutChips.count = Math.floor(chipLimit * depth);
+    }
+    const target = breakthrough ? nearHole : (clearing || phase === 'drilling') ? activeHole : null;
+    const kick = breakthrough ? 1 : !target ? 0 : clearing
+      ? Math.sin(Math.PI * Math.min(1, elapsed / CLEAR_SECONDS)) : Math.min(1, Math.abs(drill.speed) / 9);
+    shavings.update(dt, target?.position, kick, breakthrough);
   }
 
   function followLine(rodTip) {
@@ -1368,7 +1374,8 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     updateIceFish(dt, surfaceHeight);
     drillGame.update(phase === 'drilling' ? dt : 0);
     const drillState = drillGame.state;
-    if (phase === 'drilling' && drillState.done) finishHole();
+    const breakthrough = phase === 'drilling' && drillState.done;
+    if (breakthrough) finishHole();
     if (phase === 'waiting') {
       const { tier } = jigInfo();
       const jigMult = tier === 'ideal' ? 0.65 : tier === 'medium' ? 0.85 : 1.0;
@@ -1400,7 +1407,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
       heldCatch.model.rotation.x = .18 * twitch;
       if (heldCatch.tail) heldCatch.tail.rotation.y = .46 * twitch;
     }
-    updateShavings(drillState);
+    updateShavings(drillState, dt, breakthrough);
     showWaterEffects();
     followLine(rodTip);
   }
@@ -1428,7 +1435,9 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     feedRemaining = 4;
     totalMassKg = 0;
     changePhase('idle');
-    for (const effect of [line, ripple, fishShadow, shavings, droplets]) effect.visible = false;
+    cutting.visible = false;
+    shavings.reset();
+    for (const effect of [line, ripple, fishShadow, droplets]) effect.visible = false;
   }
 
   return {
@@ -1594,21 +1603,11 @@ export function createRemoteTipUps(scene) {
           activeEffects.add(player.id);
           let effect = effects.get(player.id);
           if (!effect) {
-            const vertices = new Float32Array(26 * 3);
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3).setUsage(THREE.DynamicDrawUsage));
-            const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xf4faff, size: .047 }));
-            points.frustumCulled = false;
-            scene.add(points);
-            effect = { points, vertices, elapsed: 0 };
+            effect = createIceSpray(scene, true);
             effects.set(player.id, effect);
           }
-          effect.elapsed += dt;
-          effect.points.position.set(action.target.x, action.target.y, action.target.z);
-          const kick = player.phase === 'clearing' ? Math.sin(Math.PI * action.progress) : .6;
-          effect.points.visible = kick > .075;
-          fillSnowParticles(effect.vertices, effect.elapsed, kick);
-          effect.points.geometry.attributes.position.needsUpdate = true;
+          const kick = player.phase === 'clearing' ? Math.sin(Math.PI * action.progress) : .74;
+          effect.update(dt, action.target, kick);
         }
         for (const data of player.action?.tipUps ?? []) {
           const key = player.id + '/' + data.x + '/' + data.z + '/' + (data.gearId || data.round);
@@ -1633,9 +1632,9 @@ export function createRemoteTipUps(scene) {
       }
       for (const [id, effect] of effects) {
         if (!activeEffects.has(id)) {
-          effect.points.removeFromParent();
-          effect.points.geometry.dispose();
-          effect.points.material.dispose();
+          effect.update(dt, null);
+          if (effect.active) continue;
+          effect.dispose();
           effects.delete(id);
         }
       }
@@ -1646,14 +1645,3 @@ export function createRemoteTipUps(scene) {
   };
 }
 
-function fillSnowParticles(vertices, elapsed, kick) {
-    for (let i = 0; i < vertices.length / 3; i += 1) {
-      const cycle = elapsed * (1.5 + kick * 1.8) + i * 0.381966;
-      const time = (cycle % 1) * 0.43;
-      const distance = 0.06 + time * (0.54 + kick * 0.72 + (i % 7) * 0.15);
-      const angle = i * 2.399963 + Math.floor(cycle) * 0.62;
-      vertices[i * 3] = Math.cos(angle) * distance;
-      vertices[i * 3 + 1] = 0.025 + Math.max(0, time * (0.9 + kick * 0.8 + i % 5 * 0.16) - 5.4 * time * time);
-      vertices[i * 3 + 2] = Math.sin(angle) * distance;
-    }
-}

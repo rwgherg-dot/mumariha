@@ -12,7 +12,7 @@ function createPreview(canvas) {
   let yaw = .60;
   const cache = new Map();
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 2, .015, 30);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .001, 50);
   const sun = new THREE.DirectionalLight(0xffead6, 2.2);
   sun.position.set(3, 4, 2);
   scene.add(sun, new THREE.HemisphereLight(0xe5edfc, 0x6d6358, 1.6));
@@ -23,12 +23,18 @@ function createPreview(canvas) {
     const height = canvas.clientHeight;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    const { radius } = current;
-    const length = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (1.10 / Math.min(1, camera.aspect));
-    camera.position.set(Math.cos(yaw) * length, .52 * length, Math.sin(yaw) * length);
+    // Fit the projected bounds so even long rods fill a wide preview.
+    camera.position.set(Math.cos(yaw) * 5, 2.6, Math.sin(yaw) * 5);
     camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const extent = current.bounds.clone().applyMatrix4(camera.matrixWorldInverse);
+    const aspect = width / height;
+    const half = .62 * Math.max(extent.max.y - extent.min.y, (extent.max.x - extent.min.x) / aspect, .01);
+    camera.top = half;
+    camera.bottom = -half;
+    camera.right = half * aspect;
+    camera.left = -camera.right;
+    camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
 
@@ -74,7 +80,7 @@ function createPreview(canvas) {
       const rig = new THREE.Group();
       mesh.position.sub(bounds.getCenter(new THREE.Vector3()));
       rig.add(mesh);
-      cache.set(item.id, { rig, radius: Math.max(.02, bounds.getBoundingSphere(new THREE.Sphere()).radius) });
+      cache.set(item.id, { rig, bounds: new THREE.Box3().setFromObject(rig) });
     }
     current?.rig.removeFromParent();
     current = cache.get(item.id);
@@ -110,6 +116,7 @@ export function createMarketUI(document, storage, close) {
   sort.addEventListener('change', refreshCatalog);
   const market = storage.state.market;
   let kind, slot, selected;
+  let shelf = 'rod';
   let rodCategory = 'all';
   const categories = {
     rod: [['universal','Универсальные'],['predator','Для хищника'],['peaceful','Мормышечные'],['special','Специальные']],
@@ -199,30 +206,29 @@ export function createMarketUI(document, storage, close) {
     }
 
     const owned = id => !ITEMS[id].price || market.owned.includes(id);
-    for (const [key, label] of Object.entries(SLOT_NAMES)) {
+    const tabs = Object.entries(SLOT_NAMES).flatMap(([key, label]) =>
+      key === 'lure' ? [['jig', 'Мормышки'], ['metal', 'Блёсны и балансиры']]
+        : [[key, key === 'supply' ? 'Наживка' : label]]);
+    for (const [key, label] of tabs) {
       const tab = button(filters, label, () => {
         search.value = '';
         list.scrollTop = inspect.scrollTop = 0;
-        slot = key;
+        shelf = key;
+        slot = key === 'jig' || key === 'metal' ? 'lure' : key;
         rodCategory = 'all';
-        selected = kind === 'rig' ? market.equipped[key] : null;
+        selected = kind === 'rig' ? market.equipped[slot] : null;
         render();
         filters.querySelector('[aria-pressed="true"]').focus();
       });
-      tab.setAttribute('aria-pressed', key === slot);
+      tab.setAttribute('aria-pressed', key === shelf);
     }
 
 
-    let catFilters = screen.querySelector('.rod-categories');
-    if (!catFilters) {
-      catFilters = document.createElement('div');
-      catFilters.className = 'rod-categories';
-      filters.parentNode.insertBefore(catFilters, filters.nextSibling);
-    }
-    catFilters.replaceChildren();
+    const catFilters = screen.querySelector('.rod-categories');
+    const groups = shelf === 'jig' ? [] : shelf === 'metal' ? categories.lure.slice(1) : categories[slot] || [];
 
 
-    for (const [key, label] of [['all', 'Все'], ...(categories[slot] || [])]) {
+    for (const [key, label] of [['all', 'Все'], ...groups]) {
       const tab = button(catFilters, label, () => {
         list.scrollTop = inspect.scrollTop = 0;
         search.value = '';
@@ -234,6 +240,7 @@ export function createMarketUI(document, storage, close) {
       tab.setAttribute('aria-pressed', key === rodCategory);
     }
     const slotPool = TACKLE.filter(item => item.slot === slot &&
+      (slot !== 'lure' || (shelf === 'jig') === (item.category === 'jig')) &&
       (rodCategory === 'all' || item.category === rodCategory));
     const query = normalize(search.value);
     const visible = slotPool.filter(item => (kind !== 'rig' || slot === 'supply' || owned(item.id))
@@ -265,8 +272,8 @@ export function createMarketUI(document, storage, close) {
         list.querySelector('[aria-pressed="true"]').focus();
       });
       const label = node('span', entry.name, row);
+      if (kind === 'shop' && entry.price) node('b', ' · ' + price(entry.price), label);
       if (state) node('small', state, label);
-      if (kind === 'shop' && entry.price) node('b', price(entry.price), row);
       row.setAttribute('aria-pressed', entry.id === selected);
     }
     
@@ -274,16 +281,17 @@ export function createMarketUI(document, storage, close) {
     canvas.setAttribute('aria-label', '3D-модель ' + item.name + '. Поворот стрелками или перетаскиванием.');
     preview(item);
     node('h3', item.name, detail);
+    if (item.price) node('strong', 'Цена: ' + price(item.price), detail).className = 'item-price';
     if (item.slot === 'rod') {
       const specs = node('dl', '', detail);
       for (const [label, value] of [
-        ['Длина', Math.round(item.length * 100) + ' см'],
+        ['Длина удочки', Math.round(item.length * 100) + ' см'],
         ['Чувствительность', item.sensitivity + '/10'],
-        ['Вываживание', 'до ' + mass.format(item.comfort) + ' кг'],
-        ['Скорость клёва', '+' + percent.format(item.biteBonus)],
+        ['Комфортное вываживание', 'до ' + mass.format(item.comfort) + ' кг, зависит от всей оснастки'],
+        ['Бонус к скорости клёва',  percent.format(item.biteBonus)],
       ]) {
         const cell = node('div', '', specs);
-        node('dt', label, cell);
+        node('dt', label + ': ', cell);
         node('dd', value, cell);
       }
     }
@@ -317,7 +325,7 @@ export function createMarketUI(document, storage, close) {
       search.value = sort.value = '';
       list.scrollTop = inspect.scrollTop = screen.scrollTop = 0;
       kind = type;
-      slot = 'rod';
+      slot = shelf = 'rod';
       rodCategory = 'all';
       selected = kind === 'rig' ? market.equipped.rod : null;
       status.textContent = '';

@@ -13,7 +13,7 @@ function horizontalMesh(geometry, material, y) {
 export function makeHoleTemplate() {
   const hole = new THREE.Group();
   const water = horizontalMesh(new THREE.CircleGeometry(HOLE_RADIUS, 28), new THREE.MeshStandardMaterial({
-    color: 0x132c3b, roughness: 0.27, metalness: 0.36, emissive: 0x061623, emissiveIntensity: 0.58,
+    color: 0x132c3b, roughness: 0.12, metalness: 0.18, emissive: 0x061623, emissiveIntensity: 0.58,
   }), 0.012);
   water.receiveShadow = true;
   hole.add(water);
@@ -29,24 +29,35 @@ export function makeHoleTemplate() {
     vertices.setXY(i, Math.cos(angle) * adjusted, Math.sin(angle) * adjusted);
   }
   hole.add(ring);
-  const rim = horizontalMesh(new THREE.TorusGeometry(HOLE_RADIUS * 1.12, 0.025, 6, 24), new THREE.MeshStandardMaterial({
+  const rim = horizontalMesh(new THREE.TorusGeometry(HOLE_RADIUS * 1.12, 0.037, 8, 64), new THREE.MeshStandardMaterial({
     color: 0xe7f3f5, roughness: 0.87,
   }), 0.018);
+  const ridge = rim.geometry.attributes.position;
+  for (let i=0; i<ridge.count; i++) {
+    const x = ridge.getX(i), y = ridge.getY(i), a = Math.atan2(y,x);
+    const mound = 1 + .26*Math.sin(5*a) + .21*Math.sin(13*a) + .1*Math.cos(23*a);
+    const scale = 1 + .035*Math.cos(7*a) + .023*Math.sin(17*a);
+    ridge.setXYZ(i,x*scale,y*scale,ridge.getZ(i)*mound);
+  }
+  rim.geometry.computeVertexNormals();
+  rim.receiveShadow = true;
   hole.add(rim);
   const chips = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({
     color: 0xe7f1f4, roughness: 0.93, flatShading: true,
-  }), 15);
+  }), 72);
   const transform = new THREE.Object3D();
   for (let i = 0; i < chips.count; i += 1) {
     const angle = i * 2.399963;
-    const radius = 0.30 + 0.18 * ((i * 11) % 15) / 15;
-    const size = 0.022 + 0.033 * ((i * 7) % 9) / 9;
+    const radius = 0.285 + 0.32 * (((i * 37) % 71) / 71) ** 2;
+    const size = (0.012 + 0.04 * ((i * 7) % 19) / 19) * (radius > .42 ? .56 : 1);
     transform.position.set(Math.cos(angle) * radius, size * 0.22 + 0.015, Math.sin(angle) * radius);
-    transform.rotation.y = i * 0.41;
+    transform.rotation.set(.3*Math.sin(i),i*.41,.35*Math.cos(i));
     transform.scale.set(size * 1.55, size * 0.58, size);
     transform.updateMatrix();
     chips.setMatrixAt(i, transform.matrix);
   }
+  chips.name = 'iceChips';
+  chips.receiveShadow = true;
   hole.add(chips);
   return hole;
 }
