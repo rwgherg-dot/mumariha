@@ -1,6 +1,6 @@
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=clock24';
+import { createWorld } from './js/04-world.js?v=hill1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rider-seat-2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
 import { createTransport } from './js/11-transport.js?v=track3';

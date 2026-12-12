@@ -1,6 +1,6 @@
 import { marketLights } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createMarketVan, createTrader } from './22-market-scene.js';
+import { createMarketVan, createTrader } from './22-market-scene.js?v=hill1';
 
 // Centers, dimensions and road bends were traced from the wide satellite
 // reference. The origin is the same point on the bay used by 18-shoreline.js.
@@ -250,6 +250,7 @@ function addParkingSurface(scene, height) {
   mesh.name = 'Расчищенная парковка';
   mesh.receiveShadow = true;
   scene.add(mesh);
+  return mesh;
 }
 
 function addBuildings(scene, height, collisions) {
@@ -401,7 +402,40 @@ function addBuildings(scene, height, collisions) {
   }
 }
 
-function addShoreParking(scene, height, collisions) {
+// Sample the rendered parking triangles once at spawn, including the packed snow layer.
+function parkVan(van, surface, x, z, yaw, ground) {
+  const wheels = van.children.filter(child => child.name === 'wheel');
+  const ray = new THREE.Raycaster();
+  const along = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const across = new THREE.Vector3(along.z, 0, -along.x);
+  const contacts = wheels.map(({position:p}) => {
+    ray.ray.origin.set(x, ground + 8, z).addScaledVector(across,p.x).addScaledVector(along,p.z);
+    ray.ray.direction.set(0,-1,0);
+    return ray.intersectObject(surface,false)[0]?.point.y ?? ground;
+  });
+  const [rearL, frontL, rearR, frontR] = contacts;
+  const rear = wheels[0].position.z, front = wheels[1].position.z;
+  const grade = (frontL + frontR - rearL - rearR) / (2 * (front - rear));
+  const bank = (rearR + frontR - rearL - frontL) / (4 * wheels[2].position.x);
+  const up = new THREE.Vector3(0,1,0).addScaledVector(across,-bank).addScaledVector(along,-grade).normalize();
+  along.y = grade;
+  along.normalize();
+  across.crossVectors(up,along).normalize();
+  van.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,up,along));
+  van.position.set(x,(rearL + rearR) / 2 - rear * grade,z);
+
+  // Let each wheel settle against the local surface along the vehicle's up axis.
+  van.updateMatrixWorld(true);
+  ray.ray.direction.copy(up).negate();
+  ray.far = 1.2;
+  for (const wheel of wheels) {
+    ray.ray.origin.copy(wheel.position).applyMatrix4(van.matrixWorld).addScaledVector(up,.6);
+    const hit = ray.intersectObject(surface,false)[0];
+    if (hit) wheel.position.y = .6 - hit.distance;
+  }
+}
+
+function addShoreParking(scene, height, collisions, surface) {
   const parking = new THREE.Group();
   parking.name = 'Береговая стоянка';
   scene.add(parking);
@@ -419,8 +453,7 @@ function addShoreParking(scene, height, collisions) {
   for (const { mapX, supplies, depth, traderName } of stands) {
     const [x, z] = worldPoint(mapX, 226);
     const van = createMarketVan(supplies);
-    van.position.set(x, height(x, z), z);
-    van.rotation.y = yaw;
+    parkVan(van, surface, x, z, yaw, height(x,z));
     marketLights(van,supplies);
     parking.add(van);
     collisions.add(x, z, 1.26, depth, yaw);
@@ -439,9 +472,9 @@ function addShoreParking(scene, height, collisions) {
 export function createVillage(scene, surfaceHeight, terrainHeight) {
   const collisions = createCollisionGrid();
   const verge = addRoads(scene, terrainHeight, roadCurves());
-  addParkingSurface(scene, terrainHeight);
+  const surface = addParkingSurface(scene, terrainHeight);
   addBuildings(scene, surfaceHeight, collisions);
-  addShoreParking(scene, surfaceHeight, collisions);
+  addShoreParking(scene, surfaceHeight, collisions, surface);
 
   return {
     blocks: collisions.blocks,

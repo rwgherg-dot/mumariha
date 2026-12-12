@@ -79,14 +79,19 @@ function body(root, color, slices, axles = []) {
 function addWheels(root, axles, x, radius, rearDual = false) {
   for (const side of [-1,1]) {
     for (const z of axles) {
-      part(root,wheelGeometry,dark,side*x,radius,z,.25,radius,radius);
-      if (rearDual && z === axles[0]) part(root,wheelGeometry,dark,side*(x-.23),radius,z,.22,radius,radius);
-      part(root,wheelGeometry,metal,side*(x+.132),radius,z,.027,radius*.60,radius*.60);
-      part(root,wheelGeometry,0x555f61,side*(x+.150),radius,z,.021,radius*.30,radius*.30);
+      // The tyre, hub and bolts share one suspension offset.
+      const wheel = new THREE.Group();
+      wheel.name = 'wheel';
+      wheel.position.set(side*x, 0, z);
+      root.add(wheel);
+      part(wheel,wheelGeometry,dark,0,radius,0,.25,radius,radius);
+      if (rearDual && z === axles[0]) part(wheel,wheelGeometry,dark,-side*.23,radius,0,.22,radius,radius);
+      part(wheel,wheelGeometry,metal,side*.132,radius,0,.027,radius*.60,radius*.60);
+      part(wheel,wheelGeometry,0x555f61,side*.150,radius,0,.021,radius*.30,radius*.30);
       for (let i=0; i<6; i++) {
         const angle = i*Math.PI/3;
-        part(root,wheelGeometry,dark,side*(x+.15),radius+Math.sin(angle)*radius*.45,
-          z+Math.cos(angle)*radius*.45,.012,.021,.021);
+        part(wheel,wheelGeometry,dark,side*.15,radius+Math.sin(angle)*radius*.45,
+          Math.cos(angle)*radius*.45,.012,.021,.021);
       }
     }
   }

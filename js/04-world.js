@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage } from './19-village.js?v=camp2';
+import { createVillage } from './19-village.js?v=hill1';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
