@@ -2,7 +2,7 @@ import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=clock24';
+import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=festival1';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
 
@@ -28,18 +28,6 @@ function getRealBiteChance(rod) {
   return TIER_REAL_CHANCE[getRodTier(rod)];
 }
 
-function calculateFishLoss(rod, fishWeight) {
-  if (!rod) return 0;
-  const comfort = Math.max(0.1, Number(rod.comfort ?? 1));
-  const line = Math.max(0.1, Number(rod.line ?? 1));
-  const weight = Math.max(0.01, Number(fishWeight) || 0.01);
-  let loss = weight / (weight + comfort);
-  if (weight > line) {
-    const over = (weight - line) / line;
-    loss += Math.min(0.7, over * 0.6);
-  }
-  return Math.min(0.95, Math.max(0, loss));
-}
 const BITE_SECONDS = 1.55;
 const LAND_SECONDS = 1.25;
 const DANGER_TENSION = 0.84;
@@ -61,23 +49,23 @@ const BAIT = [
 
 const FISH = [
   {
-    id: 'perch', name: FISH_STOCK.perch.name, rarity: 'Обычная', color: '#b6a465',
-    body: 0x9aa36a, back: 0x414b34, belly: 0xc9c6a8, fin: 0xb96c42, mass: [0.15, 0.68], size: 0.91,
+    id: 'perch', name: FISH_STOCK.perch.name, color: '#b6a465',
+    body: 0x9aa36a, back: 0x414b34, belly: 0xc9c6a8, fin: 0xb96c42, size: 0.91,
     depth: 2.25, liftRate: 0.49, strength: 1.04, surgePeriod: 2.8,
   },
   {
-    id: 'bream', name: FISH_STOCK.bream.name, rarity: 'Необычная', color: '#beccd4',
-    body: 0xa4b2b4, back: 0x56636a, belly: 0xd2d8d4, fin: 0x777979, mass: [0.29, 1.65], size: 1.01,
+    id: 'bream', name: FISH_STOCK.bream.name, color: '#beccd4',
+    body: 0xa4b2b4, back: 0x56636a, belly: 0xd2d8d4, fin: 0x777979, size: 1.01,
     depth: 2.38, liftRate: 0.51, strength: 0.88, surgePeriod: 2.4,
   },
   {
-    id: 'pike', name: FISH_STOCK.pike.name, rarity: 'Редкая', color: '#a6c689',
-    body: 0x83905c, back: 0x384933, belly: 0xbfc5a6, fin: 0x98814f, mass: [0.58, 3.05], size: 1.14,
+    id: 'pike', name: FISH_STOCK.pike.name, color: '#a6c689',
+    body: 0x83905c, back: 0x384933, belly: 0xbfc5a6, fin: 0x98814f, size: 1.14,
     depth: 2.85, liftRate: 0.49, strength: 1.20, surgePeriod: 3.2,
   },
   {
-    id: 'burbot', name: FISH_STOCK.burbot.name, rarity: 'Очень редкая', color: '#c3aa88',
-    body: 0x8e7d59, back: 0x4d4e39, belly: 0xc3b9a0, fin: 0x817257, mass: [0.35, 2.22], size: 1.08,
+    id: 'burbot', name: FISH_STOCK.burbot.name, color: '#c3aa88',
+    body: 0x8e7d59, back: 0x4d4e39, belly: 0xc3b9a0, fin: 0x817257, size: 1.08,
     depth: 2.66, liftRate: 0.47, strength: 1.12, surgePeriod: 2.65,
   },
 ];
@@ -137,6 +125,33 @@ const FORMS = {
       [[-0.027,-0.024],[-0.041,-0.053],[-0.091,-0.043],[-0.140,-0.030],[-0.186,-0.011]]],
   },
 };
+// Scale the cross-sections and attached fins together.
+for (const [id,base,sx,sy,sz,body,back,fin] of [
+  ['roach','bream',0.89,0.71,0.76,0xb6b8aa,0x485e55,0xd75a35],
+  ['zander','perch',1.26,0.79,1,0xadb08b,0x444c36,0x838579],
+  ['ruff','perch',0.72,0.76,0.76,0xa8996e,0x524733,0x998258],
+  ['silver-bream','bream',0.88,0.96,0.8,0xc1c5cb,0x566775,0xb16c56],
+  ['ide','bream',1.12,0.83,1.25,0xc8b585,0x4c5542,0xb74831],
+  ['berch','perch',1.07,0.78,0.85,0xc3b994,0x626044,0x8c7953],
+  ['dace','bream',0.93,0.53,0.78,0xcaced0,0x445661,0xa19072],
+  ['rudd','bream',0.91,0.8,0.86,0xd4ac57,0x676035,0xe13820],
+  ['bleak','bream',0.79,0.38,0.55,0xd1dde0,0x365568,0x99a3ae],
+  ['crucian','bream',0.98,1.08,1.32,0xc39449,0x514129,0x946035],
+  ['chub','bream',1.19,0.74,1.48,0xb0afa1,0x35433b,0xbf4e2e],
+  ['whitefish','bream',1.18,0.66,1.02,0xc0cfd2,0x40525e,0x626e77],
+]) {
+  const shape = FORMS[base];
+  FORMS[id] = {
+    half:shape.half*sx, gill:shape.gill,
+    eye:[shape.eye[0],shape.eye[1],shape.eye[2]*Math.sqrt(sy)],
+    profile:shape.profile.map(([x,y,top,bottom,width])=>[x,y*sy,top*sy,bottom*sy,width*sz]),
+    fins:shape.fins.map(points=>points.map(([x,y])=>[x*sx,y*sy])),
+  };
+  const stock=FISH_STOCK[id];
+  const power=Math.min(1,stock.limits[2]/4);
+  FISH.push({id,name:stock.name,body,back,fin,belly:0xe9e6d6,color:'#'+body.toString(16),size:1,
+    depth:1.55+1.4*power,liftRate:.57-.09*power,strength:.74+.38*power,surgePeriod:2.2+power});
+}
 const fishTemplates = new Map();
 const gltfFishTemplates = new Map();
 const TARGET_LENGTH = { perch: 0.31, bream: 0.34, pike: 0.48, burbot: 0.43 };
@@ -175,6 +190,7 @@ function normalizeGltfFish(root, speciesId) {
 import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
   const loader = new GLTFLoader();
   for (const species of FISH) {
+    if (!TARGET_LENGTH[species.id]) continue;
     const url = new URL(`../assets/models/${species.id}.glb`, import.meta.url).href;
     loader.load(url, ({ scene }) => {
       gltfFishTemplates.set(species.id, normalizeGltfFish(scene, species.id));
@@ -241,6 +257,10 @@ function makeFishBody(species, form) {
       } else if (species.id === 'burbot') {
         color.lerp(dorsal, mottle * (0.50 + y * 0.20));
       }
+      if ((species.id === 'zander' || species.id === 'berch') && y>-.32 && x<.6)
+        color.lerp(dorsal,Math.pow(.5+.5*Math.cos(u*(species.id==='berch'?49:62)+y),3)*.65);
+      if (species.id==='ruff') color.lerp(dorsal,mottle*.95);
+      if (species.id==='bleak' || species.id==='dace') color.lerp(belly,Math.max(0,1-Math.abs(y)*6)*.52);
       colors.push(color.r, color.g, color.b);
       if (i < rings && j < sides) {
         const a = i * (sides + 1) + j;
@@ -298,6 +318,7 @@ function makeFish(species) {
     : [[0.012,0],[-0.038,0.021],[-0.091,0.049],[-0.079,0.018],[-0.058,0],
       [-0.082,-0.026],[-0.090,-0.046],[-0.032,-0.019]];
   const tail = rayedFin(tailPoints, fins);
+  if (!TARGET_LENGTH[species.id]) tail.scale.setScalar(Math.min(1,form.profile[3][2]/.055));
   tail.name = 'tail';
   tail.position.x = -form.half;
   fish.add(tail);
@@ -305,7 +326,7 @@ function makeFish(species) {
     ? new THREE.MeshStandardMaterial({ color: 0x767759, roughness: 0.69, side: THREE.DoubleSide }) : fins;
   for (const points of form.fins) fish.add(rayedFin(points, points[0][1] > 0 ? spines : fins));
   const sphere = new THREE.SphereGeometry(1, 12, 8);
-  const iris = new THREE.MeshStandardMaterial({ color: 0xc4a973, roughness: 0.38 });
+  const iris = new THREE.MeshStandardMaterial({ color: ['roach','rudd'].includes(species.id) ? 0xed691e : 0xc4a973, roughness: 0.38 });
   const pupil = new THREE.MeshStandardMaterial({ color: 0x151b18, roughness: 0.16 });
   const glint = new THREE.MeshBasicMaterial({ color: 0xf0f3ec });
   const seam = new THREE.MeshStandardMaterial({ color: dorsalTone(species), roughness: 0.59 });
@@ -379,9 +400,16 @@ function rollFish(tackle, dark) {
   const weights = fishWeights(tackle, dark);
   let roll = Math.random() * Object.values(weights).reduce((sum, weight) => sum + weight, 0);
   const species = FISH.find(({ id }) => (roll -= weights[id]) < 0) ?? FISH[0];
-  const sample = Math.random() ** 1.8;
-  const massKg = Math.round(THREE.MathUtils.lerp(...species.mass, sample) * 100) / 100;
-  return { ...species, massKg, scale: 0.79 + 0.33 * Math.cbrt(sample) };
+  const stock = FISH_STOCK[species.id];
+  const rollClass = Math.random();
+  const grade = rollClass < .68 ? 0 : rollClass < .95 ? 1 : rollClass < .995 ? 2 : 3;
+  const min = Math.round(stock.limits[grade]*1000);
+  const max = Math.round(stock.limits[grade+1]*1000) - (grade===3 ? 0 : 1);
+  const massKg = (min + Math.floor((max-min+1)*Math.random()**1.45))/1000;
+  const lengthCm = Math.round(stock.cm * Math.cbrt(massKg/stock.limits[2]));
+  const nominal = TARGET_LENGTH[species.id] || 2*FORMS[species.id].half+.085;
+  const scale = THREE.MathUtils.clamp(lengthCm/(100*nominal*species.size),.23,2.7);
+  return {...species,grade,rarity:CATCH_LABELS[grade],massKg,lengthCm,scale};
 }
 
 function makeTipUp(gear = false) {
@@ -1032,15 +1060,9 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   function beginFight(bait, tackle = rig, tipUp = null, bittenAtNight = nightBite) {
  const lure = bait.id === 'jig' ? tackle?.lure ?? ITEMS[STARTER.lure] : ITEMS[bait.id];
     const species = rollFish(lure, darkness && bittenAtNight);
-    if (!tipUp && tackle?.rod) {
-      const lossChance = calculateFishLoss(tackle.rod, species.massKg);
-      if (Math.random() < lossChance) {
-        sound.play('miss');
-        changePhase('seated');
-        announce('miss', 'Сход! Рыба сошла с крючка');
-        return;
-      }
-    }
+    // Heavy fish pull harder, but the angler can always play them out.
+    const overload = Math.max(0,species.massKg/(tackle?.rod?.comfort || 3)-1);
+    species.strength *= .90 + .07*species.grade + Math.min(.18,overload*.05);
     species.recordDetails = {
       method: tipUp ? 'Жерлица' : 'Зимняя удочка',
       tackle: tipUp?.name ?? tackle?.rod.name ?? ITEMS[STARTER.rod].name,
@@ -1048,6 +1070,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     };
     const lakeDepth = depthAt?.(activeHole.position.x, activeHole.position.z);
     const depth = Number.isFinite(lakeDepth) ? Math.min(species.depth, Math.max(0.9, lakeDepth - 0.3)) : species.depth;
+    species.hookDepth = depth;
     const model = instantiateFish(species, true);
     const bounds = new THREE.Box3().setFromObject(model, true);
     model.position.copy(activeHole.position);
@@ -1089,6 +1112,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   function finishCatch() {
     const { model, tail, species, bounds } = fight;
     fight = null;
+    species.fightSeconds = Math.round(elapsed);
     holdCatch({ model, tail, species, bounds });
     announce('landed', '', species);
   }
@@ -1155,7 +1179,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
 
     lastCatch = target.species;
     catches.push(target.species);
-    totalMassKg = Math.round((totalMassKg + target.species.massKg) * 100) / 100;
+    totalMassKg = Math.round((totalMassKg + target.species.massKg) * 1000) / 1000;
     sound.play('catch');
     announce('catch', `В пакете: ${lastCatch.name.toLowerCase()}`, lastCatch);
     return true;

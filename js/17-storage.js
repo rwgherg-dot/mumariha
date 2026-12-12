@@ -1,4 +1,4 @@
-import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=camp2';
+import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=festival1';
 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
@@ -74,7 +74,7 @@ export function createStorage() {
 
   function addCatch(specimen) {
     if (!validCatch(specimen)) return null;
-    const fish = { id: specimen.id, name: specimen.name.slice(0, 40), massKg: specimen.massKg, at: Date.now() };
+    const fish = { id: specimen.id, name: specimen.name.slice(0, 40), massKg: specimen.massKg, lengthCm: specimen.lengthCm, grade: specimen.grade, rarity: specimen.rarity, at: Date.now() };
     const record = state.species[fish.id];
     state.species[fish.id] = { ...(record && record.massKg >= fish.massKg ? record : fish), count: (record?.count || 0) + 1 };
     state.catches.unshift(fish);

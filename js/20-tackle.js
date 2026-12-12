@@ -226,24 +226,47 @@ export const SLOT_NAMES = {
 };
 export const STARTER = Object.fromEntries(TACKLE.filter(item => !item.price).map(item => [item.slot, item.id]));
 export const SUPPLIES = { bloodworm: 14, worm: 9, minnow: 6, feed: 4 };
+// Weight boundaries in kg: minimum, qualifying, trophy, rare trophy, maximum.
+// cm is the typical length at the trophy boundary.
 export const FISH_STOCK = {
-  perch: { name: 'Окунь', weight: 46 },
-  bream: { name: 'Лещ', weight: 27 },
-  pike: { name: 'Щука', weight: 17 },
-  burbot: { name: 'Налим', weight: 10 },
+  'perch': {"name":"Окунь","weight":21,"limits":[0.07,0.35,1,1.8,2.6],"rate":180,"cm":39,"food":"perch"},
+  'bream': {"name":"Лещ","weight":11,"limits":[0.25,1.2,3,5,7],"rate":150,"cm":58,"food":"bream"},
+  'pike': {"name":"Щука","weight":7,"limits":[0.45,2.5,7,12,18],"rate":230,"cm":102,"food":"pike"},
+  'burbot': {"name":"Налим","weight":6,"limits":[0.35,1.6,4,7,11],"rate":280,"cm":74,"food":"burbot"},
+  'roach': {"name":"Плотва","weight":17,"limits":[0.06,0.25,0.65,1.1,1.65],"rate":130,"cm":36,"food":"bream"},
+  'zander': {"name":"Судак","weight":6,"limits":[0.35,1.8,5,9,13],"rate":300,"cm":81,"food":"pike"},
+  'ruff': {"name":"Ёрш","weight":8,"limits":[0.02,0.08,0.19,0.3,0.43],"rate":110,"cm":21,"food":"perch"},
+  'silver-bream': {"name":"Густера","weight":8,"limits":[0.07,0.29,0.7,1.2,1.7],"rate":145,"cm":34,"food":"bream"},
+  'ide': {"name":"Язь","weight":3,"limits":[0.22,1,2.4,4,5.8],"rate":235,"cm":53,"food":"bream"},
+  'berch': {"name":"Берш","weight":4,"limits":[0.15,0.55,1.25,1.9,2.6],"rate":255,"cm":45,"food":"pike"},
+  'dace': {"name":"Елец","weight":4,"limits":[0.04,0.16,0.34,0.55,0.8],"rate":150,"cm":30,"food":"bream"},
+  'rudd': {"name":"Краснопёрка","weight":3,"limits":[0.06,0.27,0.68,1.15,1.7],"rate":175,"cm":34,"food":"bream"},
+  'bleak': {"name":"Уклейка","weight":6,"limits":[0.01,0.05,0.1,0.16,0.23],"rate":140,"cm":22,"food":"bream"},
+  'crucian': {"name":"Карась","weight":2,"limits":[0.13,0.6,1.5,2.5,3.8],"rate":195,"cm":42,"food":"bream"},
+  'chub': {"name":"Голавль","weight":2,"limits":[0.19,0.85,2.1,3.6,5.5],"rate":250,"cm":54,"food":"perch"},
+  'whitefish': {"name":"Сиг","weight":1,"limits":[0.19,0.9,2.2,3.7,5.4],"rate":365,"cm":55,"food":"perch"},
 };
 
+export const CATCH_LABELS = ['', 'Зачётная', 'Трофейная', 'Редкий трофей'];
+
 export function fishWeights(tackle, dark = false) {
-  return Object.fromEntries(Object.entries(FISH_STOCK).map(([id, { weight }]) => [
-    id, id === 'burbot' && !dark ? 0 : weight * tackle.preference[id] * (id === 'burbot' ? 1.58 : 1),
-  ]));
+  const preference = tackle?.preference || {};
+  const predator = tackle?.id === 'minnow' || tackle?.shape === 'spoon' || tackle?.shape === 'balance';
+  const entries = Object.entries(FISH_STOCK).map(([id, fish]) => {
+    if (id === 'burbot' && !dark) return [id, 0];
+    const affinity = preference[fish.food] ?? 1;
+    const match = predator && fish.food === 'bream' ? .025 :
+      predator && fish.food === 'pike' ? 1.65 :
+      id === 'ruff' && predator ? .06 :
+      id === 'burbot' ? 1.58 : 1;
+    return [id, fish.weight * affinity * match];
+  });
+  const total = entries.reduce((sum, [,w]) => sum+w,0);
+  return Object.fromEntries(entries.map(([id,w]) => [id, total ? w/total : Number(id === 'perch')]));
 }
 
-const FISH_PRICE = { perch: 180, bream: 150, pike: 230, burbot: 280 };
-
 export function fishPrice(fish) {
-  const rate = FISH_PRICE[fish.id] || 150;
-  return Math.max(1, Math.round(fish.massKg * rate));
+  return Math.max(1, Math.round(fish.massKg * (FISH_STOCK[fish.id]?.rate || 150)));
 }
 
 function matchingNod(nod, lure) {

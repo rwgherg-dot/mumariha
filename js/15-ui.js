@@ -1,4 +1,4 @@
-const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
 const ITEMS = { drill: 'Ледобур', chair: 'Стул', rod: 'Удочка', bag: 'Большой пакет' };
@@ -42,7 +42,7 @@ export function createUI(document) {
   touchHitch.parentElement.appendChild(touchHeadlight);
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
-  const screens = new Map(['loading', 'start', 'pause', 'settings', 'tutorial', 'account', 'records', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market']
+  const screens = new Map(['loading', 'start', 'pause', 'settings', 'tutorial', 'account', 'records', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market', 'specimen']
     .map((name) => [name, find(name === 'loading' ? name : name + '-screen')]));
   let noticeUntil = 0;
   let lastPhase = '';
@@ -303,7 +303,7 @@ export function createUI(document) {
       const row = document.createElement('li');
       const label = document.createElement('strong');
       const details = document.createElement('span');
-      text(label, fish.name);
+      text(label, fish.rarity ? fish.name + ' · ' + fish.rarity : fish.name);
       text(details, journal ? fish.count + ' шт. · рекорд ' + weight(fish.massKg) : weight(fish.massKg));
       row.append(label, details);
       return row;

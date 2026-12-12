@@ -1,12 +1,12 @@
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=clock24';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=festival1';
 import { createTackleModel } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
 const price = value => rubles.format(value) + ' ₽';
-const mass = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const mass = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
 
 function createPreview(canvas) {
   let renderer, unavailable = false, current, active = false, gesture;
@@ -320,11 +320,17 @@ export function createMarketUI(document, storage, close) {
     if (item.slot === 'tipup') node('p', 'В наличии: ' + (market.tipupCounts?.[item.id] || 0) + ' шт. Цена указана за одну жерлицу.', detail);
     if (item.preference) {
       const weights = Object.entries(fishWeights(item)).filter(([, weight]) => weight > 0);
-      const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
-      const chances = weights.sort((a, b) => b[1] - a[1])
-        .map(([id, weight]) => FISH_STOCK[id].name + ' ' + percent.format(weight / total));
-      node('p', 'Кто клюёт днём · ' + chances.join(' · '), detail);
-      if (item.preference.burbot > 0) node('p', 'Налим клюёт только ночью, с 22:00 до 06:00.', detail);
+      const chances = weights.sort((a,b)=>b[1]-a[1]).slice(0,4)
+        .map(([id,weight])=>FISH_STOCK[id].name+' '+percent.format(weight));
+      node('p', 'Чаще всего днём · ' + chances.join(' · '),detail);
+      const info=node('details','',detail);
+      node('summary','Все шансы на поклёвку',info);
+      const night=fishWeights(item,true), day=fishWeights(item);
+      const odds=new Intl.NumberFormat('ru-RU',{style:'percent',maximumFractionDigits:1});
+      const show=w=>w>0 && w<.001?'<0,1%':odds.format(w);
+      for (const id of Object.keys(day)) {
+        node('p', FISH_STOCK[id].name+' · '+(day[id]?'день '+show(day[id])+' / ночь '+show(night[id]):'только с 22:00 до 06:00 · '+show(night[id])),info);
+      }
     }
     if (item.slot === 'supply') node('p', 'В запасе ' + market.supplies[item.id] + ' шт.', detail);
     if (kind === 'shop' && (item.slot === 'supply' || (item.slot === 'tipup' && item.price > 0) || !owned(item.id))) {

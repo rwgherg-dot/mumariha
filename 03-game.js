@@ -1,17 +1,18 @@
+import { createCatchView } from './js/31-catch.js?v=festival1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=hill1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rider-seat-2';
+import { createWorld } from './js/04-world.js?v=festival1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=festival1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
 import { createTransport } from './js/11-transport.js?v=track3';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=clock24';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=festival1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=camp2';
-import { createAccount } from './js/24-account.js?v=bay1';
-import { createUI, bindTouch } from './js/15-ui.js?v=track3';
-import { createMarketUI } from './js/23-market-ui.js?v=clock24';
+import { createStorage } from './js/17-storage.js?v=festival1';
+import { createAccount } from './js/24-account.js?v=festival1';
+import { createUI, bindTouch } from './js/15-ui.js?v=festival1';
+import { createMarketUI } from './js/23-market-ui.js?v=festival1';
 import { createAdminControls } from './js/28-admin.js?v=admin-perks-1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-perks-1';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -150,6 +151,7 @@ function buildGame() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(52, 1, 0.045, 2000);
   const world = createWorld(scene);
+  const catchView = createCatchView();
   const campLights = createCampLights(scene,world,storage);
   const audio = createGameAudio();
   const player = createPlayer(scene, camera, canvas);
@@ -169,7 +171,11 @@ function buildGame() {
     onEvent(event) {
       if (event.type === 'hole') game?.network.shareHole(event.hole);
       if (event.type === 'hole-cleared') game?.network.shareSnowClear(event.hole);
-      if (event.type === 'landed' && event.fish) account.record(event.fish);
+      if (event.type === 'landed' && event.fish) {
+        catchView.show(event.fish,world.state.time,storage.state.species[event.fish.id]);
+        changeScreen('specimen');
+        account.record(event.fish);
+      }
       if (event.type === 'catch' && event.fish) {
         const saved = storage.addCatch(event.fish);
         if (saved) session.catches.push(saved);
@@ -220,7 +226,7 @@ function buildGame() {
   });
   applySettings(player, audio);
   return {
-    renderer, scene, camera, world, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
+    renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
     traders: [
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
@@ -565,7 +571,7 @@ function escape() {
   else if (screen === 'tutorial') finishTutorial();
   else if (screen === 'journal') changeScreen(journalReturn);
   else if (screen === 'rooms') changeScreen(roomsReturn);
-  else if (['gear', 'drink', 'actions', 'pause'].includes(screen)) changeScreen('playing');
+  else if (['gear', 'drink', 'actions', 'pause', 'specimen'].includes(screen)) changeScreen('playing');
   else if (screen !== 'site' && siteMode) home();
 }
 
@@ -787,7 +793,8 @@ function frame(now) {
     transport.drawAvatars(dt);
     remoteTipUps.update(transport.getRenderRoster(), dt);
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
-    renderer.render(scene, camera);
+    if (screen === 'specimen') game.catchView.draw(renderer, now);
+    else renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
 }

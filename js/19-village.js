@@ -1,3 +1,4 @@
+import { addFestival } from './32-festival.js?v=festival1';
 import { marketLights } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createMarketVan, createTrader } from './22-market-scene.js?v=hill1';
@@ -475,6 +476,7 @@ export function createVillage(scene, surfaceHeight, terrainHeight) {
   const surface = addParkingSurface(scene, terrainHeight);
   addBuildings(scene, surfaceHeight, collisions);
   addShoreParking(scene, surfaceHeight, collisions, surface);
+  addFestival(scene, worldPoint, terrainHeight, collisions);
 
   return {
     blocks: collisions.blocks,

@@ -1,0 +1,60 @@
+#game[data-screen="specimen"] .overlay { background:transparent;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none }
+#game[data-screen="specimen"] .game-vignette { display:none }
+#specimen-screen {
+  --medal:#e1f4ff;position:relative;isolation:isolate;width:100%;height:100%;overflow:auto;
+  display:grid;grid-template-rows:auto minmax(140px,1fr) auto;justify-items:center;
+  text-align:center;color:#fff;padding:max(24px,env(safe-area-inset-top)) 5vw max(24px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 40%,transparent 23%,#040c1455 73%,#03081299);
+}
+#specimen-screen[data-grade="1"] {--medal:#9cf4df}
+#specimen-screen[data-grade="2"] {--medal:#ffcf63}
+#specimen-screen[data-grade="3"] {--medal:#96fff4}
+#specimen-screen header {align-self:center}
+#specimen-screen [data-place] {font-size:13px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;opacity:.8}
+#specimen-screen h2 {margin:5px 0;font:700 clamp(36px,6.6vw,88px)/1 Georgia,serif;letter-spacing:-.04em}
+#specimen-screen [data-rank] {display:block;color:var(--medal);font-size:clamp(16px,2.2vw,29px);font-weight:800;letter-spacing:.11em;text-transform:uppercase;text-shadow:0 0 24px currentColor}
+#specimen-screen [data-rank]:empty {display:none}
+#specimen-screen [data-rank]:not(:empty)::before,#specimen-screen [data-rank]:not(:empty)::after {content:"✦";margin:0 .6em}
+#specimen-screen .fish-stage {position:relative;width:min(940px,90vw);touch-action:none;cursor:grab}
+#specimen-screen .fish-stage:active {cursor:grabbing}
+#specimen-screen footer {width:min(980px,100%)}
+.catch-numbers {display:flex;justify-content:center;align-items:center;font-size:clamp(19px,3vw,39px);font-weight:700;color:var(--medal)}
+.catch-numbers span {padding:0 3vw}
+.catch-numbers span+span {border-left:1px solid #fff4}
+#specimen-screen dl {margin:18px auto;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 32px;padding:16px 0;border-block:1px solid #ffffff36}
+#specimen-screen dt {font-size:12px;color:#c1ced4}
+#specimen-screen dd {margin:2px 0;font-size:15px;font-weight:600}
+#specimen-screen button {background:var(--medal);color:#15212b;border:0;border-radius:12px;padding:12px 42px;font-weight:750}
+#specimen-screen button:focus-visible {outline-color:#15212b}
+.catch-sparks {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.catch-sparks i {position:absolute;top:43%;left:50%;width:7px;height:7px;background:currentColor;box-shadow:0 0 10px currentColor;border-radius:70% 0}
+#specimen-screen:is([data-grade="2"],[data-grade="3"]) .catch-sparks::before {
+  content:"";position:absolute;left:50%;top:43%;width:155vmax;height:155vmax;transform:translate(-50%,-50%);
+  background:repeating-conic-gradient(transparent 0deg 8deg,var(--medal) 10deg,transparent 15deg 23deg);
+  mask-image:radial-gradient(circle,#000,transparent 50%);opacity:.11;animation:catch-rays 55s linear infinite;
+}
+#specimen-screen[data-grade="3"] .catch-sparks::after {
+  content:"";position:absolute;inset:-25%;background:radial-gradient(ellipse at 30% 42%,#00ffcc45,transparent 33%),radial-gradient(ellipse at 73% 54%,#b885ff66,transparent 34%);
+  animation:catch-aurora 3.8s ease-in-out infinite alternate;mix-blend-mode:screen
+}
+@keyframes catch-rays { to {transform:translate(-50%,-50%) rotate(360deg)} }
+@keyframes catch-aurora { to {transform:translateY(-8%) skewY(-12deg);opacity:.45} }
+@media(max-width:640px),(max-height:560px){
+  #specimen-screen {padding:max(10px,env(safe-area-inset-top)) 3vw max(10px,env(safe-area-inset-bottom));grid-template-rows:auto minmax(94px,1fr) auto}
+  #specimen-screen h2 {font-size:32px}
+  #specimen-screen [data-place],#specimen-screen dt {font-size:10px}
+  #specimen-screen dl {margin:7px auto;gap:6px 15px;padding:7px 0}
+  #specimen-screen dd {font-size:12px}
+  #specimen-screen button {padding:8px 26px;font-size:14px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #specimen-screen {grid-template-columns:58% 42%;grid-template-rows:auto 1fr}
+  #specimen-screen footer {grid-column:2;grid-row:1/3;align-self:center}
+  #specimen-screen .fish-stage {width:100%}
+  #specimen-screen .catch-numbers span {padding:0 1vw;font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){#specimen-screen .catch-sparks{display:none}}
+
+#specimen-screen .fish-reference {font-size:clamp(11px,1.3vw,15px);margin:0 0 10px;color:#d0dce1}
+#game #market-screen [data-detail] summary {font-weight:600;cursor:pointer;margin:8px 0}
+#game #market-screen [data-detail] details p {font-size:13px;border-top:1px solid var(--edge);padding:4px 0;margin:0}

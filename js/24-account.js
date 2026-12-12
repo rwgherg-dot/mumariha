@@ -54,9 +54,16 @@ export function createAccount(document, storage) {
         account.dirty = snapshot !== JSON.stringify(storage.state);
         persist();
       }
-      while (account?.pending?.length) {
-        await call('catches', { body: account.pending[0] });
-        account.pending.shift();
+      // Keep catches rejected by a previous relay version for the next sync.
+      for (const entry of [...(account?.pending || [])]) {
+        try {
+          await call('catches', { body: entry });
+        } catch (error) {
+          if (error.status === 400) continue;
+          throw error;
+        }
+        const index = account?.pending?.indexOf(entry) ?? -1;
+        if (index >= 0) account.pending.splice(index,1);
         persist();
       }
       updateView();
@@ -174,7 +181,7 @@ export function createAccount(document, storage) {
         const title = document.createElement('strong');
         title.textContent = item.name;
         const catchLine = document.createElement('span');
-        catchLine.textContent = `${item.species_name} · ${Number(item.weight_kg).toFixed(2)} кг`;
+        catchLine.textContent = `${item.species_name} · ${Number(item.weight_kg).toLocaleString('ru-RU',{maximumFractionDigits:3})} кг`;
         const tackleLine = document.createElement('small');
         tackleLine.textContent = [item.method, item.tackle, item.bait].filter(Boolean).join(' · ');
         details.append(title, catchLine, tackleLine);
