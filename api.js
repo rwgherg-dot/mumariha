@@ -8,7 +8,74 @@ const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.
 const auth = pool && createAuth(pool);
 let initialization;
 const attempts = new Map();
-const species = { perch: { name: 'Окунь', max: 0.68 }, bream: { name: 'Лещ', max: 1.65 }, pike: { name: 'Щука', max: 3.05 }, burbot: { name: 'Налим', max: 2.22 } };
+// Must agree with the client catch limits (kg).
+export const species = {
+  "perch": {
+    "name": "Окунь",
+    "max": 2.6
+  },
+  "bream": {
+    "name": "Лещ",
+    "max": 7
+  },
+  "pike": {
+    "name": "Щука",
+    "max": 18
+  },
+  "burbot": {
+    "name": "Налим",
+    "max": 11
+  },
+  "roach": {
+    "name": "Плотва",
+    "max": 1.65
+  },
+  "zander": {
+    "name": "Судак",
+    "max": 13
+  },
+  "ruff": {
+    "name": "Ёрш",
+    "max": 0.43
+  },
+  "silver-bream": {
+    "name": "Густера",
+    "max": 1.7
+  },
+  "ide": {
+    "name": "Язь",
+    "max": 5.8
+  },
+  "berch": {
+    "name": "Берш",
+    "max": 2.6
+  },
+  "dace": {
+    "name": "Елец",
+    "max": 0.8
+  },
+  "rudd": {
+    "name": "Краснопёрка",
+    "max": 1.7
+  },
+  "bleak": {
+    "name": "Уклейка",
+    "max": 0.23
+  },
+  "crucian": {
+    "name": "Карась",
+    "max": 3.8
+  },
+  "chub": {
+    "name": "Голавль",
+    "max": 5.5
+  },
+  "whitefish": {
+    "name": "Сиг",
+    "max": 5.4
+  }
+};
+
 
 async function initialize() {
   if (!pool) { const error = new Error('DATABASE_URL is missing'); error.code = 'DATABASE_URL_MISSING'; throw error; }
