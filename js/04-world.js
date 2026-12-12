@@ -785,7 +785,7 @@ export function createWorld(scene) {
     snowCover.value = 0;
     time = START_TIME;
     light = 1;
-    planStorm(34 + weatherRandom() * 19);
+    planStorm(600);
   }
   reset();
 
@@ -797,7 +797,7 @@ export function createWorld(scene) {
     if (networkClock && nextElapsed < elapsed - 10) reset();
     elapsed = Math.max(elapsed, nextElapsed);
     while (elapsed > stormUntil + 12) {
-      planStorm(56 + weatherRandom() * 95, stormUntil + 12);
+      planStorm(600, stormAt);
     }
     const entry = THREE.MathUtils.smoothstep(elapsed, stormAt, stormAt + 10);
     const exit = THREE.MathUtils.smoothstep(elapsed, stormUntil - 6, stormUntil + 12);
