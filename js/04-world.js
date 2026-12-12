@@ -1,7 +1,8 @@
+import { mobile, beginView, inView, sceneryBatch, terrainTiles } from './33-mobile.js?v=1';
 import * as THREE from 'three';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage } from './19-village.js?v=festival1';
+import { createVillage } from './19-village.js?v=mobile1';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
@@ -85,7 +86,7 @@ function noise(x, z) {
 
 function makeIceTexture() {
   const canvas = document.createElement('canvas');
-  const size = 1024;
+  const size = mobile ? 768 : 1024;
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
@@ -176,7 +177,7 @@ function makeIceTexture() {
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = mobile ? 2 : 8;
   texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
   return texture;
 }
@@ -260,7 +261,7 @@ function makeSnowTexture() {
   ctx.putImageData(image, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = mobile ? 2 : 8;
   texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
   return texture;
 }
@@ -296,6 +297,7 @@ function addTerrain(scene, texture) {
     vertexColors: true, map: texture, roughness: 0.94, bumpMap: texture, bumpScale: 0.032,
   }));
   snow.receiveShadow = true;
+  snow.userData.tileGround = true;
   scene.add(snow);
 
   // Roads follow the rendered triangles, including the height between grid vertices.
@@ -327,7 +329,7 @@ function makePineGeometry(snow, distant) {
     : [[0.00, 0.54], [0.09, 1.00], [0.22, 0.87], [0.53, 0.59], [0.83, 0.25], [1.00, 0.012]];
   const tiers = distant ? farTiers : nearTiers;
   const rows = snow ? snowRows : greenRows;
-  const segments = distant ? 7 : 12;
+  const segments = mobile ? (distant ? 5 : 8) : (distant ? 7 : 12);
   const position = [];
   const index = [];
 
@@ -381,6 +383,10 @@ function addPineGroup(scene, trees, distant, castShadow) {
   }
   pines.castShadow = castShadow;
   trunks.castShadow = castShadow;
+  if (mobile) {
+    pines.userData.range = tops.userData.range = 650;
+    trunks.userData.range = 210;
+  }
   scene.add(pines, tops, trunks);
 }
 
@@ -415,6 +421,11 @@ function addForest(scene, village) {
   }
 
   const outsideVillage = tree => !village.clearsTree(tree.x, tree.z, tree.height * tree.width * .24);
+  if (mobile) {
+    addPineGroup(scene, trees[0].filter(outsideVillage), false, true);
+    addPineGroup(scene, trees[1].filter(outsideVillage), true, false);
+    return;
+  }
   const patches = new Map();
   for (const tree of trees[0].filter(outsideVillage)) {
     const key = `${Math.floor(tree.x / 170)},${Math.floor(tree.z / 170)}`;
@@ -447,7 +458,7 @@ function addShoreDetails(scene, village) {
     new THREE.MeshStandardMaterial({ color: 0x9fabae, roughness: 0.94 }),
     Math.floor(roots.length / 9)
   );
-  const drifts = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2),
+  const drifts = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, mobile ? 1 : 2),
     new THREE.MeshStandardMaterial({ color: 0xe3edf4, roughness: 0.93 }), Math.floor(roots.length / 4));
   drifts.receiveShadow = true;
   const form = new THREE.Object3D();
@@ -474,6 +485,10 @@ function addShoreDetails(scene, village) {
     form.scale.set(0.3 + rng() * 1.05, 0.22 + rng() * 0.4, 0.38 + rng() * 0.96);
     form.updateMatrix();
     rocks.setMatrixAt(Math.floor(i / 9), form.matrix);
+  }
+  if (mobile) {
+    reeds.userData.range = 85;
+    rocks.userData.range = drifts.userData.range = 165;
   }
   scene.add(reeds, rocks, drifts);
 }
@@ -611,7 +626,7 @@ function addLighting(scene) {
   const daylight = new THREE.DirectionalLight(0xffe8cb, 1.95);
   daylight.position.set(-34, 39, -22);
   daylight.castShadow = true;
-  daylight.shadow.mapSize.set(2048, 2048);
+  daylight.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   daylight.shadow.camera.left = -35;
   daylight.shadow.camera.right = 35;
   daylight.shadow.camera.top = 35;
@@ -628,13 +643,16 @@ function addLighting(scene) {
 
 function addSnowfall(scene) {
   const rng = randomSequence(10263);
-  const count = 7900;
+  const count = mobile ? 3600 : 7900;
   const offsets = new Float32Array(count * 3);
   const variation = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     offsets.set([rng() * 44, rng() * 10, rng() * 44], i * 3);
     variation.set([rng(), rng(), rng()], i * 3);
   }
+  // Snow density already fades out flakes by variation.z. Order those values
+  // so the invisible part of the buffer can be skipped entirely on phones.
+  if (mobile) for (let i=0; i<count; i++) variation[i*3+2] = (i+rng())/count;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(offsets, 3));
   geometry.setAttribute('variation', new THREE.BufferAttribute(variation, 3));
@@ -716,9 +734,11 @@ function addSnowfall(scene) {
     uniforms.fallTime.value += dt * (.65 + storm * 1.46);
     uniforms.elapsed.value = time;
     uniforms.density.value = snowfall ** 1.45;
+    if (mobile) geometry.setDrawRange(0, Math.min(count, Math.ceil((uniforms.density.value+.13)*count)));
     uniforms.weather.value = storm;
     uniforms.cameraOrigin.value.copy(camera.position);
-    uniforms.pixelScale.value = window.innerHeight * Math.min(window.devicePixelRatio || 1, 1.85) * .72;
+    uniforms.pixelScale.value = mobile ? scene.userData.pixelHeight * .72 :
+      window.innerHeight * Math.min(window.devicePixelRatio || 1, 1.85) * .72;
   };
 }
 
@@ -743,6 +763,18 @@ export function createWorld(scene) {
  addForest(scene, village);
   addShoreDetails(scene, village);
   const updateSnow = addSnowfall(scene);
+  const cull = [];
+  if (mobile) {
+    scene.userData.pixelHeight = innerHeight;
+    scene.updateMatrixWorld(true);
+    for (const child of [...scene.children]) {
+      if (child.userData.tileGround) cull.push(terrainTiles(child));
+      if (child.isInstancedMesh && child.userData.range) {
+        cull.push(sceneryBatch(child,child.userData.range));
+      }
+    }
+    village.registerVisibility(cull, sceneryBatch, inView);
+  }
   let weatherRandom = randomSequence(84508);
   let networkClock = null;
   const morning = new THREE.Color(0xcbd9eb);
@@ -911,6 +943,10 @@ getSpawnPoint() {
     update(dt, camera) {
       sky.position.copy(camera.position);
       updateWeather(dt, camera);
+      if (mobile) {
+        beginView(camera,scene.fog);
+        for (const refresh of cull) refresh();
+      }
     },
   };
 }

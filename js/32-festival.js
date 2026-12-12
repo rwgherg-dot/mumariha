@@ -174,4 +174,5 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
   ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
   park.add(new THREE.Points(geo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(map),
     size:.72,transparent:true,opacity:.66,vertexColors:true,depthWrite:false,blending:THREE.AdditiveBlending})));
+  return park;
 }

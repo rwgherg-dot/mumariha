@@ -1,3 +1,4 @@
+import { mobile, inView } from './33-mobile.js?v=1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
@@ -187,16 +188,18 @@ function normalizeGltfFish(root, speciesId) {
   return wrapper;
 }
 
-import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
-  const loader = new GLTFLoader();
-  for (const species of FISH) {
-    if (!TARGET_LENGTH[species.id]) continue;
-    const url = new URL(`../assets/models/${species.id}.glb`, import.meta.url).href;
-    loader.load(url, ({ scene }) => {
-      gltfFishTemplates.set(species.id, normalizeGltfFish(scene, species.id));
-    }, undefined, () => {});
-  }
-}).catch(() => {});
+const loadingFish = new Set();
+let fishLoader;
+function loadFish(id) {
+  if (!TARGET_LENGTH[id] || loadingFish.has(id)) return;
+  loadingFish.add(id);
+  fishLoader ??= import('three/addons/loaders/GLTFLoader.js').then(({GLTFLoader}) => new GLTFLoader());
+  const url = new URL('../assets/models/'+id+'.glb', import.meta.url).href;
+  fishLoader.then(loader=>loader.load(url, ({scene}) => {
+    gltfFishTemplates.set(id,normalizeGltfFish(scene,id));
+  },undefined,()=>{})).catch(()=>{});
+}
+if (!mobile) for (const id of Object.keys(TARGET_LENGTH)) loadFish(id);
 let scales;
 
 function fishScales() {
@@ -372,6 +375,7 @@ function dorsalTone(species) {
 
 function instantiateFish(specimen, shared) {
   const species = FISH.find(({ id }) => id === (typeof specimen === 'string' ? specimen : specimen?.id)) ?? FISH[0];
+  if (mobile) loadFish(species.id);
   const gltfModel = gltfFishTemplates.get(species.id);
   if (gltfModel) {
     const model = gltfModel.clone(true);
@@ -1034,6 +1038,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
         if (hole.position.distanceToSquared(position) < 196) announce('tipup-miss', 'Рыба сорвалась с жерлицы');
         continue;
       }
+      if (mobile) {
+        tipUp.model.visible = inView(hole.position,1.4,140);
+        if (!tipUp.model.visible) continue;
+      }
       tipUp.arm.rotation.z = THREE.MathUtils.damp(tipUp.arm.rotation.z, tipUp.ready ? -0.08 : 1.31, 8, dt);
       tipUp.flag.rotation.y = Math.sin(sessionTime * 6.2 + hole.position.x) * (tipUp.ready ? 0.36 : 0.12);
     }
@@ -1101,6 +1109,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
 
   function holdCatch(item) {
     heldCatch = item;
+    item.model.visible = true;
     item.model.removeFromParent();
     item.model.position.set(0, 0, 0);
     item.model.rotation.set(0, 0, 0, 'XYZ');
@@ -1195,6 +1204,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
 
   function updateIceFish(dt, surfaceHeight) {
     for (const item of iceFish) {
+      if (mobile) {
+        item.model.visible=inView(item.model.position,1.65,95);
+        if (item.flopTime >= ICE_FLOP_SECONDS) continue;
+      }
       const previous = item.flopTime;
       item.flopTime += dt;
       const age = Math.max(0, item.flopTime);
@@ -1394,6 +1407,9 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     sessionTime += dt;
     nearHole = findNearby(position);
     nearIceFish = findNearbyIceFish(position);
+    if (mobile) for (const hole of holes) {
+      hole.model.visible = hole===activeHole || inView(hole.position, 1, 100);
+    }
     updateSnow(dt);
     updateTipUps(dt, position);
     updateJigging(dt);
@@ -1618,6 +1634,15 @@ export function createRemoteTipUps(scene) {
           const key = player.id + '/' + data.key;
           visibleFish.add(key);
           let model = groundFish.get(key);
+          if (mobile && !inView(data,1.65,95)) {
+            if (model) model.visible=false;
+            continue;
+          }
+          if (model && !model.visible) {
+            model.position.set(data.x,data.y,data.z);
+            model.quaternion.fromArray(data.q);
+            model.visible=true;
+          }
           if (!model) {
             model = createRemoteFishModel(data);
             model.position.set(data.x, data.y, data.z);
@@ -1627,7 +1652,7 @@ export function createRemoteTipUps(scene) {
           model.position.lerp(new THREE.Vector3(data.x, data.y, data.z), 1 - Math.exp(-18 * dt));
           model.quaternion.slerp(new THREE.Quaternion().fromArray(data.q), 1 - Math.exp(-18 * dt));
         }
-        if ((player.phase === 'clearing' || player.phase === 'drilling') && action?.target) {
+        if ((player.phase === 'clearing' || player.phase === 'drilling') && action?.target && inView(action.target,2,70)) {
           activeEffects.add(player.id);
           let effect = effects.get(player.id);
           if (!effect) {
@@ -1641,6 +1666,11 @@ export function createRemoteTipUps(scene) {
           const key = player.id + '/' + data.x + '/' + data.z + '/' + (data.gearId || data.round);
           visible.add(key);
           let model = models.get(key);
+          if (mobile && !inView(data,1.4,140)) {
+            if (model) model.visible=false;
+            continue;
+          }
+          if (model) model.visible=true;
           if (!model) {
             const gear = ITEMS[data.gearId]?.slot === 'tipup' ? ITEMS[data.gearId] : ITEMS[data.round ? 'round-tipup' : 'base-tipup'];
             if (!templates.has(gear.id)) templates.set(gear.id, makeTipUp(gear));

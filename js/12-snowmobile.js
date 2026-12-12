@@ -1,3 +1,4 @@
+import { mobile } from './33-mobile.js?v=1';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -459,7 +460,7 @@ export function createSnowmobileModel(scene, options = {}) {
       beam.target.position.set(0, height, zl + reach);
       beam.castShadow = headlights.length === 0 && options.shadows !== false;
       if (beam.castShadow) {
-        beam.shadow.mapSize.set(1024, 1024);
+        beam.shadow.mapSize.setScalar(mobile ? 512 : 1024);
         beam.shadow.camera.near = .15;
         beam.shadow.camera.far = distance;
         beam.shadow.bias = -.00015;
@@ -744,7 +745,7 @@ export function createSnowmobileModel(scene, options = {}) {
       animTime += dt;
       trackOffset = (trackOffset + speed * dt) % track.length;
       for (const w of wheels) w.mesh.rotation.x += (speed * dt) / w.r;
-      updateLugs();
+      if (!mobile || Math.abs(speed) > .001) updateLugs();
       const vib = 0.0012 + Math.min(Math.abs(speed) / MAX_SPEED_MPS, 1) * 0.0018;
       chassis.position.y = suspensionHeight + (Math.sin(animTime * 55) + 0.6 * Math.sin(animTime * 31)) * vib;
     },

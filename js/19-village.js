@@ -1,4 +1,5 @@
-import { addFestival } from './32-festival.js?v=festival1';
+import { mobile } from './33-mobile.js?v=1';
+import { addFestival } from './32-festival.js?v=mobile1';
 import { marketLights } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createMarketVan, createTrader } from './22-market-scene.js?v=hill1';
@@ -214,6 +215,7 @@ function addRoads(scene, height, roads) {
     vertexColors: true, roughness: .97, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   }));
   mesh.name = 'Дороги Мумарихи';
+  mesh.userData.tileGround = true;
   mesh.receiveShadow = true;
   scene.add(mesh);
   return verge;
@@ -270,7 +272,7 @@ function addBuildings(scene, height, collisions) {
   function plot(x, z, yaw) {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
-    const tile = Math.floor(x / 100) + ',' + Math.floor(z / 100);
+    const tile = mobile ? 'all' : Math.floor(x / 100) + ',' + Math.floor(z / 100);
     function piece(geometry, material, color, lx, y, lz, w, h, d, pitch = 0) {
       const key = tile + ':' + geometry.id + ':' + material.id;
       if (!groups.has(key)) groups.set(key, { geometry, material, pieces: [] });
@@ -401,6 +403,7 @@ function addBuildings(scene, height, collisions) {
     batch.receiveShadow = true;
     village.add(batch);
   }
+  return village;
 }
 
 // Sample the rendered parking triangles once at spawn, including the packed snow layer.
@@ -468,17 +471,33 @@ function addShoreParking(scene, height, collisions, surface) {
     parking.add(trader);
     collisions.add(tx, tz, .29, .23, yaw);
   }
+  return parking;
 }
 
 export function createVillage(scene, surfaceHeight, terrainHeight) {
   const collisions = createCollisionGrid();
   const verge = addRoads(scene, terrainHeight, roadCurves());
   const surface = addParkingSurface(scene, terrainHeight);
-  addBuildings(scene, surfaceHeight, collisions);
-  addShoreParking(scene, surfaceHeight, collisions, surface);
-  addFestival(scene, worldPoint, terrainHeight, collisions);
+  const houses = addBuildings(scene, surfaceHeight, collisions);
+  const parking = addShoreParking(scene, surfaceHeight, collisions, surface);
+  const festival = addFestival(scene, worldPoint, terrainHeight, collisions);
 
   return {
+    registerVisibility(cull, sceneryBatch, inView) {
+      for (const mesh of houses.children) cull.push(sceneryBatch(mesh, 530));
+      for (const mesh of festival.children) {
+        if (mesh.isInstancedMesh) cull.push(sceneryBatch(mesh, 240, 14));
+      }
+      // Include light spill so the snow stays lit when a lamp is just behind us.
+      for (const obj of [festival, ...parking.children]) {
+        const bounds = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere());
+        const radius = bounds.radius + (obj === festival ? 9 : 7);
+        cull.push(() => { obj.visible = inView(bounds.center, radius, 260); });
+      }
+      for (const group of [parking, festival, houses]) {
+        group.traverse(part => { part.matrixAutoUpdate=false; });
+      }
+    },
     blocks: collisions.blocks,
     blocksRope: collisions.crosses,
     clearsTree(x, z, radius) {

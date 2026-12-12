@@ -1,13 +1,14 @@
-import { createCatchView } from './js/31-catch.js?v=targets2';
+import { mobile, createResolutionControl } from './js/33-mobile.js?v=1';
+import { createCatchView } from './js/31-catch.js?v=mobile1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=storm10';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=targets2';
+import { createWorld } from './js/04-world.js?v=mobile1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=mobile1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
-import { createTransport } from './js/11-transport.js?v=track3';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=targets2';
+import { createTransport } from './js/11-transport.js?v=mobile1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=mobile1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
-import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
+import { createNPCs } from './js/09-fishermen.js?v=mobile1';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=targets2';
 import { createAccount } from './js/24-account.js?v=festival1';
@@ -65,8 +66,11 @@ function resize() {
   const width = root.clientWidth;
   const height = root.clientHeight;
   if (width < 1 || height < 1) return;
-  game.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
-  game.renderer.setSize(width, height, false);
+  if (game.resolution) game.resolution.resize();
+  else {
+    game.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    game.renderer.setSize(width, height, false);
+  }
   game.camera.aspect = width / height;
   game.camera.updateProjectionMatrix();
 }
@@ -141,7 +145,8 @@ function home() {
 }
 
 function buildGame() {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
+  const resolution = mobile ? createResolutionControl(renderer, root) : null;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -226,7 +231,7 @@ function buildGame() {
   });
   applySettings(player, audio);
   return {
-    renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
+    renderer, resolution, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
     traders: [
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
@@ -705,10 +710,12 @@ window.addEventListener('keyup', (event) => release(event.code));
 
 function frame(now) {
   const dt = game.previousTime === null ? 0 : Math.min(.05, (now - game.previousTime) / 1000);
+  if (mobile) game.resolution.frame(now - (game.previousTime ?? now), screen === 'playing' && !document.hidden);
   game.previousTime = now;
   if (!root.hidden) {
     const { world, player, audio, npc, equipment, fishing, camera, renderer, scene, rodTip, forward, session, transport, remoteTipUps } = game;
     const playing = screen === 'playing';
+    if (mobile) scene.userData.pixelHeight = canvas.height;
     const menuActive = screen === 'pause' || screen === 'settings'
       || (screen === 'records' && recordsReturn === 'pause')
       || (screen === 'account' && accountReturn === 'pause')
@@ -794,7 +801,10 @@ function frame(now) {
     remoteTipUps.update(transport.getRenderRoster(), dt);
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
     if (screen === 'specimen') game.catchView.draw(renderer, now);
-    else renderer.render(scene, camera);
+    else if (!mobile || (!root.classList.contains('menu-background') &&
+      screen !== 'start' && screen !== 'account' && screen !== 'loading')) {
+      renderer.render(scene, camera);
+    }
   }
   requestAnimationFrame(frame);
 }

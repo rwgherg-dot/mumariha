@@ -1,7 +1,8 @@
+import { mobile, inView } from './33-mobile.js?v=1';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn } from './12-snowmobile.js?v=track3';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn } from './12-snowmobile.js?v=mobile1';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -94,13 +95,26 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       visible.add(data.id);
       let objects = models.get(data.id);
       if (!objects) { objects = {}; models.set(data.id, objects); }
-      if (data.vehicle) {
+      // Keep beams that can reach the player, and preserve the passenger's tow point.
+      const showVehicle = data.vehicle && (data.id === passengerOf ||
+        inView(data.vehicle, data.vehicle.headlight === false ? 5 : 48, 260));
+      if (data.vehicle && !showVehicle) {
+        if (objects.vehicle) {
+          const model=objects.vehicle;
+          if (model.root.visible) model.clearSpray();
+          model.root.visible=false;
+          model.root.position.set(data.vehicle.x,data.vehicle.y,data.vehicle.z);
+          model.root.rotation.y=data.vehicle.yaw;
+          objects.prevVehicle=null;
+        }
+      } else if (data.vehicle) {
         if (!objects.vehicle) {
           objects.vehicle = createSnowmobileModel(scene, { illuminate: true, shadows: false });
           objects.vehicle.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
           objects.vehicle.root.rotation.y = data.vehicle.yaw;
         }
-         const model = objects.vehicle;
+        const model = objects.vehicle;
+        model.root.visible=true;
         model.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
         model.root.rotation.y = data.vehicle.yaw;
         model.setSteer(data.vehicle.steer);
@@ -293,7 +307,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
           }
         }
         const model = models.get(data.id)?.vehicle;
-        if (data.phase === 'vehicle' && model) {
+        if (data.phase === 'vehicle' && model && (!mobile || model.root.visible)) {
           model.getDriverPosition(seat);
           model.getRiderQuaternion(riderRotation);
           inverseRiderRotation.copy(riderRotation).invert();
