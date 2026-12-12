@@ -249,20 +249,129 @@ export const FISH_STOCK = {
 
 export const CATCH_LABELS = ['', 'Зачётная', 'Трофейная', 'Редкий трофей'];
 
+// Each model has its own target species. Values are relative catch weights.
+const LURE_TARGETS = {
+  "drop": {
+    "perch": 72,
+    "ruff": 20,
+    "roach": 8
+  },
+  "drop-silver": {
+    "roach": 52,
+    "bleak": 36,
+    "dace": 12
+  },
+  "drop-copper": {
+    "perch": 62,
+    "ruff": 28,
+    "roach": 10
+  },
+  "uralka": {
+    "bream": 46,
+    "silver-bream": 34,
+    "roach": 20
+  },
+  "uralka-black": {
+    "roach": 43,
+    "rudd": 32,
+    "dace": 25
+  },
+  "uralka-gold": {
+    "ide": 52,
+    "bream": 30,
+    "chub": 18
+  },
+  "devil": {
+    "bream": 72,
+    "silver-bream": 28
+  },
+  "devil-mini": {
+    "roach": 43,
+    "silver-bream": 37,
+    "rudd": 20
+  },
+  "devil-heavy": {
+    "bream": 68,
+    "ide": 32
+  },
+  "salmo-2": {
+    "perch": 60,
+    "berch": 30,
+    "zander": 10
+  },
+  "spoon-silver": {
+    "whitefish": 62,
+    "perch": 23,
+    "dace": 15
+  },
+  "spoon-copper": {
+    "perch": 57,
+    "chub": 28,
+    "ide": 15
+  },
+  "spoon-heavy": {
+    "zander": 72,
+    "berch": 28
+  },
+  "rapala": {
+    "pike": 62,
+    "perch": 23,
+    "zander": 15
+  },
+  "balance-perch": {
+    "perch": 78,
+    "berch": 22
+  },
+  "balance-blue": {
+    "zander": 60,
+    "berch": 28,
+    "pike": 12
+  },
+  "mebaru": {
+    "pike": 83,
+    "zander": 17
+  },
+  "balance-heavy": {
+    "zander": 65,
+    "pike": 35
+  },
+  "bloodworm": {
+    "roach": 25,
+    "bream": 20,
+    "silver-bream": 15,
+    "ruff": 14,
+    "perch": 12,
+    "bleak": 8,
+    "dace": 4,
+    "rudd": 2
+  },
+  "worm": {
+    "burbot": 45,
+    "perch": 12,
+    "crucian": 17,
+    "ide": 10,
+    "chub": 8,
+    "bream": 5,
+    "rudd": 3
+  },
+  "minnow": {
+    "pike": 46,
+    "zander": 28,
+    "berch": 14,
+    "burbot": 12
+  }
+};
+for (const item of TACKLE) {
+  if (LURE_TARGETS[item.id]) item.targets = LURE_TARGETS[item.id];
+}
+
 export function fishWeights(tackle, dark = false) {
-  const preference = tackle?.preference || {};
-  const predator = tackle?.id === 'minnow' || tackle?.shape === 'spoon' || tackle?.shape === 'balance';
-  const entries = Object.entries(FISH_STOCK).map(([id, fish]) => {
-    if (id === 'burbot' && !dark) return [id, 0];
-    const affinity = preference[fish.food] ?? 1;
-    const match = predator && fish.food === 'bream' ? .025 :
-      predator && fish.food === 'pike' ? 1.65 :
-      id === 'ruff' && predator ? .06 :
-      id === 'burbot' ? 1.58 : 1;
-    return [id, fish.weight * affinity * match];
-  });
-  const total = entries.reduce((sum, [,w]) => sum+w,0);
-  return Object.fromEntries(entries.map(([id,w]) => [id, total ? w/total : Number(id === 'perch')]));
+  const targets = LURE_TARGETS[tackle?.id] || tackle?.targets || {};
+  const entries = Object.keys(FISH_STOCK).map(id => [
+    id, id === 'burbot' && !dark ? 0 : Math.max(0,targets[id] || 0),
+  ]);
+  const total = entries.reduce((sum,[,weight])=>sum+weight,0);
+  return Object.fromEntries(entries.map(([id,weight])=>[id,total ? weight/total : 0]));
 }
 
 export function fishPrice(fish) {

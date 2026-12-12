@@ -2,7 +2,7 @@ import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=festival1';
+import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=targets2';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
 

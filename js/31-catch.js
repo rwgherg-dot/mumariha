@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createRemoteFishModel } from './06-fishing.js?v=festival1';
-import { fishPrice, FISH_STOCK } from './20-tackle.js?v=festival1';
+import { createRemoteFishModel } from './06-fishing.js?v=targets2';
+import { fishPrice, FISH_STOCK } from './20-tackle.js?v=targets2';
 
 const number = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});
 export function createCatchView() {

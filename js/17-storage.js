@@ -1,4 +1,4 @@
-import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=festival1';
+import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=targets2';
 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
