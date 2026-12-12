@@ -1,25 +1,25 @@
 /* Мумариха · ночной залив */
 .game {
-  --panel:#101e2bef; --light:#f5f4ed; --orange:#ffad58; --orange-hover:#ffc07b;
-  --edge:#91b5cc38; --soft:#b6cad6; --field:#1c3143; --gold:#ffc077;
-  font-variant-numeric:tabular-nums; scrollbar-color:#597586 transparent; scrollbar-width:thin;
+  --panel:#090909ef; --light:#ffffff; --orange:#ffffff; --orange-hover:#dddddd;
+  --edge:#afafaf38; --soft:#c7c7c7; --field:#202020; --gold:#ffffff;
+  font-variant-numeric:tabular-nums; scrollbar-color:#707070 transparent; scrollbar-width:thin;
 }
 .glyph { width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none }
 .game :is(button,input,select,summary):focus-visible { outline:2px solid var(--gold);outline-offset:-2px }
 .game button:enabled:active { filter:brightness(.86) }
 .game :is(button,summary) { transition:background-color .14s,color .14s,border-color .14s }
 #game .overlay {
-  background:#06132199; z-index:6;grid-template: minmax(0,1fr) / minmax(0,1fr);
+  background:#00000099; z-index:6;grid-template: minmax(0,1fr) / minmax(0,1fr);
   padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
 }
 #game:not([data-screen="playing"]) .game-header { visibility:hidden }
 #game:is(.menu-background,[data-screen="loading"],[data-screen="account"],[data-screen="start"]) .overlay {
-  background:linear-gradient(90deg,#061321f5,#061321bb 35%,#06132111 68%),url("./bay.svg") 70% center/cover no-repeat,#101e2b;
+  background:linear-gradient(90deg,#000000f5,#000000bb 35%,#00000011 68%),url("./bay.svg?v=bw1") 70% center/cover no-repeat,#090909;
 }
-#game.menu-background:not([data-screen="start"]) .overlay { background-image:linear-gradient(#061321aa,#061321cb),url("./bay.svg") }
+#game.menu-background:not([data-screen="start"]) .overlay { background-image:linear-gradient(#000000aa,#000000cb),url("./bay.svg?v=bw1") }
 .menu-card,.fullscreen-menu.menu-card {
-  background:#112231fa;border:1px solid var(--edge);border-radius:8px;
-  box-shadow:0 18px 56px #02091177;max-height:100%;min-height:0;
+  background:#101010fa;border:1px solid var(--edge);border-radius:8px;
+  box-shadow:0 18px 56px #08080877;max-height:100%;min-height:0;
   width:min(100%,450px);padding:clamp(16px,3vw,30px);gap:12px;
   grid-template-columns:minmax(0,1fr);overscroll-behavior:contain;
 }
@@ -31,13 +31,13 @@
   background:var(--field);color:var(--light);min-height:45px;padding:10px 15px;font:600 15px/1.3 var(--sans);
 }
 .menu-card .button:has(.glyph),#rig-open { justify-content:flex-start;text-align:left }
-.menu-card .button-ghost .glyph,#rig-open .glyph { color:#b6d2e3 }
-.menu-card button:enabled:hover,.menu-card summary:hover,#rig-open:hover { background:#29475d;border-color:#7896ac }
+.menu-card .button-ghost .glyph,#rig-open .glyph { color:#cdcdcd }
+.menu-card button:enabled:hover,.menu-card summary:hover,#rig-open:hover { background:#383838;border-color:#919191 }
 .menu-card .button-orange,#start,.market-inspect button:first-of-type:enabled,.market-card[data-market="fish"] .market-filters button,#touch-use {
-  background:var(--orange);color:#25190e;justify-content:center;border-color:transparent;font-weight:750;
+  background:var(--orange);color:#000000;justify-content:center;border-color:transparent;font-weight:750;
 }
 .menu-card .button-orange:enabled:hover,#start:hover,.market-inspect button:first-of-type:enabled:hover { background:var(--orange-hover) }
-.menu-card .button-orange:focus-visible { outline-color:#182736;outline-offset:-5px }
+.menu-card .button-orange:focus-visible { outline-color:#252525;outline-offset:-5px }
 #start-screen,#loading {
   justify-self:start;margin-left:clamp(0px,7vw,160px);width:min(410px,90%);
   background:none;border:0;box-shadow:none;padding:18px 6px;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
@@ -45,15 +45,15 @@
 :is(#start-screen,#loading)>* { grid-column:1/-1 }
 #start-screen :is([data-account],[data-records]) { grid-column:auto }
 #start-screen .button { min-height:51px }
-#start-screen .button-ghost { background:#142a3dea;border-color:#89aec24d }
-#start-screen .button-ghost:hover { background:#23415a }
+#start-screen .button-ghost { background:#151515ea;border-color:#a8a8a84d }
+#start-screen .button-ghost:hover { background:#3c3c3c }
 #start-screen .eyebrow { letter-spacing:.19em }
 #start-title { font:italic 700 clamp(42px,8vw,76px)/1.12 Georgia,serif;letter-spacing:-.055em;margin:0 0 10px;padding-right:6px }
 #start-screen p:has([data-menu-balance]),.menu-section p:has([data-menu-balance]) { display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--edge);padding-top:12px }
 [data-menu-balance] { color:var(--gold);font-size:17px }
-#start-screen p:has([data-menu-balance])+p { margin:0 0 10px;max-width:38ch;color:#d4e3ec }
+#start-screen p:has([data-menu-balance])+p { margin:0 0 10px;max-width:38ch;color:#e0e0e0 }
 #start { justify-content:space-between;font-size:18px;min-height:56px }
-#start-screen .online-status { order:1;font-size:13px;color:#cadce7 }
+#start-screen .online-status { order:1;font-size:13px;color:#d9d9d9 }
 #loading::after { content:"";height:3px;grid-column:1/-1;background:linear-gradient(90deg,transparent,var(--orange),transparent) 0/50% 100% no-repeat;animation:cast 1.6s ease-in-out infinite alternate }
 @keyframes cast { to {background-position:100%} }
 .fullscreen-menu.menu-card { width:min(100%,1020px);height:auto }
@@ -61,27 +61,27 @@
 .menu-section { gap:8px }
 .menu-section h3 { margin-bottom:8px }
 .menu-section .online-status { margin:0 0 5px }
-#finish,#account-logout { color:#ffb6a1 }
+#finish,#account-logout { color:#c4c4c4 }
 #actions-screen { width:min(100%,740px);max-height:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px }
 #actions-screen :is(h2,[data-resume]) { grid-column:1/-1 }
 #actions-screen .button { text-align:left }
-.game kbd { border:1px solid #9dbccd55;border-bottom-width:2px;border-radius:4px;color:#f2f7fa;background:#0d1926;font:650 12px/1.3 var(--sans);padding:3px 7px }
+.game kbd { border:1px solid #b7b7b755;border-bottom-width:2px;border-radius:4px;color:#f6f6f6;background:#171717;font:650 12px/1.3 var(--sans);padding:3px 7px }
 #rig-open { margin:0 }
 .gear-items .button { gap:4px;justify-content:center }
 #game .menu-card :is(input:not([type="range"]),select) {
-  color:var(--light);background:#091925;border:1px solid #486174;border-radius:5px;
+  color:var(--light);background:#161616;border:1px solid #5d5d5d;border-radius:5px;
   min-height:44px;min-width:0;width:100%;padding:8px 11px;font:400 16px/1.3 var(--sans);
 }
-.menu-card input::placeholder { color:#a0b7c8 }
+.menu-card input::placeholder { color:#b3b3b3 }
 .menu-card .slider output,#session-total,#journal-summary { color:var(--gold);font-weight:650 }
 .menu-card input[type=range] { height:24px;cursor:pointer }
 #settings-screen details p { margin-top:10px }
 .records-card,.results { width:min(100%,620px) }
 .account-periods { display:grid;grid-template-columns:repeat(3,1fr) }
 .account-periods button { justify-content:center;padding-inline:5px }
-.account-periods button[aria-pressed=true],.market-card button[aria-pressed=true] { border-color:#d4a266;color:#ffce90;background:#3b332c }
+.account-periods button[aria-pressed=true],.market-card button[aria-pressed=true] { border-color:#ffffff;color:#ffffff;background:#353535 }
 #account-records .record-entry { background:var(--field);border:1px solid var(--edge);border-radius:5px }
-#account-records .record-entry:first-child { border-color:#d4a266;background:#352e27 }
+#account-records .record-entry:first-child { border-color:#ffffff;background:#2f2f2f }
 .result-list li { padding:12px 0;border-color:var(--edge) }
 
 /* Каталог и оснастка */
@@ -109,12 +109,12 @@
 .market-list { max-height:none;gap:0;padding-right:5px }
 .market-list>p { padding:18px 4px }
 .market-list button { border-radius:0;justify-content:space-between;min-height:55px;padding:11px 14px;background:transparent;border:0;border-bottom:1px solid var(--edge);border-left:3px solid transparent }
-.market-list button[aria-pressed=true] { border-color:var(--edge);border-left-color:var(--orange);background:#243d50;color:white }
+.market-list button[aria-pressed=true] { border-color:var(--edge);border-left-color:var(--orange);background:#333333;color:white }
 .market-list b { color:var(--gold);white-space:nowrap;font-size:14px }
-.market-list small { display:block;color:#a8c9d8;font-weight:450;margin-top:3px }
+.market-list small { display:block;color:#c3c3c3;font-weight:450;margin-top:3px }
 .market-inspect { overflow:auto;padding-right:5px }
-.market-preview { height:clamp(130px,24dvh,260px);border-radius:5px;background-color:#94aab6;
-  background-image:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px),linear-gradient(150deg,#dde5e4,#7895a7);
+.market-preview { height:clamp(130px,24dvh,260px);border-radius:5px;background-color:#a6a6a6;
+  background-image:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px),linear-gradient(150deg,#e3e3e3,#909090);
   background-size:24px 24px,24px 24px,100% 100% }
 .market-preview:active { cursor:grabbing }
 .rotate-hint { display:block;color:var(--soft);font-size:12px;margin:5px 0;text-align:center }
@@ -134,40 +134,40 @@
 
 /* На льду */
 .game-location,.hud-button,.control-card,.notice,#hud .jig-panel,.touch-actions button {
-  background:#0b1a28e8;color:var(--light);border:1px solid var(--edge);border-radius:6px;box-shadow:0 3px 12px #03101b33;
+  background:#050505e8;color:var(--light);border:1px solid var(--edge);border-radius:6px;box-shadow:0 3px 12px #0e0e0e33;
 }
 .game-location { gap:3px;padding:9px 14px }
 .game-location strong { display:flex;align-items:center;gap:9px;font:italic 700 21px/1.1 Georgia,serif }
 .game-location .glyph { color:var(--orange);width:26px }
-.game-location span { font-size:12px;color:#c6d9e3 }
+.game-location span { font-size:12px;color:#d6d6d6 }
 .hud-button { display:flex;align-items:center;gap:8px;min-height:43px;padding:8px 14px;font-weight:600 }
 .stats { gap:0;padding:9px 0;grid-template-columns:auto auto minmax(84px,110px) }
 .stats>div { padding-inline:13px;gap:3px }
 .stats>div+div { border-left:1px solid var(--edge) }
 .stats span { font-size:11px;color:var(--soft) }
 .stats strong { font-size:16px }
-.warmth meter { appearance:none;border:0;background:#34495a;border-radius:2px;height:7px;margin:6px 0 }
-.warmth meter::-webkit-meter-bar { background:#34495a;border:0;height:7px }
+.warmth meter { appearance:none;border:0;background:#464646;border-radius:2px;height:7px;margin:6px 0 }
+.warmth meter::-webkit-meter-bar { background:#464646;border:0;height:7px }
 .warmth meter::-webkit-meter-optimum-value { background:var(--orange) }
 .warmth meter::-moz-meter-bar { background:var(--orange) }
 .interaction { border-left:3px solid var(--orange);gap:7px 12px;padding:12px 15px }
-.interaction>kbd { display:grid;place-items:center;min-width:35px;min-height:35px;background:var(--orange);color:#182130;font-size:15px }
+.interaction>kbd { display:grid;place-items:center;min-width:35px;min-height:35px;background:var(--orange);color:#000000;font-size:15px }
 .interaction p { margin-top:3px }
 .interaction .action-value { color:var(--gold);font-size:14px }
 .action-meter { height:5px;border-radius:2px }
-#action-fill { background:#92d2e7 }
-.interaction[data-strain=high] #action-fill { background:#ff654d }
-.desktop-controls { width:fit-content;margin:auto;padding:6px 13px;border-radius:5px;background:#06121eca }
+#action-fill { background:#ffffff }
+.interaction[data-strain=high] #action-fill { background:#ffffff }
+.desktop-controls { width:fit-content;margin:auto;padding:6px 13px;border-radius:5px;background:#101010ca }
 .notice { padding:7px 12px }
 #hud .jig-panel { backdrop-filter:none }
 #hud .jig-track { border-radius:3px }
 .touch-actions button { min-height:48px;font-size:13px }
-.joystick { border:2px solid #bcdbed8c;background:#0719298c }
-#stick { background:#e4edf1;border:3px solid #91adbf }
+.joystick { border:2px solid #d6d6d68c;background:#1616168c }
+#stick { background:#ebebeb;border:3px solid #a8a8a8 }
 
 @media (max-width:760px) {
   #game:is([data-screen="start"],[data-screen="loading"]) .overlay {
-    background-image:linear-gradient(0deg,#061321fa 0%,#061321da 52%,#06132144 100%),url("./bay.svg");
+    background-image:linear-gradient(0deg,#000000fa 0%,#000000da 52%,#00000044 100%),url("./bay.svg?v=bw1");
     background-position:72% center;
   }
   #start-screen,#loading { margin:0;width:min(410px,100%);justify-self:center;align-self:end }
@@ -190,7 +190,7 @@
 }
 @media (max-width:620px) {
   .market-card.menu-card { gap:8px;display:block;overflow:auto }
-  .market-heading { position:sticky;top:-12px;background:#112231;padding:8px 0;z-index:1;display:grid;grid-template-columns:1fr auto }
+  .market-heading { position:sticky;top:-12px;background:#101010;padding:8px 0;z-index:1;display:grid;grid-template-columns:1fr auto }
   .market-heading h2 { grid-column:1/-1 }
   .market-heading button { min-height:38px }
   .market-content { display:block;max-height:none;min-height:0 }
@@ -200,7 +200,7 @@
   .market-preview { height:clamp(120px,19dvh,190px) }
   .market-filters,.rod-categories,.rig-setup { margin-bottom:8px }
   .market-card[data-market=fish] .market-list { max-height:none }
-  .market-card .market-status:not(:empty) { position:sticky;bottom:-12px;padding:10px 0;background:#112231 }
+  .market-card .market-status:not(:empty) { position:sticky;bottom:-12px;padding:10px 0;background:#101010 }
   #game .catalog-tools input[type=search] { font-size:16px }
   #actions-screen { grid-template-columns:1fr }
   #actions-screen .button { min-height:44px }
@@ -240,3 +240,15 @@
   #loading::after { animation:none;background:var(--orange) }
   .game :is(button,summary) { transition:none }
 }
+
+.game { accent-color:#fff }
+.game ::selection { color:#000;background:#fff }
+#hud .jig-panel { filter:grayscale(1) }
+#hud .jig-panel[data-tier="ideal"] #jig-fill { background:#fff }
+#hud .interaction[data-strain="low"] #action-fill { background:#aaa }
+#hud .interaction[data-strain="high"] #action-fill {
+  background:repeating-linear-gradient(120deg,#fff 0 7px,#555 7px 10px);
+}
+#hud .touch-actions button,#hud>.game-bottom,.game-header .hud-button { filter:grayscale(1) }
+#game .market-inspect button:first-of-type:enabled:focus-visible,
+#game .market-card[data-market="fish"] .market-filters button:focus-visible { outline:2px solid #000;outline-offset:-5px }
