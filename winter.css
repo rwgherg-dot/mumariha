@@ -252,3 +252,14 @@
 #hud .touch-actions button,#hud>.game-bottom,.game-header .hud-button { filter:grayscale(1) }
 #game .market-inspect button:first-of-type:enabled:focus-visible,
 #game .market-card[data-market="fish"] .market-filters button:focus-visible { outline:2px solid #000;outline-offset:-5px }
+
+#hud.driving .interaction { width:fit-content;max-width:100%;margin:auto;border-left-width:1px }
+#hud.driving .interaction #action-value {
+  color:white;font:700 clamp(17px,2.4vw,25px)/1.1 var(--sans);font-variant-numeric:tabular-nums;
+  border-left:1px solid var(--edge);padding-left:12px;white-space:nowrap;
+}
+#hud.driving #action-title { color:#eee;letter-spacing:.025em }
+@media (pointer:coarse) and (orientation:landscape) and (max-width:580px) {
+  #hud.driving .interaction { grid-template-columns:1fr;text-align:center }
+  #hud.driving .interaction #action-value { border:0;padding:0 }
+}

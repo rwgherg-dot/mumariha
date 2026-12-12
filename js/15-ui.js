@@ -133,6 +133,12 @@ export function createUI(document) {
       label = context.travelMode === 'driver' ? 'M' : 'X';
       headline = context.travelMode === 'driver' ? 'Снегоход' : 'Пассажир';
       hint = context.travelStatus;
+      if (context.travelMode === 'driver') {
+        const kmh = Math.round(Math.abs(context.vehicleSpeed) * 3.6);
+        const gear = context.vehicleSpeed < -.15 ? 'R' : kmh ? 'D' : 'N';
+        headline = gear + (context.headlight ? '  ·  Фары вкл.' : '  ·  Фары выкл.');
+        amount = kmh + ' км/ч';
+      }
     } else if (context.trader) {
       label = 'E';
       headline = context.trader === 'fish' ? 'Продать рыбу' : 'Купить снасти';
@@ -244,6 +250,7 @@ export function createUI(document) {
     }
     if (lastTravel !== context.travelMode) {
       lastTravel = context.travelMode;
+      hud.classList.toggle('driving', lastTravel === 'driver');
       hud.classList.toggle('riding', Boolean(lastTravel));
     }
     if (isTouch) {

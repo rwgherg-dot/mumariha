@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
-import { createSnowmobile, createSnowmobileModel } from './12-snowmobile.js?v=rider-seat-2';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn } from './12-snowmobile.js?v=track3';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -104,7 +104,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         model.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
         model.root.rotation.y = data.vehicle.yaw;
         model.setSteer(data.vehicle.steer);
-        model.setSuspension(0, data.admin ? data.vehicle.pitch || 0 : 0);
+
         model.setHeadlight(data.vehicle.headlight !== false);
         const prev = objects.prevVehicle || { x: data.vehicle.x, z: data.vehicle.z };
         const vdx = data.vehicle.x - prev.x;
@@ -113,12 +113,31 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         const headingZ = Math.cos(data.vehicle.yaw);
         const signedDistance = vdx * headingX + vdz * headingZ;
         const derivedSpeed = dt > 0 ? signedDistance / dt : 0;
-        model.stepMotion(dt, derivedSpeed);
+        const speed = Number.isFinite(data.vehicle.speed) ? data.vehicle.speed : derivedSpeed;
+        const lift = data.admin ? Math.max(0, -(data.vehicle.pitch || 0)) : 0;
+        const turn = snowmobileTurn(data.vehicle.steer || 0, speed, lift);
+        objects.lean = THREE.MathUtils.damp(objects.lean || 0,
+          THREE.MathUtils.clamp(turn * speed * .012, -.14, .14), 7, dt);
+        model.setSuspension(objects.lean, -lift, lift);
+        // The relay sends speed, so infer braking without adding new packets.
+        const magnitude = Math.abs(speed);
+        const delta = (objects.lastSpeed ?? magnitude) - magnitude;
+        if (delta !== 0) {
+          const elapsed = Math.max(dt, (objects.speedAge || 0) + dt);
+          if (delta > Math.max(.15, magnitude * .85 * elapsed)) objects.stopLight = .2;
+          objects.speedAge = 0;
+        } else objects.speedAge = (objects.speedAge || 0) + dt;
+        objects.lastSpeed = magnitude;
+        objects.stopLight = Math.max(0, (objects.stopLight || 0) - dt);
+        model.setBraking(objects.stopLight > 0);
+        model.stepMotion(dt, speed);
         objects.prevVehicle = { x: data.vehicle.x, z: data.vehicle.z };
 
       } else if (objects.vehicle) {
         objects.vehicle.dispose();
         objects.vehicle = null;
+        objects.prevVehicle = objects.lastSpeed = null;
+        objects.speedAge = objects.lean = objects.stopLight = 0;
       }
       if (data.sled && !objects.sled) objects.sled = createRemoteSled(scene, world);
       if (objects.sled) {
@@ -299,7 +318,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       };
     },
     hint() {
-      if (vehicle.riding) return Math.round(Math.abs(vehicle.speed) * 3.6) + ' км/ч · Shift / пробел — тормоз · G — верёвка';
+      if (vehicle.riding) return 'Shift / пробел — тормоз · L — фары · G — верёвка';
       if (passengerOf) return 'Ты в корыте · X — выйти после остановки';
       const nearby = [];
       if (vehicle.inRange(player.position)) nearby.push(rented ? 'M — сесть на снегоход' : 'M — прокат снегохода');

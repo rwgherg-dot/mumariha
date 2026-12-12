@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shared-world-2';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rider-seat-2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
-import { createTransport } from './js/11-transport.js?v=rider-seat-2';
+import { createTransport } from './js/11-transport.js?v=track3';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=tipup-quantity-1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=admin-perks-1';
 import { createAccount } from './js/24-account.js?v=bay1';
-import { createUI, bindTouch } from './js/15-ui.js?v=online-headlights-1';
+import { createUI, bindTouch } from './js/15-ui.js?v=track3';
 import { createMarketUI } from './js/23-market-ui.js?v=bay1';
 import { createAdminControls } from './js/28-admin.js?v=admin-perks-1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-perks-1';
@@ -756,6 +756,7 @@ function frame(now) {
         touchTarget: target,
         canHitch: playing && mode === 'driver' && transport.canHitchAimed(camera),
         headlight: transport.headlight,
+        vehicleSpeed: transport.getVehicleSpeed(),
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
       });

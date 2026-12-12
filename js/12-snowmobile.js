@@ -305,6 +305,70 @@ function hoodTop(z) {
 const slopeAt = z => Math.atan2(-(hoodTop(z + 0.01) - hoodTop(z - 0.01)), 0.02);
 const taper = z => 1 - 0.45 * THREE.MathUtils.clamp((z - 0.45) / 0.85, 0, 1);
 
+// Snow stays in world space after it leaves the track. One draw call per moving sled.
+function createTrackSpray(scene, root) {
+  const capacity = 96;
+  const xyz = new Float32Array(capacity * 3);
+  const velocity = new Float32Array(xyz.length);
+  const geometry = new THREE.BufferGeometry();
+  const positions = new THREE.BufferAttribute(xyz, 3).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('position', positions);
+  const material = new THREE.PointsMaterial({
+    color: 0xc6d8e2, size: .058, transparent: true, opacity: .58, depthWrite: false,
+  });
+  const flakes = new THREE.Points(geometry, material);
+  flakes.visible = false;
+  flakes.frustumCulled = false;
+  scene?.add(flakes);
+  let count = 0, pending = 0;
+  const previous = new THREE.Vector3();
+  function clear() {
+    count = pending = 0;
+    flakes.visible = false;
+    previous.copy(root.position);
+  }
+  function update(dt, speed) {
+    const p = root.position;
+    if (previous.distanceToSquared(p) > 36) clear();
+    for (let i = count - 1; i >= 0; --i) {
+      const k = i * 3;
+      velocity[k+1] -= 9.81 * dt;
+      for (let j = k; j < k + 3; j++) xyz[j] += velocity[j] * dt;
+      if (xyz[k+1] < p.y) {
+        const last = --count * 3;
+        xyz.copyWithin(k, last, last + 3);
+        velocity.copyWithin(k, last, last + 3);
+      }
+    }
+    const power = THREE.MathUtils.clamp((speed - 1) / 19, 0, 1);
+    const sx = Math.sin(root.rotation.y), sz = Math.cos(root.rotation.y);
+    pending += Math.min(dt, .08) * (power > 0 ? 34 + power * 120 : 0);
+    const n = Math.min(capacity - count, Math.floor(pending));
+    pending %= 1;
+    for (let i = 0; i < n; i++) {
+      const k = count++ * 3, t = Math.random();
+      const side = (Math.random() - .5) * .38;
+      const spread = side * (4 + power * 7);
+      const kick = 1 + Math.random() * 4 * power;
+      xyz[k] = THREE.MathUtils.lerp(previous.x, p.x, t) - sx * 1.18 + sz * side;
+      xyz[k+1] = p.y + .14;
+      xyz[k+2] = THREE.MathUtils.lerp(previous.z, p.z, t) - sz * 1.18 - sx * side;
+      velocity[k] = sz * spread - sx * kick;
+      velocity[k+1] = .45 + Math.random() * (1 + power * 1.55);
+      velocity[k+2] = -sx * spread - sz * kick;
+    }
+    previous.copy(p);
+    flakes.visible = count > 0;
+    geometry.setDrawRange(0, count);
+    if (count) positions.needsUpdate = true;
+  }
+  return { update, clear, dispose() {
+    flakes.removeFromParent();
+    geometry.dispose();
+    material.dispose();
+  } };
+}
+
 export function createSnowmobileModel(scene, options = {}) {
   const {
     primary = 0xe8501c,
@@ -433,6 +497,17 @@ export function createSnowmobileModel(scene, options = {}) {
     B.shock([s * 0.24, 0.10, -0.40], [s * 0.24, 0.64, -0.95], accent, 0xd0d4da);
   }
 
+  // Vent slats, side reflectors and the rear snow flap share the body mesh.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      B.box(.014, .135, .028, C.BLACK, [side * .336, .675, .09 + i * .062], [-.36, 0, 0]);
+    }
+    B.box(.012, .032, .21, accent, [side * .335, .565, .25]);
+    B.box(.015, .034, .16, primary, [side * .585, .415, -.67]);
+    T.box(.085, .022, .012, 0xffffff, [side * .158, .664, -1.282]);
+  }
+  B.box(.46, .38, .022, C.GRIP, [0, .364, -1.315], [.22, 0, 0]);
+  B.box(.44, .025, .025, C.RIDGE, [0, .205, -1.351], [.22, 0, 0]);
   const bodyMesh = new THREE.Mesh(B.build(), matBody);
   bodyMesh.castShadow = true;
   chassis.add(bodyMesh);
@@ -499,6 +574,10 @@ export function createSnowmobileModel(scene, options = {}) {
   K.box(0.10, 0.08, 0.20, C.DARK, [0, 0.10, 0]);
   K.between([0, 0.10, 0], [0, 0.46, 0], 0.02, C.METAL, 8);
   K.between([0, 0.30, 0], [0, 0.30, -0.16], 0.012, C.METAL, 5);
+  // Reinforced grab loop follows the curved ski tip.
+  K.between([0, .07, .35], [0, .27, .61], .018, primary, 8);
+  K.between([0, .27, .61], [0, .305, .84], .018, primary, 8);
+  K.between([0, .305, .84], [0, .24, .925], .018, primary, 8);
   const skiGeo = K.build();
 
   const skiL = new THREE.Group();
@@ -611,10 +690,12 @@ export function createSnowmobileModel(scene, options = {}) {
   // This reference sits beneath the pelvis; the avatar hip is 0.54 m above it.
   const driver = new THREE.Vector3(0, 0.50, -0.60);
   let animTime = 0;
+  const spray = createTrackSpray(scene, root);
   let suspensionHeight = 0;
 
   return {
     root,
+    clearSpray: spray.clear,
     setRiderVisible(visible) {
       riderArms.visible = visible;
     },
@@ -637,11 +718,17 @@ export function createSnowmobileModel(scene, options = {}) {
       skiL.rotation.y = -value * 0.42 * (value > 0 ? 0.88 : 1.12);
       skiR.rotation.y = -value * 0.42 * (value > 0 ? 1.12 : 0.88);
     },
-    setSuspension(lean, pitch) {
+    setSuspension(lean, pitch, lift = Math.max(0, -pitch)) {
       chassis.rotation.z = lean;
       chassis.rotation.x = pitch;
-      suspensionHeight = Math.max(0, -.8 * Math.sin(pitch));
-      chassis.position.z = -.8 + .8 * Math.cos(pitch);
+      suspensionHeight = .8 * Math.sin(lift);
+      chassis.position.z = -.8 + .8 * Math.cos(lift);
+      // Only compensate suspension travel. During a wheelie the skis lift with the nose.
+      for (const ski of [skiL, skiR]) {
+        ski.position.y = THREE.MathUtils.clamp(.95 * (pitch + lift) - ski.position.x * lean, -.13, .13);
+        ski.rotation.x = -(pitch + lift);
+        ski.rotation.z = -lean;
+      }
     },
     setBraking(braking) {
       matTail.color.setHex(braking ? 0xff2a1a : 0x7a1008);
@@ -653,6 +740,7 @@ export function createSnowmobileModel(scene, options = {}) {
     },
     stepMotion(dt = 0.016, speed = 0) {
       if (dt <= 0) return;
+      spray.update(dt, speed);
       animTime += dt;
       trackOffset = (trackOffset + speed * dt) % track.length;
       for (const w of wheels) w.mesh.rotation.x += (speed * dt) / w.r;
@@ -661,6 +749,7 @@ export function createSnowmobileModel(scene, options = {}) {
       chassis.position.y = suspensionHeight + (Math.sin(animTime * 55) + 0.6 * Math.sin(animTime * 31)) * vib;
     },
     dispose() {
+      spray.dispose();
       root.removeFromParent();
       for (const beam of headlights) beam.dispose();
       const geometries = new Set();
@@ -674,6 +763,10 @@ export function createSnowmobileModel(scene, options = {}) {
       for (const material of materials) material.dispose();
     },
   };
+}
+
+export function snowmobileTurn(steer, speed, lift = 0) {
+  return steer * speed * Math.cos(lift) / (2.7 + .075 * speed * speed);
 }
 
 export function createSnowmobile(scene, world, spawn) {
@@ -698,7 +791,7 @@ export function createSnowmobile(scene, world, spawn) {
     model.root.rotation.y = yaw;
     model.getHitch(hitch);
     model.setSteer(steering);
-    model.setSuspension(lean, pitch);
+    model.setSuspension(lean, pitch, wheelieAngle);
   }
 
   function reset() {
@@ -711,6 +804,7 @@ export function createSnowmobile(scene, world, spawn) {
     speed = steering = lean = pitch = wheelieAngle = 0;
     wheelieHeld = false;
     position.copy(parked);
+    model.clearSpray();
     forward.set(0, 0, 1);
     velocity.set(0, 0, 0);
     updatePose();
@@ -752,7 +846,7 @@ export function createSnowmobile(scene, world, spawn) {
 
     const oldSpeed = speed;
     const maximumSpeed = admin ? 200 / 3.6 : MAX_SPEED_MPS;
-    const speedRatio = Math.abs(speed) / maximumSpeed;
+    const speedRatio = Math.min(1, Math.abs(speed) / MAX_SPEED_MPS);
     const braking = brake || throttle * speed < -0.7;
     model.setBraking(riding && braking);
 
@@ -765,14 +859,16 @@ export function createSnowmobile(scene, world, spawn) {
     );
     if (Math.abs(speed) < 0.025 && !throttle) speed = 0;
 
-    const turn = (steering * speed) / (2.9 + 8.4 * speedRatio) * 1.28;
+    // Limit lateral acceleration at speed and reduce steering as the skis lift.
+    const turn = snowmobileTurn(steering, speed, wheelieAngle);
     const headingChange = -turn * dt;
     const nextYaw = yaw + headingChange;
     forward.set(Math.sin(nextYaw), 0, Math.cos(nextYaw));
 
     const along = velocity.dot(forward);
-    velocity.addScaledVector(forward, -along).multiplyScalar(Math.exp(-(braking ? 3.5 : 2.45) * dt));
+    velocity.addScaledVector(forward, -along).multiplyScalar(Math.exp(-(braking ? 4.2 : 5.2 - 1.4 * speedRatio) * dt));
     velocity.addScaledVector(forward, speed);
+    velocity.clampLength(0, maximumSpeed);
     if (velocity.lengthSq() < 0.0006) velocity.set(0, 0, 0);
 
     const x = position.x + velocity.x * dt;
@@ -791,8 +887,8 @@ export function createSnowmobile(scene, world, spawn) {
       velocity.set(0, 0, 0);
     }
 
-    lean = THREE.MathUtils.damp(lean, THREE.MathUtils.clamp(turn * speed * 0.039, -0.21, 0.21), 7, dt);
-    pitch = THREE.MathUtils.damp(pitch + wheelieAngle, THREE.MathUtils.clamp(((speed - oldSpeed) / dt) * 0.012, -0.14, 0.10), 7, dt);
+    lean = THREE.MathUtils.damp(lean, THREE.MathUtils.clamp(turn * speed * 0.012, -0.14, 0.14), 7, dt);
+    pitch = THREE.MathUtils.damp(pitch + wheelieAngle, THREE.MathUtils.clamp(((oldSpeed - speed) / dt) * 0.004, -0.055, 0.055), 7, dt);
     wheelieAngle = THREE.MathUtils.damp(wheelieAngle,
       admin && riding && wheelieHeld && speed > 2 && !braking ? 70 * Math.PI / 180 : 0, 3.2, dt);
     pitch = Math.max(-70*Math.PI/180, pitch - wheelieAngle);
