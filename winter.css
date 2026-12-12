@@ -432,28 +432,81 @@
 @media (pointer: coarse) and (max-width: 1024px), (hover: none) and (max-width: 1024px) {
   #game .menu-card :is(button,summary.button,#rig-open),#game #start-screen .button,
   #game #actions-screen .button,#game #hud .touch-actions button,#game .hud-button {
-    min-height:40px;padding:7px 10px;font-size:13px;border-radius:11px;gap:6px;
+    min-height:33px;padding:4px 8px;font-size:12px;border-radius:8px;gap:4px;
   }
-  #game #hud .touch-actions button { min-height:40px;font-size:12px;padding:6px 9px }
-  #game .glyph {width:17px;height:17px}
-  #game .menu-card { gap:8px }
+  #game #hud .touch-actions button { min-height:34px;font-size:11px;padding:4px 7px }
+  #game .glyph {width:15px;height:15px}
+  #game { -webkit-text-size-adjust:100%;text-size-adjust:100% }
+  #game .menu-card,#game :is(#start-screen,#loading) { gap:5px;padding:12px;border-radius:13px }
+  #game .menu-card:not(.market-card):not(.fullscreen-menu):not(#actions-screen) {width:min(100%,345px)}
+  #game .menu-card h2 {font-size:21px;margin:0 0 3px}
+  #game #start-title {font-size:32px}
+  #game .menu-card :is(p,label,summary,.online-status),#game #start-screen .online-status {font-size:12px;line-height:1.28}
+  #game #start-screen .eyebrow,#game .menu-section h3 {font-size:10px;letter-spacing:.08em}
+  #game .menu-card [data-menu-balance] {font-size:14px}
+  #game .menu-card :is(select,input:not([type=range])) {min-height:34px;padding:4px 8px;border-radius:8px}
+  #game .menu-heading {padding-bottom:8px;gap:8px}
+  #game .menu-sections {padding:8px 0 0;gap:10px}
+  #game .menu-section {gap:4px}
+  #game .menu-section h3 {margin:0}
+  #game #actions-screen {gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #game #actions-screen .button {font-size:11.5px;line-height:1.17;padding:5px 7px}
+  #game #hud .stats {grid-template-columns:auto auto 61px;padding:4px 0;border-radius:9px}
+  #game #hud .stats>div {padding-inline:6px;gap:1px}
+  #game #hud .stats span {font-size:10px}
+  #game #hud .stats strong {font-size:12px}
+  #game #hud .warmth meter {height:5px;margin:4px 0}
+  #game #hud .warmth meter::-webkit-meter-bar {height:5px}
+  #game #hud #joystick {width:clamp(66px,18vw,82px);border-width:1px}
+  #game #hud .touch-actions {gap:4px;grid-template-columns:repeat(2,minmax(44px,auto))}
+  #game #hud .touch-hole-actions {gap:3px}
+  #game #hud .interaction {width:fit-content;max-width:100%;margin:auto;padding:6px 9px;gap:4px 7px;border-radius:9px}
+  #game #hud .interaction strong {font-size:12px;line-height:1.16}
+  #game #hud.driving .interaction #action-value {font-size:15px;padding-left:6px}
+  #game #hud .notice {font-size:11px;padding:4px 7px;border-radius:8px}
+  #game #hud .jig-panel {top:max(55px,calc(env(safe-area-inset-top) + 46px));width:119px;padding:7px;gap:4px;border-radius:9px}
+  #game #hud .jig-body {height:62px;gap:6px}
+  #game #hud .jig-panel :is(.jig-title,.jig-labels,#jig-status) {font-size:10px}
+  #game #hud .jig-track {width:10px}
+  #game #hud .hud-button {min-height:32px!important;padding:4px 7px!important;font-size:11px}
+  #game #hud>div:has(>.hud-button) {gap:4px!important}
+  #game #hud>div:has(>.hud-button)>span {font-size:10px}
+  #game #market-screen .market-list small {font-size:10px}
+  #game #market-screen .market-inspect :is(p,dl div) {font-size:12px;line-height:1.25}
+  #game #market-screen .market-inspect dl {gap:5px;margin:6px 0;padding-top:6px}
+  #game #market-screen .market-inspect dl div {padding-left:23px}
+  #game #market-screen .market-inspect dl div::before {width:15px;height:15px}
+  #game #market-screen .item-price {font-size:14px}
+  #game #market-screen .market-inspect button {min-height:33px;font-size:12px}
+  #game #market-screen [data-sort],#game #market-screen [data-search] {background-size:16px}
+  #game #market-screen [data-search] {padding-left:33px}
+  #game #market-screen .purchase-dock {gap:4px;padding-top:4px}
+  @media (orientation:portrait) {
+    #game #hud .game-bottom {width:min(82%,300px);bottom:calc(max(15px,env(safe-area-inset-bottom)) + 88px)}
+    #game #hud:has(#touch-hitch:not([hidden])) .game-bottom {margin-bottom:36px}
+  }
+  @media (orientation:landscape) {
+    #game #hud .game-bottom {width:min(38vw,290px);bottom:max(9px,env(safe-area-inset-bottom))}
+    #game .menu-sections {grid-template-columns:repeat(3,minmax(0,1fr))}
+    #game #actions-screen {grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
   #game #market-screen[data-market=shop] {
     display:flex;flex-direction:column;overflow:hidden;height:100%;max-height:100%;
-    width:100%;padding:10px;gap:7px;border-radius:16px;
+    width:100%;padding:8px;gap:5px;border-radius:12px;
   }
   #market-screen[data-market=shop] .market-heading {
     display:flex;position:static;gap:7px;flex-wrap:nowrap;padding:0;
   }
   #market-screen[data-market=shop] .tackle-mark {display:none}
-  #game #market-screen[data-market=shop] #market-title { font-size:clamp(16px,4.7vw,22px) }
+  #game #market-screen[data-market=shop] #market-title { font-size:clamp(15px,4vw,18px) }
   #market-screen[data-market=shop] [data-wallet] {font-size:12px;white-space:normal;max-width:42%;text-align:right}
-  #game #market-screen [data-close] {width:36px;height:36px;min-height:36px}
+  #game #market-screen [data-close] {width:32px;height:32px;min-height:32px}
   #market-screen[data-market=shop] .market-filters {margin:0;padding:0 0 5px;gap:5px}
   #market-screen[data-market=shop] .market-toolbar {gap:6px;margin:0;flex-wrap:wrap}
   #market-screen[data-market=shop] .rod-categories {gap:5px;margin:0}
-  #game #market-screen :is(.market-filters,.rod-categories) button {min-height:35px;font-size:13px;padding:6px 10px}
-  #game #market-screen :is([data-sort],[data-search]) {min-height:35px;height:35px;padding-block:4px}
-  #game #market-screen [data-sort] {width:38px}
+  #game #market-screen :is(.market-filters,.rod-categories) button {min-height:29px;font-size:11px;padding:4px 7px}
+  #game #market-screen :is([data-sort],[data-search]) {min-height:30px;height:30px;padding-block:4px}
+  #game #market-screen [data-sort] {width:32px}
   #market-screen[data-market=shop] .market-content {
     display:grid;flex:1 1 0;min-height:0;max-height:none;gap:8px;
     grid-template-columns:1fr;grid-template-rows:minmax(0,42%) minmax(0,1fr);
@@ -463,9 +516,9 @@
     min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;margin:0;padding:0 3px 0 0;
   }
   #market-screen[data-market=shop] .market-list {flex:1;gap:4px}
-  #game #market-screen .market-list button {min-height:39px;font-size:14px;padding:6px 10px}
-  #market-screen[data-market=shop] .market-preview {height:clamp(94px,16dvh,155px)}
-  #market-screen[data-market=shop] .market-inspect h3 {font-size:22px;margin-top:6px}
+  #game #market-screen .market-list button {min-height:31px;font-size:12px;padding:4px 8px}
+  #market-screen[data-market=shop] .market-preview {height:clamp(72px,13dvh,118px)}
+  #market-screen[data-market=shop] .market-inspect h3 {font-size:18px;margin-top:4px}
   #game #market-screen[data-market=shop] .market-status:not(:empty) {
     position:static;padding:0;font-size:12px;line-height:1.2;
   }
@@ -473,9 +526,9 @@
     display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--edge);padding-top:6px;
   }
   #market-screen .purchase-dock strong {
-    flex:1 1 90px;min-width:0;font-size:13px;overflow-wrap:anywhere;line-height:1.15;
+    flex:1 1 90px;min-width:0;font-size:12px;overflow-wrap:anywhere;line-height:1.15;
   }
-  #game #market-screen .purchase-dock button {justify-content:center;flex:1 0 auto;min-height:41px}
+  #game #market-screen .purchase-dock button {justify-content:center;flex:1 0 auto;min-height:34px}
   #game #market-screen .purchase-dock button:first-of-type {background:#353433;color:white}
   #game #market-screen .purchase-dock button:disabled {opacity:.67}
 }
