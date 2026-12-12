@@ -183,7 +183,9 @@ export function createAccount(document, storage) {
       }
     } catch { const li = document.createElement('li'); li.textContent = 'Не удалось загрузить рекорды'; list.append(li); }
   }
-  for (const button of document.querySelectorAll('[data-record-period]')) button.addEventListener('click', () => { period = button.dataset.recordPeriod; void records(); });
+  for (const button of document.querySelectorAll('[data-record-period]')) button.addEventListener('click', () => { period = button.dataset.recordPeriod;
+    for (const tab of document.querySelectorAll('[data-record-period]')) tab.setAttribute('aria-pressed', tab === button);
+    void records(); });
   find('record-species').addEventListener('change', () => void records());
   window.addEventListener('online', () => void flush());
   setInterval(() => { if (account?.dirty || account?.pending?.length) void flush(); }, 30000);

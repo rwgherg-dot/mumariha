@@ -96,6 +96,18 @@ export function createMarketUI(document, storage, close) {
   const status = screen.querySelector('[role="status"]');
   const canvas = screen.querySelector('canvas');
   const preview = createPreview(canvas);
+  const search = screen.querySelector('[data-search]');
+  const sort = screen.querySelector('[data-sort]');
+  const inspect = screen.querySelector('.market-inspect');
+  const normalize = value => value.trim().toLowerCase().replaceAll('ё', 'е');
+  function refreshCatalog() {
+    list.scrollTop = inspect.scrollTop = 0;
+    status.textContent = '';
+    selected = null;
+    render();
+  }
+  search.addEventListener('input', refreshCatalog);
+  sort.addEventListener('change', refreshCatalog);
   const market = storage.state.market;
   let kind, slot, selected;
   let rodCategory = 'all';
@@ -155,7 +167,9 @@ export function createMarketUI(document, storage, close) {
   }
 
   function render() {
+    const scroll = list.scrollTop;
     screen.dataset.market = kind;
+    status.textContent = '';
     title.textContent = kind === 'fish' ? 'Приём рыбы · Газель' : kind === 'rig' ? 'Удилище и оснастка' : 'Зимние снасти · УАЗ';
     rigSetup.hidden = kind !== 'rig';
     if (kind === 'rig') renderRigSetup();
@@ -187,6 +201,8 @@ export function createMarketUI(document, storage, close) {
     const owned = id => !ITEMS[id].price || market.owned.includes(id);
     for (const [key, label] of Object.entries(SLOT_NAMES)) {
       const tab = button(filters, label, () => {
+        search.value = '';
+        list.scrollTop = inspect.scrollTop = 0;
         slot = key;
         rodCategory = 'all';
         selected = kind === 'rig' ? market.equipped[key] : null;
@@ -196,19 +212,20 @@ export function createMarketUI(document, storage, close) {
       tab.setAttribute('aria-pressed', key === slot);
     }
 
-    // --- ИСПРАВЛЕНИЕ КАТЕГОРИЙ ---
+
     let catFilters = screen.querySelector('.rod-categories');
     if (!catFilters) {
       catFilters = document.createElement('div');
       catFilters.className = 'rod-categories';
-      catFilters.style.cssText = 'display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;';
       filters.parentNode.insertBefore(catFilters, filters.nextSibling);
     }
     catFilters.replaceChildren();
 
-    catFilters.style.display = 'flex';
+
     for (const [key, label] of [['all', 'Все'], ...(categories[slot] || [])]) {
       const tab = button(catFilters, label, () => {
+        list.scrollTop = inspect.scrollTop = 0;
+        search.value = '';
         rodCategory = key;
         selected = null;
         render();
@@ -218,10 +235,17 @@ export function createMarketUI(document, storage, close) {
     }
     const slotPool = TACKLE.filter(item => item.slot === slot &&
       (rodCategory === 'all' || item.category === rodCategory));
-    const visible = slotPool.filter(item => kind !== 'rig' || slot === 'supply' || owned(item.id));
+    const query = normalize(search.value);
+    const visible = slotPool.filter(item => (kind !== 'rig' || slot === 'supply' || owned(item.id))
+      && normalize(item.name).includes(query));
+    if (sort.value === 'name') visible.sort((a,b) => a.name.localeCompare(b.name, 'ru'));
+    if (sort.value === 'low' || sort.value === 'high') {
+      visible.sort((a,b) => (a.price - b.price) * (sort.value === 'low' ? 1 : -1));
+    }
     
     if (visible.length === 0) {
-      node('p', 'В этой категории пока нет доступных снастей.', list);
+      preview(null);
+      node('p', query ? 'Ничего не найдено. Измени запрос или выбери другой раздел.' : 'В этой категории пока нет доступных снастей.', list);
       return;
     }
 
@@ -229,35 +253,39 @@ export function createMarketUI(document, storage, close) {
     selected = item.id;
     
     for (const entry of visible) {
-      const side = entry.slot === 'supply'
-        ? kind === 'rig' ? market.supplies[entry.id] + ' шт.' : price(entry.price)
-        : market.equipped[entry.slot] === entry.id ? 'выбрано' : owned(entry.id) ? 'куплено' : price(entry.price);
-      const row = button(list, entry.name + ' · ' + side, () => {
+      const equipped = market.equipped[entry.slot] === entry.id;
+      const count = entry.slot === 'tipup' ? market.tipupCounts?.[entry.id] || 0
+        : entry.slot === 'supply' ? market.supplies[entry.id] || 0 : null;
+      const state = [equipped ? 'Выбрано' : count === null && owned(entry.id) ? 'Куплено' : '',
+        count !== null ? 'В наличии ' + count + ' шт.' : ''].filter(Boolean).join(' · ');
+      const row = button(list, '', () => {
+        inspect.scrollTop = 0;
         selected = entry.id;
         render();
         list.querySelector('[aria-pressed="true"]').focus();
       });
+      const label = node('span', entry.name, row);
+      if (state) node('small', state, label);
+      if (kind === 'shop' && entry.price) node('b', price(entry.price), row);
       row.setAttribute('aria-pressed', entry.id === selected);
     }
     
+    list.scrollTop = scroll;
     canvas.setAttribute('aria-label', '3D-модель ' + item.name + '. Поворот стрелками или перетаскиванием.');
     preview(item);
     node('h3', item.name, detail);
     if (item.slot === 'rod') {
-      node('p', `Цена: ${price(item.price)}`, detail).style.fontWeight = 'bold';
-      
-      const list = document.createElement('ul');
-      list.style.cssText = 'margin:10px 0;padding-left:20px;line-height:1.6';
-      const addAdvantage = value => {
-        const li = document.createElement('li');
-        li.textContent = value;
-        list.appendChild(li);
-      };
-      addAdvantage('Длина удочки: ' + Math.round(item.length * 100) + ' см.');
-      addAdvantage('Чувствительность: ' + item.sensitivity + '/10.');
-      addAdvantage('Комфортное вываживание: до ' + mass.format(item.comfort) + ' кг; результат зависит от всей оснастки.');
-      addAdvantage('Бонус к скорости клёва: ' + percent.format(item.biteBonus) + '.');
-      detail.appendChild(list);
+      const specs = node('dl', '', detail);
+      for (const [label, value] of [
+        ['Длина', Math.round(item.length * 100) + ' см'],
+        ['Чувствительность', item.sensitivity + '/10'],
+        ['Вываживание', 'до ' + mass.format(item.comfort) + ' кг'],
+        ['Скорость клёва', '+' + percent.format(item.biteBonus)],
+      ]) {
+        const cell = node('div', '', specs);
+        node('dt', label, cell);
+        node('dd', value, cell);
+      }
     }
     node('p', item.description, detail);
     if (item.slot === 'tipup') node('p', 'В наличии: ' + (market.tipupCounts?.[item.id] || 0) + ' шт. Цена указана за одну жерлицу.', detail);
@@ -286,6 +314,8 @@ export function createMarketUI(document, storage, close) {
 
   return {
     open(type) {
+      search.value = sort.value = '';
+      list.scrollTop = inspect.scrollTop = screen.scrollTop = 0;
       kind = type;
       slot = 'rod';
       rodCategory = 'all';

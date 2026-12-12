@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#e9eef1">
+  <meta name="theme-color" content="#101e2b">
   <title>Мумариха — зимняя 3D-рыбалка</title>
   <meta name="description" content="Зимняя рыбалка на Чебоксарском водохранилище. Бурите лунки, ловите рыбу и ведите дневник улова прямо в браузере.">
   <link rel="icon" type="image/png" href="./assets/images/favicon.png">
@@ -16,6 +16,7 @@
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="./02-style.css?v=public-world">
+  <link rel="stylesheet" href="./winter.css?v=bay1">
   <script type="importmap">
  {
     "imports": {
@@ -24,7 +25,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=rider-seat-2"></script>
+  <script type="module" src="./03-game.js?v=bay1"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -32,17 +33,17 @@
     <canvas id="viewport" tabindex="-1" aria-label="Игровое поле"></canvas>
     <div class="game-vignette"></div>
     <header class="game-header">
-      <div class="game-location"><strong>Мумариха</strong><span id="weather-label">Морозное утро</span></div>
+      <div class="game-location"><strong><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 12Q14 2 23 12 14 22 7 12L1 7v10ZM18 11h.2M12 8l-1-3 5 2"/></svg>Мумариха</strong><span id="weather-label">Морозное утро</span></div>
       <div class="game-nav">
-        <button id="pause" class="hud-button" type="button" disabled>Меню</button>
+        <button id="pause" class="hud-button" type="button" disabled><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Меню</button>
         <button id="back" class="hud-button" type="button" hidden>Назад на сайт</button>
       </div>
     </header>
 
     <div id="hud" class="game-hud" hidden>
       <section class="stats control-card" aria-label="Улов и тепло">
-        <div><span>Рыба</span><strong id="fish-count">0</strong></div>
-        <div><span>Улов</span><strong id="fish-weight">0,00 кг</strong></div>
+        <div><span>Поймано</span><strong id="fish-count">0</strong></div>
+        <div><span>Вес</span><strong id="fish-weight">0,00 кг</strong></div>
         <div class="warmth"><span>Тепло</span><meter id="warmth" min="0" max="1" value=".85">85%</meter></div>
       </section>
       <div class="game-bottom">
@@ -79,15 +80,15 @@
       </section>
 
       <section id="start-screen" class="menu-card" hidden aria-labelledby="start-title">
-        <p class="eyebrow">Рыболовная сессия</p>
-        <h2 id="start-title">Выход на лёд</h2>
-        <p>Деньги: <strong data-menu-balance>—</strong></p>
-        <p>Возьми снасти из корыта, согрейся чаем и найди свою лунку.</p>
-        <button id="start" class="button button-orange" type="button">Начать</button>
-        <button class="button button-ghost" type="button" data-rig-menu="start">Удилище и оснастка</button>
+        <p class="eyebrow">Чебоксарское водохранилище</p>
+        <h2 id="start-title">Мумариха</h2>
+        <p>На счету <strong data-menu-balance>—</strong></p>
+        <p>Снасти лежат в корыте. Подойди к нему, чтобы взять ледобур и удочку.</p>
+        <button id="start" class="button button-orange" type="button">Выйти на лёд<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        <button class="button button-ghost" type="button" data-rig-menu="start"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
         <p class="online-status" data-online-status>Общий сервер: подключение…</p>
-        <button class="button button-ghost" type="button" data-account>Профиль</button>
-        <button class="button button-ghost" type="button" data-records>Рекорды</button>
+        <button class="button button-ghost" type="button" data-account><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
+        <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
       </section>
 
       <section id="pause-screen" class="menu-card fullscreen-menu" hidden aria-labelledby="pause-title">
@@ -99,11 +100,11 @@
           <div class="menu-sections">
             <section class="menu-section" aria-labelledby="menu-player-title">
               <h3 id="menu-player-title">Рыбак</h3>
-              <p>Деньги: <strong data-menu-balance>—</strong></p>
-              <button class="button button-ghost" type="button" data-rig-menu="pause">Удилище и оснастка</button>
-              <button class="button button-ghost" type="button" data-account>Профиль</button>
-              <button class="button button-ghost" type="button" data-records>Рекорды</button>
-              <button id="journal" class="button button-ghost" type="button">Дневник рыбака</button>
+              <p>На счету <strong data-menu-balance>—</strong></p>
+              <button class="button button-ghost" type="button" data-rig-menu="pause"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
+              <button class="button button-ghost" type="button" data-account><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
+              <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
+              <button id="journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
             </section>
             <section class="menu-section" aria-labelledby="menu-game-title">
               <h3 id="menu-game-title">Игра</h3>
@@ -113,7 +114,7 @@
             </section>
             <section class="menu-section" aria-labelledby="menu-settings-title">
               <h3 id="menu-settings-title">Настройки</h3>
-              <button id="settings" class="button button-ghost" type="button">Настройки игры</button>
+              <button id="settings" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 4v6h4V4ZM13 14v6h4v-6Z"/></svg>Настройки игры</button>
             </section>
           </div>
         </div>
@@ -143,7 +144,7 @@
         <h2 id="records-title">Топ-5 рыбаков</h2>
         <div class="account-periods">
           <button type="button" data-record-period="day">24 часа</button>
-          <button type="button" data-record-period="week">Неделя</button>
+          <button type="button" data-record-period="week" aria-pressed="true">Неделя</button>
           <button type="button" data-record-period="all">Всё время</button>
         </div>
         <label for="record-species">Вид рыбы</label>
@@ -184,7 +185,7 @@
         <details>
           <summary class="button button-ghost">Назначение кнопок</summary>
           <p>WASD — движение, мышь — обзор. Esc — меню.</p>
-          <p>E — действие, F — удочка, пробел — бурение, подсечка и подмотка, Q — корыто.</p>
+          <p>E — действие, F — удочка, пробел — бурение, подсечка и подмотка, Q — корыто. L — фары снегохода.</p>
           <p>R — сесть или встать, T — жерлица, V — сменить наживку, C — прикормить или играть приманкой, H — термос, B — поговорить.</p>
           <p>M — снегоход, G — верёвка, X — сесть в корыто или выйти, J — дневник, Tab — дополнительные действия. Shift или пробел — тормоз.</p>
         </details>
@@ -205,7 +206,7 @@
         <p id="session-total"></p>
         <ul id="session-fish" class="result-list"></ul>
         <button id="again" class="button button-orange" type="button">Новая сессия</button>
-        <button id="catch-journal" class="button button-ghost" type="button">Дневник рыбака</button>
+        <button id="catch-journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
       </section>
 
       <section id="journal-screen" class="menu-card results" hidden aria-labelledby="journal-title">
@@ -219,10 +220,10 @@
         <div class="market-heading">
           <h2 id="market-title"></h2>
           <span data-wallet></span>
-          <button type="button" data-close>Назад</button>
+          <button type="button" data-close><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4l6-6m-6 6 6 6"/></svg>Назад</button>
         </div>
         <div class="rig-setup" data-rig-setup hidden>
-          <label>Наживка для следующего заброса <select data-rig-bait></select></label>
+          <label>Наживка <select data-rig-bait></select></label>
           <details>
             <summary>Текущая сборка</summary>
             <dl data-rig-parts></dl>
@@ -230,9 +231,16 @@
         </div>
         <div class="market-filters" data-filters></div>
         <div class="market-content">
+          <div class="catalog">
+            <div class="catalog-tools">
+              <input type="search" data-search placeholder="Поиск по названию" aria-label="Поиск в категории">
+              <select data-sort aria-label="Сортировка"><option value="">По умолчанию</option><option value="low">Сначала дешевле</option><option value="high">Сначала дороже</option><option value="name">По алфавиту</option></select>
+            </div>
           <div class="market-list" data-list></div>
+          </div>
           <div class="market-inspect">
             <canvas class="market-preview" tabindex="0" hidden></canvas>
+            <small class="rotate-hint">Потяни, чтобы повернуть</small>
             <div data-detail></div>
           </div>
         </div>
@@ -241,7 +249,7 @@
       <section id="gear-screen" class="menu-card" hidden aria-labelledby="gear-title">
         <h2 id="gear-title">Корыто</h2>
         <p id="gear-detail"></p>
-        <button type="button" id="rig-open" class="menu-button">Удилище и оснастка</button>
+        <button type="button" id="rig-open" class="menu-button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
         <div id="gear-items" class="gear-items">
           <button class="button button-ghost" type="button" data-item="drill">Ледобур</button>
           <button class="button button-ghost" type="button" data-item="chair">Стул</button>
