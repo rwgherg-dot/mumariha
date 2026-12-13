@@ -597,11 +597,12 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     }
   }
 
-   function getActivityMult() {
+  function getActivityMult() {
+    // Возвращает множитель ИНТЕРВАЛА: 1 = норма, 20 = в 20 раз реже (5% шанса).
     const idle = sessionTime - lastMoveTime;
-    if (idle < 3) return 1;              // дёргаешь — полный клёв
-    if (idle >= 15) return 0.05;         // 15 с тишины — 5%
-    return 1 - 0.95 * (idle - 3) / 12;   // линейное падение 3→15 с
+    if (idle <= 3) return 1;                        // дёргаешь — полный клёв
+    if (idle >= 15) return 20;                      // 15 с тишины — 5%, ниже не идёт
+    return 1 + 19 * (idle - 3) / 12;                // плавно 1 → 20 за 3→15 с
   }
   function changePhase(next) {
     if (next==='idle' || next==='seated') drop=hooked=null;
