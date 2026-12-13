@@ -535,10 +535,6 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
 
   function resetJigging() {
     jigHeld = false;
-    jigStage = 'lift';
-    jigHoldTime = 0;
-    jigIdleTime = 0;
-    jigQuality = 0;
     jigLift = 0;
     jigNod = nodVelocity = tapUntil = 0;
     biteAccum = 0;
