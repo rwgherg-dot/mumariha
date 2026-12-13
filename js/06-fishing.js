@@ -547,56 +547,8 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       return;
     }
     if (next === jigHeld) return;
-
-    if (next) {
-      jigHeld = true;
-      if (jigStage === 'pause1') {
-        if (jigIdleTime >= 0.75 && jigIdleTime <= 1.58) {
-          jigQuality = Math.min(1, jigQuality + 0.14);
-          jigStage = 'nod';
-        } else {
-          jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.12 : Math.max(jigQuality, 0.56), 0.52, 0.68);
-          jigStage = 'nod';
-        }
-      } else if (jigStage === 'pause2') {
-        if (jigIdleTime >= 0.75 && jigIdleTime <= 1.58) {
-          jigQuality = Math.min(1, jigQuality + 0.14);
-          jigStage = 'lift';
-        } else {
-          jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.12 : Math.max(jigQuality, 0.56), 0.52, 0.68);
-          jigStage = 'lift';
-        }
-      }
-      jigHoldTime = 0;
-      jigIdleTime = 0;
-    } else {
-      const heldDuration = jigHoldTime;
-      jigHeld = false;
-      jigHoldTime = 0;
-      jigIdleTime = 0;
-      if (heldDuration < 0.03) return;
-
-      if (jigStage === 'lift') {
-        if (heldDuration >= 0.28 && heldDuration <= 0.54) {
-          jigQuality = Math.min(1, Math.max(0.55, jigQuality) + 0.22);
-          jigStage = 'pause1';
-        } else {
-          jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.18, 0.56), 0.52, 0.68);
-          jigStage = 'pause1';
-        }
-      } else if (jigStage === 'nod') {
-        if (heldDuration >= 0.08 && heldDuration <= 0.23) {
-          jigQuality = Math.min(1, Math.max(0.65, jigQuality) + 0.25);
-          jigStage = 'pause2';
-        } else {
-          jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.16, 0.56), 0.52, 0.68);
-          jigStage = 'pause1';
-        }
-      } else {
-        jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.15, 0.55), 0.52, 0.66);
-        jigStage = 'pause1';
-      }
-    }
+    lastMoveTime = sessionTime;
+    jigHeld = next;
   }
 
   function updateJigging(dt) {
