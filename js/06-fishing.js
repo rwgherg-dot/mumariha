@@ -1,3 +1,4 @@
+import { nodSetup, extension } from './37-nod.js?v=nod1';
 import { standardRules, catchShares, catchGrade } from './35-fishing-rules.js?v=odds1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
@@ -505,6 +506,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   let jigIdleTime = 0;
   let jigQuality = 0;
   let jigLift = 0;
+  let spring = null, springModel = null;
   let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
  let biteAccum = 0;
 
@@ -599,25 +601,37 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       return;
     }
 
+    const indicator = loadout?.getRig().nod ?? ITEMS[STARTER.nod];
+    if (rig) rig.nod = indicator;
+    if (indicator !== springModel || spring?.length !== extension(indicator)) {
+      springModel = indicator;
+      spring = nodSetup(indicator,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id);
+    }
     const oldLift = jigLift;
-    jigLift = THREE.MathUtils.damp(jigLift, jigHeld ? 1 : 0, jigHeld ? 11 : 8, dt);
+    // A long lift and a short wrist pulse have different travel, with a quiet pause between them.
+    const short = jigStage === 'nod';
+    const targetLift = jigHeld ? (short ? .21 : .67) : 0;
+    jigLift = THREE.MathUtils.damp(jigLift,targetLift,jigHeld ? (short ? 22 : 6) : 9,dt);
     // Lure load bends the spring. A change in handle speed makes it lag and rebound.
     const liftSpeed = (jigLift - oldLift) / Math.max(dt, .001);
-    let load = .37 + .026 * Math.sin(sessionTime * 3.2) + .014 * Math.sin(sessionTime * 5.3);
-    load += liftSpeed * .055 + (jigHeld ? .09 : 0);
+    const { angle, stress, omega, damping } = spring;
+    const settle = THREE.MathUtils.smoothstep(elapsed, .06, .48);
+    const suspended = phase==='bite' ? 1 : settle;
+    const inertia = Math.min(1.35,Math.sqrt(stress));
+    let load = angle*suspended + inertia*(liftSpeed*.068 + .009*Math.sin(sessionTime*3.2));
     if (phase === 'bite') {
       const t = elapsed;
-      const pull = biteStyle === 0 ? -.67 : biteStyle === 1 ? .82 : .64;
+      const pull = biteStyle === 0 ? -angle*.94 : Math.min(Math.max(.04,1.48-angle),(biteStyle===1 ? .76 : .59)*inertia);
       const release = biteStyle === 2 ? .72 * Math.exp(-(((t-.25)/.085)**2)) : 0;
       load += pull * (1 - release + .16 * Math.sin(17*t) + .09 * Math.sin(31*t));
     } else if (sessionTime < tapUntil) {
-      load += .33 * Math.sin(Math.PI * (tapUntil - sessionTime) / .12);
+      load += .28 * inertia * Math.sin(Math.PI * (tapUntil - sessionTime) / .12);
     }
     // Substeps keep the response stable on a phone at low frame rates.
     const steps = Math.max(1, Math.ceil(dt * 120));
     const h = dt / steps;
     for (let i=0; i<steps; i++) {
-      nodVelocity += ((load - jigNod) * 520 - nodVelocity * 14) * h;
+      nodVelocity += ((load - jigNod)*omega*omega - nodVelocity*damping) * h;
       jigNod += nodVelocity * h;
     }
     if (jigHeld) {
@@ -926,6 +940,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     usedBait = BAIT[index];
     useBait(index);
     rig = loadout ? { ...loadout.getRig() } : null;
+    springModel = null;
     nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * usedBait.delay * weatherFactor;
     resetJigging();
 
@@ -1305,7 +1320,6 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
 
   function followLine(rodTip) {
     const lowered = phase === 'waiting' || phase === 'bite';
-    const biting = phase === 'bite';
     line.visible = lowered || phase === 'reeling';
     const nearSurface = fight && fight.depth < 0.46 && fight.landingTime < 0.52;
     const jigRipple = lowered && jigLift > 0.18;
@@ -1335,7 +1349,8 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       ripple.scale.setScalar(0.025 + pulse * (nearSurface ? 0.228 : jigRipple ? 0.095 : 0.13));
       rippleMaterial.opacity = (1 - pulse) * (nearSurface ? 0.57 : jigRipple ? 0.24 : 0.35);
     }
-    const sag = lowered ? (biting ? 0.007 : Math.max(0.006, 0.028 - jigLift * 0.02)) : THREE.MathUtils.lerp(0.17, 0.004, Math.min(1, fight.tension * 1.43));
+    const slack = spring ? THREE.MathUtils.clamp(1-jigNod/Math.max(.05,spring.angle),0,1) : 0;
+    const sag = lowered ? (.005 + .027*slack) : THREE.MathUtils.lerp(0.17, 0.004, Math.min(1, fight.tension * 1.43));
     lineMaterial.opacity = lowered ? 0.82 : 0.67 + Math.min(1, fight.tension) * 0.26;
     for (let i = 0; i < linePoints; i += 1) {
       const t = i / (linePoints - 1);

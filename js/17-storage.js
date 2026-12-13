@@ -118,7 +118,7 @@ export function createStorage() {
       if (market.supplies[id] + item.quantity > 9999) return false;
       market.supplies[id] += item.quantity;
     } else market.owned.push(id);
-    if (item.slot === 'light') market.equipped.light = id;
+    if (item.slot === 'light' || item.slot === 'nod') market.equipped[item.slot] = id;
     market.cash -= item.price;
     save();
     return true;
@@ -163,6 +163,9 @@ export function createStorage() {
     market.tipupCounts ||= Object.fromEntries(Object.values(ITEMS).filter(item => item.slot === 'tipup')
       .map(item => [item.id, item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0]));
     if (!validBait(market.bait)) market.bait = 'bloodworm';
+    market.equipped ||= {...STARTER};
+    const nod = ITEMS[market.equipped.nod];
+    if (nod?.slot !== 'nod' || (nod.price && !market.owned.includes(nod.id))) market.equipped.nod = STARTER.nod;
     const rodItem = ITEMS[market.equipped?.rod];
     if (!rodItem || rodItem.slot !== 'rod' || (rodItem.price && !market.owned.includes(rodItem.id))) {
       market.equipped.rod = STARTER.rod;

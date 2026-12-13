@@ -321,21 +321,47 @@ export function createTackleModel(item) {
   } else if (item.slot === 'hook') {
     hook(root, item.size, steel);
   } else if (item.slot === 'nod') {
-    const length=.10+item.flex*.075;
-    if(item.category==='steel') {
-      const points=[];
-      for(let i=0;i<=100;i++) {
-        const t=i/100, angle=t*Math.PI*2*(7+(item.modelIndex%5));
-        points.push(new THREE.Vector3(Math.cos(angle)*.005,Math.sin(angle)*.005,t*length));
-      }
-      mesh(root,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),100,.0015,5,false),
-        item.color,[0,0,0],[1,1,1],.6);
-    } else {
-      const blade=box(root,item.color,[0,-.004,length/2],[.012,.002,length]);
-      blade.rotation.x=.06;
+    const steel=item.category==='steel';
+    const turns=7+item.modelIndex%5;
+    const steps=steel?turns*12:24;
+    const samples=[];
+    for(let i=0;i<=steps;i++) {
+      const t=i/steps, a=t*Math.PI*2*turns;
+      samples.push(new THREE.Vector3(Math.cos(a)*.004,Math.sin(a)*.004,t*.13));
     }
+    const geometry=steel
+      ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3(samples),steps,.0012,5,false)
+      : new THREE.BoxGeometry(.012,.002,.13,1,1,steps).translate(0,0,.065);
+    mesh(root,geometry,item.color,[0,0,0],[1,1,1],steel ? .6 : 0);
+    const attr=geometry.attributes.position;
+    const source=attr.array.slice();
+    const eye=ring(root,[0,0,.13],.006,.0018,item.trimColor);
     box(root,item.trimColor,[0,0,0],[.022,.023,.028]);
-    ring(root,[0,-.012,length],.006,.0018,item.trimColor);
+    root.userData.bend=({length,angle})=>{
+      const arc=length/1000;
+      let y=0,z=0;
+      for(let i=1;i<=steps;i++) {
+        const t=(i-.5)/steps, a=angle*t*(2-t);
+        y-=Math.sin(a)*arc/steps;
+        z+=Math.cos(a)*arc/steps;
+        samples[i].set(0,y,z);
+      }
+      samples[0].set(0,0,0);
+      for(let i=0;i<attr.count;i++) {
+        const j=3*i;
+        const k=steel?Math.floor(i/6):Math.round(source[j+2]/.13*steps);
+        const t=k/steps, a=angle*t*(2-t);
+        const dy=source[j+1], dz=source[j+2]-.13*t;
+        attr.setXYZ(i,source[j],samples[k].y+dy*Math.cos(a)-dz*Math.sin(a),
+          samples[k].z+dy*Math.sin(a)+dz*Math.cos(a));
+      }
+      attr.needsUpdate=true;
+      geometry.computeVertexNormals();
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+      eye.position.set(0,y-.006,z);
+      eye.rotation.x=angle;
+    };
   } else if (item.slot === 'line') {
     const spoolSize=.88+(item.modelIndex%4)*.12;
     root.scale.set(spoolSize,1+(item.modelIndex%3)*.18,spoolSize);

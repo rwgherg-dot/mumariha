@@ -1,7 +1,8 @@
+import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=nod1';
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=targets2';
-import { createTackleModel } from './21-tackle-models.js?v=distinct-tackle-1';
+import { createTackleModel } from './21-tackle-models.js?v=nod1';
 
 const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
@@ -61,7 +62,7 @@ function createPreview(canvas) {
   const observer = new ResizeObserver(draw);
   observer.observe(canvas);
 
-  return item => {
+  return (item,setup) => {
     active = Boolean(item);
     canvas.hidden = !active || unavailable;
     if (!active || unavailable) return;
@@ -85,6 +86,13 @@ function createPreview(canvas) {
     }
     current?.rig.removeFromParent();
     current = cache.get(item.id);
+    if (setup && item.slot==='nod') {
+      const mesh=current.rig.children[0];
+      mesh.userData.bend(setup);
+      mesh.position.set(0,0,0);
+      mesh.position.sub(current.bounds.setFromObject(mesh).getCenter(new THREE.Vector3()));
+      current.bounds.setFromObject(current.rig);
+    }
     scene.add(current.rig);
     draw();
   };
@@ -149,7 +157,7 @@ export function createMarketUI(document, storage, close) {
   };
 
   screen.querySelector('[data-close]').addEventListener('click', close);
-  rigBait.addEventListener('change', () => storage.setBait(rigBait.value));
+  rigBait.addEventListener('change', () => { storage.setBait(rigBait.value); render(); });
   const node = (tag, str, parent) => {
     const element = document.createElement(tag);
     element.textContent = str;
@@ -167,6 +175,33 @@ export function createMarketUI(document, storage, close) {
     render();
     status.textContent = message;
     if (!screen.contains(document.activeElement)) screen.querySelector('[data-close]').focus();
+  }
+
+  function showNod(item) {
+    const rig=storage.getRig();
+    const label=node('label','',detail);
+    const info=node('p','',detail);
+    const normal=defaultLength(item);
+    const adjustable=!item.price || market.owned.includes(item.id);
+    function describe() {
+      const setup=nodSetup(item,rig.lure,market.bait);
+      preview(item,setup);
+      const degrees=Math.round(setup.angle*180/Math.PI);
+      label.textContent='Рабочая длина · '+(setup.length/10).toLocaleString('ru-RU')+' см';
+      const load=market.bait==='jig'?rig.lure.name:(ITEMS[market.bait]?.name||'Наживка')+' с огрузкой';
+      const advice=degrees<20?'Слишком жёсткий. Выдвини кивок или возьми мягче.':
+        degrees>50?'Перегрузка. Укороти кивок или возьми жёстче.':'Рабочий изгиб.';
+      info.textContent=load+' · '+setup.mass.toLocaleString('ru-RU')+' г · около '+degrees+'°. '+advice;
+    }
+    if (adjustable) {
+      const slider=node('input','',detail);
+      slider.type='range'; slider.min=normal-35; slider.max=normal+15; slider.value=extension(item);
+      slider.id='nod-extension'; label.htmlFor=slider.id;
+      slider.style.cssText='width:100%;accent-color:#393533;min-height:28px;touch-action:pan-y';
+      slider.oninput=()=>{setExtension(item,Number(slider.value));describe();};
+      slider.ondblclick=()=>{slider.value=normal;slider.oninput();};
+    }
+    describe();
   }
 
   function renderRigSetup() {
@@ -299,7 +334,7 @@ export function createMarketUI(document, storage, close) {
     
     list.scrollTop = scroll;
     canvas.setAttribute('aria-label', '3D-модель ' + item.name + '. Поворот стрелками или перетаскиванием.');
-    preview(item);
+    if(item.slot!=='nod')preview(item);
     node('h3', item.name, detail);
     if (item.price) node('strong', 'Цена: ' + price(item.price), detail).className = 'item-price';
     if (item.slot === 'rod') {
@@ -316,6 +351,7 @@ export function createMarketUI(document, storage, close) {
       }
     }
     node('p', item.description, detail);
+    if (item.slot === 'nod') showNod(item);
     if (item.slot === 'light') node('p','Y — включить или выключить. U — поставить или забрать. На телефоне нажми «Ещё». У лунки луч направится на неё. Каждый вид можно поставить отдельно.',detail);
     if (item.slot === 'tipup') node('p', 'В наличии: ' + (market.tipupCounts?.[item.id] || 0) + ' шт. Цена указана за одну жерлицу.', detail);
     if (item.targets) {
@@ -335,8 +371,8 @@ export function createMarketUI(document, storage, close) {
     }
     if (item.slot === 'supply') node('p', 'В запасе ' + market.supplies[item.id] + ' шт.', detail);
     if (kind === 'shop' && (item.slot === 'supply' || (item.slot === 'tipup' && item.price > 0) || !owned(item.id))) {
-      button(detail, (item.slot === 'tipup' ? 'Купить 1 шт. · ' : 'Купить · ') + price(item.price), () => {
-        if (storage.buy(item.id)) announce('Куплено: ' + item.name);
+      button(detail, (item.slot === 'tipup' ? 'Купить 1 шт. · ' : item.slot === 'nod' ? 'Купить и установить · ' : 'Купить · ') + price(item.price), () => {
+        if (storage.buy(item.id)) announce((item.slot==='nod' ? 'Кивок установлен · ' : 'Куплено · ') + item.name);
       }, market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999));
     }
     if (item.slot !== 'supply' && owned(item.id)) {
