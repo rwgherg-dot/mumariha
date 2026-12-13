@@ -107,3 +107,67 @@
   #admin-screen .ad-head svg {display:none}
   #admin-screen h2 {font-size:17px}
 }
+
+/* Клёв */
+#admin-screen #ad-fishing {
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+  gap:10px;min-width:0;
+}
+#ad-fishing .odds-body {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 6px 6px 0}
+#ad-fishing .odds-top {display:grid;grid-template-columns:1.55fr 1fr;gap:12px}
+#ad-fishing .odds-top label {display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0}
+#admin-screen #ad-fishing select {
+  min-width:0;width:100%;border:1px solid var(--edge);background:#fff9;color:var(--ink);
+  padding:7px 10px;min-height:38px;border-radius:10px;text-overflow:ellipsis;font:inherit;
+}
+#ad-fishing .odds-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px}
+#ad-fishing .odds-presets {display:flex;gap:6px;margin-bottom:12px}
+#admin-screen .odds-presets button {flex:1;min-height:35px;font-size:.95em;padding:6px}
+#ad-fishing .odds-label {display:flex;align-items:center;gap:4px;line-height:1.2;font-size:.95em}
+#ad-fishing .odds-label span {margin-right:auto}
+#ad-fishing .odds-field {min-width:0;margin-top:8px}
+#admin-screen #ad-fishing input[type=range] {
+  display:block;width:100%;cursor:pointer;margin:1px 0 0;padding:0;min-height:24px;
+  height:24px;accent-color:#363535;touch-action:pan-y;
+}
+#admin-screen #ad-fishing input[type=number] {
+  width:82px;padding:3px 4px;min-height:28px;border-radius:8px;text-align:right;font-size:15px;
+}
+#ad-fishing #odds-bar {display:flex;width:100%;height:10px;border-radius:5px;overflow:hidden;margin:13px 0}
+#odds-bar i {background:#bcb6af}
+#odds-bar i:nth-child(2) {background:#565553}
+#odds-bar i:nth-child(3) {background:#bd8622}
+#odds-bar i:nth-child(4) {background:#af2639}
+#odds-grades .odds-label span:before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#565553}
+#odds-grades .odds-field:nth-child(2) span:before {background:#bd8622}
+#odds-grades .odds-field:nth-child(3) span:before {background:#af2639}
+#admin-screen #ad-fishing p {margin:8px 0;font-size:.86em}
+#ad-fishing details {border-top:1px solid var(--edge);margin-top:8px;padding:12px 0}
+#ad-fishing summary {cursor:pointer;font-weight:700}
+#ad-fishing .odds-actions {display:flex;align-items:center;gap:7px;flex-wrap:wrap;border-top:1px solid var(--edge);padding-top:8px}
+#odds-current {flex:1;font-size:.88em;color:var(--soft)}
+#game[data-screen="admin"] .overlay:has(#ad-fishing:not([hidden])) #ad-status:empty {display:none}
+@media (max-width:740px),(max-height:550px) {
+  #admin-screen #ad-fishing {gap:6px}
+  #ad-fishing .odds-top {gap:6px}
+  #admin-screen #ad-fishing select {padding:4px 5px;min-height:33px}
+  #ad-fishing .odds-columns {column-gap:14px}
+  #ad-fishing .odds-actions {gap:4px;padding-top:5px}
+  #admin-screen #ad-fishing .odds-presets button {padding:4px 2px;font-size:12px}
+  #admin-screen .ad-tabs button {padding-inline:3px}
+}
+@media (max-width:570px) {
+  #ad-fishing .odds-columns {grid-template-columns:minmax(0,1fr)}
+  #ad-fishing .odds-top label {display:grid;grid-template-columns:minmax(0,1fr);gap:2px;font-size:12px}
+  #odds-current {flex-basis:100%}
+  #admin-screen #ad-fishing .odds-actions button {flex:auto;padding-inline:4px;font-size:12px}
+  #ad-fishing .odds-presets {gap:3px}
+}
+@media (max-height:450px) {
+  #game[data-screen=admin] #admin-screen:has(#ad-fishing:not([hidden])) {
+    grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  }
+  #admin-screen:has(#ad-fishing:not([hidden])) .ad-tabs {grid-area:1/2;padding:0;border:0}
+  #admin-screen:has(#ad-fishing:not([hidden])) :is(#ad-online,.ad-head svg) {display:none}
+  #admin-screen #ad-fishing,#admin-screen #ad-status {grid-column:1/-1}
+}

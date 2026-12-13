@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="./winter.css?v=compact4">
   <link rel="stylesheet" href="./catch.css?v=festival1">
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
-  <link rel="stylesheet" href="./admin.css?v=adminpanel1">
+  <link rel="stylesheet" href="./admin.css?v=odds1">
   <script type="importmap">
  {
     "imports": {
@@ -28,7 +28,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=adminpanel1"></script>
+  <script type="module" src="./03-game.js?v=odds1"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -203,6 +203,7 @@
         </header>
         <nav class="ad-tabs" aria-label="Разделы панели">
           <button type="button" data-page="players" aria-pressed="true">Игроки</button>
+          <button type="button" data-page="fishing" aria-pressed="false">Клёв</button>
           <button type="button" data-page="world" aria-pressed="false">Водоём</button>
           <button type="button" data-page="log" aria-pressed="false">Журнал</button>
         </nav>
@@ -230,6 +231,48 @@
             </div>
           </div>
         </section>
+        <section class="ad-page" id="ad-fishing" hidden>
+          <div class="odds-top">
+            <label>Для кого<select id="odds-target"></select></label>
+            <label>На сколько<select id="odds-period">
+              <option value="10">10 минут</option><option value="30" selected>30 минут</option>
+              <option value="60">1 час</option><option value="0">До перезапуска</option>
+            </select></label>
+          </div>
+          <div class="odds-body">
+            <div class="odds-presets" aria-label="Готовые настройки"></div>
+            <div class="odds-columns">
+              <section>
+                <h3>Поклёвки</h3>
+                <div id="odds-pace"></div>
+                <p>Без ручной настройки шанс настоящей поклёвки зависит от удочки. После флажка есть 2 минуты на подсечку.</p>
+              </section>
+              <section>
+                <h3>Размер улова</h3>
+                <div id="odds-bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div class="odds-label"><span>Обычная</span><strong id="odds-common"></strong></div>
+                <div id="odds-grades"></div>
+                <p>Сумма всегда 100 %. Сначала меняется доля обычной рыбы, затем остальные шансы.</p>
+              </section>
+            </div>
+            <details id="odds-species">
+              <summary>Виды рыб и шансы на приманку</summary>
+              <p>Выбери приманку и время для расчёта. Множитель вида действует на все подходящие приманки. Налим клюёт только ночью.</p>
+              <div class="odds-top">
+                <label>Приманка<select id="odds-lure"></select></label>
+                <label>Расчёт<select id="odds-time"><option value="day">День</option><option value="night">Ночь</option></select></label>
+              </div>
+              <div class="odds-columns" id="odds-fish"></div>
+            </details>
+          </div>
+          <div class="odds-actions">
+            <span id="odds-current"></span>
+            <button type="button" id="odds-cancel">Отменить правки</button>
+            <button type="button" id="odds-reset">Сбросить</button>
+            <button type="button" class="ad-primary" id="odds-save">Применить</button>
+          </div>
+        </section>
+
         <section class="ad-page" id="ad-world" hidden>
           <div>
             <h3>Перемещение</h3>

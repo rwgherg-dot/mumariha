@@ -23,7 +23,7 @@ function decodePlayer(player) {
 
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
-export function createPublicMultiplayer({ getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
+export function createPublicMultiplayer({ getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onFishingRules = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
   let socket;
   let timer;
   let generation = 0;
@@ -62,6 +62,7 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
     ready = false;
     canManage = false;
     finish(false, 'Соединение прервано.');
+    onFishingRules(null);
     onPermissions(false);
     id = null;
     roster = [];
@@ -87,6 +88,10 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
           let packet;
           try { packet = JSON.parse(data); } catch { return; }
           if (!packet || typeof packet !== 'object') return;
+          if (packet.type === 'fishing-rules' && ready) {
+            onFishingRules(packet.rules);
+            onAdmin({ type:'admin-notice', kind:'fishing', actor:'Сервер', text:packet.message });
+          }
           if (packet.type === 'admin-notice') onAdmin(packet);
           if (packet.type === 'admin-state' && ready) {
             canManage = true;
@@ -97,6 +102,7 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
           }
           if (packet.type === 'welcome') {
             id = packet.id;
+            onFishingRules(packet.fishingRules || null);
             onPermissions(packet.helicopterAllowed === true);
             ready = true;
             if (Array.isArray(packet.holes)) for (const hole of packet.holes) onHole(hole);

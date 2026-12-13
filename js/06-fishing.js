@@ -1,8 +1,9 @@
+import { standardRules, catchShares, catchGrade } from './35-fishing-rules.js?v=odds1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, fishWeights, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=targets2';
+import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=targets2';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
 
@@ -396,13 +397,13 @@ export function createRemoteFishModel(specimen) {
   return instantiateFish(specimen, true);
 }
 
-function rollFish(tackle, dark) {
-  const weights = fishWeights(tackle, dark);
-  let roll = Math.random() * Object.values(weights).reduce((sum, weight) => sum + weight, 0);
-  const species = FISH.find(({ id }) => (roll -= weights[id]) < 0) ?? FISH[0];
+function rollFish(tackle, dark, rules) {
+  const weights = catchShares(tackle, dark, rules);
+  let roll = Math.random();
+  const species = FISH.find(({ id }) => (roll -= weights[id]) < 0)
+    ?? FISH.find(({ id }) => weights[id] > 0) ?? FISH[0];
   const stock = FISH_STOCK[species.id];
-  const rollClass = Math.random();
-  const grade = rollClass < .68 ? 0 : rollClass < .95 ? 1 : rollClass < .995 ? 2 : 3;
+  const grade = catchGrade(rules.grades);
   const min = Math.round(stock.limits[grade]*1000);
   const max = Math.round(stock.limits[grade+1]*1000) - (grade===3 ? 0 : 1);
   const massKg = (min + Math.floor((max-min+1)*Math.random()**1.45))/1000;
@@ -483,6 +484,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   let usedBait = BAIT[0];
  let rig = null, biteWindow = BITE_SECONDS;
   let nextBiteInterval = 60;
+  let rules = standardRules;
   let weatherFactor = 1;
   let flurry = 0;
   let clearStartSnow = 0;
@@ -739,12 +741,16 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     weatherFactor = THREE.MathUtils.clamp((Number(weather?.biteFactor) || 1) + extremes + storm * 0.39, 0.76, 1.62);
   }
 
-  function biteDelay(hole, bait, tipUp = false) {
-    if (tipUp) return 300;
-    const baited = hole.fedUntil > sessionTime ? 0.68 : 1;
-    const quality = 1.16 - hole.quality * 0.31;
-    const base = 2.65 + Math.random() * 4.65;
-    return base * bait.delay * baited * quality * weatherFactor;
+  function setFishingRules(next) {
+    const updated = next || standardRules;
+    if (rules.tip !== updated.tip) {
+      // Retain progress. A raised flag always keeps the original two-minute window.
+      for (const hole of tipUps) {
+        const flag = hole.tipUp;
+        if (flag && !flag.ready) flag.mark = sessionTime + Math.max(0, flag.mark - sessionTime) * updated.tip / rules.tip;
+      }
+    }
+    rules = updated;
   }
 
   function feed(position) {
@@ -942,7 +948,6 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     usedBait = BAIT[index];
     useBait(index);
     rig = loadout ? { ...loadout.getRig() } : null;
-    biteWindow = BITE_SECONDS + tackleReactionBonus(rig, usedBait.id);
     nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * usedBait.delay * weatherFactor;
     resetJigging();
 
@@ -1011,10 +1016,11 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     scene.add(model);
     hole.tipUp = {
       model, arm: model.getObjectByName('arm'), flag: model.getObjectByName('flag'),
-      bait, gear: tipUp, ready: false, mark: sessionTime + biteDelay(hole, bait, true),
+      bait, gear: tipUp, ready: false, mark: sessionTime + rules.tip,
     };
     tipUps.add(hole);
-    announce('tipup-set', 'Жерлица установлена: поклёвка через 5 минут, после флажка — 2 минуты на подсечку');
+    const wait = rules.tip % 60 === 0 ? rules.tip/60+' мин' : rules.tip+' с';
+    announce('tipup-set', 'Жерлица установлена · до поклёвки '+wait+' · на подсечку 2 мин');
     return true;
   }
 
@@ -1059,7 +1065,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
 
   function beginFight(bait, tackle = rig, tipUp = null, bittenAtNight = nightBite) {
  const lure = bait.id === 'jig' ? tackle?.lure ?? ITEMS[STARTER.lure] : ITEMS[bait.id];
-    const species = rollFish(lure, darkness && bittenAtNight);
+    const species = rollFish(lure, darkness && bittenAtNight, rules);
     // Heavy fish pull harder, but the angler can always play them out.
     const overload = Math.max(0,species.massKg/(tackle?.rod?.comfort || 3)-1);
     species.strength *= .90 + .07*species.grade + Math.min(.18,overload*.05);
@@ -1406,10 +1412,12 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       const { tier } = jigInfo();
       const jigMult = tier === 'ideal' ? 0.65 : tier === 'medium' ? 0.85 : 1.0;
       const feedMult = activeHole.fedUntil > sessionTime ? 0.85 : 1;
-      biteAccum += dt / Math.max(1, nextBiteInterval * feedMult * jigMult);
+      biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * jigMult);
       if (biteAccum >= 1) {
         const rod = rig?.rod ?? ITEMS[STARTER.rod];
-        if (Math.random() < getRealBiteChance(rod)) {
+        const chance = rules.real ? rules.real / 100 : getRealBiteChance(rod);
+        if (Math.random() < chance) {
+          biteWindow = (BITE_SECONDS + tackleReactionBonus(rig, usedBait.id)) * rules.reaction / 100;
           nightBite = darkness;
           changePhase('bite');
           sound.play('bite');
@@ -1536,6 +1544,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     cycleBait,
     feed,
     setWeather,
+    setFishingRules,
     toggleTipUp,
     hookTipUp,
     setRemoteTipUps(roster) {

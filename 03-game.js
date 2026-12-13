@@ -1,13 +1,13 @@
-import { createCatchView } from './js/31-catch.js?v=graphics1';
+import { createCatchView } from './js/31-catch.js?v=odds1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=adminpanel1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=adminpanel1';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=adminpanel1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=odds1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=odds1';
 import { createTransport } from './js/11-transport.js?v=adminpanel1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=graphics1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=odds1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
-import { createNPCs } from './js/09-fishermen.js?v=graphics1';
+import { createNPCs } from './js/09-fishermen.js?v=odds1';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=targets2';
 import { createAccount } from './js/24-account.js?v=festival1';
@@ -19,7 +19,7 @@ import { spawnPoint } from './js/18-shoreline.js';
 
 import { createGraphics } from './js/33-graphics.js?v=graphics1';
 
-import { createAdminPanel } from './js/34-admin-panel.js?v=adminpanel1';
+import { createAdminPanel } from './js/34-admin-panel.js?v=odds1';
 
 const find = (id) => document.getElementById(id);
 const canvas = find('viewport');
@@ -225,6 +225,7 @@ function buildGame() {
       }
     },
     onAdmin: desk.receive,
+    onFishingRules: fishing.setFishingRules,
     onState(state) {
       roomState = state;
       if (state.phase !== 'joined') fishing.setNetworkSnow(false);
@@ -241,7 +242,7 @@ function buildGame() {
     onSnowState(holes) { fishing.applyNetworkSnow(holes); },
     onWorldClock(elapsed, shift) { world.setNetworkClock(elapsed, shift); },
     onRoster(roster, id, now, clockOffset) {
-      if (admin.allowed) desk.roster(roster);
+      if (admin.allowed) desk.roster(roster, id);
       helicopter.roster(roster);
       fishing.setRemoteTipUps(roster);
       transport.setRoster(roster, id, now, clockOffset);

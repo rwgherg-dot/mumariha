@@ -1,3 +1,4 @@
+import { createOddsEditor } from './36-admin-odds.js?v=odds1';
 import { waterOutline } from './18-shoreline.js';
 
 const phases = {idle:'На водоёме', drilling:'Бурит лунку', seated:'У лунки', waiting:'Ждёт поклёвку',
@@ -49,13 +50,15 @@ export function createAdminPanel(getGame, close, resume) {
   const dialog=byId('confirm'), rows=new Map();
   const tabs=[...document.querySelectorAll('#admin-screen [data-page]')];
   const hours=[...document.querySelectorAll('#admin-screen [data-hour]')];
+  let localId=null;
+  let odds;
   let page='players', visible=false, roster=[], chosen=null, server=null, previous=null;
   let timer, noticeTimer, confirmAction, busy=false, revision=0, logKey='';
   const status=value=>{byId('status').textContent=value;};
   const idleText=()=>server?'Общий сервер · действия администраторов записываются':'Серверные команды недоступны до обновления сервера.';
   function receive(packet) {
     if(packet.type==='admin-notice') {
-      const title={announce:'Объявление',warn:'Предупреждение',remove:'Отключение',time:'Время на водоёме'};
+      const title={fishing:'Клёв',announce:'Объявление',warn:'Предупреждение',remove:'Отключение',time:'Время на водоёме'};
       notice.querySelector('strong').textContent=(title[packet.kind] || 'Сообщение')+' · '+packet.actor;
       notice.querySelector('span').textContent=packet.text;
       notice.hidden=false;
@@ -146,6 +149,10 @@ export function createAdminPanel(getGame, close, resume) {
     byId('online').textContent='В сети '+(roster.length+1)+(server?' / '+server.capacity:'');
     if(page==='players')renderPlayers(g);
     if(page==='log')renderLog();
+    if(page==='fishing') {
+      odds ??= createOddsEditor(ask,run,status);
+      odds.update(server,roster,localId,busy);
+    }
     if(page==='world') {
       const weather=g.world.state;
       byId('clock').textContent=clock(weather.time);
@@ -215,6 +222,7 @@ export function createAdminPanel(getGame, close, resume) {
     if(result.ok && field && field.value.trim()===details.message)field.value='';
     status(result.message);
     render();
+    return result.ok;
   }
   byId('no').onclick=()=>dialog.close();
   byId('yes').onclick=()=>{const fn=confirmAction;dialog.close();confirmAction=null;fn?.();};
@@ -248,7 +256,7 @@ export function createAdminPanel(getGame, close, resume) {
   return {
     receive,hide,
     get confirming(){return dialog.open;},
-    roster(players){roster=players;},
+    roster(players,id){roster=players;localId=id;}, 
     show() {
       visible=true;
       changePage(page);
@@ -256,7 +264,7 @@ export function createAdminPanel(getGame, close, resume) {
       timer=setInterval(render,800);
     },
     reset() {
-      hide();revision++;server=previous=null;roster=[];busy=false;
+      hide();odds?.clear();localId=null;revision++;server=previous=null;roster=[];busy=false;
       search.value=message.value=reason.value=logKey='';
       page='players';select(null);rows.clear();
       byId('map').getContext('2d')?.clearRect(0,0,960,340);
