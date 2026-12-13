@@ -975,7 +975,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     spring = nodSetup(springModel,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id);
     drop = createDrop(bottomAt(hole),rig,usedBait.id,spring.mass,hole.clearance ?? .10);
     hooked = null;
-    nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * usedBait.delay * weatherFactor;
+ nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * weatherFactor;
     resetJigging();
 
     changePhase('waiting');
