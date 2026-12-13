@@ -305,7 +305,7 @@ export function createUI(document) {
       } else {
         for (const [i, entry] of diet.slice(0, 3).entries()) {
           details.appendChild(document.createElement('br'));
-          details.appendChild(document.createTextNode(`${i + 1}. ${entry.item.name} — ${Math.round(entry.weight)}%`));
+        details.appendChild(document.createTextNode(`${i + 1}. ${entry.item.name} — ${Math.round(entry.weight * 100)}%`));
         }
       }
       row.append(label, details);
