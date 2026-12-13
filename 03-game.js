@@ -684,6 +684,7 @@ find('journal').addEventListener('click', () => openJournal('pause'));
 find('fish').addEventListener('click', () => openFish('pause'));
 find('catch-journal').addEventListener('click', () => openJournal('catch'));
 find('journal-back').addEventListener('click', () => changeScreen(journalReturn));
+find('fish-back').addEventListener('click', () => changeScreen(fishReturn));
 find('finish').addEventListener('click', () => {
   if (game.fishing.state.phase === 'holding') {
     game.player.getForward(game.forward);
