@@ -8,6 +8,104 @@ const holes = [];
 const worldStartedAt = Date.now();
 const worldElapsed = () => (Date.now() - worldStartedAt) / 1000;
 
+// Moderation belongs to this public room. Never trust a nickname or a role in a packet.
+const restrictions = new Map();
+const history = [];
+let clockShift = 0;
+const isAdmin = client => client?.identity?.helicopter === true;
+function restrictionFor(identity) {
+  if (!identity || identity.helicopter) return null;
+  const entry = restrictions.get(identity.id);
+  if (entry?.until > Date.now()) return entry;
+  restrictions.delete(identity.id);
+  return null;
+}
+
+function adminState() {
+  const limits = [];
+  for (const [id, entry] of restrictions) {
+    if (entry.until <= Date.now()) restrictions.delete(id);
+    else limits.push(entry);
+  }
+  return { type: 'admin-state', history, limits, capacity: MAX_PLAYERS, sent: Date.now() };
+}
+
+function recordAdmin(client, text) {
+  history.unshift({ actor: client.identity.name, text, at: Date.now() });
+  history.length = Math.min(history.length, 30);
+  const state = adminState();
+  for (const [ws, user] of clients) if (isAdmin(user)) send(ws, state);
+}
+
+async function moderate(ws, client, packet) {
+  if (!isAdmin(client) || !Number.isSafeInteger(packet.request)) return;
+  const reply = (ok, message) => send(ws, { type: 'admin-result', request: packet.request, ok, message });
+  const fail = message => reply(false, message);
+  if (client.adminBusy || Date.now() - (client.adminAt || 0) < 800) return fail('Подожди секунду.');
+  client.adminAt = Date.now();
+  client.adminBusy = true;
+  let identity;
+  try { identity = await publicIdentity(client.adminToken); }
+  catch { return fail('Сервер не смог проверить права. Попробуй ещё раз.'); }
+  finally { client.adminBusy = false; }
+  if (clients.get(ws) !== client) return;
+  if (!identity?.helicopter || identity.id !== client.identity.id) {
+    ws.close(4003, 'Session expired');
+    return;
+  }
+  const action = packet.action;
+  const message = typeof packet.message === 'string'
+    ? packet.message.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim() : '';
+  if (message.length > 140) return fail('Максимум 140 символов.');
+  const notify = (kind, text) => ({ type: 'admin-notice', kind, text, actor: identity.name });
+  let log;
+  if (action === 'announce') {
+    if (!message) return fail('Введи текст объявления.');
+    broadcast(notify('announce', message));
+    log = 'Объявление · ' + message;
+  } else if (action === 'time') {
+    const times = new Map([[420,'07:00'],[780,'13:00'],[1305,'21:45'],[1380,'23:00']]);
+    if (packet.minute === null) {
+      clockShift = 0;
+      log = 'Восстановлено серверное время';
+    } else {
+      if (!times.has(packet.minute)) return fail('Неизвестное время суток.');
+      // Match START_TIME in the world clock without rewinding storm timers.
+      clockShift = (packet.minute - 540 - worldElapsed() % 1440 + 2880) % 1440;
+      log = 'Время на водоёме · ' + times.get(packet.minute);
+    }
+    broadcast(notify('time', log));
+  } else if (action === 'restore') {
+    const item = [...restrictions].find(([, v]) => v.key === packet.target);
+    if (!item || item[1].until <= Date.now()) return fail('Ограничение уже снято.');
+    restrictions.delete(item[0]);
+    log = 'Доступ восстановлен · ' + item[1].name;
+  } else if (action === 'warn' || action === 'remove') {
+    const match = [...clients].find(([, user]) => user.id === packet.target);
+    if (!match) return fail('Игрок уже вышел.');
+    const [targetSocket, target] = match;
+    if (isAdmin(target) || target === client) return fail('Нельзя применить к администратору.');
+    const name = target.identity?.name || target.name;
+    if (action === 'warn') {
+      if (!message) return fail('Напиши предупреждение.');
+      send(targetSocket, notify('warn', message));
+      log = 'Предупреждение · ' + name + ' · ' + message;
+    } else {
+      if (!message) return fail('Укажи причину отключения.');
+      const account = target.identity;
+      if (account) restrictions.set(account.id, { key: crypto.randomUUID(), name, until: Date.now() + 300000 });
+      for (const [connection, user] of clients) {
+        if (user !== target && (!account || user.identity?.id !== account.id)) continue;
+        send(connection, notify('remove', (account ? 'Вход на сервер закрыт на 5 минут. ' : 'Сеанс завершён. ') + message));
+        connection.close(4004, 'Removed');
+      }
+      log = (account ? 'Отключение на 5 мин · ' : 'Отключение гостя · ') + name + ' · ' + message;
+    }
+  } else return fail('Неизвестная команда.');
+  recordAdmin(client, log);
+  reply(true, 'Готово. Запись добавлена в журнал.');
+}
+
 function position(value) {
   if (!value || ![value.x, value.y, value.z, value.yaw].every(Number.isFinite) ||
       Math.abs(value.x) > 5000 || Math.abs(value.z) > 5000 || Math.abs(value.y) > 250 ||
@@ -78,7 +176,7 @@ function send(ws, data) {
 }
 
 function players() {
-  return [...clients.values()].map(({ id, name, pose, riding, lastPoseAt, identity }) => ({ id, name: identity?.name || name, ...pose, admin: identity?.helicopter === true, riding, poseTime: lastPoseAt }));
+  return [...clients.values()].map(({ id, name, pose, riding, lastPoseAt, identity }) => ({ id, name: identity?.name || name, ...pose, admin: identity?.helicopter === true, registered: Boolean(identity), riding, poseTime: lastPoseAt }));
 }
 
 function broadcast(data, except = null) {
@@ -106,7 +204,7 @@ function updatePlayers() {
       if (hole.snow < (fishing ? .62 : 1)) hole.snow = Math.min(fishing ? .62 : 1, hole.snow + drift * (sheltered ? .1 : 1));
     }
   }
-  if (clients.size) broadcast({ type: 'players', players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed() });
+  if (clients.size) broadcast({ type: 'players', players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed(), clockShift });
 }
 
 setInterval(updatePlayers, 100).unref?.();
@@ -126,16 +224,26 @@ export async function publicMessage(ws, message) {
     try { identity = await publicIdentity(packet.token); } catch {}
     ws.data.authenticating = false;
     if (ws.readyState !== WebSocket.OPEN) return;
+    const restricted = restrictionFor(identity);
+    if (restricted) {
+      const remaining = Math.max(1, restricted.until - Date.now());
+      send(ws, { type: 'error', message: 'Вход в общий мир временно закрыт. Осталось ' + Math.ceil(remaining / 1000) + ' с.' });
+      ws.close(4004, 'Restricted');
+      return;
+    }
     const initialPose = pose(packet.pose);
     if (!initialPose) return;
     client = { id: 'mumarikha-player-' + crypto.randomUUID().replaceAll('-', '').slice(0, 20),
       name: String(packet.name || 'Рыбак').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 22) || 'Рыбак',
       identity, pose: initialPose, riding: null, lastPoseAt: performance.now() };
+    if (isAdmin(client)) client.adminToken = packet.token;
     clients.set(ws, client);
-    send(ws, { type: 'welcome', id: client.id, helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed() });
+    send(ws, { type: 'welcome', id: client.id, helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed(), clockShift });
+    if (isAdmin(client)) send(ws, adminState());
     updatePlayers();
     return;
   }
+  if (packet.type === 'admin') return moderate(ws, client, packet);
   if (packet.type === 'pose') {
     const now = performance.now();
     if (now - client.lastPoseAt < 50) return;
