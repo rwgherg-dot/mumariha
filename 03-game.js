@@ -1,17 +1,17 @@
-import { createCatchView } from './js/31-catch.js?v=nod1';
+import { createCatchView } from './js/31-catch.js?v=lake1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=adminpanel1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=nod1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lake1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=odds1';
 import { createTransport } from './js/11-transport.js?v=adminpanel1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=nod1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=lake1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
-import { createNPCs } from './js/09-fishermen.js?v=nod1';
+import { createNPCs } from './js/09-fishermen.js?v=lake1';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=nod1';
 import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=softtip1';
+import { createUI, bindTouch } from './js/15-ui.js?v=lake1';
 import { createMarketUI } from './js/23-market-ui.js?v=nod1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=adminpanel1';
@@ -508,6 +508,9 @@ const actions = {
   KeyU: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,true)),
   KeyE: interact,
   KeyF: cast,
+  KeyZ: () => game.fishing.adjustDepth(),
+  ArrowUp: () => game.fishing.adjustDepth(1),
+  ArrowDown: () => game.fishing.adjustDepth(-1),
   KeyR: () => {
     if (game.fishing.state.phase === 'holding') {
       game.fishing.toggleSeat(game.player.position);
@@ -746,6 +749,14 @@ window.addEventListener('keydown', (event) => {
   }
 });
 window.addEventListener('keyup', (event) => release(event.code));
+let wheelTime = -Infinity;
+canvas.addEventListener('wheel', event => {
+  if (screen !== 'playing' || !game || !['waiting','bite'].includes(game.fishing.state.phase) || !event.deltaY || event.ctrlKey) return;
+  event.preventDefault();
+  if (event.timeStamp-wheelTime<120) return;
+  wheelTime=event.timeStamp;
+  game.fishing.adjustDepth(-Math.sign(event.deltaY));
+}, {passive:false});
 
 function frame(now) {
   const dt = game.previousTime === null ? 0 : Math.min(.05, (now - game.previousTime) / 1000);

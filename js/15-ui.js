@@ -49,6 +49,7 @@ export function createUI(document) {
   let lastTravel = null;
 
   const touchStrike = find('touch-strike');
+  const touchDepth = find('touch-depth');
 
   function showSite() {
     site.hidden = false;
@@ -200,7 +201,7 @@ export function createUI(document) {
     // Identical controls throughout the cast. Only the spring tip signals a bite.
     const lineDown = phase === 'waiting' || phase === 'bite';
     action.hidden = lineDown;
-    touchStrike.hidden = !isTouch || !lineDown;
+    touchStrike.hidden = touchDepth.hidden = !isTouch || !lineDown;
     const displayedPhase = lineDown ? 'waiting' : phase;
 
     if (lastPhase !== displayedPhase) {

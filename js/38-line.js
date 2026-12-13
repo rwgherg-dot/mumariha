@@ -1,0 +1,84 @@
+// All distances in metres. Only the part of the rig below the ice is simulated here.
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const approach = (v, target, rate, dt) => v + (target-v)*(1-Math.exp(-rate*dt));
+
+export function lineDiameter(line) {
+  return line?.diameter ?? ({'mono-010':.10, 'mono-014':.14, 'mono-020':.20}[line?.id] ?? .1);
+}
+
+export function createDrop(bottom, rig, bait, mass, clearance) {
+  const diameter = lineDiameter(rig?.line);
+  const shape = bait === 'jig' ? rig?.lure?.shape : bait;
+  const drag = shape === 'balance' ? 1.65 : shape === 'spoon' ? 1.4 : shape === 'minnow' ? 1.8 : 1;
+  const speed = clamp(1.05*Math.sqrt(mass)/drag,.22,2.1);
+  const stroke = shape === 'balance' ? .34 : shape === 'spoon' ? .26 : shape === 'minnow' ? .09 : .16;
+  let velocity=0, touched=false, settle=0, paidOut=0;
+  const s = {
+    bottom, depth:0, clearance:clamp(clearance,0,bottom-.4), ready:false,
+    load:0, spool:0, movement:0, slack:0,
+    step(dt, lift) {
+      // Sound the bottom once per cast, pause on contact, then take up the slack.
+      const offset = touched && settle<=0 ? s.clearance + stroke*lift : 0;
+      const target = Math.max(.32,bottom-offset);
+      const old=s.depth;
+      const terminal = speed / (1 + diameter*s.depth*.28);
+      const count=Math.max(1,Math.ceil(dt*90)), h=dt/count;
+      for(let i=0;i<count;i++){
+        const error=target-s.depth;
+        const desired=clamp(error*16,-1.55,terminal);
+        velocity=approach(velocity,desired,desired<0?23:12,h);
+        s.depth=clamp(s.depth+velocity*h,0,bottom);
+        if(s.depth>=bottom-.002 && target===bottom) {
+          if(!touched) {touched=true;settle=.45;}
+          s.depth=bottom;
+          velocity=0;
+        }
+        settle=Math.max(0,settle-h);
+      }
+      const running=(s.depth-old)/Math.max(.001,dt);
+      // Wrist action moves the rod without unwinding the reel.
+      const nextLine=touched && settle<=0
+        ? paidOut+clamp(bottom-s.clearance-paidOut,-1.55*dt,terminal*dt)
+        : s.depth;
+      s.spool=approach(s.spool,(nextLine-paidOut)/Math.max(dt,.001),15,dt);
+      paidOut=nextLine;
+      s.movement=approach(s.movement,Math.abs(running),6,dt);
+      const onBottom=clamp(1-(bottom-s.depth)/.025,0,1);
+      const falling=clamp(running/terminal,0,1);
+      s.slack=approach(s.slack,Math.max(onBottom*.91,falling*.74),20,dt);
+      s.load=approach(s.load,(1-s.slack)*clamp(s.depth/.15,0,1),24,dt);
+      s.ready=touched && settle<=0 && Math.abs(bottom-s.clearance-s.depth)<.26;
+    },
+  };
+  return s;
+}
+
+export function fightMotion(species, line, holeDepth) {
+  const power = clamp(Math.sqrt(species.massKg),.35,3.8);
+  const gauge = lineDiameter(line);
+  const predator = ['pike','zander','berch','chub'].includes(species.id);
+  const bottomFish = ['bream','silver-bream','burbot','ruff'].includes(species.id);
+  const drive = predator ? 1.16 : bottomFish ? .84 : 1;
+  let energy=1, pulse=0, turn=0, direction=Math.random()<.5?-1:1;
+  let rest=.3+Math.random()*.55, duration=1, lastRun=false;
+  return function step(dt,depth,reeling) {
+    const near=depth<1.1;
+    if(near&&!lastRun&&energy>.13) {rest=0;lastRun=true;}
+    if(rest>0)rest=Math.max(0,rest-dt);
+    if(rest===0 && pulse<=0) {
+      duration=(.42+Math.random()*.62)*(bottomFish?1.28:1);
+      pulse=duration;direction*=-1;
+    }
+    const burst=Math.sin(Math.PI*pulse/duration)**2;
+    pulse=Math.max(0,pulse-dt);
+    if(!pulse && rest===0)rest=(.45+Math.random()*1.7)*species.surgePeriod/2.5;
+    energy=clamp(energy+dt*((reeling?-.032:.015)-burst*.12)/(1+.42*power),0,1);
+    const pull=(.18+.82*burst)*species.strength*(.55+.45*energy)*(.8+.18*power)*drive;
+    const load=clamp((.81+.21*power)*(.10/gauge)**.32,.68,1.52);
+    const target=reeling ? .43+.11*load+.60*pull*load:.14+.33*pull;
+    turn=approach(turn,direction*(.58+pull*2.35),5,dt);
+    const gain=species.liftRate*clamp(1.29-.92*pull-.065*power,.11,1.12);
+    const dive=(.055+pull*.22)*(bottomFish?1.38:1);
+    return {pull,target,turn,depth:Math.min(holeDepth-.04,depth+dt*(reeling?-gain:dive))};
+  };
+}

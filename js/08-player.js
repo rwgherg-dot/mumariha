@@ -1,6 +1,6 @@
 import { extension } from './37-nod.js?v=nod1';
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=nod1';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=lake1';
 import { createRodHandle } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -342,9 +342,9 @@ function makeRod(parent, m) {
   }
 
   flex(0.08, new THREE.Vector3(0, -1, 0));
-  return { rod, tip, crank: spool, flex, configure, turnHandle(dt) {
+  return { rod, tip, crank: spool, flex, configure, turnHandle(dt, speed=7) {
     const reel = activeRod ? activeCrank : spool;
-    if (reel) reel.rotation.x -= dt*7;
+    if (reel) reel.rotation.x -= dt*speed;
   } };
 }
 
@@ -717,7 +717,7 @@ const touchMove = new THREE.Vector2();
   let driverView = false;
   let tension = 0;
   let reelProgress = 0;
-  let reelHeld = false;
+  let reelHeld = false, spoolSpeed = 0;
   let jigLift = 0;
   let jigNod = 0;
   let seatedPose = false;
@@ -861,7 +861,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     if (fishing) {
       const castLift = pose === 'fishing' && poseTime < 0.54
         ? Math.sin(Math.PI * poseTime / 0.54) : 0;
-      const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045 : jigLift * 0.085;
+      const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045
+        + .065*Math.sin(Math.PI*Math.min(1,poseTime/.34)) : jigLift * 0.085;
       // Keep the loaded tip above the lower edge even with a narrow field of view.
       const halfHeight = Math.tan(camera.fov * Math.PI / 360);
       const handX = Math.min(.205, halfHeight * camera.aspect * .59);
@@ -891,6 +892,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
       firstPersonTackle.flex(.12 + tension * 1.1, rodPull, jigNod);
       if (reelHeld) firstPersonTackle.turnHandle(dt);
+      else if (Math.abs(spoolSpeed)>.01) firstPersonTackle.turnHandle(dt,THREE.MathUtils.clamp(-spoolSpeed*24,-28,28));
     } else if (holding) {
       gripReady = false;
       glove.position.copy(cameraFish.position).add(holdingRight);
@@ -1116,6 +1118,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
       reelProgress = THREE.MathUtils.clamp(mechanics.reelProgress ?? 0, 0, 1);
       reelHeld = Boolean(mechanics.reelHeld);
+      spoolSpeed = mechanics.spoolSpeed ?? 0;
       jigLift = THREE.MathUtils.clamp(mechanics.jigLift ?? 0, 0, 1);
       jigNod = mechanics.jigNod ?? 0;
       drillAngle = mechanics.drillAngle ?? 0;

@@ -28,7 +28,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=nod1"></script>
+  <script type="module" src="./03-game.js?v=lake1"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -69,7 +69,8 @@
         <div class="touch-actions">
           <button type="button" data-action="KeyE" id="touch-use" class="touch-primary">Действие</button>
           <button type="button" data-action="Tab" class="touch-more" aria-label="Другие действия">Ещё</button>
-          <button type="button" id="touch-strike" data-action="Space" style="grid-column:1/-1" hidden>Подсечь</button>
+          <button type="button" id="touch-strike" data-action="Space" hidden>Подсечь</button>
+          <button type="button" id="touch-depth" data-action="KeyZ" hidden>Глубина</button>
           <div class="touch-hole-actions">
             <button type="button" data-action="KeyT" id="touch-secondary" hidden>Поставить жерлицу</button>
             <button type="button" data-action="Feed" id="touch-feed" hidden>Прикормить</button>
@@ -332,7 +333,7 @@
         <button id="graphics-open" class="button button-ghost" type="button">Графика</button>
         <details>
           <summary class="button button-ghost">Назначение кнопок</summary>
-          <p>На удочке следи за кивком. Плавно приподними приманку, выдержи паузу около секунды и коротко качни её. Если кончик резко согнулся или распрямился, подсекай пробелом или кнопкой «Подсечь».</p>
+          <p>При касании дна кивок распрямится. Снасть сама приподнимет приманку на 10 см или вернётся к выбранной высоте для этой лунки. Меняй высоту колёсиком, стрелками ↑ ↓ или по кругу кнопкой «Глубина» (Z). Следи за кивком. Плавно приподними приманку, выдержи паузу около секунды и коротко качни её. Если кончик резко согнулся или распрямился, подсекай пробелом или кнопкой «Подсечь».</p>
           <p>WASD — движение, мышь — обзор. Esc — меню.</p>
           <p>E — действие, F — удочка, пробел — бурение, подсечка и подмотка, Q — корыто. L — фары снегохода. Y — переносной свет, U — поставить или забрать.</p>
           <p>R — сесть или встать, T — жерлица, V — сменить наживку, C — прикормить или играть приманкой, H — термос, B — поговорить.</p>

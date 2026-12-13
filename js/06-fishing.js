@@ -1,3 +1,4 @@
+import { createDrop, fightMotion } from './38-line.js?v=lake1';
 import { nodSetup, extension } from './37-nod.js?v=nod1';
 import { standardRules, catchShares, catchGrade } from './35-fishing-rules.js?v=odds1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
@@ -398,8 +399,20 @@ export function createRemoteFishModel(specimen) {
   return instantiateFish(specimen, true);
 }
 
-function rollFish(tackle, dark, rules) {
-  const weights = catchShares(tackle, dark, rules);
+function rollFish(tackle, dark, rules, water = null) {
+  const weights = {...catchShares(tackle, dark, rules)};
+  if (water) {
+    const height = water.bottom-water.depth;
+    let total = 0;
+    for (const id of Object.keys(weights)) {
+      const bottomFish = ['bream','silver-bream','burbot','ruff','crucian','berch'].includes(id);
+      const highFish = ['bleak','rudd','dace'].includes(id);
+      const factor = bottomFish ? .025+.975*Math.exp(-height/.68)
+        : highFish ? .45+1.5*Math.min(1,height/1.6) : 1;
+      total += weights[id] *= factor;
+    }
+    if (total>0) for (const id of Object.keys(weights)) weights[id] /= total;
+  }
   let roll = Math.random();
   const species = FISH.find(({ id }) => (roll -= weights[id]) < 0)
     ?? FISH.find(({ id }) => weights[id] > 0) ?? FISH[0];
@@ -507,6 +520,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   let jigQuality = 0;
   let jigLift = 0;
   let spring = null, springModel = null;
+  let drop = null, hooked = null, gust = 0;
   let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
  let biteAccum = 0;
 
@@ -615,13 +629,13 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     // Lure load bends the spring. A change in handle speed makes it lag and rebound.
     const liftSpeed = (jigLift - oldLift) / Math.max(dt, .001);
     const { angle, stress, omega, damping } = spring;
-    const settle = THREE.MathUtils.smoothstep(elapsed, .06, .48);
-    const suspended = phase==='bite' ? 1 : settle;
+    drop.step(dt,jigLift);
+    const suspended = drop.load;
     const inertia = Math.min(1.35,Math.sqrt(stress));
-    let load = angle*suspended + inertia*(liftSpeed*.068 + .009*Math.sin(sessionTime*3.2));
+    let load = angle*suspended + inertia*(liftSpeed*.068*suspended + .009*Math.sin(sessionTime*3.2));
     if (phase === 'bite') {
       const t = elapsed;
-      const pull = biteStyle === 0 ? -angle*.94 : Math.min(Math.max(.04,1.48-angle),(biteStyle===1 ? .76 : .59)*inertia);
+      const pull = biteStyle === 0 ? -angle*suspended*.94 : Math.min(Math.max(.04,1.48-angle),(biteStyle===1 ? .76 : .59)*inertia);
       const release = biteStyle === 2 ? .72 * Math.exp(-(((t-.25)/.085)**2)) : 0;
       load += pull * (1 - release + .16 * Math.sin(17*t) + .09 * Math.sin(31*t));
     } else if (sessionTime < tapUntil) {
@@ -653,6 +667,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   }
 
   function changePhase(next) {
+    if (next==='idle' || next==='seated') drop=hooked=null;
     phase = next;
     elapsed = 0;
     if (next !== 'waiting' && next !== 'bite') {
@@ -729,6 +744,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       + (Number.isFinite(wind) ? THREE.MathUtils.clamp((wind - 4) * 0.014, -0.05, 0.20) : 0);
     const storm = Number.isFinite(weather?.storm) ? THREE.MathUtils.clamp(weather.storm, 0, 1)
       : ['storm', 'blizzard', 'windy', 'snowstorm'].includes(kind) ? 0.74 : 0;
+    gust = storm;
     flurry = THREE.MathUtils.clamp(Number.isFinite(weather?.snowfall) ? weather.snowfall : 0.12 + storm * 0.88, 0, 1);
     weatherFactor = THREE.MathUtils.clamp((Number(weather?.biteFactor) || 1) + extremes + storm * 0.39, 0.76, 1.62);
   }
@@ -909,6 +925,21 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     announce('seated', 'Ты сел у лунки');
   }
 
+  function bottomAt(hole) {
+    const depth = depthAt?.(hole.position.x, hole.position.z);
+    return Number.isFinite(depth) ? Math.max(.7,depth) : 2.5;
+  }
+
+  function adjustDepth(direction=0) {
+    if (!drop || (phase!=='waiting' && phase!=='bite')) return;
+    const heights = [0,.10,.30,.6,1,1.5,2,3,4,5,6,7,8,9,10,11].filter(h=>h<=drop.bottom-.4);
+    const i = Math.max(0, heights.indexOf(drop.clearance));
+    const next = direction ? THREE.MathUtils.clamp(i+direction,0,heights.length-1) : (i+1)%heights.length;
+    activeHole.clearance = drop.clearance = heights[next];
+    const label = drop.clearance ? Math.round(drop.clearance*100)+' см над дном' : 'на дне';
+    announce('depth', 'Глубина '+drop.bottom.toFixed(1).replace('.',',')+' м · Приманка '+label);
+  }
+
   function cast(position) {
     if (phase === 'waiting' || phase === 'bite') {
       resetJigging();
@@ -940,7 +971,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     usedBait = BAIT[index];
     useBait(index);
     rig = loadout ? { ...loadout.getRig() } : null;
-    springModel = null;
+    springModel = rig?.nod ?? ITEMS[STARTER.nod];
+    spring = nodSetup(springModel,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id);
+    drop = createDrop(bottomAt(hole),rig,usedBait.id,spring.mass,hole.clearance ?? .10);
+    hooked = null;
     nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * usedBait.delay * weatherFactor;
     resetJigging();
 
@@ -1058,7 +1092,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
 
   function beginFight(bait, tackle = rig, tipUp = null, bittenAtNight = nightBite) {
  const lure = bait.id === 'jig' ? tackle?.lure ?? ITEMS[STARTER.lure] : ITEMS[bait.id];
-    const species = rollFish(lure, darkness && bittenAtNight, rules);
+    const species = !tipUp && hooked ? hooked : rollFish(lure, darkness && bittenAtNight, rules);
     // Heavy fish pull harder, but the angler can always play them out.
     const overload = Math.max(0,species.massKg/(tackle?.rod?.comfort || 3)-1);
     species.strength *= .90 + .07*species.grade + Math.min(.18,overload*.05);
@@ -1067,9 +1101,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       tackle: tipUp?.name ?? tackle?.rod.name ?? ITEMS[STARTER.rod].name,
       bait: lure.name,
     };
-    const lakeDepth = depthAt?.(activeHole.position.x, activeHole.position.z);
-    const depth = Number.isFinite(lakeDepth) ? Math.min(species.depth, Math.max(0.9, lakeDepth - 0.3)) : species.depth;
+    const lakeDepth = bottomAt(activeHole);
+    const depth = THREE.MathUtils.clamp(tipUp ? lakeDepth-.35 : species.hookDepth ?? drop?.depth ?? species.depth,.3,lakeDepth-.04);
     species.hookDepth = depth;
+    hooked = drop = null;
     const model = instantiateFish(species, true);
     const bounds = new THREE.Box3().setFromObject(model, true);
     model.position.copy(activeHole.position);
@@ -1078,6 +1113,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     const cushion = Math.min(.985 - DANGER_TENSION, (tackle?.rod.control || 0) + (tackle?.line.limit || 0) + (tipUp?.fightCushion || 0)
       + (species.id === 'pike' && tackle?.leader.protection > 0 ? tackle.leader.protection : 0));
     fight = {
+      motion: fightMotion(species,tackle?.line,lakeDepth),
       cushion, slackBonus: tipUp?.slackBonus || 0, species, model, bounds, tail: model.getObjectByName('tail'), startDepth: depth, depth,
       tension: 0.43, overload: 0, slack: 0, swimAngle: Math.random() * Math.PI * 2,
       landingFrom: null, landingTime: 0,
@@ -1260,10 +1296,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     }
 
     const { species, model, tail } = fight;
-    const surge = (0.5 - 0.5 * Math.cos(elapsed * Math.PI * 2 / species.surgePeriod)) ** 3.3;
-    const stamina = 0.67 + 0.33 * Math.exp(-elapsed / (7 * species.size));
-    const pull = (0.18 + surge * 0.82) * species.strength * stamina;
-    const targetTension = reelHeld ? 0.54 + 0.63 * pull : 0.13 + 0.38 * pull;
+    const {pull,target:targetTension,turn,depth} = fight.motion(dt,fight.depth,reelHeld);
     fight.tension = THREE.MathUtils.damp(fight.tension, Math.min(1.06, targetTension), 7.0, dt);
 
     const excess = fight.tension - DANGER_TENSION - fight.cushion;
@@ -1282,10 +1315,8 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       return;
     }
 
-    const liftSpeed = species.liftRate * Math.max(0.15, 1.11 - pull * 0.92);
-    const dropSpeed = 0.055 + pull * 0.15;
-    fight.depth = Math.min(fight.startDepth + 0.28, fight.depth + (reelHeld ? -liftSpeed : dropSpeed) * dt);
-    fight.swimAngle += dt * (1.1 + pull * 2.35);
+    fight.depth = depth;
+    fight.swimAngle += dt * turn;
     const radius = Math.min(fight.depth * 0.61, 1.65) * (0.59 + pull * 0.62);
     model.position.copy(activeHole.position);
     model.position.x += Math.sin(fight.swimAngle) * radius;
@@ -1350,11 +1381,12 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       rippleMaterial.opacity = (1 - pulse) * (nearSurface ? 0.57 : jigRipple ? 0.24 : 0.35);
     }
     const slack = spring ? THREE.MathUtils.clamp(1-jigNod/Math.max(.05,spring.angle),0,1) : 0;
-    const sag = lowered ? (.005 + .027*slack) : THREE.MathUtils.lerp(0.17, 0.004, Math.min(1, fight.tension * 1.43));
+    const sag = lowered ? (.005 + .036*Math.max(slack,drop?.slack ?? 0)) : THREE.MathUtils.lerp(0.17, 0.004, Math.min(1, fight.tension * 1.43));
+    const bow = sag*(.15+gust*1.35)*Math.sin(sessionTime*2.7+.3*Math.sin(sessionTime*5));
     lineMaterial.opacity = lowered ? 0.82 : 0.67 + Math.min(1, fight.tension) * 0.26;
     for (let i = 0; i < linePoints; i += 1) {
       const t = i / (linePoints - 1);
-      lineVertices[i * 3] = THREE.MathUtils.lerp(rodTip.x, castPoint.x, t);
+      lineVertices[i * 3] = THREE.MathUtils.lerp(rodTip.x, castPoint.x, t) + Math.sin(Math.PI*t)*bow;
       lineVertices[i * 3 + 1] = THREE.MathUtils.lerp(rodTip.y, castPoint.y, t) - Math.sin(Math.PI * t) * sag;
       lineVertices[i * 3 + 2] = THREE.MathUtils.lerp(rodTip.z, castPoint.z, t);
     }
@@ -1401,7 +1433,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     const drillState = drillGame.state;
     const breakthrough = phase === 'drilling' && drillState.done;
     if (breakthrough) finishHole();
-    if (phase === 'waiting') {
+    if (phase === 'waiting' && drop?.ready) {
       const jigMult = jigQuality >= .82 ? .65 : jigQuality >= .25 ? .85 : 1;
       const feedMult = activeHole.fedUntil > sessionTime ? 0.85 : 1;
       biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * jigMult);
@@ -1411,8 +1443,12 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
         if (Math.random() < chance) {
           biteWindow = (BITE_SECONDS + tackleReactionBonus(rig, usedBait.id)) * rules.reaction / 100;
           nightBite = darkness;
+          const lure = usedBait.id === 'jig' ? rig?.lure ?? ITEMS[STARTER.lure] : ITEMS[usedBait.id];
+          hooked = rollFish(lure, darkness, rules, drop);
+          hooked.hookDepth = drop.depth;
           changePhase('bite');
-          biteStyle = Math.floor(Math.random()*3);
+          const rise = ['bream','silver-bream','roach','crucian'].includes(hooked.id) ? .78 : .12;
+          biteStyle = drop.load>.4 && Math.random()<rise ? 0 : hooked.massKg>.55 || Math.random()<.32 ? 1 : 2;
         } else {
           biteAccum = 0;
           nextBiteInterval = Math.max(5, nextBiteInterval * 0.6);
@@ -1421,8 +1457,15 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       }
     }
     if (phase === 'bite' && elapsed >= biteWindow) {
-      resetJigging();
-      changePhase('seated');
+      hooked = null;
+      if (usedBait.id === 'jig') {
+        // A missed take leaves the artificial lure at the same depth.
+        biteAccum = 0;
+        changePhase('waiting');
+      } else {
+        resetJigging();
+        changePhase('seated');
+      }
     }
     if (phase === 'reeling') updateFight(dt, position);
     if (heldCatch) {
@@ -1493,6 +1536,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
 
         jigLift,
         jigNod,
+        spoolSpeed: drop?.spool ?? 0,
         nearHole,
         activeHole,
         nearIceFish: nearIceFish ? nearIceFish.species : null,
@@ -1517,6 +1561,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     cancelDrill,
     clearSnow,
     toggleSeat,
+    adjustDepth,
     cast,
     hook,
     dropCatch,
