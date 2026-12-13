@@ -1,3 +1,4 @@
+import { FISH_STOCK, fishDiet } from './20-tackle.js?v=targets2';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
