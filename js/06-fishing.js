@@ -1370,10 +1370,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     const drillState = drillGame.state;
     const breakthrough = phase === 'drilling' && drillState.done;
     if (breakthrough) finishHole();
-    if (phase === 'waiting' && drop?.ready) {
-      const jigMult = jigQuality >= .82 ? .65 : jigQuality >= .25 ? .85 : 1;
+      if (phase === 'waiting' && drop?.ready) {
+      const activityMult = getActivityMult();
       const feedMult = activeHole.fedUntil > sessionTime ? 0.85 : 1;
-      biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * jigMult * (inHotspot(activeHole.position) ? .6 : 1));
+      biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * activityMult * (inHotspot(activeHole.position) ? .6 : 1));
       if (biteAccum >= 1) {
         const rod = rig?.rod ?? ITEMS[STARTER.rod];
         const chance = rules.real ? rules.real / 100 : getRealBiteChance(rod);
