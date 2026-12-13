@@ -1435,7 +1435,8 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
    resetJigging();
     baitIndex = 0;
     usedBait = BAIT[0];
-    nextBiteInterval = 60;
+     nextBiteInterval = 70;
+    lastMoveTime = -999;
     feedRemaining = 4;
     totalMassKg = 0;
     changePhase('idle');
