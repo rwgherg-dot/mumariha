@@ -9,7 +9,7 @@ import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, tackleReactionBonus, tackleTi
 import { createDrillMinigame } from './07-drilling.js';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
 
-const TIER_BITE_INTERVAL = [[60, 120], [50, 110], [45, 95], [40, 85], [35, 75], [30, 65]];
+const TIER_BITE_INTERVAL = [[70, 120], [50, 110], [45, 95], [40, 85], [35, 75], [30, 65]];
 const TIER_REAL_CHANCE = [0.80, 0.83, 0.86, 0.89, 0.92, 0.95];
 
 function getRodTier(rod) {
