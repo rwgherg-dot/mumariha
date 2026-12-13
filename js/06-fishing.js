@@ -513,16 +513,13 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
   let fight = null;
   let reelHeld = false;
 
-  let jigHeld = false;
-  let jigStage = 'lift';
-  let jigHoldTime = 0;
-  let jigIdleTime = 0;
-  let jigQuality = 0;
+ let jigHeld = false;
   let jigLift = 0;
   let spring = null, springModel = null;
   let drop = null, hooked = null, gust = 0;
   let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
  let biteAccum = 0;
+  let lastMoveTime = -999;
 
   const drillDirection = new THREE.Vector3();
   const castPoint = new THREE.Vector3();
