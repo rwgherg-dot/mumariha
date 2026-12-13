@@ -285,7 +285,7 @@ export function createUI(document) {
     const records = state?.species || {};
     // Ценные рыбы — сверху.
     const entries = Object.entries(FISH_STOCK).sort((a, b) => b[1].rate - a[1].rate);
-    text(find('fish-summary'), 'Справочник по рыбам озера. Цена за килограмм. Приманки идут по убыванию шанса на этой рыбе.');
+    text(find('fish-summary'), 'Справочник по рыбам озера. Цена за килограмм. Цифры — шанс, что на эту приманку клюнет эта рыба (днём; налим — только ночью).');
     const list = find('fish-list');
     list.replaceChildren(...entries.map(([id, stock]) => {
       const row = document.createElement('li');
