@@ -606,6 +606,10 @@ function openJournal(from) {
   journalReturn = from;
   changeScreen('journal');
 }
+function openFish(from) {
+  fishReturn = from;
+  changeScreen('fish');
+}
 
 function escape() {
   if (screen === 'admin') changeScreen(adminReturn);
