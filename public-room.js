@@ -21,13 +21,80 @@ function restrictionFor(identity) {
   return null;
 }
 
+// The room profile is inherited by new connections. A personal profile replaces it
+// for one live connection only. Do not send other players' overrides in pose updates.
+const fishingProfiles = new Map();
+let fishingRevision = 0;
+const fishingIds = Object.keys(species);
+function parseFishingRules(rules) {
+  if (!rules || typeof rules !== 'object') return null;
+  const valid = (value, min, max, step = 1) =>
+    Number.isInteger(value) && value >= min && value <= max && (value - min) % step === 0;
+  const { speed, real, reaction, tip, grades, weights } = rules;
+  if (!valid(speed,25,500,5) || !valid(real,0,100) || !valid(reaction,50,200,5) ||
+      !valid(tip,30,900,15) || !Array.isArray(grades) || grades.length !== 4 ||
+      !grades.every(v => valid(v,0,1000)) || grades.reduce((a,b) => a+b,0) !== 1000 ||
+      !weights || typeof weights !== 'object' || Array.isArray(weights) ||
+      Object.keys(weights).length !== fishingIds.length ||
+      !fishingIds.every(id => valid(weights[id],10,500,10))) return null;
+  return { speed, real, reaction, tip, grades, weights };
+}
+function effectiveRules(id) {
+  return (fishingProfiles.get(id) || fishingProfiles.get('all'))?.rules ?? null;
+}
+function sendFishingRules(target, message) {
+  for (const [ws, user] of clients) {
+    if (target === 'all' ? fishingProfiles.has(user.id) : user.id !== target) continue;
+    send(ws, { type:'fishing-rules', rules:effectiveRules(user.id), message });
+  }
+}
+function dropFishingProfile(target) {
+  const current = fishingProfiles.get(target);
+  if (!current) return false;
+  clearTimeout(current.timer);
+  fishingProfiles.delete(target);
+  fishingRevision++;
+  return true;
+}
+function updateFishingProfile(packet, fail) {
+  if (packet.revision !== fishingRevision) return fail('Настройки изменились. Загрузи актуальные значения.');
+  const target = packet.target;
+  const player = [...clients.values()].find(c => c.id === target);
+  if (target !== 'all' && !player) return fail('Игрок уже вышел.');
+  const label = player ? player.identity?.name || player.name : 'Весь сервер';
+  if (packet.rules === null) {
+    if (!dropFishingProfile(target)) return fail('Уже действуют обычные настройки.');
+    sendFishingRules(target, 'Настройки клёва сброшены.');
+    return 'Сброс клёва · ' + label;
+  }
+  const rules = parseFishingRules(packet.rules);
+  if (!rules || ![0,10,30,60].includes(packet.minutes)) return fail('Проверь шансы, время и значения ползунков.');
+  const ms = packet.minutes * 60000;
+  dropFishingProfile(target);
+  const entry = { target, rules, until:ms ? Date.now()+ms : 0 };
+  if (ms) entry.timer = setTimeout(() => {
+    if (fishingProfiles.get(target) !== entry) return;
+    dropFishingProfile(target);
+    sendFishingRules(target, 'Время особого клёва закончилось.');
+    recordAdmin({identity:{name:'Сервер'}}, 'Завершён особый клёв · '+label);
+  }, ms);
+  fishingProfiles.set(target, entry);
+  fishingRevision++;
+  const duration = ms ? packet.minutes+' мин' : player ? 'до выхода' : 'до перезапуска';
+  const info = 'Клёв ×'+rules.speed/100+' · трофей '+rules.grades[2]/10+'% · редкий '+rules.grades[3]/10+'%';
+  sendFishingRules(target, info+' · '+duration);
+  return label+' · '+info+' · '+duration;
+}
+
 function adminState() {
   const limits = [];
   for (const [id, entry] of restrictions) {
     if (entry.until <= Date.now()) restrictions.delete(id);
     else limits.push(entry);
   }
-  return { type: 'admin-state', history, limits, capacity: MAX_PLAYERS, sent: Date.now() };
+  const profiles = [...fishingProfiles.values()].map(({target,rules,until}) => ({target,rules,until}));
+  return { type: 'admin-state', history, limits, capacity: MAX_PLAYERS, sent: Date.now(),
+    fishing: { revision:fishingRevision, profiles } };
 }
 
 function recordAdmin(client, text) {
@@ -59,7 +126,10 @@ async function moderate(ws, client, packet) {
   if (message.length > 140) return fail('Максимум 140 символов.');
   const notify = (kind, text) => ({ type: 'admin-notice', kind, text, actor: identity.name });
   let log;
-  if (action === 'announce') {
+  if (action === 'fishing') {
+    log = updateFishingProfile(packet, fail);
+    if (!log) return;
+  } else if (action === 'announce') {
     if (!message) return fail('Введи текст объявления.');
     broadcast(notify('announce', message));
     log = 'Объявление · ' + message;
@@ -238,7 +308,7 @@ export async function publicMessage(ws, message) {
       identity, pose: initialPose, riding: null, lastPoseAt: performance.now() };
     if (isAdmin(client)) client.adminToken = packet.token;
     clients.set(ws, client);
-    send(ws, { type: 'welcome', id: client.id, helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed(), clockShift });
+    send(ws, { type: 'welcome', id: client.id, fishingRules:effectiveRules(client.id), helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed(), clockShift });
     if (isAdmin(client)) send(ws, adminState());
     updatePlayers();
     return;
@@ -288,6 +358,9 @@ export function publicClose(ws) {
   const client = clients.get(ws);
   if (!client) return;
   clients.delete(ws);
+  if (dropFishingProfile(client.id)) {
+    recordAdmin({identity:{name:'Сервер'}}, 'Личный клёв сброшен при выходе · '+(client.identity?.name || client.name));
+  }
   for (const other of clients.values()) if (other.riding === client.id) other.riding = null;
   updatePlayers();
 }
