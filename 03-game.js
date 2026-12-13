@@ -119,6 +119,7 @@ function changeScreen(next) {
     || (next === 'account' && accountReturn === 'pause')
     || (next === 'rooms' && roomsReturn === 'pause')
     || (next === 'journal' && ['pause', 'catch'].includes(journalReturn))
+        || (next === 'fish' && fishReturn === 'pause')
     || (next === 'tutorial' && tutorialReturn === 'settings')
     || (next === 'actions' && screen === 'pause')
     || (next === 'market' && marketReturn === 'pause');
