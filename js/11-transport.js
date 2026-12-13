@@ -154,6 +154,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     mode,
     getRenderRoster() { return renderRoster; },
     getVehicleSpeed() { return vehicle.speed; },
+    get vehiclePosition() { return vehicle.position; },
     canHitchAimed(camera) {
       if (!vehicle.riding || Math.abs(vehicle.speed) > HITCH_SPEED_LIMIT || equipment.state.tow !== 'none') return false;
       equipment.getSeatPosition(sledAim).sub(camera.position).normalize();

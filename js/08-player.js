@@ -1052,6 +1052,13 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
 
   return {
     position,
+    relocate(x, y, z) {
+      position.set(x, y, z);
+      velocity.set(0, 0, 0);
+      cameraReady = false;
+      controls.reset();
+      touchMove.set(0, 0);
+    },
     setPilotHidden(value) { hiddenPilot = value === true; },
     setAdmin(value) {
       for(const [mat,original] of skinState) {

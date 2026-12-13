@@ -1,23 +1,25 @@
 import { createCatchView } from './js/31-catch.js?v=graphics1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=graphics1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=graphics1';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=admin-flight-1';
-import { createTransport } from './js/11-transport.js?v=graphics1';
+import { createWorld } from './js/04-world.js?v=adminpanel1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=adminpanel1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=adminpanel1';
+import { createTransport } from './js/11-transport.js?v=adminpanel1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=graphics1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=graphics1';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=targets2';
 import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=graphics1';
+import { createUI, bindTouch } from './js/15-ui.js?v=adminpanel1';
 import { createMarketUI } from './js/23-market-ui.js?v=targets2';
-import { createAdminControls } from './js/28-admin.js?v=admin-perks-1';
-import { createAdminHelicopter } from './js/27-helicopter.js?v=admin-perks-1';
+import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
+import { createAdminHelicopter } from './js/27-helicopter.js?v=adminpanel1';
 import { spawnPoint } from './js/18-shoreline.js';
 
 import { createGraphics } from './js/33-graphics.js?v=graphics1';
+
+import { createAdminPanel } from './js/34-admin-panel.js?v=adminpanel1';
 
 const find = (id) => document.getElementById(id);
 const canvas = find('viewport');
@@ -46,6 +48,15 @@ const graphics = createGraphics(() => {
   resize();
 });
 let screen = 'site';
+let adminReturn = 'playing';
+const desk = createAdminPanel(() => game, () => changeScreen(adminReturn), () => changeScreen('playing'));
+function openAdmin() {
+  if (!game?.admin.allowed || !['playing','pause'].includes(screen)) return;
+  adminReturn = screen;
+  changeScreen('admin');
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+}
+find('admin-menu').addEventListener('click', openAdmin);
 let resumeScreen = 'start';
 let journalReturn = 'pause';
 let accountReturn = 'start';
@@ -96,6 +107,8 @@ function stopControls() {
 }
 
 function changeScreen(next) {
+  if (next === 'admin' && !game?.admin.allowed) return;
+  if (screen === 'admin' && next !== 'admin') desk.hide();
   updateMenuBalance();
   if (screen === 'market' && next !== 'market') marketUI.hide();
   if (screen === 'playing' && next !== 'playing') stopControls();
@@ -110,6 +123,7 @@ function changeScreen(next) {
   root.classList.toggle('menu-background', menuBackground);
   screen = next;
   ui.show(next);
+  if (next === 'admin') desk.show();
   if (screen === 'gear') updateGear();
   if (screen === 'drink') updateThermos();
   if (screen === 'journal') ui.renderJournal(storage.state);
@@ -200,10 +214,17 @@ function buildGame() {
   const remoteTipUps = createRemoteTipUps(scene);
   const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast);
   const helicopter = createAdminHelicopter(scene, world, player, ui.toast);
-  const admin = createAdminControls(storage, player, transport, helicopter, ui.toast);
+  const admin = createAdminControls(storage, player, transport, helicopter, ui.toast, openAdmin);
   const network = createPublicMultiplayer({
     getToken: () => account.sessionToken(),
-    onPermissions: allowed => admin.setAllowed(allowed),
+    onPermissions(allowed) {
+      admin.setAllowed(allowed);
+      if (!allowed) {
+        if (screen === 'admin') changeScreen(adminReturn);
+        desk.reset();
+      }
+    },
+    onAdmin: desk.receive,
     onState(state) {
       roomState = state;
       if (state.phase !== 'joined') fishing.setNetworkSnow(false);
@@ -218,8 +239,9 @@ function buildGame() {
       if (state.phase === 'error') ui.toast(state.message || 'Ошибка подключения к комнате');
     },
     onSnowState(holes) { fishing.applyNetworkSnow(holes); },
-    onWorldClock(elapsed) { world.setNetworkClock(elapsed); },
+    onWorldClock(elapsed, shift) { world.setNetworkClock(elapsed, shift); },
     onRoster(roster, id, now, clockOffset) {
+      if (admin.allowed) desk.roster(roster);
       helicopter.roster(roster);
       fishing.setRemoteTipUps(roster);
       transport.setRoster(roster, id, now, clockOffset);
@@ -575,7 +597,8 @@ function openJournal(from) {
 }
 
 function escape() {
-  if (screen === 'market') closeMarket();
+  if (screen === 'admin') changeScreen(adminReturn);
+  else if (screen === 'market') closeMarket();
   else if (screen === 'playing') changeScreen('pause');
   else if (screen === 'graphics') changeScreen('settings');
   else if (screen === 'settings') changeScreen('pause');
@@ -702,6 +725,12 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('keydown', (event) => {
   if (screen === 'site' || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
+  if (screen === 'admin' && desk.confirming) return;
+  if (event.code === 'F2' && game?.admin.allowed && ['pause','playing','admin'].includes(screen)) {
+    event.preventDefault();
+    if (!event.repeat) screen === 'admin' ? changeScreen(adminReturn) : openAdmin();
+    return;
+  }
   if (event.code === 'Escape') {
     event.preventDefault();
     if (!event.repeat) escape();
@@ -724,7 +753,7 @@ function frame(now) {
   if (!root.hidden) {
     const { world, player, audio, npc, equipment, fishing, camera, renderer, scene, rodTip, forward, session, transport, remoteTipUps } = game;
     const playing = screen === 'playing';
-    const menuActive = screen === 'pause' || screen === 'settings' || screen === 'graphics'
+    const menuActive = screen === 'admin' || screen === 'pause' || screen === 'settings' || screen === 'graphics'
       || (screen === 'records' && recordsReturn === 'pause')
       || (screen === 'account' && accountReturn === 'pause')
       || (screen === 'journal' && journalReturn === 'pause')
@@ -738,7 +767,7 @@ function frame(now) {
     const phase = game.admin.dancing ? 'dance' : state.phase === 'waiting' ? 'fishing' : state.phase;
     let weather = world.state;
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
-    const ride = helicopterRide || transport.update(dt, simulationActive);
+    const ride = helicopterRide || transport.update(dt, simulationActive && screen !== 'admin');
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
     player.setPilotHidden(game.helicopter.active);

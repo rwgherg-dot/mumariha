@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./winter.css?v=compact4">
   <link rel="stylesheet" href="./catch.css?v=festival1">
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
+  <link rel="stylesheet" href="./admin.css?v=adminpanel1">
   <script type="importmap">
  {
     "imports": {
@@ -27,7 +28,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=graphics1"></script>
+  <script type="module" src="./03-game.js?v=adminpanel1"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -77,6 +78,7 @@
       </div>
     </div>
 
+    <aside id="admin-notice" hidden role="status"><strong></strong><span></span><button aria-label="Закрыть сообщение" type="button">×</button></aside>
     <div id="overlay" class="overlay">
       <section id="loading" class="menu-card" aria-live="polite">
         <p class="eyebrow">Мумариха</p><h2>Готовим снасти</h2><p id="loading-message">Загружаем зимний залив.</p>
@@ -112,6 +114,7 @@
             <section class="menu-section" aria-labelledby="menu-game-title">
               <h3 id="menu-game-title">Игра</h3>
               <p class="online-status" data-online-status>Общий сервер: подключение…</p>
+              <button id="admin-menu" class="button button-ghost" type="button" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>Панель админа</button>
               <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
               <button id="finish" class="button button-ghost" type="button">Завершить сессию</button>
             </section>
@@ -189,6 +192,91 @@
         <p id="room-status" role="status">Можно играть одному или с друзьями.</p>
         <p id="room-players"></p>
         <button id="room-back" class="button button-ghost" type="button">Назад</button>
+      </section>
+
+      <section id="admin-screen" hidden aria-labelledby="admin-title">
+        <header class="ad-head">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>
+          <h2 id="admin-title">Панель админа</h2>
+          <span id="ad-online"></span>
+          <button type="button" id="ad-close" aria-label="Закрыть панель">×</button>
+        </header>
+        <nav class="ad-tabs" aria-label="Разделы панели">
+          <button type="button" data-page="players" aria-pressed="true">Игроки</button>
+          <button type="button" data-page="world" aria-pressed="false">Водоём</button>
+          <button type="button" data-page="log" aria-pressed="false">Журнал</button>
+        </nav>
+        <section class="ad-page" id="ad-players">
+          <div class="ad-roster">
+            <input id="ad-search" type="search" maxlength="24" autocomplete="off" placeholder="Поиск по нику" aria-label="Поиск по нику">
+            <div id="ad-list"></div>
+          </div>
+          <div class="ad-detail">
+            <div class="ad-map">
+              <canvas id="ad-map" width="960" height="340" aria-label="Карта водоёма. Красным отмечен выбранный игрок"></canvas>
+              <span id="ad-coords"></span>
+            </div>
+            <div id="ad-member" hidden>
+              <h3 id="ad-name"></h3>
+              <p id="ad-stats"></p>
+              <button type="button" class="ad-primary" id="ad-go">Перейти к игроку</button>
+              <div id="ad-controls" hidden>
+                <input id="ad-reason" maxlength="140" autocomplete="off" placeholder="Текст предупреждения или причина" aria-label="Сообщение игроку или причина отключения">
+                <div class="ad-row">
+                  <button type="button" id="ad-warn">Предупредить</button>
+                  <button type="button" class="ad-danger" id="ad-remove">Отключить</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="ad-page" id="ad-world" hidden>
+          <div>
+            <h3>Перемещение</h3>
+            <div class="ad-grid">
+              <button type="button" data-trip="spawn">На парковку</button>
+              <button type="button" data-trip="heli">К вертолёту</button>
+              <button type="button" data-trip="shop">К магазину</button>
+              <button type="button" data-trip="fish">К скупщику</button>
+              <button type="button" data-trip="vehicle">К снегоходу</button>
+              <button type="button" data-trip="back" id="ad-back">Вернуться</button>
+            </div>
+            <p id="ad-travel-hint"></p>
+          </div>
+          <div>
+            <h3>Время на сервере <span id="ad-clock"></span></h3>
+            <p id="ad-weather"></p>
+            <div class="ad-grid">
+              <button type="button" data-hour="420">Утро · 07:00</button>
+              <button type="button" data-hour="780">День · 13:00</button>
+              <button type="button" data-hour="1305">Закат · 21:45</button>
+              <button type="button" data-hour="1380">Ночь · 23:00</button>
+            </div>
+            <button type="button" data-hour="reset">Вернуть обычное время</button>
+          </div>
+          <div class="ad-broadcast">
+            <h3>Объявление всем игрокам</h3>
+            <div class="ad-row">
+              <input id="ad-message" maxlength="140" autocomplete="off" aria-label="Объявление" placeholder="Например, сбор у магазина через 5 минут">
+              <button type="button" id="ad-send" class="ad-primary">Отправить</button>
+            </div>
+          </div>
+        </section>
+        <section class="ad-page" id="ad-log" hidden>
+          <div id="ad-limits"></div>
+          <h3>Последние действия</h3>
+          <p>До 30 записей с момента запуска сервера. Журнал виден только админам.</p>
+          <ol id="ad-events"></ol>
+        </section>
+        <footer id="ad-status" role="status"></footer>
+        <dialog id="ad-confirm" aria-labelledby="ad-question">
+          <h3 id="ad-question"></h3>
+          <p id="ad-explain"></p>
+          <div class="ad-row">
+            <button type="button" id="ad-no" autofocus>Отмена</button>
+            <button type="button" class="ad-danger" id="ad-yes">Подтвердить</button>
+          </div>
+        </dialog>
       </section>
 
       <section id="settings-screen" class="menu-card" hidden aria-labelledby="settings-title">

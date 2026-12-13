@@ -23,7 +23,7 @@ function decodePlayer(player) {
 
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
-export function createPublicMultiplayer({ getToken = () => null, onPermissions = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
+export function createPublicMultiplayer({ getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
   let socket;
   let timer;
   let generation = 0;
@@ -35,6 +35,14 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
   let lastSent = -Infinity;
   let clockOffset = Infinity;
   let rosterKey = null;
+  let canManage = false, requestId = 0;
+  let pending;
+  function finish(ok, message) {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending.resolve({ ok, message });
+    pending = null;
+  }
 
   function report(phase, message = '') {
     onState({ phase, message, roomCode: '', inviteUrl: '', peers: ready ? roster.map(({ id, name, catchCount }) => ({ id, name, catchCount })) : [] });
@@ -52,6 +60,8 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
       old.close();
     }
     ready = false;
+    canManage = false;
+    finish(false, 'Соединение прервано.');
     onPermissions(false);
     id = null;
     roster = [];
@@ -77,6 +87,14 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
           let packet;
           try { packet = JSON.parse(data); } catch { return; }
           if (!packet || typeof packet !== 'object') return;
+          if (packet.type === 'admin-notice') onAdmin(packet);
+          if (packet.type === 'admin-state' && ready) {
+            canManage = true;
+            onAdmin(packet);
+          }
+          if (packet.type === 'admin-result' && pending && pending.id === packet.request) {
+            finish(packet.ok === true, packet.message);
+          }
           if (packet.type === 'welcome') {
             id = packet.id;
             onPermissions(packet.helicopterAllowed === true);
@@ -93,7 +111,7 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
             if (Number.isFinite(packet.worldElapsed) && packet.worldElapsed >= 0) {
               const late = Number.isFinite(packet.sentAt) && Number.isFinite(clockOffset)
                 ? Math.max(0, now - clockOffset - packet.sentAt) / 1000 : 0;
-              onWorldClock(packet.worldElapsed + late);
+              onWorldClock(packet.worldElapsed + late, packet.clockShift);
             }
             onRoster(roster.filter(player => player.id !== id), id, now, clockOffset);
             const own = roster.find(player => player.id === id);
@@ -113,10 +131,13 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
             report('error', packet.message || 'Ошибка общего сервера.');
           }
         };
-        link.onclose = () => {
+        link.onclose = event => {
           if (current !== generation) return;
           clearConnection();
-          open(Math.min(5000, 900 + current * 400));
+          if (event.code === 4004) {
+            report('offline', 'Доступ к общему серверу ограничен. Повтор через 30 с.');
+            timer = setTimeout(() => { if (generation === current) open(); }, 30000);
+          } else open(Math.min(5000, 900 + current * 400));
         };
         link.onerror = () => link.close();
       } catch {
@@ -126,6 +147,16 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
   }
 
   return {
+    moderate(action, details) {
+      if (!ready || !canManage || socket?.readyState !== WebSocket.OPEN || pending) {
+        return Promise.resolve({ ok: false, message: 'Команда сейчас недоступна.' });
+      }
+      return new Promise(resolve => {
+        const id = ++requestId;
+        pending = { id, resolve, timer: setTimeout(() => finish(false, 'Нет ответа. Проверь журнал перед повтором.'), 8000) };
+        send({ ...details, type: 'admin', request: id, action });
+      });
+    },
     connect(playerName) {
       name = String(playerName || 'Рыбак').trim().slice(0, 22) || 'Рыбак';
       generation++;

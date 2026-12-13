@@ -803,6 +803,7 @@ export function createWorld(scene) {
   }
   let weatherRandom = randomSequence(84508);
   let networkClock = null;
+  let clockShift = 0;
   const morning = new THREE.Color(0xcbd9eb);
   const day = new THREE.Color(0xe0ebf5);
   const zenith = new THREE.Color(0x688eb1);
@@ -866,7 +867,7 @@ export function createWorld(scene) {
     const laying = THREE.MathUtils.smoothstep(snowfall, .28, 1);
     const change = dt * (laying * .031 - (1 - laying) * .0028);
     snowCover.value = THREE.MathUtils.clamp(snowCover.value + change, 0, 1);
-    time = fishingTime(elapsed);
+    time = fishingTime(elapsed + clockShift);
     const sunrise = THREE.MathUtils.smoothstep(time, DAWN - 30, DAWN + 30);
     const sunset = THREE.MathUtils.smoothstep(time, NIGHTFALL - 30, NIGHTFALL + 30);
     light = sunrise * (1 - sunset);
@@ -924,7 +925,8 @@ export function createWorld(scene) {
   return {
     applyGraphics, setViewportHeight,
     reset,
-    setNetworkClock(value) {
+    setNetworkClock(value, shift = 0) {
+      clockShift = Number.isFinite(shift) ? shift : 0;
       if (Number.isFinite(value) && value >= 0) networkClock = { elapsed: value, receivedAt: performance.now() };
     },
     get state() {

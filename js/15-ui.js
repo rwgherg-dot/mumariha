@@ -42,7 +42,7 @@ export function createUI(document) {
   touchHitch.parentElement.appendChild(touchHeadlight);
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
-  const screens = new Map(['loading', 'start', 'pause', 'settings', 'graphics', 'tutorial', 'account', 'records', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market', 'specimen']
+  const screens = new Map(['loading', 'start', 'pause', 'admin', 'settings', 'graphics', 'tutorial', 'account', 'records', 'catch', 'journal', 'gear', 'drink', 'actions', 'rooms', 'market', 'specimen']
     .map((name) => [name, find(name === 'loading' ? name : name + '-screen')]));
   let noticeUntil = 0;
   let lastPhase = '';
