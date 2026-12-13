@@ -129,6 +129,7 @@ function changeScreen(next) {
   if (screen === 'gear') updateGear();
   if (screen === 'drink') updateThermos();
   if (screen === 'journal') ui.renderJournal(storage.state);
+    if (screen === 'fish') ui.renderFish(storage.state);
   if (screen === 'catch') ui.renderSession(game.session.catches);
   game?.audio.setMuted(screen !== 'playing');
 }
