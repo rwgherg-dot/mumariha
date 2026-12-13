@@ -5,7 +5,7 @@ const MAX_HISTORY = 240;
 
 function fresh() {
   return { settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0,
-    market: { cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
+    market: { mapUntil: 0, cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
   };
 }
 
@@ -32,6 +32,7 @@ export function createStorage() {
       if (oldMarket && typeof oldMarket === 'object') {
         const market = state.market;
         if (validBait(oldMarket.bait)) market.bait = oldMarket.bait;
+        market.mapUntil = Number.isFinite(oldMarket.mapUntil) && oldMarket.mapUntil>Date.now() ? oldMarket.mapUntil : 0;
         market.cash = Math.floor(clamp(oldMarket.cash, 0, 1e12, 0));
         const known = new Set();
         if (Array.isArray(oldMarket.unsold)) {
@@ -160,6 +161,7 @@ export function createStorage() {
   function applyRemote(remote) {
     if (!remote || typeof remote !== 'object' || !remote.market || !remote.settings) return false;
     Object.assign(market, remote.market);
+    market.mapUntil = Number.isFinite(remote.market.mapUntil) && remote.market.mapUntil>Date.now() ? remote.market.mapUntil : 0;
     market.tipupCounts ||= Object.fromEntries(Object.values(ITEMS).filter(item => item.slot === 'tipup')
       .map(item => [item.id, item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0]));
     if (!validBait(market.bait)) market.bait = 'bloodworm';
@@ -175,7 +177,16 @@ export function createStorage() {
     return true;
   }
 
-  return { state, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  function buyMap() {
+    const now=Date.now();
+    if (market.mapUntil>now || !(market.cash>=3000)) return false;
+    market.cash-=3000;
+    market.mapUntil=now+1800000;
+    save();
+    return true;
+  }
+
+  return { state, buyMap, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

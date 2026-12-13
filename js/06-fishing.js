@@ -432,7 +432,7 @@ function makeTipUp(gear = false) {
   return createTipUpModel(item);
 }
 
-export function createFishing(scene, { setBore, canDrill, depthAt, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
+export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = () => false, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
   const sound = audio;
   const drillGame = createDrillMinigame({ audio: sound });
   const holes = [];
@@ -1436,7 +1436,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     if (phase === 'waiting' && drop?.ready) {
       const jigMult = jigQuality >= .82 ? .65 : jigQuality >= .25 ? .85 : 1;
       const feedMult = activeHole.fedUntil > sessionTime ? 0.85 : 1;
-      biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * jigMult);
+      biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * jigMult * (inHotspot(activeHole.position) ? .6 : 1));
       if (biteAccum >= 1) {
         const rod = rig?.rod ?? ITEMS[STARTER.rod];
         const chance = rules.real ? rules.real / 100 : getRealBiteChance(rod);

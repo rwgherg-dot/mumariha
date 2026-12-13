@@ -1,17 +1,18 @@
-import { createCatchView } from './js/31-catch.js?v=lake1';
+import { createFishingMap } from './js/39-map.js?v=map1';
+import { createCatchView } from './js/31-catch.js?v=map1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=adminpanel1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lake1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=map1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=odds1';
 import { createTransport } from './js/11-transport.js?v=adminpanel1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=lake1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=map1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
-import { createNPCs } from './js/09-fishermen.js?v=lake1';
+import { createNPCs } from './js/09-fishermen.js?v=map1';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=nod1';
+import { createStorage } from './js/17-storage.js?v=map1';
 import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=lake1';
+import { createUI, bindTouch } from './js/15-ui.js?v=map1';
 import { createMarketUI } from './js/23-market-ui.js?v=nod1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=adminpanel1';
@@ -186,7 +187,9 @@ function buildGame() {
   const equipment = createEquipment(scene, world, spawn);
   const npc = createNPCs(scene, world, spawn);
   const session = { catches: [], warmth: 0.85, servings: 5 };
+  const fishingMap = createFishingMap(scene,world,storage,ui.toast);
   const fishing = createFishing(scene, {
+    inHotspot: fishingMap.inside,
     canDrill: (x, z) => world.canDrill(x, z) && !npc.isOccupied(x, z),
     setBore: world.setBore,
     depthAt: world.depthAt,
@@ -262,7 +265,9 @@ function buildGame() {
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
+    fishingMap,
     traders: [
+      { kind:'map', model:fishingMap.seller },
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
     ],
@@ -417,6 +422,7 @@ function touchAction(state, trader) {
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
+  if (trader==='map') return {code:'KeyE', label:game.fishingMap.active()?'Карта активна':'Карта 3 000 ₽'};
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   
   if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : 'На лёд' };
@@ -460,6 +466,7 @@ function touchAction(state, trader) {
 function interact() {
   const { fishing, player, forward } = game;
   const trader = aimedTrader();
+  if (trader==='map') { game.fishingMap.buy(); updateMenuBalance(); return; }
   if (trader) { openMarket(trader,'playing'); return; }
   const tipUpState = fishing.state;
   if ((tipUpState.phase === 'idle' || tipUpState.phase === 'seated') && tipUpState.nearTipUp) {
@@ -815,12 +822,14 @@ function frame(now) {
       fishing.update(dt, player.position, rodTip, world.surfaceHeight);
       currentFishing = fishing.state;
       session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
+      game.fishingMap.update(player);
       const trader = aimedTrader(currentFishing.phase);
       const target = touchAction(currentFishing, trader);
       ui.draw(currentFishing, session.warmth, weather, {
         inventory: equipment.state.inventory,
         nearNpc: npc.nearby(player.position),
         trader,
+        mapActive:game.fishingMap.active(),
         touchTarget: target,
         canHitch: playing && mode === 'driver' && transport.canHitchAimed(camera),
         headlight: transport.headlight,

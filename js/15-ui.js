@@ -113,6 +113,10 @@ export function createUI(document) {
         headline = gear + (context.headlight ? '  ·  Фары вкл.' : '  ·  Фары выкл.');
         amount = kmh + ' км/ч';
       }
+    } else if (context.trader==='map') {
+      label = 'E';
+      headline = context.mapActive ? 'Карта уже действует' : 'Купить карту клёва · 3 000 ₽';
+      hint = 'На 30 минут · В круге чаще клюёт на удочку';
     } else if (context.trader) {
       label = 'E';
       headline = context.trader === 'fish' ? 'Продать рыбу' : 'Купить снасти';
