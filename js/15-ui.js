@@ -281,9 +281,8 @@ export function createUI(document) {
     showFishList(find('session-fish'), items);
   }
 
-   function renderFish(state) {
+ function renderFish(state) {
     const records = state?.species || {};
-    // Ценные рыбы — сверху.
     const entries = Object.entries(FISH_STOCK).sort((a, b) => b[1].rate - a[1].rate);
     text(find('fish-summary'), 'Справочник по рыбам озера. Цена за килограмм. Цифры — шанс, что на эту приманку клюнет эта рыба (днём; налим — только ночью).');
     const list = find('fish-list');
@@ -305,14 +304,13 @@ export function createUI(document) {
       } else {
         for (const [i, entry] of diet.slice(0, 3).entries()) {
           details.appendChild(document.createElement('br'));
-        details.appendChild(document.createTextNode(`${i + 1}. ${entry.item.name} — ${Math.round(entry.weight * 100)}%`));
+          details.appendChild(document.createTextNode(`${i + 1}. ${entry.item.name} — ${Math.round(entry.weight * 100)}%`));
         }
       }
       row.append(label, details);
       return row;
     }));
   }
-
   function renderJournal(state) {
     const species = Object.values(state.species).sort((a, b) => b.massKg - a.massKg);
     const summary = species.length ? 'Виды ' + species.length + ' · ' + state.fishCount + ' шт. · ' + weight(state.totalWeight) : 'Первый улов откроет вид и добавит запись.';
