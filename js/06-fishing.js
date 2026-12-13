@@ -551,11 +551,11 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     jigHeld = next;
   }
 
-  function updateJigging(dt) {
+ function updateJigging(dt) {
     if (phase !== 'waiting' && phase !== 'bite') {
       jigHeld = false;
       jigLift = THREE.MathUtils.damp(jigLift, 0, 14, dt);
-      jigNod = THREE.MathUtils.damp(jigNod, 0, 14, dt);
+      jigNod  = THREE.MathUtils.damp(jigNod, 0, 14, dt);
       nodVelocity = 0;
       return;
     }
@@ -564,50 +564,36 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     if (rig) rig.nod = indicator;
     if (indicator !== springModel || spring?.length !== extension(indicator)) {
       springModel = indicator;
-      spring = nodSetup(indicator,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id);
+      spring = nodSetup(indicator, rig?.lure ?? ITEMS[STARTER.lure], usedBait.id);
     }
+
     const oldLift = jigLift;
-    // A long lift and a short wrist pulse have different travel, with a quiet pause between them.
-    const short = jigStage === 'nod';
-    const targetLift = jigHeld ? (short ? .21 : .67) : 0;
-    jigLift = THREE.MathUtils.damp(jigLift,targetLift,jigHeld ? (short ? 22 : 6) : 9,dt);
-    // Lure load bends the spring. A change in handle speed makes it lag and rebound.
+    const targetLift = jigHeld ? .67 : 0;
+    jigLift = THREE.MathUtils.damp(jigLift, targetLift, jigHeld ? 6 : 9, dt);
+
+    // Пока удилище реально качается — это «движение», обновляем метку
+    if (Math.abs(jigLift - oldLift) > 0.003) lastMoveTime = sessionTime;
+
     const liftSpeed = (jigLift - oldLift) / Math.max(dt, .001);
     const { angle, stress, omega, damping } = spring;
-    drop.step(dt,jigLift);
+    drop.step(dt, jigLift);
     const suspended = drop.load;
-    const inertia = Math.min(1.35,Math.sqrt(stress));
-    let load = angle*suspended + inertia*(liftSpeed*.068*suspended + .009*Math.sin(sessionTime*3.2));
+    const inertia = Math.min(1.35, Math.sqrt(stress));
+    let load = angle * suspended + inertia * (liftSpeed * .068 * suspended + .009 * Math.sin(sessionTime * 3.2));
     if (phase === 'bite') {
       const t = elapsed;
-      const pull = biteStyle === 0 ? -angle*suspended*.94 : Math.min(Math.max(.04,1.48-angle),(biteStyle===1 ? .76 : .59)*inertia);
-      const release = biteStyle === 2 ? .72 * Math.exp(-(((t-.25)/.085)**2)) : 0;
-      load += pull * (1 - release + .16 * Math.sin(17*t) + .09 * Math.sin(31*t));
+      const pull = biteStyle === 0 ? -angle * suspended * .94
+        : Math.min(Math.max(.04, 1.48 - angle), (biteStyle === 1 ? .76 : .59) * inertia);
+      const release = biteStyle === 2 ? .72 * Math.exp(-(((t - .25) / .085) ** 2)) : 0;
+      load += pull * (1 - release + .16 * Math.sin(17 * t) + .09 * Math.sin(31 * t));
     } else if (sessionTime < tapUntil) {
       load += .28 * inertia * Math.sin(Math.PI * (tapUntil - sessionTime) / .12);
     }
-    // Substeps keep the response stable on a phone at low frame rates.
     const steps = Math.max(1, Math.ceil(dt * 120));
     const h = dt / steps;
-    for (let i=0; i<steps; i++) {
-      nodVelocity += ((load - jigNod)*omega*omega - nodVelocity*damping) * h;
+    for (let i = 0; i < steps; i++) {
+      nodVelocity += ((load - jigNod) * omega * omega - nodVelocity * damping) * h;
       jigNod += nodVelocity * h;
-    }
-    if (jigHeld) {
-      jigHoldTime += dt;
-
-      if (jigHoldTime > 1.2) {
-        jigQuality = THREE.MathUtils.damp(jigQuality, 0.45, 3, dt);
-      }
-    } else {
-      jigIdleTime += dt;
-
-      if (jigIdleTime > 2.2) {
-        jigQuality = Math.max(0, jigQuality - dt * 0.24);
-        if (jigIdleTime > 3.2) {
-          jigStage = 'lift';
-        }
-      }
     }
   }
 
