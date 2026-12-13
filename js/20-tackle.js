@@ -229,9 +229,6 @@ export function fishDiet(fishId, dark = false) {
   rows.sort((a, b) => b.weight - a.weight);
   return rows;
 }
-  rows.sort((a, b) => b.weight - a.weight);
-  return rows;
-}
 export const SLOT_NAMES = {
   rod: 'Удочки', light: 'Свет', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',
   line: 'Леска', leader: 'Поводки', tipup: 'Жерлицы', supply: 'Наживка и прикормка',
