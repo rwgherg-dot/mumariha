@@ -623,6 +623,7 @@ function escape() {
   else if (screen === 'records') changeScreen(recordsReturn);
   else if (screen === 'tutorial') finishTutorial();
   else if (screen === 'journal') changeScreen(journalReturn);
+      else if (screen === 'fish') changeScreen(fishReturn);
   else if (screen === 'rooms') changeScreen(roomsReturn);
   else if (['gear', 'drink', 'actions', 'pause', 'specimen'].includes(screen)) changeScreen('playing');
   else if (screen !== 'site' && siteMode) home();
