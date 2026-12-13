@@ -281,6 +281,38 @@ export function createUI(document) {
     showFishList(find('session-fish'), items);
   }
 
+   function renderFish(state) {
+    const records = state?.species || {};
+    // Ценные рыбы — сверху.
+    const entries = Object.entries(FISH_STOCK).sort((a, b) => b[1].rate - a[1].rate);
+    text(find('fish-summary'), 'Справочник по рыбам озера. Цена за килограмм. Приманки идут по убыванию шанса на этой рыбе.');
+    const list = find('fish-list');
+    list.replaceChildren(...entries.map(([id, stock]) => {
+      const row = document.createElement('li');
+      const label = document.createElement('strong');
+      label.textContent = stock.name + (id === 'burbot' ? ' · только ночью' : '');
+      const details = document.createElement('span');
+      details.appendChild(document.createTextNode(stock.rate + ' ₽/кг'));
+      const record = records[id];
+      if (record && Number.isFinite(record.massKg)) {
+        details.appendChild(document.createElement('br'));
+        details.appendChild(document.createTextNode('Твой рекорд: ' + weight(record.massKg)));
+      }
+      const diet = fishDiet(id, id === 'burbot');
+      if (!diet.length) {
+        details.appendChild(document.createElement('br'));
+        details.appendChild(document.createTextNode('Нет приманки для этой рыбы.'));
+      } else {
+        for (const [i, entry] of diet.slice(0, 3).entries()) {
+          details.appendChild(document.createElement('br'));
+          details.appendChild(document.createTextNode(`${i + 1}. ${entry.item.name} — ${Math.round(entry.weight)}%`));
+        }
+      }
+      row.append(label, details);
+      return row;
+    }));
+  }
+
   function renderJournal(state) {
     const species = Object.values(state.species).sort((a, b) => b.massKg - a.massKg);
     const summary = species.length ? 'Виды ' + species.length + ' · ' + state.fishCount + ' шт. · ' + weight(state.totalWeight) : 'Первый улов откроет вид и добавит запись.';
