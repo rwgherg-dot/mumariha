@@ -60,6 +60,7 @@ function openAdmin() {
 find('admin-menu').addEventListener('click', openAdmin);
 let resumeScreen = 'start';
 let journalReturn = 'pause';
+let fishReturn = 'pause';
 let accountReturn = 'start';
 let recordsReturn = 'start';
 let roomsReturn = 'start';
