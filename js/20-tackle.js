@@ -223,6 +223,15 @@ export const ITEMS = Object.fromEntries(TACKLE.map(item => [item.id, item]));
 export function fishDiet(fishId, dark = false) {
   const rows = [];
   for (const item of TACKLE) {
+    const chance = fishWeights(item, dark)[fishId] || 0;
+    if (chance > 0) rows.push({ item, weight: chance });
+  }
+  rows.sort((a, b) => b.weight - a.weight);
+  return rows;
+}
+export function fishDiet(fishId, dark = false) {
+  const rows = [];
+  for (const item of TACKLE) {
     const raw = item.targets?.[fishId] || 0;
     if (raw <= 0) continue;
     if (fishId === 'burbot' && !dark) continue;
