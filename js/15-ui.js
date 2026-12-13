@@ -326,7 +326,7 @@ export function createUI(document) {
     find('offer').disabled = servings <= 0 || !nearby;
   }
 
-  return { show, showGame, showSite, toast, draw, updateGear, renderSession, renderJournal, updateThermos };
+  return { show, showGame, showSite, toast, draw, updateGear, renderSession, renderJournal, renderFish, updateThermos };
 }
 
 export function bindTouch(document, { move, look, press, release, active }) {
