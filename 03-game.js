@@ -681,6 +681,7 @@ find('tutorial-next').addEventListener('click', () => {
 });
 find('pause-actions').addEventListener('click', () => changeScreen('actions'));
 find('journal').addEventListener('click', () => openJournal('pause'));
+find('fish').addEventListener('click', () => openFish('pause'));
 find('catch-journal').addEventListener('click', () => openJournal('catch'));
 find('journal-back').addEventListener('click', () => changeScreen(journalReturn));
 find('finish').addEventListener('click', () => {
