@@ -505,8 +505,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   let jigIdleTime = 0;
   let jigQuality = 0;
   let jigLift = 0;
-  let jigNod = 0;
-  let jigHint = 'Подъём C: 0.3–0.5с';
+  let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
  let biteAccum = 0;
 
   const drillDirection = new THREE.Vector3();
@@ -528,8 +527,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     jigIdleTime = 0;
     jigQuality = 0;
     jigLift = 0;
-    jigNod = 0;
-    jigHint = 'Подъём C: 0.3–0.5с';
+    jigNod = nodVelocity = tapUntil = 0;
     biteAccum = 0;
   }
 
@@ -547,21 +545,17 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
         if (jigIdleTime >= 0.75 && jigIdleTime <= 1.58) {
           jigQuality = Math.min(1, jigQuality + 0.14);
           jigStage = 'nod';
-          jigHint = 'Кивок C: 0.1–0.2с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.12 : Math.max(jigQuality, 0.56), 0.52, 0.68);
           jigStage = 'nod';
-          jigHint = jigIdleTime < 0.75 ? 'Рано! Кивок: 0.1–0.2с' : 'Долгая пауза · Кивок: 0.1–0.2с';
         }
       } else if (jigStage === 'pause2') {
         if (jigIdleTime >= 0.75 && jigIdleTime <= 1.58) {
           jigQuality = Math.min(1, jigQuality + 0.14);
           jigStage = 'lift';
-          jigHint = 'Идеал! Подъём C: 0.3–0.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.12 : Math.max(jigQuality, 0.56), 0.52, 0.68);
           jigStage = 'lift';
-          jigHint = 'Сбился ритм · Подъём: 0.3–0.5с';
         }
       }
       jigHoldTime = 0;
@@ -577,26 +571,21 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
         if (heldDuration >= 0.28 && heldDuration <= 0.54) {
           jigQuality = Math.min(1, Math.max(0.55, jigQuality) + 0.22);
           jigStage = 'pause1';
-          jigHint = 'Пауза: 0.8–1.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.18, 0.56), 0.52, 0.68);
           jigStage = 'pause1';
-          jigHint = heldDuration < 0.28 ? 'Коротко для подъёма · Пауза 0.8–1.5с' : 'Передержал подъём · Пауза 0.8–1.5с';
         }
       } else if (jigStage === 'nod') {
         if (heldDuration >= 0.08 && heldDuration <= 0.23) {
           jigQuality = Math.min(1, Math.max(0.65, jigQuality) + 0.25);
           jigStage = 'pause2';
-          jigHint = 'Топ! Пауза: 0.8–1.5с';
         } else {
           jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.16, 0.56), 0.52, 0.68);
           jigStage = 'pause1';
-          jigHint = 'Слишком длинный кивок · Пауза 0.8–1.5с';
         }
       } else {
         jigQuality = THREE.MathUtils.clamp(jigQuality > 0.68 ? jigQuality - 0.14 : Math.max(jigQuality + 0.15, 0.55), 0.52, 0.66);
         jigStage = 'pause1';
-        jigHint = 'Пауза: 0.8–1.5с';
       }
     }
   }
@@ -606,58 +595,47 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
       jigHeld = false;
       jigLift = THREE.MathUtils.damp(jigLift, 0, 14, dt);
       jigNod = THREE.MathUtils.damp(jigNod, 0, 14, dt);
+      nodVelocity = 0;
       return;
     }
 
-    const targetLift = jigHeld ? 1 : 0;
-    jigLift = THREE.MathUtils.damp(jigLift, targetLift, 16, dt);
-    const targetNod = jigHeld ? (jigStage === 'nod' ? 0.34 : 0.20) : 0;
-    jigNod = THREE.MathUtils.damp(jigNod, targetNod, 18, dt);
-
+    const oldLift = jigLift;
+    jigLift = THREE.MathUtils.damp(jigLift, jigHeld ? 1 : 0, jigHeld ? 11 : 8, dt);
+    // Lure load bends the spring. A change in handle speed makes it lag and rebound.
+    const liftSpeed = (jigLift - oldLift) / Math.max(dt, .001);
+    let load = .37 + .026 * Math.sin(sessionTime * 3.2) + .014 * Math.sin(sessionTime * 5.3);
+    load += liftSpeed * .055 + (jigHeld ? .09 : 0);
+    if (phase === 'bite') {
+      const t = elapsed;
+      const pull = biteStyle === 0 ? -.67 : biteStyle === 1 ? .82 : .64;
+      const release = biteStyle === 2 ? .72 * Math.exp(-(((t-.25)/.085)**2)) : 0;
+      load += pull * (1 - release + .16 * Math.sin(17*t) + .09 * Math.sin(31*t));
+    } else if (sessionTime < tapUntil) {
+      load += .33 * Math.sin(Math.PI * (tapUntil - sessionTime) / .12);
+    }
+    // Substeps keep the response stable on a phone at low frame rates.
+    const steps = Math.max(1, Math.ceil(dt * 120));
+    const h = dt / steps;
+    for (let i=0; i<steps; i++) {
+      nodVelocity += ((load - jigNod) * 520 - nodVelocity * 14) * h;
+      jigNod += nodVelocity * h;
+    }
     if (jigHeld) {
       jigHoldTime += dt;
-      if (jigStage === 'lift') {
-        jigHint = `Подъём: ${jigHoldTime.toFixed(2)}с (надо 0.3–0.5с)`;
-      } else if (jigStage === 'nod') {
-        jigHint = `Кивок: ${jigHoldTime.toFixed(2)}с (надо 0.1–0.2с)`;
-      }
+
       if (jigHoldTime > 1.2) {
         jigQuality = THREE.MathUtils.damp(jigQuality, 0.45, 3, dt);
       }
     } else {
       jigIdleTime += dt;
-      if (jigStage === 'pause1') {
-        if (jigIdleTime < 0.75) {
-          jigHint = `Пауза: ${jigIdleTime.toFixed(1)}с (жди 0.8–1.5с)`;
-        } else if (jigIdleTime <= 1.58) {
-          jigHint = `Жми кивок C (0.1–0.2с)!`;
-        } else {
-          jigHint = 'Пауза затянулась · Подъём C: 0.3–0.5с';
-        }
-      } else if (jigStage === 'pause2') {
-        if (jigIdleTime < 0.75) {
-          jigHint = `Пауза: ${jigIdleTime.toFixed(1)}с (жди 0.8–1.5с)`;
-        } else if (jigIdleTime <= 1.58) {
-          jigHint = `Повтор! Подъём C (0.3–0.5с)`;
-        } else {
-          jigHint = 'Пауза затянулась · Подъём C: 0.3–0.5с';
-        }
-      }
 
       if (jigIdleTime > 2.2) {
         jigQuality = Math.max(0, jigQuality - dt * 0.24);
         if (jigIdleTime > 3.2) {
           jigStage = 'lift';
-          jigHint = 'Нет игры · Подъём C: 0.3–0.5с';
         }
       }
     }
-  }
-
-  function jigInfo() {
-    if (jigQuality >= 0.82) return { tier: 'ideal', label: 'Топ · Идеал', rate: 100 };
-    if (jigQuality >= 0.25) return { tier: 'medium', label: 'Средняя игра', rate: 60 };
-    return { tier: 'idle', label: 'Минимум', rate: 5 };
   }
 
   function changePhase(next) {
@@ -754,7 +732,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   }
 
   function feed(position) {
-    const hole = ['seated', 'waiting'].includes(phase) ? activeHole : findNearby(position);
+    const hole = ['seated', 'waiting', 'bite'].includes(phase) ? activeHole : findNearby(position);
     if (!hole) {
       announce('notice', 'Подойди к лунке, чтобы прикормить рыбу');
       return false;
@@ -953,7 +931,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
 
     changePhase('waiting');
     sound.play('cast');
-    announce('cast', 'Снасть опущена · играй клавишей C');
+
   }
 
   function removeTipUp(hole) {
@@ -1330,15 +1308,15 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     const biting = phase === 'bite';
     line.visible = lowered || phase === 'reeling';
     const nearSurface = fight && fight.depth < 0.46 && fight.landingTime < 0.52;
-    const jigRipple = phase === 'waiting' && jigLift > 0.18;
-    ripple.visible = (phase === 'waiting' && elapsed < 0.42) || jigRipple || (biting && elapsed < 0.6) || Boolean(nearSurface);
+    const jigRipple = lowered && jigLift > 0.18;
+    ripple.visible = (phase === 'waiting' && elapsed < 0.42) || jigRipple || Boolean(nearSurface);
     if (!line.visible) return;
 
     castPoint.copy(activeHole.position);
     if (lowered) {
-      const tremor = biting ? 0.029 : 0.002 + jigLift * 0.004;
-      castPoint.x += Math.sin(elapsed * (biting ? 15 : 2)) * tremor;
-      castPoint.z += Math.cos(elapsed * (biting ? 11 : 1.8)) * tremor;
+      const tremor = 0.002 + jigLift * 0.004;
+      castPoint.x += Math.sin(sessionTime * 2) * tremor;
+      castPoint.z += Math.cos(sessionTime * 1.8) * tremor;
       castPoint.y += 0.006;
     } else if (fight.landingFrom) {
       castPoint.set(FORMS[fight.species.id].half * 0.96, -0.011, 0);
@@ -1351,7 +1329,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     if (ripple.visible) {
       const pulse = nearSurface ? (fight.landingFrom ? Math.min(1, fight.landingTime / 0.52) : (elapsed * 2) % 1)
         : jigRipple ? (sessionTime * 1.8) % 1
-        : Math.min(1, elapsed / (biting ? 0.60 : 0.42));
+        : Math.min(1, elapsed / 0.42);
       ripple.position.copy(activeHole.position);
       ripple.position.y += 0.019;
       ripple.scale.setScalar(0.025 + pulse * (nearSurface ? 0.228 : jigRipple ? 0.095 : 0.13));
@@ -1409,8 +1387,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
     const breakthrough = phase === 'drilling' && drillState.done;
     if (breakthrough) finishHole();
     if (phase === 'waiting') {
-      const { tier } = jigInfo();
-      const jigMult = tier === 'ideal' ? 0.65 : tier === 'medium' ? 0.85 : 1.0;
+      const jigMult = jigQuality >= .82 ? .65 : jigQuality >= .25 ? .85 : 1;
       const feedMult = activeHole.fedUntil > sessionTime ? 0.85 : 1;
       biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * jigMult);
       if (biteAccum >= 1) {
@@ -1420,21 +1397,17 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
           biteWindow = (BITE_SECONDS + tackleReactionBonus(rig, usedBait.id)) * rules.reaction / 100;
           nightBite = darkness;
           changePhase('bite');
-          sound.play('bite');
-          announce('bite', 'Кивок дрогнул! Подсекай');
+          biteStyle = Math.floor(Math.random()*3);
         } else {
           biteAccum = 0;
           nextBiteInterval = Math.max(5, nextBiteInterval * 0.6);
-          sound.play('miss');
-          announce('notice', 'Пустой тычок');
+          tapUntil = sessionTime + .12;
         }
       }
     }
     if (phase === 'bite' && elapsed >= biteWindow) {
       resetJigging();
       changePhase('seated');
-      sound.play('miss');
-      announce('miss', 'Рыба сорвалась');
     }
     if (phase === 'reeling') updateFight(dt, position);
     if (heldCatch) {
@@ -1479,11 +1452,11 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
   return {
     get state() {
       const drillState = drillGame.state;
-      const actionHole = ['seated', 'waiting'].includes(phase) ? activeHole : nearHole;
+      const actionHole = ['seated', 'waiting', 'bite'].includes(phase) ? activeHole : nearHole;
       const tipUp = actionHole?.tipUp;
       const feedRemaining = feedStock();
       const snow = (activeHole?.snow ?? nearHole?.snow) ?? 0;
-      const jig = jigInfo();
+
       return {
         phase,
         progress: phase === 'drilling' ? drillState.progress : phase === 'clearing' ? Math.min(1, elapsed / CLEAR_SECONDS) : 0,
@@ -1493,7 +1466,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
         drillQuality: drillState.quality,
         snow,
         snowBlocked: snow >= SNOW_BLOCK,
-        biteProgress: phase === 'bite' ? Math.max(1 - elapsed / biteWindow, 0) : 0,
+
         tension: fight ? Math.min(1, fight.tension) : 0,
         tensionLimits: { low: SLACK_TENSION, high: DANGER_TENSION + (fight?.cushion ?? 0) },
         reelProgress: fight ? Math.max(0, 1 - fight.depth / fight.startDepth) : 0,
@@ -1502,11 +1475,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, audio = creat
        reelHeld,
         seated: Boolean(activeHole),
         isSeated: Boolean(activeHole),
-        jigQuality,
-        jigTier: jig.tier,
-        jigLabel: jig.label,
-        jigRate: jig.rate,
-        jigHint,
+
         jigLift,
         jigNod,
         nearHole,

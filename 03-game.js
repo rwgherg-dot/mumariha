@@ -1,17 +1,17 @@
-import { createCatchView } from './js/31-catch.js?v=odds1';
+import { createCatchView } from './js/31-catch.js?v=softtip1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=adminpanel1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=odds1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=softtip1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=odds1';
 import { createTransport } from './js/11-transport.js?v=adminpanel1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=odds1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=softtip1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
-import { createNPCs } from './js/09-fishermen.js?v=odds1';
+import { createNPCs } from './js/09-fishermen.js?v=softtip1';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=targets2';
 import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=adminpanel1';
+import { createUI, bindTouch } from './js/15-ui.js?v=softtip1';
 import { createMarketUI } from './js/23-market-ui.js?v=targets2';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=adminpanel1';
@@ -65,7 +65,7 @@ let roomsReturn = 'start';
 const tutorialKey = 'mumarikha.tutorial.complete';
 const tutorialSteps = [
   'Двигайся джойстиком, а для обзора проводи пальцем по экрану. На компьютере используй WASD и мышь. Кнопка действия меняется, когда ты смотришь на предмет.',
-  'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, играй приманкой и подсекай при поклёвке. У лунки можно поставить жерлицу или прикормить рыбу.',
+  'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, играй приманкой. Кивок резко согнулся или поднялся — подсекай пробелом или кнопкой «Подсечь». У лунки можно поставить жерлицу или прикормить рыбу.',
   'После вываживания брось рыбу на лёд, возьми пакет из корыта и подбери рыбу. Продать улов можно у приёмщика возле Газели на берегу. Посмотри на него и нажми кнопку действия или E. Выбери рыбу или продай весь улов — деньги попадут на баланс.',
   'За снастями подойди к продавцу у зелёного УАЗа. Открой магазин кнопкой действия или E, выбери категорию и товар, затем нажми «Купить». Купленные снасти можно выбрать в оснастке корыта. Дополнительные действия находятся в меню паузы.',
 ];
@@ -424,9 +424,8 @@ function touchAction(state, trader) {
     return { code: 'DrillTurn', label: 'Бурить', secondary: { code: 'CancelDrill', label: 'Отменить' } };
   }
   if (phase === 'clearing' || state.landing) return null;
-  if (phase === 'bite') return { code: 'Space', label: 'Подсечь' };
   if (phase === 'reeling') return { code: 'Space', label: 'Подматывать' };
-  if (phase === 'waiting') {
+  if (phase === 'waiting' || phase === 'bite') {
     return {
       code: 'KeyC', label: 'Играть',
       secondary: { code: 'KeyF', label: 'Поднять снасть' },
@@ -765,7 +764,7 @@ function frame(now) {
     let currentFishing = state;
     const step = simulationActive ? dt : 0;
     game.admin.update(playing, state.phase, transport.mode());
-    const phase = game.admin.dancing ? 'dance' : state.phase === 'waiting' ? 'fishing' : state.phase;
+    const phase = game.admin.dancing ? 'dance' : (state.phase === 'waiting' || state.phase === 'bite') ? 'fishing' : state.phase;
     let weather = world.state;
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
     const ride = helicopterRide || transport.update(dt, simulationActive && screen !== 'admin');
@@ -831,7 +830,7 @@ function frame(now) {
       audio.setMovementSound(null);
       world.update(0, camera);
     }
-    const networkPhase = mode === 'driver' ? 'vehicle' : ['drilling', 'seated', 'waiting', 'bite', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
+    const networkPhase = mode === 'driver' ? 'vehicle' : currentFishing.phase === 'bite' ? 'waiting' : ['drilling', 'seated', 'waiting', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
     game.network.tick(now, { x: player.position.x, y: player.position.y, z: player.position.z,
       yaw: Math.atan2(forward.x, forward.z), phase: networkPhase, catchCount: currentFishing.catchCount,
       action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) });

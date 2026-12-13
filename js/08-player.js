@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=odds1';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=softtip1';
 import { createRodHandle } from './21-tackle-models.js?v=distinct-tackle-1';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -205,7 +205,7 @@ function makeRod(parent, m) {
   bar(crank, m.rubber, [0.005, -0.033, 0], [0.026, -0.033, 0], 0.010);
 
   const sections = 20;
-  const springStart = 14;
+  const springStart = 12;
   const sides = 8;
   let arcLength = 0.365;
   let bendScale = 1, nodScale = 1;
@@ -234,9 +234,9 @@ function makeRod(parent, m) {
   const blank = mesh(rod, geometry, [m.carbon, springFinish]);
   blank.frustumCulled = false;
 
-  const guides = new Map([5, 10, 14, 20].map((section, index) => {
-    const radius = index === 3 ? 0.010 : 0.013 - index * 0.0019;
-    return [section, { radius, hoop: ring(rod, index === 3 ? springFinish : m.steel, radius, 0.0019, 0, 0, 0, 12) }];
+  const guides = new Map([4, 8, springStart, sections].map((section, index) => {
+    const radius = index === 3 ? 0.011 : 0.013 - index * 0.0019;
+    return [section, { radius, hoop: ring(rod, index === 3 ? springFinish : m.steel, radius, index === 3 ? .003 : .0019, 0, 0, 0, 12) }];
   }));
   const tip = guides.get(sections).hoop;
   const tangent = new THREE.Vector3();
@@ -265,10 +265,11 @@ function makeRod(parent, m) {
 
   function flex(bend, direction, nod = 0) {
     bend *= bendScale;
-    nod *= nodScale;
+    // The last 40% is a flexible leaf spring. Keep the line guide on the curve.
+    const softTip = THREE.MathUtils.clamp(nod * (.78 + .38 * nodScale), -.82, 1.28);
     const sectionAngle = (index) => {
       const tail = Math.max(0, (index - springStart) / (sections - springStart));
-      return bend * (index / sections) ** 1.8 * 0.63 + (0.13 + bend * 0.29 + nod) * tail ** 1.55;
+      return bend * (index / sections) ** 1.8 * 0.63 + (0.13 + bend * 0.29) * tail ** 1.55 + softTip * tail * (2 - tail);
     };
     center.set(0, 0, 0.108);
     tubeSide.crossVectors(ROD_AXIS, direction);
@@ -831,9 +832,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     if (fishing) {
       const castLift = pose === 'fishing' && poseTime < 0.54
         ? Math.sin(Math.PI * poseTime / 0.54) : 0;
-      const tug = pose === 'bite' ? Math.sin(poseTime * 19) * Math.exp(-0.65 * poseTime) : 0;
       const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045 : jigLift * 0.085;
-      firstPersonRod.position.set(0.205, -0.255 + castLift * 0.10 + lift, -0.66);
+      // Keep the loaded tip above the lower edge even with a narrow field of view.
+      const halfHeight = Math.tan(camera.fov * Math.PI / 360);
+      const handX = Math.min(.205, halfHeight * camera.aspect * .59);
+      firstPersonRod.position.set(handX, -Math.min(.213, halfHeight * .41) + castLift * .10 + lift, -.66);
 
       gripAim.set(-0.32, -0.16, -0.85);
       if (hasTarget) {
@@ -843,7 +846,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       }
       gripAim.set(
         THREE.MathUtils.clamp(gripAim.x, -0.67, 0.24),
-        THREE.MathUtils.clamp(gripAim.y, -0.29, 0.18) + castLift * 0.42 + jigLift * 0.24 - tug * 0.055,
+        THREE.MathUtils.clamp(gripAim.y, -.15, .18) + castLift * .42 + jigLift * .21,
         Math.min(gripAim.z, -0.66),
       ).normalize();
       gripRight.crossVectors(UP, gripAim).normalize();
@@ -857,8 +860,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       gripHand.position.copy(firstPersonRod.position);
       gripHand.quaternion.copy(firstPersonRod.quaternion);
       wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
-      const nod = pose === 'bite' ? .47 + tug * .72 : jigNod + Math.sin(poseTime * 3.8) * .025;
-      firstPersonTackle.flex(0.12 + tension * 1.1, rodPull, nod);
+      firstPersonTackle.flex(.12 + tension * 1.1, rodPull, jigNod);
       if (reelHeld) firstPersonTackle.turnHandle(dt);
     } else if (holding) {
       gripReady = false;
@@ -939,10 +941,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     const holding = pose === 'holding';
     const drilling = pose === 'drilling';
     const reeling = pose === 'reeling';
-    const bite = pose === 'bite';
     const casting = pose === 'cast' || pose === 'fishing' && poseTime < 0.5;
     const castMotion = casting ? Math.sin(Math.PI * Math.min(1, poseTime / 0.55)) : 0;
-    const tug = bite ? Math.sin(poseTime * 17) * Math.exp(-poseTime * 1.6) : 0;
     const swing = Math.sin(phase);
     sittingAmount = THREE.MathUtils.damp(sittingAmount, sitting ? 1 : 0, 12, dt);
     gearAmount = THREE.MathUtils.damp(gearAmount, gear ? 1 : 0, 11, dt);
@@ -992,7 +992,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
         aim.set(s * 0.25, 0.95 - gearAmount * 0.48, 0.12 + gearAmount * 0.40);
       } else if (sitting) {
         aim.set(s * (reeling ? 0.18 : 0.226),
-          0.846 + (reeling ? 0.145 : 0) + (s > 0 ? castMotion * 0.20 + 0.045 * tug : 0),
+          0.846 + (reeling ? 0.145 : 0) + (s > 0 ? castMotion * 0.20 + .085 * jigLift : 0),
           0.395 + (s > 0 ? -0.09 * castMotion : 0));
       } else if (hasBag && s > 0) {
         aim.set(0.28, 0.88, 0.22);
@@ -1030,12 +1030,12 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     rod.position.copy(arms[1].hand);
     rod.position.y += 0.026;
     aim.copy(localTarget);
-    aim.y += (reeling ? 0.72 + reelProgress * 0.32 : 0.06) + castMotion * 1.12 - tug * 0.08;
+    aim.y += (reeling ? 0.72 + reelProgress * 0.32 : 0.06) + castMotion * 1.12 + jigLift * .21;
     aim.sub(rod.position).normalize();
     rod.quaternion.setFromUnitVectors(ROD_AXIS, aim);
-    const bend = reeling ? 0.43 + tension * 1.06 : bite ? 0.14 + Math.abs(tug) * 0.34 : 0.11;
+    const bend = reeling ? 0.43 + tension * 1.06 : 0.11;
  flexAmount = THREE.MathUtils.damp(flexAmount, bend, 13, dt);
-    tackle.flex(flexAmount, rodPull, bite ? .32 + tug * .55 : 0);
+    tackle.flex(flexAmount, rodPull, jigNod);
     if (!reeling) {
       aim.copy(localTarget);
       aim.y += 0.06;
@@ -1368,8 +1368,8 @@ export function createRemotePlayers(scene) {
             delta.sub(a.rod.position).normalize();
             a.rod.quaternion.setFromUnitVectors(ROD_AXIS, delta);
           } else a.rod.rotation.set(a.phase === 'reeling' ? -.49 : -.20, -.15, 0);
-          const nod = a.phase === 'bite' ? .38 + Math.sin(a.clock * 12) * .61 : 0;
-          a.tackle.flex(a.phase === 'reeling' ? .43 + (a.action?.tension ?? 0) : .15, pull, nod + (a.action?.jigNod ?? 0));
+          a.nod = THREE.MathUtils.damp(a.nod ?? 0, a.action?.jigNod ?? 0, 24, dt);
+          a.tackle.flex(a.phase === 'reeling' ? .43 + (a.action?.tension ?? 0) : .15, pull, a.nod);
           if (a.phase === 'reeling' && a.action?.reelHeld) a.tackle.crank.rotation.x -= dt * 6.8;
           if (a.line.visible) {
             a.root.updateMatrixWorld(true);
