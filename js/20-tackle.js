@@ -220,6 +220,17 @@ for (const item of TACKLE.filter(item => item.slot === 'tipup')) {
 }
 
 export const ITEMS = Object.fromEntries(TACKLE.map(item => [item.id, item]));
+export function fishDiet(fishId, dark = false) {
+  const rows = [];
+  for (const item of TACKLE) {
+    const raw = item.targets?.[fishId] || 0;
+    if (raw <= 0) continue;
+    if (fishId === 'burbot' && !dark) continue;
+    rows.push({ item, weight: raw });
+  }
+  rows.sort((a, b) => b.weight - a.weight);
+  return rows;
+}
 export const SLOT_NAMES = {
   rod: 'Удочки', light: 'Свет', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',
   line: 'Леска', leader: 'Поводки', tipup: 'Жерлицы', supply: 'Наживка и прикормка',
