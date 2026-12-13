@@ -913,6 +913,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     drop = createDrop(bottomAt(hole),rig,usedBait.id,spring.mass,hole.clearance ?? .10);
     hooked = null;
  nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * weatherFactor;
+    lastMoveTime = sessionTime;
     resetJigging();
 
     changePhase('waiting');
