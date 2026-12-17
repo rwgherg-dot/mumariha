@@ -225,7 +225,7 @@ function cleanAction(value, player) {
     iceFish: Array.isArray(value.iceFish) ? value.iceFish.slice(-240).filter(f => f && typeof f.key === 'string' && f.key.length <= 64 && Object.hasOwn(species, f.id) && [f.x,f.y,f.z,f.scale].every(Number.isFinite) && Math.abs(f.x)<5000 && Math.abs(f.z)<5000 && Math.abs(f.y)<250 && f.scale>.1 && f.scale<3 && Array.isArray(f.q) && f.q.length===4 && f.q.every(Number.isFinite) && Math.abs(Math.hypot(...f.q)-1)<.01).map(f => ({key:f.key,id:f.id,scale:f.scale,x:f.x,y:f.y,z:f.z,q:f.q})) : [],
     fish: fish && Object.hasOwn(species, fish.id)
       ? { id: fish.id, scale: Math.max(.2, Math.min(3, number(fish.scale, 3) || 1)) } : null,
-    tipUps: Array.isArray(value.tipUps) ? value.tipUps.slice(0, 4).filter(t =>
+    tipUps: Array.isArray(value.tipUps) ? value.tipUps.slice(0, 3).filter(t =>
       t && [t.x, t.y, t.z, t.yaw].every(Number.isFinite) && Math.abs(t.x) < 5000 && Math.abs(t.z) < 5000 && Math.abs(t.y) < 250
     ).map(t => ({ x: t.x, y: t.y, z: t.z, yaw: number(t.yaw, Math.PI),
       round: t.round === true, ready: t.ready === true,
@@ -274,7 +274,7 @@ function updatePlayers() {
       if (hole.snow < (fishing ? .62 : 1)) hole.snow = Math.min(fishing ? .62 : 1, hole.snow + drift * (sheltered ? .1 : 1));
     }
   }
-  if (clients.size) broadcast({ type: 'players', players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed(), clockShift });
+  if (clients.size) broadcast({ type: 'players', players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift });
 }
 
 setInterval(updatePlayers, 100).unref?.();
@@ -308,7 +308,7 @@ export async function publicMessage(ws, message) {
       identity, pose: initialPose, riding: null, lastPoseAt: performance.now() };
     if (isAdmin(client)) client.adminToken = packet.token;
     clients.set(ws, client);
-    send(ws, { type: 'welcome', id: client.id, fishingRules:effectiveRules(client.id), helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), worldElapsed: worldElapsed(), clockShift });
+    send(ws, { type: 'welcome', id: client.id, fishingRules:effectiveRules(client.id), helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift });
     if (isAdmin(client)) send(ws, adminState());
     updatePlayers();
     return;
