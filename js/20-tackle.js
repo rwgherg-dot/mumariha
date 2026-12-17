@@ -1,3 +1,4 @@
+import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=econ1';
 export const ALL_RODS = [
   // --- УНИВЕРСАЛЬНЫЕ (Баланс) ---
   { id: 'U1', cat: 'universal', name: 'Новичок', price: 0, tier: 1, maxLine: 3.0, comfort: 1.0, sens: 4, hookWindow: 1.2, biteBonus: 0.0, desc: 'Бесплатная база. Выдержит леску до 3 кг. Комфортно тащит рыбу до 1 кг (окуня, мелкого леща).' },
@@ -212,8 +213,9 @@ const tipUpFeatures = {
 };
 for (const item of TACKLE.filter(item => item.slot === 'tipup')) {
   Object.assign(item, tipUpFeatures[item.id]);
-  item.description = 'Ожидание поклёвки — 5 минут. На подсечку после флажка — 2 минуты. Нужен живец. '
-    + 'Цена за 1 штуку. Одна купленная жерлица — одна установка. Сигнал поклёвки в радиусе ' + item.noticeRange + ' м. '
+  item.limit = MAX_ACTIVE_TIPUPS;
+  item.description = 'Общий лимит — ' + MAX_ACTIVE_TIPUPS + ' жерлицы всех моделей. Проверка клёва каждые 12 минут, шанс 40%. На подсечку после флажка — 2 минуты. Живец расходуется при поклёвке. '
+    + 'Цена за штуку. Одна купленная жерлица — одна установка. Сигнал поклёвки в радиусе ' + item.noticeRange + ' м. '
     + (item.price ? 'Запас по натяжению +' + Math.round(item.fightCushion * 100)
       + ' п.п.; допустимая слабина дольше на ' + item.slackBonus.toFixed(2) + ' с.'
       : 'Базовая катушка без дополнительных допусков при вываживании.');
@@ -256,7 +258,7 @@ export const FISH_STOCK = {
   'whitefish': {"name":"Сиг","weight":1,"limits":[0.19,0.9,2.2,3.7,5.4],"rate":365,"cm":55,"food":"perch"},
 };
 
-export const CATCH_LABELS = ['', 'Зачётная', 'Трофейная', 'Редкий трофей'];
+export const CATCH_LABELS = ['Обычная', 'Обычная', 'Трофейная', 'Редкий трофей'];
 
 // Each model has its own target species. Values are relative catch weights.
 const LURE_TARGETS = {

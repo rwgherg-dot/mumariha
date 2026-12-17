@@ -1,9 +1,10 @@
-import { FISH_STOCK, fishWeights } from './20-tackle.js?v=targets2';
+import { TIPUP_CHECK_SECONDS, NORMAL_GRADES } from './40-economy-rules.js?v=econ1';
+import { FISH_STOCK, fishWeights } from './20-tackle.js?v=econ1';
 
 // Grade probabilities use tenths of a percent. Species multipliers apply only
 // to compatible baits, after the night restriction has been applied.
 export const standardRules = {
-  speed:100, real:0, reaction:100, tip:300, grades:[680,270,45,5],
+  speed:100, real:0, reaction:100, tip:TIPUP_CHECK_SECONDS, grades:[...NORMAL_GRADES],
   weights:Object.fromEntries(Object.keys(FISH_STOCK).map(id => [id,100])),
 };
 

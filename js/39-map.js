@@ -1,11 +1,11 @@
+import { mapQuote, formatMapTime, MAP_FULL_PRICE } from './40-economy-rules.js?v=econ1';
 import * as THREE from 'three';
 import { createTrader } from './22-market-scene.js?v=hill1';
 import { waterOutline } from './18-shoreline.js';
 
 const spots = [[-40,-45],[30,60],[-75,-115],[-5,25],[30,-80],[-5,95],[-145,-150],[65,-10],[-5,-80],[30,25],[-40,-115],[-5,-10]];
 const radius = 12;
-const period = 1800000;
-const spot = now => spots[Math.floor(now/period)%spots.length];
+const spot = now => spots[mapQuote(now).slot % spots.length];
 
 export function createFishingMap(scene,world,storage,toast) {
   const market = storage.state.market;
@@ -22,7 +22,7 @@ export function createFishingMap(scene,world,storage,toast) {
   ink.fillStyle='#252728'; ink.fillRect(0,0,512,120);
   ink.textAlign='center'; ink.fillStyle='#fff9ed'; ink.font='bold 45px Arial';
   ink.fillText('Карта клёва',256,53);
-  ink.font='36px Arial'; ink.fillText('3 000 ₽  ·  30 мин',256,101);
+  ink.font='36px Arial'; ink.fillText('до '+MAP_FULL_PRICE+' ₽  ·  12 ч',256,101);
   const texture=new THREE.CanvasTexture(sign);
   texture.colorSpace=THREE.SRGBColorSpace;
   const label=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,toneMapped:false}));
@@ -35,20 +35,43 @@ export function createFishingMap(scene,world,storage,toast) {
   document.getElementById('hud').append(map);
   const ctx=map.getContext('2d');
   const facing=new THREE.Vector3();
-  let last=0, previous=-1;
-  function active(now=Date.now()){return market.mapUntil>now;}
-  function buy(){
-    if(active())return toast('Карта уже действует. Остаток времени указан на ней.');
-    if(!storage.buyMap())return toast('Для покупки карты нужно 3 000 ₽');
-    toast('Карта на 30 минут · Стрелка — ты, круг — место клёва');
+  let last=0, previous=-1, pending=null, serverAnchor=null;
+  function setServerTime(epoch) {
+    if (Number.isFinite(epoch) && epoch > 0) serverAnchor = { epoch, local: performance.now() };
   }
-  function inside(position,now=Date.now()){
+  function clock() { return serverAnchor ? serverAnchor.epoch + Math.max(0, performance.now()-serverAnchor.local) : Date.now(); }
+  function active(now=clock()){return market.mapUntil>now;}
+  function quote(){return mapQuote(clock());}
+  function awaiting(q){return pending && pending.slot===q.slot && performance.now()<pending.deadline;}
+  function actionLabel(){
+    if(active())return 'Карта активна';
+    const q=quote();
+    return (awaiting(q)?'Подтвердить · ':'Карта · ')+q.price+' ₽';
+  }
+  function actionHint(){
+    if(active())return 'До истечения: '+formatMapTime(market.mapUntil-clock());
+    const q=quote(), left=q.until-clock();
+    return 'До смены '+formatMapTime(left)+(left<3600000?' · скоро смена места':'')+(awaiting(q)?' · нажми ещё раз':' · сначала подтверждение');
+  }
+  function buy(){
+    const now=clock(), q=mapQuote(now);
+    if(active(now))return toast('Карта уже действует. Остаток времени указан на ней.');
+    if(market.cash<q.price){pending=null;return toast('Для покупки карты нужно '+q.price+' ₽');}
+    if(!awaiting(q)){
+      pending={slot:q.slot,deadline:performance.now()+12000};
+      return toast('Карта: '+q.price+' ₽ · до смены '+formatMapTime(q.until-now)+' · нажми ещё раз для покупки',6500);
+    }
+    pending=null;
+    if(!storage.buyMap(now))return toast('Не удалось купить карту');
+    toast('Карта куплена за '+q.price+' ₽ · действует до смены места');
+  }
+  function inside(position,now=clock()){
     if(!active(now))return false;
     const [a,b]=spot(now);
     return Math.hypot(position.x-a,position.z-b)<=radius;
   }
   function update(player){
-    const now=Date.now();
+    const now=clock();
     if(!active(now)){
       if(!map.hidden)toast('Срок карты истёк');
       map.hidden=true;
@@ -57,7 +80,7 @@ export function createFishingMap(scene,world,storage,toast) {
     }
     if(!map.hidden && now-last<100)return;
     last=now; map.hidden=false;
-    const slot=Math.floor(now/period);
+    const slot=mapQuote(now).slot;
     if(previous!==-1 && previous!==slot)toast('На карте отмечено новое место');
     previous=slot;
     const [a,b]=spot(now);
@@ -79,11 +102,10 @@ export function createFishingMap(scene,world,storage,toast) {
     ctx.save();ctx.translate(px(x),py(z));ctx.rotate(Math.atan2(facing.x,-facing.z));
     ctx.beginPath();ctx.moveTo(0,-21);ctx.lineTo(15,15);ctx.lineTo(0,9);ctx.lineTo(-15,15);ctx.closePath();
     ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#222';ctx.fill();ctx.restore();
-    const secs=Math.ceil((market.mapUntil-now)/1000);
-    const timer=Math.floor(secs/60)+' :'+String(secs%60).padStart(2,'0');
+    const timer=formatMapTime(market.mapUntil-now);
     ctx.fillStyle=distance<=radius?'#23553e':'#262626';ctx.fillRect(0,344,360,54);
     ctx.fillStyle='#fff';ctx.font='bold 32px Arial';ctx.textAlign='center';
     ctx.fillText((distance<=radius?'На месте':Math.ceil(distance)+' м')+'   ·   '+timer,180,382);
   }
-  return {seller,active,buy,inside,update};
+  return {seller,active,buy,inside,update,setServerTime,actionLabel,actionHint};
 }

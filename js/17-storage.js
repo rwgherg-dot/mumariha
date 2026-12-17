@@ -1,4 +1,5 @@
-import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=targets2';
+import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=econ1';
+import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=econ1';
 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
@@ -32,7 +33,7 @@ export function createStorage() {
       if (oldMarket && typeof oldMarket === 'object') {
         const market = state.market;
         if (validBait(oldMarket.bait)) market.bait = oldMarket.bait;
-        market.mapUntil = Number.isFinite(oldMarket.mapUntil) && oldMarket.mapUntil>Date.now() ? oldMarket.mapUntil : 0;
+        market.mapUntil = Number.isFinite(oldMarket.mapUntil) && oldMarket.mapUntil>0 ? oldMarket.mapUntil : 0;
         market.cash = Math.floor(clamp(oldMarket.cash, 0, 1e12, 0));
         const known = new Set();
         if (Array.isArray(oldMarket.unsold)) {
@@ -112,7 +113,7 @@ export function createStorage() {
     if (!item.price || market.cash < item.price || (item.slot !== 'tipup' && market.owned.includes(id))) return false;
     if (item.slot === 'tipup') {
       market.tipupCounts ||= { [STARTER.tipup]: 1 };
-      if ((market.tipupCounts[id] || 0) >= 999) return false;
+      if ((market.tipupCounts[id] || 0) >= MAX_ACTIVE_TIPUPS) return false;
       market.tipupCounts[id] = (market.tipupCounts[id] || 0) + 1;
       if (!market.owned.includes(id)) market.owned.push(id);
     } else if (item.slot === 'supply') {
@@ -161,7 +162,7 @@ export function createStorage() {
   function applyRemote(remote) {
     if (!remote || typeof remote !== 'object' || !remote.market || !remote.settings) return false;
     Object.assign(market, remote.market);
-    market.mapUntil = Number.isFinite(remote.market.mapUntil) && remote.market.mapUntil>Date.now() ? remote.market.mapUntil : 0;
+    market.mapUntil = Number.isFinite(remote.market.mapUntil) && remote.market.mapUntil>0 ? remote.market.mapUntil : 0;
     market.tipupCounts ||= Object.fromEntries(Object.values(ITEMS).filter(item => item.slot === 'tipup')
       .map(item => [item.id, item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0]));
     if (!validBait(market.bait)) market.bait = 'bloodworm';
@@ -177,11 +178,11 @@ export function createStorage() {
     return true;
   }
 
-  function buyMap() {
-    const now=Date.now();
-    if (market.mapUntil>now || !(market.cash>=3000)) return false;
-    market.cash-=3000;
-    market.mapUntil=now+1800000;
+  function buyMap(now = Date.now()) {
+    const quote = mapQuote(now);
+    if (market.mapUntil > now || market.cash < quote.price) return false;
+    market.cash -= quote.price;
+    market.mapUntil = quote.until;
     save();
     return true;
   }

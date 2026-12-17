@@ -1,5 +1,5 @@
-import { FISH_STOCK, TACKLE, ITEMS, CATCH_LABELS } from './20-tackle.js?v=targets2';
-import { standardRules, catchShares } from './35-fishing-rules.js?v=odds1';
+import { FISH_STOCK, TACKLE, ITEMS, CATCH_LABELS } from './20-tackle.js?v=econ1';
+import { standardRules, catchShares } from './35-fishing-rules.js?v=econ1';
 
 const copy = rule => ({...rule, grades:[...rule.grades], weights:{...rule.weights}});
 const format = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
@@ -77,10 +77,10 @@ export function createOddsEditor(ask,run,status) {
     ['speed','Частота на удочку',25,500,5,factor],
     ['real','Настоящая поклёвка',0,100,1,n=>n?percent(n):'По удочке'],
     ['reaction','Время на подсечку',50,200,5,factor],
-    ['tip','До флажка жерлицы',30,900,15,n=>Math.floor(n/60)+' мин '+String(n%60).padStart(2,'0')+' с'],
+    ['tip','Интервал проверки жерлицы',30,900,15,n=>Math.floor(n/60)+' мин '+String(n%60).padStart(2,'0')+' с'],
   ])slider('pace',name,min,max,step,()=>draft[key],n=>draft[key]=n,display);
 
-  for(let i=1;i<=3;i++)slider('grades',CATCH_LABELS[i],0,1000,1,
+  for(let i=1;i<=3;i++)slider('grades',i === 1 ? 'Обычная (крупнее)' : CATCH_LABELS[i],0,1000,1,
     ()=>draft.grades[i],n=>editGrade(draft.grades,i,n),n=>percent(n/10),true);
 
   const lures=TACKLE.filter(t=>t.targets && (t.slot==='lure'||t.slot==='supply'));

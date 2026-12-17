@@ -23,7 +23,7 @@ function decodePlayer(player) {
 
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
-export function createPublicMultiplayer({ getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onFishingRules = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
+export function createPublicMultiplayer({ getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onFishingRules = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onServerTime = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
   let socket;
   let timer;
   let generation = 0;
@@ -112,6 +112,7 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
             roster = packet.players.map(decodePlayer);
             if (Array.isArray(packet.holes)) onSnowState(packet.holes);
             const now = performance.now();
+            if (Number.isFinite(packet.serverNow)) onServerTime(packet.serverNow);
             // Estimate the clock difference using the quickest packet seen so far.
             if (Number.isFinite(packet.sentAt)) clockOffset = Math.min(clockOffset, now - packet.sentAt);
             if (Number.isFinite(packet.worldElapsed) && packet.worldElapsed >= 0) {

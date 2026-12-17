@@ -1,7 +1,8 @@
+import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=econ1';
 import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=nod1';
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=targets2';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=econ1';
 import { createTackleModel } from './21-tackle-models.js?v=nod1';
 
 const rubles = new Intl.NumberFormat('ru-RU');
@@ -353,7 +354,11 @@ export function createMarketUI(document, storage, close) {
     node('p', item.description, detail);
     if (item.slot === 'nod') showNod(item);
     if (item.slot === 'light') node('p','Y — включить или выключить. U — поставить или забрать. На телефоне нажми «Ещё». У лунки луч направится на неё. Каждый вид можно поставить отдельно.',detail);
-    if (item.slot === 'tipup') node('p', 'В наличии: ' + (market.tipupCounts?.[item.id] || 0) + ' шт. Цена указана за одну жерлицу.', detail);
+    if (item.slot === 'tipup') {
+      const ownedCount = market.tipupCounts?.[item.id] || 0;
+      node('p', 'В наличии: ' + ownedCount + ' шт. Одновременно можно установить не более ' + MAX_ACTIVE_TIPUPS + ' жерлиц всех моделей.', detail);
+      if (ownedCount >= MAX_ACTIVE_TIPUPS) node('p', 'У вас уже достаточно жерлиц этой модели. Покупка лишней не увеличит лимит.', detail);
+    }
     if (item.targets) {
       node('p','Целевая рыба · '+Object.keys(item.targets).map(id=>FISH_STOCK[id].name+(id==='burbot'?' (только ночью)':'')).join(', '),detail);
       const weights = Object.entries(fishWeights(item)).filter(([, weight]) => weight > 0);
@@ -373,7 +378,7 @@ export function createMarketUI(document, storage, close) {
     if (kind === 'shop' && (item.slot === 'supply' || (item.slot === 'tipup' && item.price > 0) || !owned(item.id))) {
       button(detail, (item.slot === 'tipup' ? 'Купить 1 шт. · ' : item.slot === 'nod' ? 'Купить и установить · ' : 'Купить · ') + price(item.price), () => {
         if (storage.buy(item.id)) announce((item.slot==='nod' ? 'Кивок установлен · ' : 'Куплено · ') + item.name);
-      }, market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999));
+      }, market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999) || (item.slot === 'tipup' && (market.tipupCounts?.[item.id] || 0) >= MAX_ACTIVE_TIPUPS));
     }
     if (item.slot !== 'supply' && owned(item.id)) {
       const equipped = market.equipped[item.slot] === item.id;

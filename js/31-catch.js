@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createRemoteFishModel } from './06-fishing.js?v=map1';
-import { fishPrice, FISH_STOCK } from './20-tackle.js?v=targets2';
+import { createRemoteFishModel } from './06-fishing.js?v=econ1';
+import { fishPrice, FISH_STOCK } from './20-tackle.js?v=econ1';
 
 const number = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});
 export function createCatchView() {
@@ -71,7 +71,7 @@ export function createCatchView() {
     }
     const thresholds=FISH_STOCK[fish.id].limits;
     const target=fish.grade===3 ? ['Предел веса',thresholds[4]] :
-      [['Зачёт от',thresholds[1]],['Трофей от',thresholds[2]],['Редкий трофей от',thresholds[3]]][fish.grade];
+      [['Трофей от',thresholds[2]],['Трофей от',thresholds[2]],['Редкий трофей от',thresholds[3]]][fish.grade];
     const reference=panel.querySelector('.fish-reference');
     reference.textContent=target[0]+' '+number.format(target[1])+' кг';
     if(best) reference.textContent+='  ·  '+(fish.massKg>best.massKg ? 'Новый личный рекорд' : 'Рекорд в дневнике '+number.format(best.massKg)+' кг');

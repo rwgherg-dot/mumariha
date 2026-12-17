@@ -1,4 +1,4 @@
-import { FISH_STOCK, fishDiet } from './20-tackle.js?v=targets2';
+import { FISH_STOCK, fishDiet } from './20-tackle.js?v=econ1';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
@@ -116,8 +116,8 @@ export function createUI(document) {
       }
     } else if (context.trader==='map') {
       label = 'E';
-      headline = context.mapActive ? 'Карта уже действует' : 'Купить карту клёва · 3 000 ₽';
-      hint = 'На 30 минут · В круге чаще клюёт на удочку';
+      headline = context.mapLabel || 'Карта трофейного места';
+      hint = context.mapHint || 'Клёв и трофеи в отмеченной зоне';
     } else if (context.trader) {
       label = 'E';
       headline = context.trader === 'fish' ? 'Продать рыбу' : 'Купить снасти';

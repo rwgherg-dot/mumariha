@@ -1,26 +1,26 @@
-import { createFishingMap } from './js/39-map.js?v=map1';
-import { createCatchView } from './js/31-catch.js?v=map1';
+import { createFishingMap } from './js/39-map.js?v=econ1';
+import { createCatchView } from './js/31-catch.js?v=econ1';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=adminpanel1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=map1';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=odds1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=econ1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=econ1';
 import { createTransport } from './js/11-transport.js?v=adminpanel1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=map1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=econ1';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
-import { createNPCs } from './js/09-fishermen.js?v=map1';
+import { createNPCs } from './js/09-fishermen.js?v=econ1';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=map1';
+import { createStorage } from './js/17-storage.js?v=econ1';
 import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=map1';
-import { createMarketUI } from './js/23-market-ui.js?v=nod1';
+import { createUI, bindTouch } from './js/15-ui.js?v=econ1';
+import { createMarketUI } from './js/23-market-ui.js?v=econ1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=adminpanel1';
 import { spawnPoint } from './js/18-shoreline.js';
 
 import { createGraphics } from './js/33-graphics.js?v=graphics1';
 
-import { createAdminPanel } from './js/34-admin-panel.js?v=odds1';
+import { createAdminPanel } from './js/34-admin-panel.js?v=econ1';
 
 const find = (id) => document.getElementById(id);
 const canvas = find('viewport');
@@ -232,6 +232,7 @@ function buildGame() {
     },
     onAdmin: desk.receive,
     onFishingRules: fishing.setFishingRules,
+    onServerTime: fishingMap.setServerTime,
     onState(state) {
       roomState = state;
       if (state.phase !== 'joined') fishing.setNetworkSnow(false);
@@ -425,7 +426,7 @@ function touchAction(state, trader) {
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
-  if (trader==='map') return {code:'KeyE', label:game.fishingMap.active()?'Карта активна':'Карта 3 000 ₽'};
+  if (trader==='map') return {code:'KeyE', label:game.fishingMap.actionLabel()};
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   
   if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : 'На лёд' };
@@ -840,6 +841,8 @@ function frame(now) {
         nearNpc: npc.nearby(player.position),
         trader,
         mapActive:game.fishingMap.active(),
+        mapLabel:game.fishingMap.actionLabel(),
+        mapHint:game.fishingMap.actionHint(),
         touchTarget: target,
         canHitch: playing && mode === 'driver' && transport.canHitchAimed(camera),
         headlight: transport.headlight,
