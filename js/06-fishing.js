@@ -1,12 +1,12 @@
-import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades } from './40-economy-rules.js?v=econ1';
-import { createDrop, fightMotion } from './38-line.js?v=lake1';
-import { nodSetup, extension } from './37-nod.js?v=nod1';
-import { standardRules, catchShares, catchGrade } from './35-fishing-rules.js?v=econ1';
+import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades } from './40-economy-rules.js?v=econ2';
+import { createDrop, fightMotion } from './38-line.js?v=econ2';
+import { nodSetup, extension } from './37-nod.js?v=econ2';
+import { standardRules, catchShares, catchGrade } from './35-fishing-rules.js?v=econ2';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
-import { createTipUpModel } from './21-tackle-models.js?v=distinct-tackle-1';
+import { createTipUpModel } from './21-tackle-models.js?v=econ2';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=econ1';
+import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=econ2';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
 
@@ -48,6 +48,7 @@ const BAIT = [
   { id: 'bloodworm', name: 'Мотыль', stock: 14, delay: 0.91 },
   { id: 'worm', name: 'Червь', stock: 9, delay: 0.99 },
   { id: 'minnow', name: 'Живец', stock: 6, delay: 1.08 },
+  ...TACKLE.filter(item=>item.hook&&!['bloodworm','worm','minnow'].includes(item.id)).map(item=>({id:item.id,name:item.name,stock:SUPPLIES[item.id],delay:1})),
   { id: 'jig', name: 'Мормышка', stock: Infinity, delay: 1.16 },
 ];
 
@@ -400,13 +401,14 @@ export function createRemoteFishModel(specimen) {
   return instantiateFish(specimen, true);
 }
 
-function rollFish(tackle, dark, rules, water = null, hotspot = false) {
+function rollFish(tackle, dark, rules, water = null, hotspot = false, deepZone = false) {
   const weights = {...catchShares(tackle, dark, rules)};
   if (hotspot) {
     let total = 0;
     for (const id of Object.keys(weights)) total += weights[id] *= FISH_STOCK[id].rate >= 200 ? 1.2 : 1;
     if (total > 0) for (const id of Object.keys(weights)) weights[id] /= total;
   }
+  if(deepZone){let total=0;for(const id of Object.keys(weights))total+=weights[id]*=['zander','berch','burbot','bream','silver-bream','ruff'].includes(id)?1.35:1; if(total>0)for(const id of Object.keys(weights))weights[id]/=total;}
   if (water) {
     const height = water.bottom-water.depth;
     let total = 0;
@@ -438,7 +440,7 @@ function makeTipUp(gear = false) {
   return createTipUpModel(item);
 }
 
-export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = () => false, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
+export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = () => false, inDeepZone = () => false, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
   const sound = audio;
   const drillGame = createDrillMinigame({ audio: sound });
   const holes = [];
@@ -572,7 +574,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     if (rig) rig.nod = indicator;
     if (indicator !== springModel || spring?.length !== extension(indicator)) {
       springModel = indicator;
-      spring = nodSetup(indicator, rig?.lure ?? ITEMS[STARTER.lure], usedBait.id);
+      spring = nodSetup(indicator, rig?.lure ?? ITEMS[STARTER.lure], usedBait.id,rig?.sinker);
     }
 
     const oldLift = jigLift;
@@ -918,10 +920,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     useBait(index);
     rig = loadout ? { ...loadout.getRig() } : null;
     springModel = rig?.nod ?? ITEMS[STARTER.nod];
-    spring = nodSetup(springModel,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id);
+    spring = nodSetup(springModel,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id,rig?.sinker);
     drop = createDrop(bottomAt(hole),rig,usedBait.id,spring.mass,hole.clearance ?? .10);
     hooked = null;
- nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * weatherFactor;
+ nextBiteInterval = getBiteInterval(rig?.rod ?? ITEMS[STARTER.rod]) * weatherFactor * tackleTiming(rig,usedBait.id);
     lastMoveTime = sessionTime;
     resetJigging();
 
@@ -1076,7 +1078,8 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     const cushion = Math.min(.985 - DANGER_TENSION, (tackle?.rod.control || 0) + (tackle?.line.limit || 0) + (tipUp?.fightCushion || 0)
       + (species.id === 'pike' && tackle?.leader.protection > 0 ? tackle.leader.protection : 0));
     fight = {
-      motion: fightMotion(species,tackle?.line,lakeDepth),
+      motion: fightMotion(species,tackle?.line,lakeDepth,tackle?.reel?.speed||1),
+      rig:tackle, loads: {rod:0,reel:0,line:0},
       cushion, slackBonus: tipUp?.slackBonus || 0, species, model, bounds, tail: model.getObjectByName('tail'), startDepth: depth, depth,
       tension: 0.43, overload: 0, slack: 0, swimAngle: Math.random() * Math.PI * 2,
       landingFrom: null, landingTime: 0,
@@ -1262,7 +1265,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     const {pull,target:targetTension,turn,depth} = fight.motion(dt,fight.depth,reelHeld);
     fight.tension = THREE.MathUtils.damp(fight.tension, Math.min(1.06, targetTension), 7.0, dt);
 
-    const excess = fight.tension - DANGER_TENSION - fight.cushion;
+    fight.loads = rigLoads(fight.rig,fight.species,fight.tension);
+    const hookLoad = fight.rig ? fight.loads.line*fight.rig.line.strength/fight.rig.hook.strength : 0;
+    const gearExcess = Math.max(...Object.values(fight.loads),hookLoad)-1;
+    const excess = Math.max(fight.tension - DANGER_TENSION - fight.cushion,gearExcess*.4);
     const overloadRate = excess > 0 ? 0.35 + excess * 6.0 : (reelHeld ? -0.035 : -1.02);
     const slackRate = fight.tension < SLACK_TENSION
       ? 0.54 + (SLACK_TENSION - fight.tension) * 3.5
@@ -1270,7 +1276,8 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     fight.overload = Math.max(0, fight.overload + overloadRate * dt);
     fight.slack = Math.max(0, fight.slack + slackRate * dt);
     if (fight.overload >= 0.90) {
-      releaseFish('Леска оборвалась от натяжения');
+      const weakest=Object.entries(fight.loads).sort((a,b)=>b[1]-a[1])[0];
+      releaseFish(hookLoad>Math.max(1,weakest[1]) ? 'Крючок не выдержал нагрузки, рыба сорвалась' : weakest[1]>1 ? ({rod:'Перегрузка удилища, рыба сорвалась',reel:'Перегрузка катушки, рыба сорвалась',line:'Леска оборвалась от натяжения'}[weakest[0]]) : 'Леска оборвалась от натяжения');
       return;
     }
     if (fight.slack >= 1.82 + fight.slackBonus) {
@@ -1399,7 +1406,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       if (phase === 'waiting' && drop?.ready) {
       const activityMult = getActivityMult();
       const feedMult = activeHole.fedUntil > sessionTime ? 0.85 : 1;
-      biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * activityMult * (inHotspot(activeHole.position) ? 1 / HOTSPOT_RATE : 1));
+      biteAccum += dt * (rules.speed / 100) / Math.max(1, nextBiteInterval * feedMult * activityMult * (inHotspot(activeHole.position) ? 1 / HOTSPOT_RATE : 1) * (usedBait.id==='jig' && rig?.lure?.condition===(darkness?'dark':flurry>.4?'cloud':'clear') ? 1/1.12 : 1));
       if (biteAccum >= 1) {
         const rod = rig?.rod ?? ITEMS[STARTER.rod];
         const chance = rules.real ? rules.real / 100 : getRealBiteChance(rod);
@@ -1407,7 +1414,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
           biteWindow = (BITE_SECONDS + tackleReactionBonus(rig, usedBait.id)) * rules.reaction / 100;
           nightBite = darkness;
           const lure = usedBait.id === 'jig' ? rig?.lure ?? ITEMS[STARTER.lure] : ITEMS[usedBait.id];
-          hooked = rollFish(lure, darkness, rules, drop, inHotspot(activeHole.position));
+          hooked = rollFish(lure, darkness, rules, drop, inHotspot(activeHole.position),inDeepZone(activeHole.position));
           hooked.hookDepth = drop.depth;
           changePhase('bite');
           const rise = ['bream','silver-bream','roach','crucian'].includes(hooked.id) ? .78 : .12;
@@ -1490,6 +1497,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
         snowBlocked: snow >= SNOW_BLOCK,
 
         tension: fight ? Math.min(1, fight.tension) : 0,
+        gearLoads: fight?.rig ? fight.loads : null,
         tensionLimits: { low: SLACK_TENSION, high: DANGER_TENSION + (fight?.cushion ?? 0) },
         reelProgress: fight ? Math.max(0, 1 - fight.depth / fight.startDepth) : 0,
         fishDepth: fight?.depth ?? 0,

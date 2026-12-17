@@ -1,72 +1,10 @@
-import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=econ1';
-export const ALL_RODS = [
-  // --- УНИВЕРСАЛЬНЫЕ (Баланс) ---
-  { id: 'U1', cat: 'universal', name: 'Новичок', price: 0, tier: 1, maxLine: 3.0, comfort: 1.0, sens: 4, hookWindow: 1.2, biteBonus: 0.0, desc: 'Бесплатная база. Выдержит леску до 3 кг. Комфортно тащит рыбу до 1 кг (окуня, мелкого леща).' },
-  { id: 'U2', cat: 'universal', name: 'Стандарт', price: 3500, tier: 2, maxLine: 5.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Тест до 5 кг. Позволяет ставить более толстую леску и уверенно вываживать щуку до 2 кг. Хорошая чувствительность.' },
-  { id: 'U3', cat: 'universal', name: 'Профи', price: 9000, tier: 3, maxLine: 7.0, comfort: 3.5, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Тест до 7 кг. Справляется с рыбой до 3.5 кг. Клёв быстрее на 10% благодаря правильному балансу снасти.' },
-  { id: 'U4', cat: 'universal', name: 'Мастер', price: 25000, tier: 4, maxLine: 9.0, comfort: 5.0, sens: 7, hookWindow: 1.5, biteBonus: 0.15, desc: 'Карбон с тестом до 9 кг. Вытащит трофейного налима или щуку на 5 кг. Отличное окно подсечки — 1.5 сек.' },
-  { id: 'U5', cat: 'universal', name: 'Легенда', price: 60000, tier: 5, maxLine: 12.0, comfort: 7.0, sens: 8, hookWindow: 1.6, biteBonus: 0.20, desc: 'Топовый универсал. Тест до 12 кг, комфорт 7 кг. Снасть прощает ошибки на вываживании и дает +20% к скорости клёва.' },
-
-  // --- ХИЩНЫЕ (Мощные, для щуки и налима) ---
-  { id: 'P1', cat: 'predator', name: 'Щучка', price: 1200, tier: 1, maxLine: 5.0, comfort: 2.0, sens: 3, hookWindow: 1.0, biteBonus: 0.0, desc: 'Тест до 5 кг. Держит щуку на 2 кг, но низкая чувствительность (3/10) и окно 1.0 сек — легко проспать поклевку.' },
-  { id: 'P2', cat: 'predator', name: 'Хищник', price: 4000, tier: 2, maxLine: 8.0, comfort: 3.5, sens: 4, hookWindow: 1.0, biteBonus: 0.05, desc: 'Тест до 8 кг. Создана для жесткой борьбы со щукой. Мирную рыбу (леща) на нее ловить сложнее из-за грубости снасти.' },
-  { id: 'P3', cat: 'predator', name: 'Трофейщик', price: 11000, tier: 3, maxLine: 12.0, comfort: 5.5, sens: 5, hookWindow: 1.1, biteBonus: 0.10, desc: 'Тест до 12 кг. Мощный хлыст и катушка. Выдержит щуку до 5.5 кг. Бонус к клёву хищника +10%.' },
-  { id: 'P4', cat: 'predator', name: 'Крокодил', price: 28000, tier: 4, maxLine: 18.0, comfort: 8.0, sens: 5, hookWindow: 1.2, biteBonus: 0.15, desc: 'Тест до 18 кг. Убийца трофеев. Не оставляет шансов даже 8-килограммовой щуке. Но для окуня она слишком грубая.' },
-  { id: 'P5', cat: 'predator', name: 'Убийца', price: 65000, tier: 5, maxLine: 25.0, comfort: 12.0, sens: 7, hookWindow: 1.4, biteBonus: 0.20, desc: 'Предел прочности. Тест до 25 кг. Вытащит из лунки что угодно, включая 12-килограммового налима.' },
-
-  // --- МОРМЫШЕЧНЫЕ (Тонкие, для окуня и леща) ---
-  { id: 'M1', cat: 'peaceful', name: 'Окунек', price: 1000, tier: 1, maxLine: 1.5, comfort: 0.5, sens: 7, hookWindow: 1.5, biteBonus: 0.08, desc: 'Тонкий хлыстик (тест до 1.5 кг). Отлично передает поклевки окуня (чувствительность 7/10), дает 1.5 сек на подсечку. Щука порвет.' },
-  { id: 'M2', cat: 'peaceful', name: 'Лещик', price: 3800, tier: 2, maxLine: 2.0, comfort: 1.0, sens: 8, hookWindow: 1.6, biteBonus: 0.12, desc: 'Снасть для мирной рыбы. Тест до 2 кг, комфорт 1 кг. Ощутит даже осторожное касание леща. Бонус к клёву +12%.' },
-  { id: 'M3', cat: 'peaceful', name: 'Спортсмен', price: 10000, tier: 3, maxLine: 2.5, comfort: 1.5, sens: 9, hookWindow: 1.7, biteBonus: 0.16, desc: 'Для ловли на скорость. Тест до 2.5 кг. Высочайшая чувствительность (9/10) и окно подсечки 1.7 сек.' },
-  { id: 'M4', cat: 'peaceful', name: 'Ювелир', price: 26000, tier: 4, maxLine: 3.0, comfort: 2.0, sens: 10, hookWindow: 1.8, biteBonus: 0.20, desc: 'Невесомая снасть. Тест до 3 кг. Чувствительность 10/10. Вы почувствуете, как рыба дышит на приманку.' },
-  { id: 'M5', cat: 'peaceful', name: 'Бог Мормышки', price: 62000, tier: 5, maxLine: 4.0, comfort: 3.0, sens: 12, hookWindow: 2.0, biteBonus: 0.25, desc: 'Легендарная снасть. Тест до 4 кг. Сенсорика 12/10. Клёв быстрее на 25%, а на подсечку дается целых 2 секунды.' },
-
-  // --- СПЕЦИАЛИЗИРОВАННЫЕ (Уникальные) ---
-  { id: 'S1', cat: 'special', name: 'Ночная', price: 1500, tier: 1, maxLine: 4.0, comfort: 2.0, sens: 5, hookWindow: 1.3, biteBonus: 0.05, desc: 'Тест до 4 кг. Средняя снасть. Имеет бонус к клёву ночью (налим клюёт только ночью).' },
-  { id: 'S2', cat: 'special', name: 'Глубинная', price: 4500, tier: 2, maxLine: 6.0, comfort: 3.0, sens: 6, hookWindow: 1.4, biteBonus: 0.10, desc: 'Крепкий середняк. Тест до 6 кг, комфорт 3 кг. Хорошая чувствительность (6/10) и бонус к клёву +10%. Универсальна.' },
-  { id: 'S3', cat: 'special', name: 'Телескоп', price: 12000, tier: 3, maxLine: 5.0, comfort: 2.5, sens: 7, hookWindow: 1.5, biteBonus: 0.12, desc: 'Сбалансированная удочка. Тест до 5 кг, комфорт 2.5 кг. Высокая чувствительность (7/10) и отличное окно подсечки.' },
-  { id: 'S4', cat: 'special', name: 'Экстрактор', price: 30000, tier: 4, maxLine: 10.0, comfort: 6.0, sens: 6, hookWindow: 1.5, biteBonus: 0.15, desc: 'Специальный хлыст для злых поклевок. Тест до 10 кг. Позволяет быстро вытащить крупную рыбу из лунки без лишних церемоний.' },
-  { id: 'S5', cat: 'special', name: 'Универсальный Солдат', price: 70000, tier: 5, maxLine: 15.0, comfort: 9.0, sens: 9, hookWindow: 1.8, biteBonus: 0.22, desc: 'Вобрала в себя лучшие черты. Тест до 15 кг. Чувствительность 9/10, окно подсечки 1.8 сек и бонус к клёву +22%.' }
-];
-
-// Rod descriptions concern the rod itself; line specifications belong to the line shelf.
-const rodPurpose = {
-  universal: 'Универсальная зимняя удочка для смешанной ловли.',
-  predator: 'Мощная зимняя удочка для щуки и налима.',
-  peaceful: 'Чувствительная мормышечная удочка для окуня и леща.',
-  special: 'Зимняя удочка для точной проводки на глубине.',
-};
-for (const rod of ALL_RODS) {
-  rod.sens = Math.min(10, rod.sens);
-  rod.desc = rodPurpose[rod.cat];
-}
-for (const [cat, prefix, names] of [
-  ['universal', 'UX', ['Походная', 'Озёрная', 'Север']],
-  ['predator', 'PX', ['Судачья', 'Таймыр', 'Арктика']],
-  ['peaceful', 'MX', ['Балалайка', 'Плотвичка', 'Тихий клёв']],
-  ['special', 'SX', ['Коротыш', 'Глубокий залив', 'Полярная']],
-]) {
-  names.forEach((name, i) => {
-    const base = ALL_RODS.find(r => r.cat === cat && r.tier === i + 2);
-    ALL_RODS.push({ ...base, id: prefix + (i + 1), name, price: Math.round(base.price * 1.18),
-      sens: Math.min(10, base.sens + 1), comfort: base.comfort * .94,
-      desc: rodPurpose[cat] + ' Более чувствительный хлыст; немного меньше запас при вываживании.' });
-  });
-}
+import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=econ2';
+import { ALL_RODS, REELS, SINKERS, EXTRA_LINES, EXTRA_HOOKS, EXTRA_BAITS, EXTRA_LURES, COLORS } from './41-shop-data.js?v=econ2';
+export { ALL_RODS };
 const ROD_ITEMS = ALL_RODS.map(item => {
-  const t = item.tier;
-  const styles = {
-    universal: ['telescopic', 'split', 'rod8', 'rod7', 'rod12'],
-    predator: ['zander', 'rod11', 'zander', 'rod11', 'rod12'],
-    peaceful: ['perch', 'rod6', 'rod6', 'rod10', 'rod6'],
-    special: ['rod9', 'rod10', 'telescopic', 'rod11', 'rod12'],
-  };
-  return { ...item, slot: 'rod', line: item.maxLine, sensitivity: item.sens,
-    description: item.desc, style: styles[item.cat][t - 1],
-    length: .32 + t * .11, flex: 1.02 - t * .08, control: .002 + t * .02,
-    action: item.cat === 'predator' ? 'heavy' : item.cat === 'peaceful' ? 'light' : 'versatile' };
+  const t=item.tier, styles={mormyshka:['perch','rod6','rod6','rod10','rod6'],bezmotyl:['split','rod8','rod7','rod10','rod9'],predator:['zander','rod11','zander','rod11','rod12'],heavy:['rod9','rod10','telescopic','rod11','rod12']};
+  return {...item,slot:'rod',line:item.maxLine,sensitivity:item.sens,description:item.desc,style:styles[item.cat][t-1],length:.32+t*.11,flex:1.02-t*.08,control:.012+item.sens*.006+t*.013};
 });
-
 // Функция миграции старых сохранений (чтобы игра не вылетала)
 export function migrateSave(saveData) {
   if (!saveData) return saveData;
@@ -91,7 +29,8 @@ export const TACKLE = [
   {id:'camp-torch',slot:'light',name:'Ручной фонарь',price:280,description:'Узкий луч до 32 м. Светит по направлению взгляда.'},
   {id:'camp-lantern',slot:'light',name:'Лампа «Тёплый круг»',price:560,description:'Мягкий янтарный свет во все стороны. Радиус до 5 м.'},
   {id:'camp-flood',slot:'light',name:'Прожектор на треноге',price:1200,description:'Широкий свет до 14 м для нескольких лунок.'},
-  ...ROD_ITEMS,
+  {id:'deep-map',slot:'chart',name:'Карта глубин',price:1800,description:'Постоянная карта глубинной зоны. Отмечает одну общую для сервера точку. Увеличивает относительный шанс донных видов в этой зоне с подходящей приманкой. Не даёт бонус к трофейности.'},
+  ...ROD_ITEMS, ...REELS, ...SINKERS, ...EXTRA_LINES, ...EXTRA_HOOKS, ...EXTRA_BAITS, ...EXTRA_LURES,
   { id: 'lavsan-soft', slot: 'nod', name: 'Лавсановый кивок 0,2–0,5 г', price: 0, flex: 1.15, range: [.2, .5], color: 0xef7134, description: 'С лёгкой мормышкой 0,2–0,5 г поклёвка приходит быстрее.' },
   { id: 'lavsan-mid', slot: 'nod', name: 'Лавсановый кивок 0,5–1 г', price: 180, flex: .85, range: [.5, 1], color: 0xe4d053, description: 'С мормышкой 0,5–1 г поклёвка приходит быстрее.' },
   { id: 'steel-nod', slot: 'nod', name: 'Пружинный кивок 1–3 г', price: 380, flex: .52, range: [1, 3], color: 0x9fb5bd, description: 'Ускоряет клёв с приманками 1–3 г.' },
@@ -113,7 +52,7 @@ export const TACKLE = [
   { id: 'round-tipup', slot: 'tipup', name: 'Жерлица «Тонар» на подставке', price: 1080, limit: 4, responseTime: 120, description: 'До четырёх жерлиц.' },
   { id: 'bloodworm', slot: 'supply', hook: 'hook-16', preference: { perch: 1.04, bream: 3.1, pike: 0.13, burbot: 0.55 }, name: 'Мотыль', price: 75, quantity: 8, color: 0xa83a38, description: '8 порций. Чаще клюёт лещ.' },
   { id: 'worm', slot: 'supply', hook: 'hook-12', preference: { perch: 0.65, bream: 1.24, pike: 0.36, burbot: 4.15 }, name: 'Червь', price: 85, quantity: 6, color: 0x925e52, description: '6 порций. Подходит для налима.' },
-  { id: 'minnow', slot: 'supply', hook: 'hook-8', preference: { perch: 0.4, bream: 0.08, pike: 4, burbot: 1.76 }, name: 'Живец', price: 145, quantity: 4, color: 0x98aa9d, description: '4 рыбки. Чаще клюёт щука.' },
+  { id: 'minnow', slot: 'supply', hook: 'hook-8', preference: { perch: 0.4, bream: 0.08, pike: 4, burbot: 1.76 }, name: 'Живец', price: 100, quantity: 4, color: 0x98aa9d, description: '4 рыбки по 25 ₽. Мелкий собственный улов можно сохранить как живца вместо продажи.' },
   { id: 'feed', slot: 'supply', name: 'Зимняя прикормка', price: 115, quantity: 5, color: 0x8e7352, description: '5 порций. Ускоряет клёв в лунке на 32 секунды.' },
 ];
 
@@ -160,6 +99,9 @@ for (const [baseId, id, name, price, properties] of variants) {
   const base = TACKLE.find(item => item.id === baseId);
   TACKLE.push({ ...base, ...properties, id, name, price });
 }
+for (const base of TACKLE.filter(item=>item.slot==='lure')) {
+  for (const [key,label,color,condition] of COLORS) TACKLE.push({...base,id:base.id+'-color-'+key,name:base.name+' · '+label,color,condition,targetSource:base.id,price:Math.max(100,base.price+Math.max(60,Math.round(base.price*.08)))});
+}
 for (const item of TACKLE) {
   if (item.slot === 'rod') item.category = item.cat;
   if (item.slot === 'nod') {
@@ -167,15 +109,19 @@ for (const item of TACKLE) {
     item.description = 'Рабочий вес приманки: ' + item.range.join('–') + ' г. Совпадение веса улучшает регистрацию поклёвки.';
   }
   if (item.slot === 'line') {
-    item.category = item.limit < .025 ? 'fine' : 'strong';
-    item.description = 'Мононить для зимней ловли. ' + (item.limit < .025
+    item.diameter ??= Number(item.id.slice(-3))/100;
+    item.strength ??= Math.round((item.diameter/.10)**1.65*10)/10;
+    item.category = item.material ? 'premium' : item.limit < .025 ? 'fine' : 'strong';
+    item.description = (item.material || 'Мононить') + ' · '+item.diameter+' мм · разрывная нагрузка '+item.strength+' кгс. ' + (item.limit < .025
       ? 'Меньше сопротивление лёгкой приманке, небольшой запас при рывках.'
       : 'Больше запас при рывках; лёгкая приманка играет менее свободно.');
   }
   if (item.slot === 'hook') {
+    item.strength = Math.round(item.size**2*2*10)/10;
     item.category = item.size < .95 ? 'small' : item.size <= 1.15 ? 'medium' : 'large';
     item.description = item.category === 'small' ? 'Тонкий крючок для мотыля и осторожных поклёвок.'
       : item.category === 'medium' ? 'Средний крючок для червя.' : 'Крупный крючок для живца.';
+    item.description += ' Нагрузка до '+item.strength+' кгс. Размер должен соответствовать наживке.';
   }
   if (item.slot === 'leader') {
     item.protection ??= item.id === 'leader-steel' ? .035 : 0;
@@ -186,7 +132,7 @@ for (const item of TACKLE) {
   if (item.slot === 'lure') {
     item.category = item.shape === 'balance' ? 'balance' : item.shape === 'spoon' ? 'spoon' : 'jig';
     item.description = (item.category === 'balance' ? 'Балансир' : item.category === 'spoon' ? 'Вертикальная блесна' : 'Мормышка')
-      + ', вес ' + item.weight + ' г. ' + (item.profile === 'heavy' ? 'Для глубины и мощной удочки.' : 'Подберите удочку и кивок под рабочий вес.');
+      + ', вес ' + item.weight + ' г. ' + (item.profile === 'heavy' ? 'Для глубины и мощной удочки.' : 'Подберите удочку и кивок под рабочий вес.') + (item.condition ? ' На 12% быстрее клёв '+({clear:'при ясном свете',cloud:'в непогоду',dark:'ночью'}[item.condition])+'.' : '');
   }
   if (item.slot === 'tipup') {
     item.round ??= item.id === 'round-tipup';
@@ -226,17 +172,17 @@ export function fishDiet(fishId, dark = false) {
   const rows = [];
   for (const item of TACKLE) {
     const chance = fishWeights(item, dark)[fishId] || 0;
-    if (chance > 0) rows.push({ item, weight: chance });
+    if (chance > 0 && !item.targetSource) rows.push({ item, weight: chance });
   }
   rows.sort((a, b) => b.weight - a.weight);
   return rows;
 }
 export const SLOT_NAMES = {
-  rod: 'Удочки', light: 'Свет', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',
-  line: 'Леска', leader: 'Поводки', tipup: 'Жерлицы', supply: 'Наживка и прикормка',
+  rod: 'Удочки', chart:'Карты', light: 'Свет', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',
+  reel: 'Катушки', sinker: 'Грузила', line: 'Леска', leader: 'Поводки', tipup: 'Жерлицы', supply: 'Наживка и прикормка',
 };
 export const STARTER = Object.fromEntries(TACKLE.filter(item => !item.price).map(item => [item.slot, item.id]));
-export const SUPPLIES = { bloodworm: 14, worm: 9, minnow: 6, feed: 4 };
+export const SUPPLIES = { bloodworm: 14, worm: 9, minnow: 6, feed: 4, ...Object.fromEntries(EXTRA_BAITS.map(b=>[b.id,0])) };
 // Weight boundaries in kg: minimum, qualifying, trophy, rare trophy, maximum.
 // cm is the typical length at the trophy boundary.
 export const FISH_STOCK = {
@@ -373,7 +319,7 @@ const LURE_TARGETS = {
   }
 };
 for (const item of TACKLE) {
-  if (LURE_TARGETS[item.id]) item.targets = LURE_TARGETS[item.id];
+  if (LURE_TARGETS[item.id] || LURE_TARGETS[item.targetSource]) item.targets = LURE_TARGETS[item.id] || LURE_TARGETS[item.targetSource];
 }
 
 export function fishWeights(tackle, dark = false) {
@@ -403,11 +349,11 @@ export function tackleTiming(rig, bait) {
   if (!rig) return 1;
   const { rod, lure, nod, line, leader, hook } = rig;
   const subtle = bait === 'bloodworm' || (bait === 'jig' && lure.weight < 1);
-  const lineDrag = subtle ? 1 + line.limit * 4 : 1;
+  const lineDrag = subtle ? 1 + Math.max(0,line.diameter-.10)*1.5 : 1;
   const leaderDrag = subtle && leader.protection > 0 ? 1.09 : 1;
   if (bait !== 'jig') {
     const matchingHook = Math.abs(hook.size - (ITEMS[ITEMS[bait]?.hook]?.size ?? 0)) <= .15;
-    return (matchingHook ? .94 : 1.12) * lineDrag * leaderDrag;
+    return (matchingHook ? .94 : 1.12) * lineDrag * leaderDrag * (subtle ? 1+Math.max(0,(rig.sinker?.weight||.2)-1)*.075 : 1);
   }
   const nodTiming = lure.weight > 3 ? 1 : matchingNod(nod, lure) ? .91 : 1.10;
   return ROD_LURE_TIMING[rod.action][lure.profile] * nodTiming * lineDrag * leaderDrag;
@@ -417,3 +363,6 @@ export function tackleReactionBonus(rig, bait) {
   if (!rig) return 0;
   return rig.rod.control * 2.7 + (bait === 'jig' && matchingNod(rig.nod, rig.lure) ? .12 : 0);
 }
+
+export function canKeepMinnow(fish){return ['roach','ruff','perch','bleak','dace','rudd','silver-bream'].includes(fish.id) && fish.massKg<=.12 && fish.grade<2;}
+export function rigLoads(rig,species,tension){const force=tension*Math.max(.35,Math.sqrt(species.massKg)*1.25)*(.8+.2*species.strength); return {rod:force/(rig?.rod?.maxLine||4),reel:force/(rig?.reel?.maxDrag||4),line:force/(rig?.line?.strength||4)};}

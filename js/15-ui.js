@@ -1,4 +1,4 @@
-import { FISH_STOCK, fishDiet } from './20-tackle.js?v=econ1';
+import { FISH_STOCK, fishDiet } from './20-tackle.js?v=econ2';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
@@ -13,6 +13,14 @@ export function createUI(document) {
   const site = find('site');
   const game = find('game');
   const hud = find('hud');
+  const gearLoad=document.createElement('section');
+  gearLoad.className='gear-load-panel'; gearLoad.hidden=true;
+  const gearLoadRows=Object.entries({rod:'Удилище',reel:'Катушка',line:'Леска'}).map(([id,label])=>{
+    const row=document.createElement('div'), head=document.createElement('span'), value=document.createElement('b'), meter=document.createElement('progress');
+    head.textContent=label;meter.max=100;meter.value=0;meter.setAttribute('aria-label',label);
+    row.append(head,value,meter);gearLoad.append(row);return {id,row,value,meter};
+  });
+  hud.append(gearLoad);
   const overlay = find('overlay');
   const notice = find('notice');
   const action = find('action-title').closest('.interaction');
@@ -91,6 +99,10 @@ export function createUI(document) {
 
   function draw(fishing, warmth, weather, context) {
     const { phase, nearHole, tension = 0 } = fishing;
+    gearLoad.hidden=phase!=='reeling'||!fishing.gearLoads;
+    if(!gearLoad.hidden) for(const {id,row,value,meter} of gearLoadRows){
+      const n=Math.round(fishing.gearLoads[id]*100);text(value,n+'%');meter.value=Math.min(100,n);row.dataset.over=String(n>=100);
+    }
     const seated = Boolean(fishing.seated);
     const hasBag = Boolean(context.inventory.bag);
     const isTouch = hud.classList.contains('is-touch');

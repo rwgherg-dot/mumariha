@@ -128,10 +128,10 @@ export function createRodHandle(item) {
   let metalness = 0.2;
   let roughness = 0.8;
 
-  if (item.cat === 'universal') { hColor = 0x5c3a21; metalness = 0.1; }
+  if (item.cat === 'bezmotyl') { hColor = 0x5c3a21; metalness = 0.1; }
   if (item.cat === 'predator') { hColor = 0x1a1a1a; roughness = 0.5; }
-  if (item.cat === 'peaceful') { hColor = 0x1c3f6e; metalness = 0.4; roughness = 0.3; }
-  if (item.cat === 'special') { hColor = 0x2b2b2b; metalness = 0.8; roughness = 0.2; }
+  if (item.cat === 'mormyshka') { hColor = 0x1c3f6e; metalness = 0.4; roughness = 0.3; }
+  if (item.cat === 'heavy') { hColor = 0x2b2b2b; metalness = 0.8; roughness = 0.2; }
 
   hColor = item.trimColor || hColor;
   rColor = [0x182b38, 0x7b382c, 0x3e5544, 0x867354][variant % 4];
@@ -146,7 +146,7 @@ export function createRodHandle(item) {
   let handleRadiusBottom = 0.028;
   const handleLength = .17 + (item.tier || 1) * .012 + (variant % 3) * .012;
   if (item.cat === 'predator') { handleRadiusTop = 0.030; handleRadiusBottom = 0.033; }
-  if (item.cat === 'peaceful') { handleRadiusTop = 0.020; handleRadiusBottom = 0.022; }
+  if (item.cat === 'mormyshka') { handleRadiusTop = 0.020; handleRadiusBottom = 0.022; }
 
   const handleGeo = new THREE.CylinderGeometry(handleRadiusTop, handleRadiusBottom, handleLength, 12);
   const handleMat = new THREE.MeshStandardMaterial({ color: hColor, roughness, metalness });
@@ -162,7 +162,7 @@ export function createRodHandle(item) {
   butt.position.z = -0.094;
   root.add(butt);
 
-  if (item.cat === 'predator' || item.cat === 'special') {
+  if (item.cat === 'predator' || item.cat === 'heavy') {
     const gripMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 1.0 });
     for (let i = 0; i < 3; i++) {
       const gripGeo = new THREE.CylinderGeometry(handleRadiusTop + 0.001, handleRadiusTop + 0.001, 0.008, 12);
@@ -181,7 +181,7 @@ export function createRodHandle(item) {
 
   let reelRadius = 0.035;
   if (item.cat === 'predator') reelRadius = 0.045;
-  if (item.cat === 'peaceful') reelRadius = 0.025;
+  if (item.cat === 'mormyshka') reelRadius = 0.025;
 
   reelRadius *= .88 + (variant % 5) * .075;
   const reelGeo = new THREE.CylinderGeometry(reelRadius, reelRadius, 0.02, 16);
@@ -318,6 +318,21 @@ export function createTackleModel(item) {
         .008 - .005 * t, i === count - 1 && item.action === 'light' ? 0xd85128 : dark);
       ring(root, [0, -end * end * .035 - .014, .108 + end * length], .011 - end * .005, .0017, steel);
     }
+  } else if (item.slot === 'chart') {
+    box(root,0xe5ddd0,[0,0,0],[.11,.15,.003]);
+    ring(root,[0,0,.003],.035,.0015,0x537c91);
+    ring(root,[0,0,.004],.020,.0015,0x537c91);
+  } else if (item.slot === 'reel') {
+    const size=.75+item.maxDrag/30;
+    root.scale.setScalar(size);
+    bar(root,[0,-.018,0],[0,.018,0],.035,dark);
+    for(const y of [-.02,.02]) bar(root,[0,y,0],[0,y+.004,0],.045,item.trimColor);
+    bar(root,[.035,.005,0],[.072,.005,0],.005,steel);
+    box(root, dark,[.072,.005,0],[.017,.02,.025]);
+  } else if (item.slot === 'sinker') {
+    const size=.012*Math.pow(item.weight/.2,.25);
+    oval(root,steel,[0,0,0],[size,size*1.6,size],.5);
+    ring(root,[0,size*1.6,0],.004,.0015,dark);
   } else if (item.slot === 'hook') {
     hook(root, item.size, steel);
   } else if (item.slot === 'nod') {

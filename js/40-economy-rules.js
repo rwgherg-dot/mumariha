@@ -3,12 +3,12 @@ export const MAX_ACTIVE_TIPUPS = 3;
 export const TIPUP_CHECK_SECONDS = 12 * 60;
 export const TIPUP_BITE_CHANCE = 0.4;
 export const TIPUP_RESPONSE_SECONDS = 120;
-export const MAP_FULL_PRICE = 180;
+export const MAP_FULL_PRICE = 720;
 export const MAP_PERIOD_MS = 12 * 60 * 60 * 1000;
 const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
-export const HOTSPOT_RATE = 1.15;
+export const HOTSPOT_RATE = 1.12;
 export const NORMAL_GRADES = [645, 255, 90, 10];
-export const HOTSPOT_GRADES = [537, 213, 210, 40];
+export const HOTSPOT_GRADES = [605, 235, 140, 20];
 
 export function ownedTipUpLimit(counts) {
   return Math.min(MAX_ACTIVE_TIPUPS, Object.values(counts || {}).reduce((sum, n) =>
@@ -44,3 +44,9 @@ export function hotspotGrades(grades, active) {
   // Preserve explicit administrator overrides and the four-band server protocol.
   return active && grades.every((n, i) => n === NORMAL_GRADES[i]) ? HOTSPOT_GRADES : grades;
 }
+
+export const TROPHY_RADIUS=55;
+export const TROPHY_SPOTS=[[-650,-650],[-550,-450],[-450,-750],[-350,-350],[-250,-650],[-150,-450],[-50,-650],[-450,-250],[-350,-750],[-550,-550],[-250,-350],[-150,-750]];
+
+export const DEEP_SPOT=[-350,-550];
+export const DEEP_RADIUS=60;

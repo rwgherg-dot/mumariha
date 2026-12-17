@@ -10,7 +10,8 @@ export function createDrop(bottom, rig, bait, mass, clearance) {
   const diameter = lineDiameter(rig?.line);
   const shape = bait === 'jig' ? rig?.lure?.shape : bait;
   const drag = shape === 'balance' ? 1.65 : shape === 'spoon' ? 1.4 : shape === 'minnow' ? 1.8 : 1;
-  const speed = clamp(1.05*Math.sqrt(mass)/drag,.22,2.1);
+  const totalMass=mass;
+  const speed = clamp(1.05*Math.sqrt(totalMass)/drag,.22,2.1);
   const stroke = shape === 'balance' ? .34 : shape === 'spoon' ? .26 : shape === 'minnow' ? .09 : .16;
   let velocity=0, touched=false, settle=0, paidOut=0;
   const s = {
@@ -53,7 +54,7 @@ export function createDrop(bottom, rig, bait, mass, clearance) {
   return s;
 }
 
-export function fightMotion(species, line, holeDepth) {
+export function fightMotion(species, line, holeDepth, reelSpeed=1) {
   const power = clamp(Math.sqrt(species.massKg),.35,3.8);
   const gauge = lineDiameter(line);
   const predator = ['pike','zander','berch','chub'].includes(species.id);
@@ -77,7 +78,7 @@ export function fightMotion(species, line, holeDepth) {
     const load=clamp((.81+.21*power)*(.10/gauge)**.32,.68,1.52);
     const target=reeling ? .43+.11*load+.60*pull*load:.14+.33*pull;
     turn=approach(turn,direction*(.58+pull*2.35),5,dt);
-    const gain=species.liftRate*clamp(1.29-.92*pull-.065*power,.11,1.12);
+    const gain=reelSpeed*species.liftRate*clamp(1.29-.92*pull-.065*power,.11,1.12);
     const dive=(.055+pull*.22)*(bottomFish?1.38:1);
     return {pull,target,turn,depth:Math.min(holeDepth-.04,depth+dt*(reeling?-gain:dive))};
   };

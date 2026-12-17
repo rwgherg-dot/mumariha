@@ -1,5 +1,5 @@
 // Effective suspended mass for natural baits includes the small split shot and hook.
-const naturalLoad = {bloodworm:.32, worm:.65, minnow:2.4};
+const naturalLoad = {bloodworm:.32, worm:.65, minnow:2.4,maggot:.34,dough:.5,larva:.44,'fish-cut':1.4,shrimp:.8,corn:.56};
 const lengths = new Map();
 const key = id => 'mumariha.nod.mm.'+id;
 export function defaultLength(nod) {
@@ -23,8 +23,8 @@ export function setExtension(nod, mm) {
 
 // Approximate a loaded cantilever. The slope varies with force and free length squared.
 // Calibrate the middle of each model's rated weight range to about 32 degrees.
-export function nodSetup(nod,lure,bait) {
-  const mass=naturalLoad[bait] ?? lure.weight;
+export function nodSetup(nod,lure,bait,sinker) {
+  const mass=bait==='jig'?lure.weight:(naturalLoad[bait]??.5)+Math.max(0,(sinker?.weight||.2)-.2);
   const length=extension(nod);
   const ratio=length/defaultLength(nod);
   const rated=(nod.range[0]+nod.range[1])*.5;

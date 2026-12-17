@@ -1,10 +1,10 @@
-import { mapQuote, formatMapTime, MAP_FULL_PRICE } from './40-economy-rules.js?v=econ1';
+import { mapQuote, formatMapTime, MAP_FULL_PRICE, TROPHY_RADIUS, TROPHY_SPOTS, DEEP_SPOT, DEEP_RADIUS } from './40-economy-rules.js?v=econ2';
 import * as THREE from 'three';
 import { createTrader } from './22-market-scene.js?v=hill1';
 import { waterOutline } from './18-shoreline.js';
 
-const spots = [[-40,-45],[30,60],[-75,-115],[-5,25],[30,-80],[-5,95],[-145,-150],[65,-10],[-5,-80],[30,25],[-40,-115],[-5,-10]];
-const radius = 12;
+const spots = TROPHY_SPOTS;
+const radius = TROPHY_RADIUS;
 const spot = now => spots[mapQuote(now).slot % spots.length];
 
 export function createFishingMap(scene,world,storage,toast) {
@@ -41,6 +41,8 @@ export function createFishingMap(scene,world,storage,toast) {
   }
   function clock() { return serverAnchor ? serverAnchor.epoch + Math.max(0, performance.now()-serverAnchor.local) : Date.now(); }
   function active(now=clock()){return market.mapUntil>now;}
+  function deepOwned(){return market.owned.includes('deep-map');}
+  function insideDeep(position){return deepOwned() && Math.hypot(position.x-DEEP_SPOT[0],position.z-DEEP_SPOT[1])<=DEEP_RADIUS;}
   function quote(){return mapQuote(clock());}
   function awaiting(q){return pending && pending.slot===q.slot && performance.now()<pending.deadline;}
   function actionLabel(){
@@ -59,7 +61,7 @@ export function createFishingMap(scene,world,storage,toast) {
     if(market.cash<q.price){pending=null;return toast('Для покупки карты нужно '+q.price+' ₽');}
     if(!awaiting(q)){
       pending={slot:q.slot,deadline:performance.now()+12000};
-      return toast('Карта: '+q.price+' ₽ · до смены '+formatMapTime(q.until-now)+' · нажми ещё раз для покупки',6500);
+      return toast('Карта: '+q.price+' ₽ · до смены '+formatMapTime(q.until-now)+' · окупаемость зависит от улова; нажми ещё раз',7500);
     }
     pending=null;
     if(!storage.buyMap(now))return toast('Не удалось купить карту');
@@ -72,8 +74,8 @@ export function createFishingMap(scene,world,storage,toast) {
   }
   function update(player){
     const now=clock();
-    if(!active(now)){
-      if(!map.hidden)toast('Срок карты истёк');
+    if(!active(now)&&!deepOwned()){
+      if(!map.hidden && previous!==-1)toast('Срок трофейной карты истёк');
       map.hidden=true;
       previous=-1;
       return;
@@ -81,12 +83,15 @@ export function createFishingMap(scene,world,storage,toast) {
     if(!map.hidden && now-last<100)return;
     last=now; map.hidden=false;
     const slot=mapQuote(now).slot;
-    if(previous!==-1 && previous!==slot)toast('На карте отмечено новое место');
+    if(active(now) && previous!==-1 && previous!==slot)toast('На карте отмечено новое место');
     previous=slot;
-    const [a,b]=spot(now);
+    const trophy=active(now), deep=deepOwned();
+    const [a,b]=trophy?spot(now):DEEP_SPOT;
+    const targetRadius=trophy?radius:DEEP_RADIUS;
     const {x,z}=player.position;
     const distance=Math.hypot(x-a,z-b);
-    const scale=280/Math.max(100,distance);
+    const span=deep&&trophy?Math.max(distance+2*radius,2*Math.hypot(DEEP_SPOT[0]-(x+a)/2,DEEP_SPOT[1]-(z+b)/2)+2*DEEP_RADIUS):distance+2*targetRadius;
+    const scale=280/Math.max(150,span);
     const px=v=>180+(v-(x+a)/2)*scale;
     const py=v=>177+(v-(z+b)/2)*scale;
     ctx.fillStyle='#d5cec2'; ctx.fillRect(0,0,360,398);
@@ -96,16 +101,17 @@ export function createFishingMap(scene,world,storage,toast) {
     ctx.strokeStyle='#888b88';ctx.lineWidth=3;ctx.stroke();
     ctx.beginPath();ctx.moveTo(px(x),py(z));ctx.lineTo(px(a),py(b));
     ctx.setLineDash([6,8]);ctx.stroke();ctx.setLineDash([]);
-    ctx.beginPath();ctx.arc(px(a),py(b),radius*scale,0,Math.PI*2);
-    ctx.fillStyle='#e49a344d';ctx.fill();ctx.strokeStyle='#b0640e';ctx.lineWidth=5;ctx.stroke();
+    if(trophy){ctx.beginPath();ctx.arc(px(a),py(b),radius*scale,0,Math.PI*2);
+    ctx.fillStyle='#e49a344d';ctx.fill();ctx.strokeStyle='#b0640e';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#774000';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText('Трофеи',px(a),py(b)-radius*scale-5);}
+    if(deep){ctx.beginPath();ctx.arc(px(DEEP_SPOT[0]),py(DEEP_SPOT[1]),DEEP_RADIUS*scale,0,Math.PI*2);ctx.fillStyle='#5385a44d';ctx.fill();ctx.strokeStyle='#315f80';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#315f80';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText('Глубины',px(DEEP_SPOT[0]),py(DEEP_SPOT[1])-DEEP_RADIUS*scale-5);}
     player.getForward(facing);
     ctx.save();ctx.translate(px(x),py(z));ctx.rotate(Math.atan2(facing.x,-facing.z));
     ctx.beginPath();ctx.moveTo(0,-21);ctx.lineTo(15,15);ctx.lineTo(0,9);ctx.lineTo(-15,15);ctx.closePath();
     ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#222';ctx.fill();ctx.restore();
-    const timer=formatMapTime(market.mapUntil-now);
-    ctx.fillStyle=distance<=radius?'#23553e':'#262626';ctx.fillRect(0,344,360,54);
-    ctx.fillStyle='#fff';ctx.font='bold 32px Arial';ctx.textAlign='center';
-    ctx.fillText((distance<=radius?'На месте':Math.ceil(distance)+' м')+'   ·   '+timer,180,382);
+    const timer=trophy?formatMapTime(market.mapUntil-now):'Глубины';
+    ctx.fillStyle=distance<=targetRadius?'#23553e':'#262626';ctx.fillRect(0,344,360,54);
+    ctx.fillStyle='#fff';ctx.font='bold 23px Arial';ctx.textAlign='center';
+    ctx.fillText((distance<=targetRadius?'На месте':Math.ceil(Math.max(0,distance-targetRadius))+' м до зоны')+'   ·   '+timer,180,382);
   }
-  return {seller,active,buy,inside,update,setServerTime,actionLabel,actionHint};
+  return {seller,active,buy,inside,insideDeep,update,setServerTime,actionLabel,actionHint};
 }

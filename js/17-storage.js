@@ -1,5 +1,5 @@
-import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=econ1';
-import { ITEMS, STARTER, SUPPLIES, fishPrice } from './20-tackle.js?v=econ1';
+import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=econ2';
+import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=econ2';
 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
@@ -29,7 +29,7 @@ export function createStorage() {
       state.fishCount = Math.floor(clamp(saved.fishCount, 0, 100000000, state.catches.length));
       state.totalWeight = clamp(saved.totalWeight, 0, 100000000, state.catches.reduce((sum, fish) => sum + fish.massKg, 0));
       state.rewardCredits = Math.floor(clamp(saved.rewardCredits, 0, 1e12, 0));
-      const oldMarket = saved.market;
+      const oldMarket = migrateSave(saved.market);
       if (oldMarket && typeof oldMarket === 'object') {
         const market = state.market;
         if (validBait(oldMarket.bait)) market.bait = oldMarket.bait;
@@ -107,6 +107,12 @@ export function createStorage() {
     return amount;
   }
 
+  function keepMinnow(saleId) {
+    const fish=market.unsold.find(f=>f.saleId===saleId);
+    if(!fish || !canKeepMinnow(fish) || market.supplies.minnow>=9999) return false;
+    market.unsold=market.unsold.filter(f=>f.saleId!==saleId);
+    market.supplies.minnow++;save();return true;
+  }
   function buy(id) {
     if (!Object.hasOwn(ITEMS, id)) return false;
     const item = ITEMS[id];
@@ -129,7 +135,7 @@ export function createStorage() {
   function equip(id) {
     if (!Object.hasOwn(ITEMS, id)) return false;
     const item = ITEMS[id];
-    if (item.slot === 'supply' || (item.price && !market.owned.includes(id))) return false;
+    if (item.slot === 'supply' || item.slot === 'chart' || (item.price && !market.owned.includes(id))) return false;
     market.equipped[item.slot] = id;
     save();
     return true;
@@ -161,12 +167,15 @@ export function createStorage() {
 
   function applyRemote(remote) {
     if (!remote || typeof remote !== 'object' || !remote.market || !remote.settings) return false;
-    Object.assign(market, remote.market);
+    Object.assign(market, migrateSave(remote.market));
+    market.owned = Array.isArray(market.owned) ? market.owned.filter(id=>ITEMS[id]) : [];
+    market.supplies = Object.fromEntries(Object.keys(SUPPLIES).map(id=>[id,Math.floor(clamp(market.supplies?.[id],0,9999,SUPPLIES[id]))]));
     market.mapUntil = Number.isFinite(remote.market.mapUntil) && remote.market.mapUntil>0 ? remote.market.mapUntil : 0;
     market.tipupCounts ||= Object.fromEntries(Object.values(ITEMS).filter(item => item.slot === 'tipup')
       .map(item => [item.id, item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0]));
     if (!validBait(market.bait)) market.bait = 'bloodworm';
-    market.equipped ||= {...STARTER};
+    market.equipped = {...STARTER,...market.equipped};
+    for (const slot of Object.keys(STARTER)) {const item=ITEMS[market.equipped[slot]]; if(item?.slot!==slot || (item.price&&!market.owned.includes(item.id))) market.equipped[slot]=STARTER[slot];}
     const nod = ITEMS[market.equipped.nod];
     if (nod?.slot !== 'nod' || (nod.price && !market.owned.includes(nod.id))) market.equipped.nod = STARTER.nod;
     const rodItem = ITEMS[market.equipped?.rod];
@@ -187,7 +196,7 @@ export function createStorage() {
     return true;
   }
 
-  return { state, buyMap, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  return { state, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

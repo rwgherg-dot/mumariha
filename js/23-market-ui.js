@@ -1,9 +1,9 @@
-import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=econ1';
-import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=nod1';
+import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=econ2';
+import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=econ2';
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights } from './20-tackle.js?v=econ1';
-import { createTackleModel } from './21-tackle-models.js?v=nod1';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights, canKeepMinnow } from './20-tackle.js?v=econ2';
+import { createTackleModel } from './21-tackle-models.js?v=econ2';
 
 const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
@@ -147,10 +147,12 @@ export function createMarketUI(document, storage, close) {
   let shelf = 'rod';
   let rodCategory = 'all';
   const categories = {
-    rod: [['universal','Универсальные'],['predator','Для хищника'],['peaceful','Мормышечные'],['special','Специальные']],
+    rod: [['mormyshka','Мормышечные'],['bezmotyl','Безмотыльные'],['predator','Для хищника'],['heavy','Тяжёлые']],
     lure: [['jig','Мормышки'],['spoon','Блёсны'],['balance','Балансиры']],
     nod: [['lavsan','Лавсановые'],['steel','Стальные']],
-    line: [['fine','Тонкие'],['strong','Усиленные']],
+    line: [['fine','Тонкие'],['strong','Усиленные'],['premium','Флюорокарбон и шнуры']],
+    reel: [['light','Лёгкие'],['medium','Средние'],['heavy','Тяжёлые']],
+    sinker: [['light','Лёгкие'],['heavy','Тяжёлые']],
     hook: [['small','Мелкие'],['medium','Средние'],['large','Крупные']],
     leader: [['none','Без поводка'],['metal','Металлические'],['fluoro','Флюорокарбон']],
     tipup: [['bar','На планке'],['disc','На диске']],
@@ -185,7 +187,7 @@ export function createMarketUI(document, storage, close) {
     const normal=defaultLength(item);
     const adjustable=!item.price || market.owned.includes(item.id);
     function describe() {
-      const setup=nodSetup(item,rig.lure,market.bait);
+      const setup=nodSetup(item,rig.lure,market.bait,rig.sinker);
       preview(item,setup);
       const degrees=Math.round(setup.angle*180/Math.PI);
       label.textContent='Рабочая длина · '+(setup.length/10).toLocaleString('ru-RU')+' см';
@@ -221,7 +223,7 @@ export function createMarketUI(document, storage, close) {
     const rig = storage.getRig();
     for (const [key, label] of Object.entries({
       rod: 'Удилище', lure: 'Приманка', nod: 'Кивок', line: 'Леска',
-      hook: 'Крючок', leader: 'Поводок', tipup: 'Жерлица',
+      reel:'Катушка', sinker:'Грузило', hook: 'Крючок', leader: 'Поводок', tipup: 'Жерлица',
     })) {
       node('dt', label, rigParts);
       node('dd', rig[key].name, rigParts);
@@ -257,12 +259,13 @@ export function createMarketUI(document, storage, close) {
         button(list, fish.name + ' · ' + mass.format(fish.massKg) + ' кг · Продать за ' + price(fishPrice(fish)), () => {
           announce('Получено ' + price(storage.sell(fish.saleId)));
         });
+        if(canKeepMinnow(fish)) button(list, 'В живцы · '+fish.name+' · вместо '+price(fishPrice(fish)),()=>{if(storage.keepMinnow(fish.saleId))announce('Сохранён 1 живец');});
       }
       return;
     }
 
     const owned = id => !ITEMS[id].price || market.owned.includes(id);
-    const tabs = Object.entries(SLOT_NAMES).flatMap(([key, label]) =>
+    const tabs = Object.entries(SLOT_NAMES).filter(([key])=>kind!=='rig'||key!=='chart').flatMap(([key, label]) =>
       key === 'lure' ? [['jig', 'Мормышки'], ['metal', 'Блёсны и балансиры']]
         : [[key, key === 'supply' ? 'Наживка' : label]]);
     for (const [key, label] of tabs) {
@@ -352,6 +355,17 @@ export function createMarketUI(document, storage, close) {
       }
     }
     node('p', item.description, detail);
+    const rig=storage.getRig();
+    const candidate={...rig,[item.slot]:item};
+    if(['rod','line','reel'].includes(item.slot)){
+      const loads={Удилище:candidate.rod.maxLine,Катушка:candidate.reel.maxDrag,Леска:candidate.line.strength};
+      const min=Math.min(...Object.values(loads)), weakest=Object.entries(loads).filter(([,v])=>v===min).map(([k])=>k).join(', ');
+      node('p','Запас оснастки: '+min+' кгс. Ограничивает: '+weakest+'. '+(item.slot!=='line' && item.price && min<(item.maxLine||item.maxDrag)?'Для использования всей мощности потребуется усилить другие детали.':''),detail);
+      if(rig[item.slot]?.id!==item.id)node('p','Сейчас установлено: '+rig[item.slot].name,detail);
+    }
+    if(item.slot==='lure' && item.profile==='heavy' && rig.rod.action==='light') node('p','Тяжёлая приманка хуже работает с установленной лёгкой удочкой.',detail);
+    if(item.slot==='sinker' && market.bait==='jig')node('p','Грузило не влияет на искусственную приманку: у неё собственный вес.',detail);
+    if(item.slot==='supply' && item.hook)node('p','Рекомендуемый крючок: '+ITEMS[item.hook].name,detail);
     if (item.slot === 'nod') showNod(item);
     if (item.slot === 'light') node('p','Y — включить или выключить. U — поставить или забрать. На телефоне нажми «Ещё». У лунки луч направится на неё. Каждый вид можно поставить отдельно.',detail);
     if (item.slot === 'tipup') {
@@ -380,7 +394,7 @@ export function createMarketUI(document, storage, close) {
         if (storage.buy(item.id)) announce((item.slot==='nod' ? 'Кивок установлен · ' : 'Куплено · ') + item.name);
       }, market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999) || (item.slot === 'tipup' && (market.tipupCounts?.[item.id] || 0) >= MAX_ACTIVE_TIPUPS));
     }
-    if (item.slot !== 'supply' && owned(item.id)) {
+    if (item.slot !== 'supply' && item.slot !== 'chart' && owned(item.id)) {
       const equipped = market.equipped[item.slot] === item.id;
       button(detail, equipped ? 'Выбрано' : 'Выбрать', () => {
         if (!storage.equip(item.id)) return;

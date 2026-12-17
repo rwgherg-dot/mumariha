@@ -1,7 +1,7 @@
-import { extension } from './37-nod.js?v=nod1';
+import { extension } from './37-nod.js?v=econ2';
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=econ1';
-import { createRodHandle } from './21-tackle-models.js?v=distinct-tackle-1';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=econ2';
+import { createRodHandle } from './21-tackle-models.js?v=econ2';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ROD_AXIS = new THREE.Vector3(0, 0, 1);
