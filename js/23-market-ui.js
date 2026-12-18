@@ -102,44 +102,16 @@ function createPreview(canvas) {
   };
 }
 
-// One offscreen renderer for all visible cards; never create a context per card.
-function createThumbnails(document,list) {
-  let renderer, failed=false, observer, frame=0, queue=[];
-  const cache=new Map(), scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(-1,1,1,-1,.001,50);
-  const sun=new THREE.DirectionalLight(0xffead6,2.4);sun.position.set(3,4,2);
-  scene.add(sun,new THREE.HemisphereLight(0xe5edfc,0x6d6358,1.8));
-  camera.position.set(3.6,2.6,3.8);camera.lookAt(0,0,0);camera.updateMatrixWorld();
-  function paint(item){
-    if(failed)return '';
-    if(!renderer){try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});renderer.setSize(144,144,false);renderer.setPixelRatio(1);}catch{failed=true;return '';}}
-    const root=item.slot==='light'?portableModel(item.id):createTackleModel(item);
-    const center=new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3());
-    root.position.sub(center);scene.add(root);root.updateMatrixWorld(true);
-    try{
-      const extent=new THREE.Box3().setFromObject(root).applyMatrix4(camera.matrixWorldInverse);
-      const half=.61*Math.max(extent.max.x-extent.min.x,extent.max.y-extent.min.y,.01);
-      camera.left=camera.bottom=-half;camera.right=camera.top=half;camera.updateProjectionMatrix();
-      renderer.render(scene,camera);
-      const url=renderer.domElement.toDataURL('image/png');cache.set(item.id,url);return url;
-    }finally{root.removeFromParent();if(item.slot!=='light')disposeTacklePreview(root);}
-  }
-  function draw(){
-    frame=0;let count=0;
-    while(queue.length&&count++<2){
-      const {img,item}=queue.shift();if(!img.isConnected)continue;
-      try{const url=cache.get(item.id)||paint(item);if(url)img.src=url;else img.classList.add('unavailable');}catch{img.classList.add('unavailable');}
-    }
-    if(queue.length)frame=requestAnimationFrame(draw);
-  }
-  function enqueue(img,item){if(cache.has(item.id)){img.src=cache.get(item.id);return;}queue.push({img,item});if(!frame)frame=requestAnimationFrame(draw);}
-  function clear(){observer?.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;queue=[];}
-  function start(images){
-    clear();
-    if(typeof IntersectionObserver==='undefined'){for(const [img,item] of images)enqueue(img,item);return;}
-    observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){observer.unobserve(entry.target);enqueue(entry.target,images.get(entry.target));}}},{root:list,rootMargin:'100px'});
-    for(const [img,item] of images){if(cache.has(item.id))img.src=cache.get(item.id);else observer.observe(img);}
-  }
-  return {start,clear};
+// Pre-rendered images of the actual in-game models, indexed by stable item ID.
+// Each atlas contains 12 columns and 9 rows of 128px cells.
+const thumbnailIds = ["camp-torch","camp-lantern","camp-flood","deep-map","U1","M1","MX1","M2","MX2","M9","M3","MX3","M10","M4","M11","M5","B8","B9","UX1","U2","B10","UX2","U3","B11","UX3","U4","B12","U5","P1","PX1","P9","P2","PX2","P10","P3","PX3","P11","P4","P12","P13","P5","S1","SX1","H9","S2","SX2","H10","S3","SX3","H11","S4","H12","H13","S5","reel-0","reel-1","reel-2","reel-3","reel-4","reel-5","reel-6","reel-7","reel-8","reel-9","reel-10","reel-11","reel-12","reel-13","reel-14","reel-15","reel-16","reel-17","sinker-0","sinker-1","sinker-2","sinker-3","sinker-4","sinker-5","sinker-6","sinker-7","sinker-8","sinker-9","sinker-10","sinker-11","pro-line-0","pro-line-1","pro-line-2","pro-line-3","pro-line-4","pro-line-5","pro-line-6","pro-line-7","pro-line-8","pro-line-9","pro-line-10","pro-line-11","pro-line-12","pro-line-13","hook-4","hook-2","hook-1","hook-20","hook-22","maggot","dough","larva","fish-cut","shrimp","corn","ant","nymph","goat","banana","ball","cone","spoon-nail","spoon-tri","spoon-cast","spoon-deep","balance-small","balance-wide","balance-long","balance-slim","lavsan-soft","lavsan-mid","steel-nod","mono-010","mono-014","mono-020","hook-16","hook-12","hook-8","leader-none","leader-steel","drop","uralka","devil","salmo-2","rapala","mebaru","base-tipup","round-tipup","bloodworm","worm","minnow","feed","nod-lavsan-015","nod-lavsan-04","nod-lavsan-08","nod-steel-2","nod-steel-4","nod-steel-6","mono-008","mono-012","mono-016","mono-018","mono-022","mono-025","mono-028","hook-18","hook-14","hook-10","hook-6","leader-steel-15","leader-steel-25","leader-titanium","leader-fluoro","drop-silver","drop-copper","uralka-black","uralka-gold","devil-mini","devil-heavy","spoon-silver","spoon-copper","spoon-heavy","balance-perch","balance-blue","balance-heavy","tipup-fold","tipup-insulated","tipup-bright","ant-color-silver","ant-color-gold","ant-color-copper","ant-color-black","ant-color-chartreuse","ant-color-red","ant-color-glow","nymph-color-silver","nymph-color-gold","nymph-color-copper","nymph-color-black","nymph-color-chartreuse","nymph-color-red","nymph-color-glow","goat-color-silver","goat-color-gold","goat-color-copper","goat-color-black","goat-color-chartreuse","goat-color-red","goat-color-glow","banana-color-silver","banana-color-gold","banana-color-copper","banana-color-black","banana-color-chartreuse","banana-color-red","banana-color-glow","ball-color-silver","ball-color-gold","ball-color-copper","ball-color-black","ball-color-chartreuse","ball-color-red","ball-color-glow","cone-color-silver","cone-color-gold","cone-color-copper","cone-color-black","cone-color-chartreuse","cone-color-red","cone-color-glow","spoon-nail-color-silver","spoon-nail-color-gold","spoon-nail-color-copper","spoon-nail-color-black","spoon-nail-color-chartreuse","spoon-nail-color-red","spoon-nail-color-glow","spoon-tri-color-silver","spoon-tri-color-gold","spoon-tri-color-copper","spoon-tri-color-black","spoon-tri-color-chartreuse","spoon-tri-color-red","spoon-tri-color-glow","spoon-cast-color-silver","spoon-cast-color-gold","spoon-cast-color-copper","spoon-cast-color-black","spoon-cast-color-chartreuse","spoon-cast-color-red","spoon-cast-color-glow","spoon-deep-color-silver","spoon-deep-color-gold","spoon-deep-color-copper","spoon-deep-color-black","spoon-deep-color-chartreuse","spoon-deep-color-red","spoon-deep-color-glow","balance-small-color-silver","balance-small-color-gold","balance-small-color-copper","balance-small-color-black","balance-small-color-chartreuse","balance-small-color-red","balance-small-color-glow","balance-wide-color-silver","balance-wide-color-gold","balance-wide-color-copper","balance-wide-color-black","balance-wide-color-chartreuse","balance-wide-color-red","balance-wide-color-glow","balance-long-color-silver","balance-long-color-gold","balance-long-color-copper","balance-long-color-black","balance-long-color-chartreuse","balance-long-color-red","balance-long-color-glow","balance-slim-color-silver","balance-slim-color-gold","balance-slim-color-copper","balance-slim-color-black","balance-slim-color-chartreuse","balance-slim-color-red","balance-slim-color-glow","drop-color-silver","drop-color-gold","drop-color-copper","drop-color-black","drop-color-chartreuse","drop-color-red","drop-color-glow","uralka-color-silver","uralka-color-gold","uralka-color-copper","uralka-color-black","uralka-color-chartreuse","uralka-color-red","uralka-color-glow","devil-color-silver","devil-color-gold","devil-color-copper","devil-color-black","devil-color-chartreuse","devil-color-red","devil-color-glow","salmo-2-color-silver","salmo-2-color-gold","salmo-2-color-copper","salmo-2-color-black","salmo-2-color-chartreuse","salmo-2-color-red","salmo-2-color-glow","rapala-color-silver","rapala-color-gold","rapala-color-copper","rapala-color-black","rapala-color-chartreuse","rapala-color-red","rapala-color-glow","mebaru-color-silver","mebaru-color-gold","mebaru-color-copper","mebaru-color-black","mebaru-color-chartreuse","mebaru-color-red","mebaru-color-glow","drop-silver-color-silver","drop-silver-color-gold","drop-silver-color-copper","drop-silver-color-black","drop-silver-color-chartreuse","drop-silver-color-red","drop-silver-color-glow","drop-copper-color-silver","drop-copper-color-gold","drop-copper-color-copper","drop-copper-color-black","drop-copper-color-chartreuse","drop-copper-color-red","drop-copper-color-glow","uralka-black-color-silver","uralka-black-color-gold","uralka-black-color-copper","uralka-black-color-black","uralka-black-color-chartreuse","uralka-black-color-red","uralka-black-color-glow","uralka-gold-color-silver","uralka-gold-color-gold","uralka-gold-color-copper","uralka-gold-color-black","uralka-gold-color-chartreuse","uralka-gold-color-red","uralka-gold-color-glow","devil-mini-color-silver","devil-mini-color-gold","devil-mini-color-copper","devil-mini-color-black","devil-mini-color-chartreuse","devil-mini-color-red","devil-mini-color-glow","devil-heavy-color-silver","devil-heavy-color-gold","devil-heavy-color-copper","devil-heavy-color-black","devil-heavy-color-chartreuse","devil-heavy-color-red","devil-heavy-color-glow","spoon-silver-color-silver","spoon-silver-color-gold","spoon-silver-color-copper","spoon-silver-color-black","spoon-silver-color-chartreuse","spoon-silver-color-red","spoon-silver-color-glow","spoon-copper-color-silver","spoon-copper-color-gold","spoon-copper-color-copper","spoon-copper-color-black","spoon-copper-color-chartreuse","spoon-copper-color-red","spoon-copper-color-glow","spoon-heavy-color-silver","spoon-heavy-color-gold","spoon-heavy-color-copper","spoon-heavy-color-black","spoon-heavy-color-chartreuse","spoon-heavy-color-red","spoon-heavy-color-glow","balance-perch-color-silver","balance-perch-color-gold","balance-perch-color-copper","balance-perch-color-black","balance-perch-color-chartreuse","balance-perch-color-red","balance-perch-color-glow","balance-blue-color-silver","balance-blue-color-gold","balance-blue-color-copper","balance-blue-color-black","balance-blue-color-chartreuse","balance-blue-color-red","balance-blue-color-glow","balance-heavy-color-silver","balance-heavy-color-gold","balance-heavy-color-copper","balance-heavy-color-black","balance-heavy-color-chartreuse","balance-heavy-color-red","balance-heavy-color-glow"];
+const thumbnailIndices = new Map(thumbnailIds.map((id,index)=>[id,index]));
+function setThumbnail(element,item){
+  const index=thumbnailIndices.get(item.id);
+  if(index===undefined){element.classList.add('market-thumb-missing');element.textContent='Нет изображения';return;}
+  const cell=index%108;
+  element.style.backgroundImage='url("./assets/images/market-thumbs-'+Math.floor(index/108)+'.webp?v=market4")';
+  element.style.backgroundPosition=(cell%12)*100/11+'% '+Math.floor(cell/12)*100/8+'%';
 }
 
 export function createMarketUI(document, storage, close) {
@@ -152,7 +124,6 @@ export function createMarketUI(document, storage, close) {
   const filters = screen.querySelector('[data-filters]');
   const list = screen.querySelector('[data-list]');
   const detail = screen.querySelector('[data-detail]');
-  const thumbs=createThumbnails(document,list);
   const sidebar=screen.querySelector('.market-sidebar');
   const extraFilters=screen.querySelector('.market-extra-filters');
   const mobile = window.matchMedia('(pointer: coarse) and (max-width: 1024px), (hover: none) and (max-width: 1024px)');
@@ -332,7 +303,6 @@ export function createMarketUI(document, storage, close) {
     
     screen.querySelector('.rod-categories')?.replaceChildren();
     filters.replaceChildren();
-    thumbs.clear();
     list.replaceChildren();
     detail.replaceChildren();
     dock.replaceChildren();
@@ -412,7 +382,6 @@ export function createMarketUI(document, storage, close) {
     const item = visible.find(item => item.id === selected) ?? visible[0];
     selected = item.id;
     
-    const images=new Map();
     for (const entry of visible) {
       const equipped = market.equipped[entry.slot] === entry.id;
       const count = entry.slot === 'tipup' ? market.tipupCounts?.[entry.id] || 0
@@ -426,14 +395,15 @@ export function createMarketUI(document, storage, close) {
         list.querySelector('[aria-pressed="true"]').focus();
       });
       row.className='market-tile';
-      const image=node('img','',row);image.alt='';image.className='market-thumb';image.decoding='async';images.set(image,entry);
+      const image=node('span','',row);image.className='market-thumb';image.setAttribute('aria-hidden','true');setThumbnail(image,entry);
+      row.title=entry.name;
       const label = node('span', entry.name, row);label.className='market-tile-name';
       node('b', entry.price ? price(entry.price) : 'Бесплатно', row);
       if (state) node('small', state, row);
       row.setAttribute('aria-pressed', entry.id === selected);
     }
     
-    list.scrollTop = scroll;thumbs.start(images);
+    list.scrollTop = scroll;
     canvas.setAttribute('aria-label', '3D-модель ' + item.name + '. Поворот стрелками или перетаскиванием.');
     if(item.slot!=='nod')preview(item);
     node('h3', item.name, detail);
@@ -514,6 +484,6 @@ export function createMarketUI(document, storage, close) {
       status.textContent = '';
       render();
     },
-    hide() { thumbs.clear(); preview(null); },
+    hide() { preview(null); },
   };
 }

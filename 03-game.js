@@ -13,7 +13,7 @@ import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=market3';
 import { createAccount } from './js/24-account.js?v=festival1';
 import { createUI, bindTouch } from './js/15-ui.js?v=market3';
-import { createMarketUI } from './js/23-market-ui.js?v=market3';
+import { createMarketUI } from './js/23-market-ui.js?v=market4';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=adminpanel1';
 import { spawnPoint } from './js/18-shoreline.js';
