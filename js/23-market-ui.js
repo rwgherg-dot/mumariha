@@ -296,7 +296,7 @@ export function createMarketUI(document, storage, close) {
     const scroll = list.scrollTop;
     screen.dataset.market = kind;
     status.textContent = '';
-    title.textContent = kind === 'fish' ? 'Приём рыбы · Газель' : kind === 'rig' ? 'Удилище и оснастка' : 'Зимние снасти · УАЗ';
+    title.textContent = kind === 'fish' ? 'Приём рыбы' : kind === 'rig' ? 'Удилище и оснастка' : 'Рыболовные снасти';
     rigSetup.hidden = kind !== 'rig';
     if (kind === 'rig') renderRigSetup();
     wallet.textContent = 'Баланс ' + price(market.cash);

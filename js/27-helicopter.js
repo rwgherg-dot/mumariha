@@ -116,7 +116,7 @@ export function createAdminHelicopter(scene,world,player,toast) {
     }
     if(!canBoard){toast('Сначала закончи рыбалку или выйди из транспорта');return;}
     const boardingPoint=local?.root.visible ? local.root.position : pad;
-    if(Math.hypot(player.position.x-boardingPoint.x,player.position.z-boardingPoint.z)>4) {toast('Подойди к площадке между УАЗом и Газелью');return;}
+    if(Math.hypot(player.position.x-boardingPoint.x,player.position.z-boardingPoint.z)>4) {toast('Подойди к площадке между торговыми ларьками');return;}
     local ||= buildHelicopter(scene);
     if(!local.root.visible || !local.root.userData.spawned) {local.root.position.copy(pad);local.root.rotation.y=yaw=0;}
     local.root.userData.spawned=true;local.root.visible=active=true;speed=0;

@@ -1,0 +1,96 @@
+import * as THREE from 'three';
+import { GLTFLoader } from '../assets/vendor/market-three-addons/loaders/GLTFLoader.js';
+import { createTrader } from './22-market-scene.js?v=hill1';
+import { stringLights } from './30-lighting.js?v=holiday1';
+
+// Locally stored and decoded CC0 models from tevy.dev. One GLTF load per model;
+// subsequent stalls share the exact same geometry and texture objects.
+const loader=new GLTFLoader();
+const assets=new Map();
+function model(name) {
+  if(!assets.has(name)) assets.set(name,loader.loadAsync(new URL('../assets/graphics/market/'+name+'.glb',import.meta.url).href).then(gltf=>{
+    const scene=gltf.scene;
+    scene.traverse(m=>{
+      if(!m.isMesh)return;
+      const materials=Array.isArray(m.material)?m.material:[m.material];
+      const isGlow=materials.some(mat=>/bulb|light|lamp/i.test(mat?.name||''));
+      m.castShadow=!isGlow;m.receiveShadow=!isGlow;
+      if(isGlow) for(const mat of materials)if(mat.emissive){mat.emissiveIntensity=Math.max(2.5,mat.emissiveIntensity||0);}
+      for(const mat of materials)if(mat.map)mat.map.anisotropy=4;
+    });
+    return scene;
+  }));
+  return assets.get(name);
+}
+function box(root,color,x,y,z,w,h,d,angle=0) {
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.88}));
+  mesh.position.set(x,y,z);mesh.rotation.x=angle;mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);return mesh;
+}
+// The interaction remains available even if a browser fails to load the GLB.
+// A deliberately simple emergency hut, removed as soon as the real model loads.
+function emergencyStall() {
+  const root=new THREE.Group(),wood=0x59402e;
+  box(root,wood,0,.49,0,3.2,.98,2.52);
+  box(root,wood,0,1.34,-1.15,3.2,2.68,.17);
+  for(const s of [-1,1]) {
+    box(root,wood,s*1.52,1.34,0,.17,2.68,2.45);
+    box(root,0xeaf0f6,0,2.38,s*.68,3.48,.13,1.65,s*.47);
+  }
+  box(root,0x96673f,0,1.01,1.17,2.55,.09,.46);
+  return root;
+}
+function replaceWhenReady(root,fallback,name,scale=1) {
+  model(name).then(template=>{
+    const imported=template.clone(true);imported.name=name+'-model';imported.scale.setScalar(scale);
+    root.remove(fallback);
+    fallback.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+    root.add(imported);root.userData.assetReady=true;
+  }).catch(error=>console.warn('Holiday market: fallback retained for '+name,error));
+}
+function sign(title,subtitle) {
+  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
+  const c=canvas.getContext('2d');c.fillStyle='#153e37';c.fillRect(0,0,768,192);
+  c.strokeStyle='#e7c68e';c.lineWidth=7;c.strokeRect(12,12,744,168);
+  c.fillStyle='#fff4dc';c.textAlign='center';c.textBaseline='middle';
+  c.font='bold 65px Georgia, serif';c.fillText(title,384,74,710);
+  c.font='33px Arial, sans-serif';c.fillText(subtitle,384,137,700);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.52,.62),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+  mesh.position.set(0,2.32,1.49);return mesh;
+}
+
+export function createHolidayStall(scene, colliders, height, x,z,kind) {
+  const descriptions={
+    fish:{name:'fish-trader',title:'ПРИЁМ РЫБЫ',subtitle:'Продажа улова',supplies:false},
+    tackle:{name:'tackle-trader',title:'РЫБОЛОВНЫЕ СНАСТИ',subtitle:'Магазин',supplies:true},
+    map:{name:'map-trader',title:'КАРТЫ КЛЁВА',subtitle:'Трофейная зона',supplies:false},
+  };
+  const d=descriptions[kind], y=height(x,z)+.065;
+  const root=new THREE.Group();root.name='market-stall-'+kind;root.position.set(x,y,z);
+  const backup=emergencyStall();root.add(backup);replaceWhenReady(root,backup,'christmas-stall');
+  root.add(sign(d.title,d.subtitle));
+  // Warm interior and counter illumination; no expensive shadow-casting lights.
+  const lantern=new THREE.PointLight(0xffc482,16,7,2);lantern.position.set(0,1.82,.85);root.add(lantern);
+  const glimmer=stringLights(2.8,.11,11);glimmer.position.set(0,1.98,1.54);root.add(glimmer);
+  scene.add(root);
+  // NPCs have world-space positions: existing aiming, touch action, and shop
+  // transaction logic continue to reference their original named objects.
+  const trader=createTrader(d.supplies);trader.name=d.name;trader.position.set(x,y+.045,z+.45);trader.rotation.y=0;
+  if(kind==='map')trader.scale.setScalar(1.015);
+  trader.userData.marketStall=kind;scene.add(trader);
+  colliders.add(x,z,1.76,1.53,0);
+  return trader;
+}
+
+export function addHolidayTree(parent,x,y,z) {
+  const root=new THREE.Group();root.name='market-christmas-tree';root.position.set(x,y,z);
+  // Temporary low-cost tree, visible only during loading or on asset error.
+  const fallback=new THREE.Group();
+  for(let i=0;i<5;i++){
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(2.1-i*.34,2.05,16),new THREE.MeshStandardMaterial({color:0x154738,roughness:.95}));
+    cone.position.y=1.2+i*.9;cone.castShadow=cone.receiveShadow=true;fallback.add(cone);
+  }
+  root.add(fallback);replaceWhenReady(root,fallback,'christmas-tree',2.55);parent.add(root);
+  const light=new THREE.PointLight(0xffc36e,16,10,2);light.position.set(x,y+2.6,z-1.6);parent.add(light);
+  return root;
+}

@@ -1,6 +1,5 @@
-import { mapQuote, formatMapTime, MAP_FULL_PRICE, TROPHY_RADIUS, TROPHY_SPOTS, DEEP_SPOT, DEEP_RADIUS } from './40-economy-rules.js?v=econ2';
+import { mapQuote, formatMapTime, TROPHY_RADIUS, TROPHY_SPOTS, DEEP_SPOT, DEEP_RADIUS } from './40-economy-rules.js?v=econ2';
 import * as THREE from 'three';
-import { createTrader } from './22-market-scene.js?v=hill1';
 import { waterOutline } from './18-shoreline.js';
 
 const spots = TROPHY_SPOTS;
@@ -9,24 +8,8 @@ const spot = now => spots[mapQuote(now).slot % spots.length];
 
 export function createFishingMap(scene,world,storage,toast) {
   const market = storage.state.market;
-  const seller = createTrader(false);
-  const shop = scene.getObjectByName('tackle-trader');
-  const x = shop.position.x+5, z = shop.position.z;
-  seller.position.set(x,world.surfaceHeight(x,z),z);
-  seller.rotation.y=.6;
-  seller.name='map-trader';
-  scene.add(seller);
-  const sign=document.createElement('canvas');
-  sign.width=512; sign.height=120;
-  const ink=sign.getContext('2d');
-  ink.fillStyle='#252728'; ink.fillRect(0,0,512,120);
-  ink.textAlign='center'; ink.fillStyle='#fff9ed'; ink.font='bold 45px Arial';
-  ink.fillText('Карта клёва',256,53);
-  ink.font='36px Arial'; ink.fillText('до '+MAP_FULL_PRICE+' ₽  ·  12 ч',256,101);
-  const texture=new THREE.CanvasTexture(sign);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,toneMapped:false}));
-  label.scale.set(1.95,.46,1); label.position.y=2.24; seller.add(label);
+  const seller = scene.getObjectByName('map-trader');
+  if(!seller)throw new Error('Map trader is missing from the holiday market');
 
   const map=document.createElement('canvas');
   map.width=360; map.height=398;
@@ -115,3 +98,4 @@ export function createFishingMap(scene,world,storage,toast) {
   }
   return {seller,active,buy,inside,insideDeep,update,setServerTime,actionLabel,actionHint};
 }
+

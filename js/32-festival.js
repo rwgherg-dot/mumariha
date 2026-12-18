@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addHolidayTree } from './45-holiday-market.js?v=holiday1';
 
 // Static decorations are batched by shape, including bulbs and the tree ornaments.
 export function addFestival(scene, worldPoint, terrainHeight, collisions) {
@@ -95,27 +96,7 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
   row([[517.7,229],[517.7,232],[517.7,235.4],[522,235.4],[526,235.4],[530,235.4],[534,235.4],[538,235.4],[538,232.3],[538,229.3]]);
 
   const [tx,ty,tz]=place(527.5,232.4,1.7,1.7);
-  add(rod,wood,tx,ty+.56,tz,.32,1.75,.32);
-  for(let j=0;j<6;j++){
-    const r=2.28-j*.30, y=ty+1+j*.94;
-    add(cone,j%2?pine:0x145845,tx,y+1.11,tz,r,2.52,r);
-    add(cone,snow,tx,y+1.39,tz,r*.84,2.11,r*.84);
-    const count=Math.floor(15*r);
-    for(let i=0;i<count;i++){
-      const a=i*Math.PI*2/count+j, d=r*(.94+.026*Math.cos(5*a));
-      const x=tx+d*Math.cos(a),z=tz+d*Math.sin(a);
-      light(x,y+.045-.065*Math.cos(5*a),z,i%3===0?0xff7855:0xffdd85,.065);
-      if(i%3===0) add(ball,i%2?red:gold,x,y-.14,z,.127,.148,.127);
-    }
-  }
-  for(let i=0;i<5;i++){
-    const a=2*Math.PI*i/5;
-    beam(new THREE.Vector3(tx,ty+8,tz),new THREE.Vector3(tx+.61*Math.sin(a),ty+8+.61*Math.cos(a),tz),gold,.063);
-    light(tx+.51*Math.sin(a),ty+8+.51*Math.cos(a),tz,0xffdf76,.115);
-  }
-  light(tx,ty+8,tz,0xffdc78,.28);
-  const treeGlow=new THREE.PointLight(0xffbf6a,11,8,2);
-  treeGlow.position.set(tx,ty+2.35,tz-1.6);park.add(treeGlow);
+  addHolidayTree(park,tx,ty,tz);
   for(let i=0;i<10;i++){
     const a=i*2.4,x=tx+1.43*Math.cos(a),z=tz+1.43*Math.sin(a);
     const y=terrainHeight(x,z)+.055,h=.38+(i%3)*.17;
@@ -123,21 +104,6 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
     add(cube,gold,x,y+h/2,z,.09,h+.01,.56);
     add(cube,gold,x,y+h/2,z,.62,h+.02,.08);
   }
-  function cabin(u,title,color) {
-    const [x,y,z]=place(u,233.5,2.15,1.32);
-    add(cube,wood,x,y+.92,z,4,2.72,2.4);
-    add(windowPane,0xffbc62,x,y+1.58,z-1.21,3.45,1.08,.04);
-    for(let i=-2;i<=2;i++)add(cube,dark,x+i*.82,y+1.58,z-1.25,.062,1.13,.08);
-    add(cube,color,x,y+.95,z-1.36,4.1,.17,.55);
-    for(const side of [-1,1]){
-      add(cube,color,x,y+2.62,z+.72*side,4.46,.21,1.76,.49*side);
-      add(cube,snow,x,y+2.75,z+.72*side,4.51,.13,1.79,.49*side);
-    }
-    sign(title,x,y+2.37,z-1.61,3.8,.63,Math.PI);
-    for(let i=-7;i<=7;i++)light(x+.28*i,y+2,z-1.62,0xffe6a2);
-  }
-  cabin(521,'ЗИМНИЙ КЛУБ',red);
-  cabin(534,'РЫБАЦКИЙ ДОМ',pine);
   function snowman(u,v){
     const [x,y,z]=place(u,v,.53,.53);
     for(const [h,r] of [[.45,.57],[1.13,.44],[1.73,.34]]) add(ball,snow,x,y+h,z,r,r,r);
@@ -175,3 +141,4 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
   park.add(new THREE.Points(geo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(map),
     size:.72,transparent:true,opacity:.66,vertexColors:true,depthWrite:false,blending:THREE.AdditiveBlending})));
 }
+

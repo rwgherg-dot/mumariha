@@ -13,3 +13,8 @@ Only maps in use are included (color, normal and roughness). The original proced
 ## Snow and road update
 - `Snow007A_1K-JPG_*`, `Snow010A_1K-JPG_*`, `Snow004_1K-JPG_*` — [ambientCG Snow007A](https://ambientcg.com/view?id=Snow007A), [Snow010A](https://ambientcg.com/view?id=Snow010A), [Snow004](https://ambientcg.com/view?id=Snow004), CC0. User-provided original 1024×1024 JPEG color, GL normal and roughness maps (byte-identical). 
 - Snow is blended in world space with nonmatching texture scales, UV rotation, and continuous noise. The road shoulder uses the third material.
+
+## Новогодняя ярмарка
+- `market/christmas-stall.glb`: tevy — [Christmas Market Stall](https://tevy.dev/models/market-stall), v1 LOD0, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- `market/christmas-tree.glb`: tevy — [Decorated Christmas Tree](https://tevy.dev/models/christmas-tree), v1 LOD1, CC0 1.0.
+The original meshopt-compressed geometry and Basis Universal textures were decoded into ordinary glTF buffer views and PNG textures for compatibility with the game's bundled Three.js loader. No external model request is needed at runtime.

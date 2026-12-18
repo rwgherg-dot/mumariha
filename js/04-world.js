@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=snowroads1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=holiday1';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;

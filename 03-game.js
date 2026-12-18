@@ -1,9 +1,9 @@
 import { createSnowTracks } from './js/44-snow-tracks.js?v=snowroads1';
-import { createFishingMap } from './js/39-map.js?v=econ2';
+import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
-import { createCampLights } from './js/30-lighting.js?v=camp2';
+import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=snowroads1';
+import { createWorld } from './js/04-world.js?v=holiday1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=market3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=econ1';
 import { createTransport } from './js/11-transport.js?v=snowroads1';
@@ -13,10 +13,10 @@ import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
 import { createStorage } from './js/17-storage.js?v=market3';
 import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=market3';
-import { createMarketUI } from './js/23-market-ui.js?v=market4';
+import { createUI, bindTouch } from './js/15-ui.js?v=holiday1';
+import { createMarketUI } from './js/23-market-ui.js?v=holiday1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
-import { createAdminHelicopter } from './js/27-helicopter.js?v=adminpanel1';
+import { createAdminHelicopter } from './js/27-helicopter.js?v=holiday1';
 import { spawnPoint } from './js/18-shoreline.js';
 
 import { createGraphics } from './js/33-graphics.js?v=graphics1';
@@ -69,8 +69,8 @@ const tutorialKey = 'mumarikha.tutorial.complete';
 const tutorialSteps = [
   'Двигайся джойстиком, а для обзора проводи пальцем по экрану. На компьютере используй WASD и мышь. Кнопка действия меняется, когда ты смотришь на предмет.',
   'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, играй приманкой. Кивок резко согнулся или поднялся — подсекай пробелом или кнопкой «Подсечь». У лунки можно поставить жерлицу или прикормить рыбу.',
-  'После вываживания брось рыбу на лёд, возьми пакет из корыта и подбери рыбу. Продать улов можно у приёмщика возле Газели на берегу. Посмотри на него и нажми кнопку действия или E. Выбери рыбу или продай весь улов — деньги попадут на баланс.',
-  'За снастями подойди к продавцу у зелёного УАЗа. Открой магазин кнопкой действия или E, выбери категорию и товар, затем нажми «Купить». Купленные снасти можно выбрать в оснастке корыта. Дополнительные действия находятся в меню паузы.',
+  'После вываживания брось рыбу на лёд, возьми пакет из корыта и подбери рыбу. Продать улов можно у приёмщика в ларьке «Приём рыбы» на берегу. Посмотри на него и нажми кнопку действия или E. Выбери рыбу или продай весь улов — деньги попадут на баланс.',
+  'За снастями подойди к продавцу в ларьке «Рыболовные снасти». Открой магазин кнопкой действия или E, выбери категорию и товар, затем нажми «Купить». Купленные снасти можно выбрать в оснастке корыта. Дополнительные действия находятся в меню паузы.',
 ];
 let tutorialIndex = 0;
 let tutorialReturn = 'playing';

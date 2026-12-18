@@ -133,7 +133,7 @@ export function createUI(document) {
     } else if (context.trader) {
       label = 'E';
       headline = context.trader === 'fish' ? 'Продать рыбу' : 'Купить снасти';
-      hint = context.trader === 'fish' ? 'Приёмщик у Газели' : 'Продавец у зелёного УАЗа';
+      hint = context.trader === 'fish' ? 'Ларёк «Приём рыбы»' : 'Ларёк «Рыболовные снасти»';
     } else if (phase === 'drilling') {
       label = isTouch ? '' : 'Пробел';
       headline = 'Бурим лёд';

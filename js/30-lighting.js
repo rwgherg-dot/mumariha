@@ -123,7 +123,7 @@ export function createCampLights(scene,world,storage) {
   }
   function use(player,camera,state,place) {
     const id=selected();
-    if(!id || !storage.state.market.owned.includes(id)) return 'Выбери фонарь в разделе «Свет» у УАЗа';
+    if(!id || !storage.state.market.owned.includes(id)) return 'Выбери фонарь в разделе «Свет» в магазине снастей';
     const e=getLamp(id), p=player.position;
     if(!place) {
       e.on=!e.on;
