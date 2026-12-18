@@ -176,6 +176,61 @@ function roadCurves() {
   }));
 }
 
+// A spatially indexed mask for the snow relief. It keeps existing roads,
+ // foundations, market/helipad and the starter equipment area free of deep drifts.
+export function createTerrainClearance() {
+  const size=24, cells=new Map();
+  const key=(x,z)=>Math.floor(x/size)+','+Math.floor(z/size);
+  function register(minX,minZ,maxX,maxZ,weight) {
+    for(let i=Math.floor(minX/size);i<=Math.floor(maxX/size);i++){
+      for(let j=Math.floor(minZ/size);j<=Math.floor(maxZ/size);j++){
+        const k=i+','+j;
+        if(!cells.has(k))cells.set(k,[]);
+        cells.get(k).push(weight);
+      }
+    }
+  }
+  function rectangle(x,z,w,d,yaw,pad=2,fade=8) {
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const reachX=Math.abs(c)*w+Math.abs(s)*d+pad+fade;
+    const reachZ=Math.abs(s)*w+Math.abs(c)*d+pad+fade;
+    register(x-reachX,z-reachZ,x+reachX,z+reachZ,(px,pz)=>{
+      const dx=px-x,dz=pz-z;
+      const ex=Math.max(0,Math.abs(c*dx-s*dz)-w);
+      const ez=Math.max(0,Math.abs(s*dx+c*dz)-d);
+      return THREE.MathUtils.smoothstep(Math.hypot(ex,ez),pad,pad+fade);
+    });
+  }
+  for(const [u,v,w,d,angle,type] of buildings){
+    const [x,z]=worldPoint(u,v),scale=type==='cabin'?1.03:2.04;
+    rectangle(x,z,w*scale/2,d*scale/2,THREE.MathUtils.degToRad(angle),2,8);
+  }
+  for(const {width,curve} of roadCurves()){
+    const points=curve.getSpacedPoints(Math.ceil(curve.getLength()/3));
+    const radius=width/2+3.1,fade=8,reach=radius+fade;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
+      const inv=1/Math.max(.0001,dx*dx+dz*dz);
+      register(Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
+        Math.max(a.x,b.x)+reach,Math.max(a.z,b.z)+reach,(x,z)=>{
+        const t=THREE.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)*inv,0,1);
+        return THREE.MathUtils.smoothstep(Math.hypot(x-a.x-t*dx,z-a.z-t*dz),radius,reach);
+      });
+    }
+  }
+  const [minX,minZ]=worldPoint(517,222),[maxX,maxZ]=worldPoint(539,236);
+  rectangle((minX+maxX)/2,(minZ+maxZ)/2,(maxX-minX)/2,(maxZ-minZ)/2,0,3.2,9);
+  // Start, snowmobile parking, and sled (keep the original gentle slope).
+  const [sx,sz]=worldPoint(544,225);
+  rectangle(sx+1,sz-2,5.3,4.2,0,1.9,8);
+  return (x,z)=>{
+    let amount=1;
+    const list=cells.get(key(x,z));
+    if(list)for(const weight of list){amount=Math.min(amount,weight(x,z));if(amount===0)break;}
+    return amount;
+  };
+}
+
 function addRoads(scene, height, roads) {
   const positions = [];
   const colors = [];

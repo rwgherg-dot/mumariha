@@ -769,6 +769,17 @@ export function snowmobileTurn(steer, speed, lift = 0) {
   return steer * speed * Math.cos(lift) / (2.7 + .075 * speed * speed);
 }
 
+// Follow the supporting ground plane instead of driving level through snow hills.
+// Used by both local and remote models; the relay protocol does not change.
+export function alignSnowmobileToGround(root, world, x, z, yaw) {
+  const h=world.surfaceHeight,fx=Math.sin(yaw),fz=Math.cos(yaw);
+  const front=h(x+fx*1.25,z+fz*1.25),rear=h(x-fx*1.25,z-fz*1.25);
+  const right=h(x+fz*.62,z-fx*.62),left=h(x-fz*.62,z+fx*.62);
+  const y=Math.max(h(x,z),(front+rear)/2,(right+left)/2);
+  root.position.set(x,y,z);
+  root.rotation.set(-Math.atan2(front-rear,2.50),yaw,Math.atan2(right-left,1.24),'YXZ');
+}
+
 export function createSnowmobile(scene, world, spawn) {
   const model = createSnowmobileModel(scene, { illuminate: true });
   model.root.name = 'Snowmobile rental';
@@ -787,8 +798,7 @@ export function createSnowmobile(scene, world, spawn) {
   let admin = false, wheelieHeld = false, wheelieAngle = 0;
   
   function updatePose() {
-    position.y = world.surfaceHeight(position.x, position.z);
-    model.root.rotation.y = yaw;
+    alignSnowmobileToGround(model.root,world,position.x,position.z,yaw);
     model.getHitch(hitch);
     model.setSteer(steering);
     model.setSuspension(lean, pitch, wheelieAngle);
@@ -922,3 +932,4 @@ export function createSnowmobile(scene, world, spawn) {
     getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight, pitch: -wheelieAngle }; },
   };
 }
+

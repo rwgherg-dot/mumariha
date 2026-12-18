@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=winterpbr1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage } from './19-village.js?v=graphics1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=snowrelief1';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
@@ -46,11 +46,7 @@ function shoreDistance(x, z) {
   return (water ? -1 : 1) * Math.sqrt(closest);
 }
 
-function surfaceHeight(x, z) {
-  return landHeight(x, z, shoreDistance(x, z));
-}
-
-function landHeight(x, z, distance) {
+function landHeight(x, z, distance, clearance=1) {
   if (distance <= 0) return 0;
   const east = THREE.MathUtils.smoothstep(x, -75, 125);
   const bankSlope = THREE.MathUtils.smoothstep(distance, 0, 84);
@@ -59,7 +55,17 @@ function landHeight(x, z, distance) {
   const hills = (6 + 24 * east) * noise(x * 0.005 - 4, z * 0.006 + 6);
   // Real, broad snowdrifts in the terrain mesh. Keep their height consistent with player/road placement.
   const drift = THREE.MathUtils.smoothstep(distance, 8, 35) * (.46 * noise(x * .071 + 2, z * .089) + .22 * noise(x * .039, z * .052 - 4));
-  return bankSlope * banks + hillSlope * hills + drift;
+  // Three spatial scales of snow: low rolling hills, wind-shaped drifts,
+  // then smaller crests. Warp the sampling coordinates to avoid repeating ridges.
+  const u=x*.84+z*.54, v=-x*.54+z*.84;
+  const warp=noise(u*.025+14,v*.029-8);
+  const rolling=noise(u*.036+7,v*.043-3);
+  const dunes=noise(u*.105+warp*2.7,v*.076-warp*1.6);
+  const ripple=noise(u*.21+warp*2.5,v*.137+3);
+  const relief=.18+3.15*THREE.MathUtils.smoothstep(rolling,.25,.83)
+    +1.48*THREE.MathUtils.smoothstep(dunes,.28,.84)+.52*ripple;
+  const coast=THREE.MathUtils.smoothstep(distance,2,15);
+  return bankSlope * banks + hillSlope * hills + drift + coast*clearance*relief;
 }
 
 function randomSequence(seed) {
@@ -323,57 +329,97 @@ function makeSnowTexture() {
   return texture;
 }
 
-function addTerrain(scene, texture) {
-  const width = area.east - area.west;
-  const length = area.south - area.north;
-  const columns = Math.min(200, Math.ceil(width / 5));
-  const rows = Math.min(230, Math.ceil(length / 5));
-  const geometry = new THREE.PlaneGeometry(width, length, columns, rows);
-  geometry.rotateX(-Math.PI / 2);
-  geometry.translate(area.west + width / 2, 0, area.north + length / 2);
-  const points = geometry.attributes.position;
-  const uv = geometry.attributes.uv;
-  const colors = new Float32Array(points.count * 3);
-  const packedSnow = new THREE.Color(0xe9eff5);
-  const freshSnow = new THREE.Color(0xffffff);
-  const tint = new THREE.Color();
-  for (let i = 0; i < points.count; i++) {
-    const x = points.getX(i);
-    const z = points.getZ(i);
-    const distance = shoreDistance(x, z);
-    // The terrain extends under the ice to avoid cracks where the shoreline cuts grid triangles.
-    const y = distance < 0 ? Math.max(-4, distance * 0.42 - 0.04) : landHeight(x, z, distance) - 0.04;
-    points.setY(i, y);
-    uv.setXY(i, x / 27, z / 27);
-    tint.copy(packedSnow).lerp(freshSnow, 0.44 + 0.38 * noise(x * 0.13, z * 0.11) + 0.16 * noise(x * 0.027, z * 0.031));
-    tint.toArray(colors, i * 3);
+// A shared height grid with finer cells around the spawn/shore. Split into
+// cullable tiles; vertices and normals agree at tile edges. Every moving object
+// samples the very same rendered triangles, not a separate analytic approximation.
+function terrainAxis(min,max,nearMin,nearMax) {
+  const limits=[min,Math.max(min,nearMin),Math.min(max,nearMax),max];
+  const axis=[min];
+  for(let section=0;section<3;section++){
+    const a=limits[section],b=limits[section+1];
+    if(b<=a)continue;
+    const count=Math.ceil((b-a)/(section===1?1.8:3.8));
+    for(let i=1;i<=count;i++)axis.push(a+(b-a)*i/count);
   }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  const snow = new THREE.Mesh(geometry, makeMatteSnow(new THREE.MeshStandardMaterial({
-    vertexColors: true, map: texture, roughness: .98, bumpMap: texture, bumpScale: .004,
-  })));
-  snow.name = 'Снежный покров';
-  snow.receiveShadow = true;
-  scene.add(snow);
-
-  // Roads follow the rendered triangles, including the height between grid vertices.
-  const heightAt = (x, z) => {
-    const u = THREE.MathUtils.clamp((x - area.west) * columns / width, 0, columns);
-    const v = THREE.MathUtils.clamp((z - area.north) * rows / length, 0, rows);
-    const column = Math.min(columns - 1, Math.floor(u));
-    const row = Math.min(rows - 1, Math.floor(v));
-    const i = u - column;
-    const j = v - row;
-    const index = row * (columns + 1) + column;
-    const a = points.getY(index);
-    const b = points.getY(index + 1);
-    const c = points.getY(index + columns + 1);
-    const d = points.getY(index + columns + 2);
-    return i + j <= 1 ? a * (1 - i - j) + b * i + c * j
-      : d * (i + j - 1) + b * (1 - j) + c * (1 - i);
+  return axis;
+}
+function addTerrain(scene, texture, clearance) {
+  const gx=terrainAxis(area.west,area.east,-225,15);
+  const gz=terrainAxis(area.north,area.south,-125,145);
+  const nx=gx.length,nz=gz.length;
+  const heights=new Float32Array(nx*nz);
+  const coast=new Float32Array(nx*nz);
+  const normals=new Float32Array(nx*nz*3);
+  const packedSnow = new THREE.Color(0xe9eff5),freshSnow = new THREE.Color(0xffffff),tint=new THREE.Color();
+  const material=makeMatteSnow(new THREE.MeshStandardMaterial({
+    vertexColors:true,map:texture,roughness:.98,bumpMap:texture,bumpScale:.004,
+  }));
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const x=gx[i],z=gz[j],index=j*nx+i,distance=shoreDistance(x,z);
+    coast[index]=distance;
+    // Keep the entire ice plane at y=0, including the shoreline transition.
+    heights[index]=distance<0 ? Math.max(-2,distance*.12-.04)
+      : landHeight(x,z,distance,clearance(x,z))-.04;
+  }
+  const n=new THREE.Vector3();
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const l=Math.max(0,i-1),r=Math.min(nx-1,i+1),t=Math.max(0,j-1),b=Math.min(nz-1,j+1);
+    const dx=(heights[j*nx+r]-heights[j*nx+l])/(gx[r]-gx[l]);
+    const dz=(heights[b*nx+i]-heights[t*nx+i])/(gz[b]-gz[t]);
+    n.set(-dx,1,-dz).normalize().toArray(normals,(j*nx+i)*3);
+  }
+  const tileSize=32;
+  let tileNumber=0;
+  for(let row=0;row<nz-1;row+=tileSize)for(let col=0;col<nx-1;col+=tileSize){
+    const endX=Math.min(nx-1,col+tileSize),endZ=Math.min(nz-1,row+tileSize);
+    // Entirely submerged triangles are invisible and need not be rendered.
+    let nearLand=false;
+    for(let j=row;j<=endZ&&!nearLand;j++)for(let i=col;i<=endX;i++)
+      if(coast[j*nx+i]>-6){nearLand=true;break;}
+    if(!nearLand)continue;
+    const columns=endX-col+1,rows=endZ-row+1,count=columns*rows;
+    const positions=new Float32Array(count*3),uvs=new Float32Array(count*2),colors=new Float32Array(count*3),ns=new Float32Array(count*3);
+    const indices=[];
+    for(let j=row;j<=endZ;j++)for(let i=col;i<=endX;i++){
+      const a=(j-row)*columns+i-col,k=j*nx+i,x=gx[i],z=gz[j];
+      positions.set([x,heights[k],z],a*3);
+      ns.set(normals.subarray(k*3,k*3+3),a*3);
+      uvs.set([x/27,z/27],a*2);
+      tint.copy(packedSnow).lerp(freshSnow,.42+.40*noise(x*.10,z*.11)+.16*noise(x*.027,z*.031));
+      tint.toArray(colors,a*3);
+      if(i<endX&&j<endZ&&Math.max(coast[k],coast[k+1],coast[k+nx],coast[k+nx+1])>-6){
+        const b=a+1,c=a+columns,d=c+1;
+        indices.push(a,c,b,b,c,d);
+      }
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+    geometry.setAttribute('normal',new THREE.BufferAttribute(ns,3));
+    geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    geometry.setIndex(indices);
+    geometry.computeBoundingSphere();
+    const snow=new THREE.Mesh(geometry,material);
+    snow.name=tileNumber++?'Снежный покров — сектор':'Снежный покров';
+    snow.userData.snowTerrain=true;
+    snow.receiveShadow=true;
+    snow.castShadow=true;
+    scene.add(snow);
+  }
+  function interval(axis,x) {
+    let a=0,b=axis.length-1;
+    while(b-a>1){const mid=(a+b)>>1;if(axis[mid]<=x)a=mid;else b=mid;}
+    return a;
+  }
+  const heightAt=(x,z)=>{
+    x=THREE.MathUtils.clamp(x,gx[0],gx[nx-1]);z=THREE.MathUtils.clamp(z,gz[0],gz[nz-1]);
+    const col=interval(gx,x),row=interval(gz,z);
+    const u=(x-gx[col])/(gx[col+1]-gx[col]),v=(z-gz[row])/(gz[row+1]-gz[row]);
+    const k=row*nx+col,a=heights[k],b=heights[k+1],c=heights[k+nx],d=heights[k+nx+1];
+    return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+b*(1-v)+c*(1-u);
   };
-  return { terrainHeight: heightAt, ground: snow.material };
+  const surfaceHeight=(x,z)=>shoreDistance(x,z)<=0?0:Math.max(0,heightAt(x,z)+.04);
+  return {terrainHeight:heightAt,surfaceHeight,ground:material};
 }
 
 function makePineGeometry(snow, distant) {
@@ -449,7 +495,7 @@ function addPineGroup(scene, trees, distant, castShadow) {
   scene.add(pines, tops, trunks);
 }
 
-function addForest(scene, village) {
+function addForest(scene, village, surfaceHeight) {
   const rng = randomSequence(28);
   const trees = [[], []];
   const dark = new THREE.Color(0x253b39);
@@ -468,7 +514,7 @@ function addForest(scene, village) {
     if (trees[group].length >= (group ? 1350 : 400)) continue;
     trees[group].push({
       x,
-      y: landHeight(x, z, distance) - 0.14,
+      y: surfaceHeight(x, z) - 0.14,
       z,
       height: 3 + 11 * rng() ** 1.6,
       width: 0.65 + rng() * 0.5,
@@ -491,7 +537,7 @@ function addForest(scene, village) {
   if (distantTrees.length) addPineGroup(scene, distantTrees, true, false);
 }
 
-function addShoreDetails(scene, village) {
+function addShoreDetails(scene, village, surfaceHeight) {
   const rng = randomSequence(139);
   let roots = [];
   for (let i = 0; i < 9000 && roots.length < 840; i++) {
@@ -499,7 +545,7 @@ function addShoreDetails(scene, village) {
     const z = THREE.MathUtils.lerp(area.north, area.south, rng());
     const distance = shoreDistance(x, z);
     if (distance < 0.5 || distance > 23 || noise(x * 0.11, z * 0.11) < 0.46) continue;
-    roots.push([x, landHeight(x, z, distance), z]);
+    roots.push([x, surfaceHeight(x, z), z]);
   }
   roots = roots.filter(([x, , z]) => !village.clearsTree(x, z, .8));
   const reeds = new THREE.InstancedMesh(
@@ -804,7 +850,7 @@ export function createWorld(scene) {
   const frostTexture = makeIceTexture();
   const snowTexture = makeSnowTexture();
   let environment = scene.environment;
-  const { terrainHeight, ground } = addTerrain(scene, snowTexture);
+  const { terrainHeight, surfaceHeight, ground } = addTerrain(scene, snowTexture, createTerrainClearance());
   const { accumulation: snowCover, ice, layers } = addLake(scene, frostTexture, snowTexture);
   const village = createVillage(scene, surfaceHeight, terrainHeight);
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
@@ -878,8 +924,8 @@ export function createWorld(scene) {
   const spawnX = (544 - 590.64) * (3 / 1.38);
   const spawnZ = (225 - 223.2) * (3 / 1.40);
 
- addForest(scene, village);
-  addShoreDetails(scene, village);
+ addForest(scene, village, surfaceHeight);
+  addShoreDetails(scene, village, surfaceHeight);
   const { updateSnow, setSnowAmount, setViewportHeight } = addSnowfall(scene);
   const forest = scene.children.filter(mesh => mesh.userData.treeCount);
   let minFog = 0;
