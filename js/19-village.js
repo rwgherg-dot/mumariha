@@ -41,12 +41,14 @@ const buildings = [
   // Sheds on the headland and along the approach to the shore.
   [487, 189, 8, 13, 2, 'hall'], [501, 204, 5, 6, -9, 'cabin'],
   [514, 188, 6, 7, -15, 'cabin'], [527, 191, 5, 5, 8, 'cabin'],
-  [541, 216, 5, 8, 18, 'cabin'], [552, 199, 5, 5, 18, 'cabin'],
+  [552, 199, 5, 5, 18, 'cabin'],
   [472, 355, 5, 14, 12, 'hall'], [475, 384, 5, 10, 12, 'shed'],
 ];
 
 // Width in metres, followed by points on the photo.
 const routes = [
+  // Cleared exit from the trading square through the former cabin to the ice.
+  [4.9, [[538,222],[541,216],[548,214.5],[552,215],[556,216],[562,219],[566,221],[570,222]]],
   [4.8, [[511, 200], [511, 210], [513, 218], [517, 222], [518, 226]]],
   [6.2, [[157, 474], [213, 455], [260, 436], [300, 423], [333, 410], [368, 401], [396, 393], [416, 405], [455, 444], [478, 477]]],
   [5.3, [[464, 451], [478, 428], [490, 391], [486, 366], [483, 340], [484, 307], [474, 281], [468, 250], [464, 225], [470, 212], [488, 200], [511, 200], [532, 200], [552, 213]]],
@@ -168,7 +170,7 @@ function createCollisionGrid() {
 
 function roadCurves() {
   return routes.map(([width, points]) => ({
-    width,
+    width:width*2,
     curve: new THREE.CatmullRomCurve3(points.map(([u, v]) => {
       const [x, z] = worldPoint(u, v);
       return new THREE.Vector3(x, 0, z);
@@ -179,14 +181,14 @@ function roadCurves() {
 // A spatially indexed mask for the snow relief. It keeps existing roads,
  // foundations, market/helipad and the starter equipment area free of deep drifts.
 export function createTerrainClearance() {
-  const size=24, cells=new Map();
+  const size=24, buildingsGrid=new Map(),roadsGrid=new Map();
   const key=(x,z)=>Math.floor(x/size)+','+Math.floor(z/size);
-  function register(minX,minZ,maxX,maxZ,weight) {
+  function register(grid,minX,minZ,maxX,maxZ,fn) {
     for(let i=Math.floor(minX/size);i<=Math.floor(maxX/size);i++){
       for(let j=Math.floor(minZ/size);j<=Math.floor(maxZ/size);j++){
         const k=i+','+j;
-        if(!cells.has(k))cells.set(k,[]);
-        cells.get(k).push(weight);
+        if(!grid.has(k))grid.set(k,[]);
+        grid.get(k).push(fn);
       }
     }
   }
@@ -194,41 +196,53 @@ export function createTerrainClearance() {
     const c=Math.cos(yaw),s=Math.sin(yaw);
     const reachX=Math.abs(c)*w+Math.abs(s)*d+pad+fade;
     const reachZ=Math.abs(s)*w+Math.abs(c)*d+pad+fade;
-    register(x-reachX,z-reachZ,x+reachX,z+reachZ,(px,pz)=>{
+    register(buildingsGrid,x-reachX,z-reachZ,x+reachX,z+reachZ,(px,pz)=>{
       const dx=px-x,dz=pz-z;
-      const ex=Math.max(0,Math.abs(c*dx-s*dz)-w);
-      const ez=Math.max(0,Math.abs(s*dx+c*dz)-d);
+      const ex=Math.max(0,Math.abs(c*dx-s*dz)-w),ez=Math.max(0,Math.abs(s*dx+c*dz)-d);
       return THREE.MathUtils.smoothstep(Math.hypot(ex,ez),pad,pad+fade);
     });
   }
   for(const [u,v,w,d,angle,type] of buildings){
     const [x,z]=worldPoint(u,v),scale=type==='cabin'?1.03:2.04;
-    rectangle(x,z,w*scale/2,d*scale/2,THREE.MathUtils.degToRad(angle),2,8);
+    rectangle(x,z,w*scale/2,d*scale/2,THREE.MathUtils.degToRad(angle),2,7);
   }
   for(const {width,curve} of roadCurves()){
-    const points=curve.getSpacedPoints(Math.ceil(curve.getLength()/3));
-    const radius=width/2+3.1,fade=8,reach=radius+fade;
+    const points=curve.getSpacedPoints(Math.ceil(curve.getLength()/2));
+    const radius=width/2,reach=radius+12;
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
       const inv=1/Math.max(.0001,dx*dx+dz*dz);
-      register(Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
+      register(roadsGrid,Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
         Math.max(a.x,b.x)+reach,Math.max(a.z,b.z)+reach,(x,z)=>{
         const t=THREE.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)*inv,0,1);
-        return THREE.MathUtils.smoothstep(Math.hypot(x-a.x-t*dx,z-a.z-t*dz),radius,reach);
+        return Math.hypot(x-a.x-t*dx,z-a.z-t*dz)-radius;
       });
     }
   }
   const [minX,minZ]=worldPoint(517,222),[maxX,maxZ]=worldPoint(539,236);
-  rectangle((minX+maxX)/2,(minZ+maxZ)/2,(maxX-minX)/2,(maxZ-minZ)/2,0,3.2,9);
-  // Start, snowmobile parking, and sled (keep the original gentle slope).
+  const parkingGap=(x,z)=>Math.max(minX-x,x-maxX,minZ-z,z-maxZ);
+  rectangle((minX+maxX)/2,(minZ+maxZ)/2,(maxX-minX)/2,(maxZ-minZ)/2,0,3.2,7);
   const [sx,sz]=worldPoint(544,225);
-  rectangle(sx+1,sz-2,5.3,4.2,0,1.9,8);
-  return (x,z)=>{
+  rectangle(sx+1,sz-2,5.3,4.2,0,1.9,6);
+  function roadGap(x,z) {
+    let gap=Infinity;
+    for(const distance of roadsGrid.get(key(x,z))||[])gap=Math.min(gap,distance(x,z));
+    return gap;
+  }
+  function protectedArea(x,z) {
     let amount=1;
-    const list=cells.get(key(x,z));
-    if(list)for(const weight of list){amount=Math.min(amount,weight(x,z));if(amount===0)break;}
+    for(const weight of buildingsGrid.get(key(x,z))||[]){amount=Math.min(amount,weight(x,z));if(amount===0)break;}
     return amount;
+  }
+  const clearance=(x,z)=>Math.min(protectedArea(x,z),THREE.MathUtils.smoothstep(roadGap(x,z),1.0,7.5));
+  clearance.isCleared=(x,z)=>roadGap(x,z)<=0||parkingGap(x,z)<=0;
+  clearance.roadGap=roadGap;
+  clearance.bankWeight=(x,z)=>{
+    const g=roadGap(x,z);
+    if(g<=.3||g>=4.8||parkingGap(x,z)<2)return 0;
+    return protectedArea(x,z)*THREE.MathUtils.smoothstep(g,.3,1.5)*(1-THREE.MathUtils.smoothstep(g,2.1,4.8));
   };
+  return clearance;
 }
 
 function addRoads(scene, height, roads) {

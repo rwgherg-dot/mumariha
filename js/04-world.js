@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=winterpbr1';
+import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=snowrelief1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=snowroads1';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
@@ -62,10 +62,13 @@ function landHeight(x, z, distance, clearance=1) {
   const rolling=noise(u*.036+7,v*.043-3);
   const dunes=noise(u*.105+warp*2.7,v*.076-warp*1.6);
   const ripple=noise(u*.21+warp*2.5,v*.137+3);
-  const relief=.18+3.15*THREE.MathUtils.smoothstep(rolling,.25,.83)
-    +1.48*THREE.MathUtils.smoothstep(dunes,.28,.84)+.52*ripple;
+  const spawnDistance=Math.hypot(x+101.3913,z-3.8571);
+  const openCountry=THREE.MathUtils.smoothstep(spawnDistance,70,165);
+  const relief=.08+(.27+.68*openCountry)*THREE.MathUtils.smoothstep(rolling,.25,.83)
+    +(.16+.48*openCountry)*THREE.MathUtils.smoothstep(dunes,.28,.84)+(.09+.12*openCountry)*ripple;
   const coast=THREE.MathUtils.smoothstep(distance,2,15);
-  return bankSlope * banks + hillSlope * hills + drift + coast*clearance*relief;
+  const baseGain=.58+.42*openCountry;
+  return (bankSlope * banks + hillSlope * hills + drift)*baseGain + coast*clearance*relief;
 }
 
 function randomSequence(seed) {
@@ -200,29 +203,85 @@ const snowAlbedoGLSL = `
       smoothstep(.055,.48,luminance));
   }
 `;
-function makeMatteSnow(material) {
-  material.metalness = 0;
-  material.roughness = .98;
-  material.onBeforeCompile = shader => {
-    shader.fragmentShader = snowAlbedoGLSL + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader
+// World-space, multi-frequency material blend. Distinct non-commensurate
+// scales and warped coordinates break repeating motifs without giant textures.
+function makeMatteSnow(material,layers,packed=false) {
+  material.metalness=0;material.roughness=.98;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.snowAltColor=packed?layers.freshColor:layers.packedColor;
+    shader.uniforms.snowAltNormal=packed?layers.freshNormal:layers.packedNormal;
+    shader.uniforms.snowBankColor=layers.bankColor;
+    shader.uniforms.snowBankNormal=layers.bankNormal;
+    shader.vertexShader='attribute float snowBank; varying vec2 snowWorld; varying float snowEdge;\n'+shader.vertexShader;
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      snowWorld=position.xz;
+      snowEdge=snowBank;
+    `);
+    shader.fragmentShader=`
+      varying vec2 snowWorld;
+      varying float snowEdge;
+      uniform sampler2D snowAltColor;
+      uniform sampler2D snowAltNormal;
+      uniform sampler2D snowBankColor;
+      uniform sampler2D snowBankNormal;
+      float snowHash(vec2 p) {
+        return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
+      }
+      float snowNoise(vec2 p) {
+        vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(snowHash(i),snowHash(i+vec2(1.,0.)),f.x),
+          mix(snowHash(i+vec2(0.,1.)),snowHash(i+vec2(1.,1.)),f.x),f.y);
+      }
+      vec3 snowClean(vec3 c) {
+        float lum=dot(c,vec3(.2126,.7152,.0722));
+        // Clean white snow with subtle blue ambient shading from actual lighting.
+        return mix(vec3(lum)*vec3(.98,1.,1.025),c,.13);
+      }
+    `+shader.fragmentShader;
+    shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_fragment>', `
+        vec2 sw=snowWorld;
+        vec2 warp=vec2(snowNoise(sw*.112+vec2(8.,4.)),snowNoise(sw*.117+vec2(-9.,13.)))-.5;
+        vec2 snowUV0=sw*.64+warp*.74;
+        vec2 snowUV1=mat2(.80,.60,-.60,.80)*sw*.417+vec2(8.6,3.8)-warp*.83;
+        vec2 snowUV2=mat2(.94,-.342,.342,.94)*sw*.87+vec2(6.7,-9.6)+warp*.51;
+        float snowBlend=smoothstep(.19,.81,snowNoise(sw*.082)+.17*(snowNoise(sw*.47)-.5));
+        float bankBlend=smoothstep(.06,.68,snowEdge)*(.71+.23*snowNoise(sw*.82));
         #ifdef USE_MAP
-          vec4 snowSample = texture2D(map, vMapUv);
-          diffuseColor *= vec4(cleanSnowAlbedo(snowSample.rgb),snowSample.a);
+          vec3 snowA=snowClean(texture2D(map,snowUV0).rgb);
+          vec3 snowB=snowClean(texture2D(snowAltColor,snowUV1).rgb);
+          vec3 snowC=snowClean(texture2D(snowBankColor,snowUV2).rgb);
+          vec3 snowMixColor=mix(mix(snowA,snowB,snowBlend),snowC,bankBlend);
+          float snowBroad=.97+.06*snowNoise(sw*.046+vec2(12.,-8.));
+          diffuseColor.rgb*=snowMixColor*snowBroad;
         #endif
       `)
       .replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
-        roughnessFactor = .92 + .08 * clamp(roughnessFactor,0.,1.);
+        roughnessFactor=.94+.06*clamp(roughnessFactor,0.,1.);
+      `)
+      .replace('#include <normal_fragment_maps>', `
+        #ifdef USE_NORMALMAP_TANGENTSPACE
+          vec3 n0=texture2D(normalMap,snowUV0).xyz*2.-1.;
+          vec3 n1=texture2D(snowAltNormal,snowUV1).xyz*2.-1.;
+          vec3 n2=texture2D(snowBankNormal,snowUV2).xyz*2.-1.;
+          n1.xy=mat2(.80,-.60,.60,.80)*n1.xy;
+          n2.xy=mat2(.94,.342,-.342,.94)*n2.xy;
+          vec3 blendedN=mix(mix(n0,n1,snowBlend),n2,bankBlend);
+          blendedN.xy*=normalScale*(1.+bankBlend*1.35);
+          normal=normalize(tbn*normalize(blendedN));
+        #else
+          #include <normal_fragment_maps>
+        #endif
       `)
       .replace('#include <lights_physical_fragment>', `
         #include <lights_physical_fragment>
-        material.specularColor *= .25;
-        material.specularF90 *= .25;
+        material.specularColor*=.25;
+        material.specularF90*=.25;
       `);
   };
-  material.customProgramCacheKey = () => 'matte-snow-v2';
+  material.customProgramCacheKey=()=>packed?'snow-multiscale-packed-v1':'snow-multiscale-ground-v1';
   return material;
 }
 
@@ -343,23 +402,27 @@ function terrainAxis(min,max,nearMin,nearMax) {
   }
   return axis;
 }
-function addTerrain(scene, texture, clearance) {
+function addTerrain(scene, texture, clearance, snowLayers) {
   const gx=terrainAxis(area.west,area.east,-225,15);
   const gz=terrainAxis(area.north,area.south,-125,145);
   const nx=gx.length,nz=gz.length;
   const heights=new Float32Array(nx*nz);
   const coast=new Float32Array(nx*nz);
+  const bankWeights=new Float32Array(nx*nz);
   const normals=new Float32Array(nx*nz*3);
   const packedSnow = new THREE.Color(0xe9eff5),freshSnow = new THREE.Color(0xffffff),tint=new THREE.Color();
   const material=makeMatteSnow(new THREE.MeshStandardMaterial({
     vertexColors:true,map:texture,roughness:.98,bumpMap:texture,bumpScale:.004,
-  }));
+  }),snowLayers);
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const x=gx[i],z=gz[j],index=j*nx+i,distance=shoreDistance(x,z);
     coast[index]=distance;
     // Keep the entire ice plane at y=0, including the shoreline transition.
+    const bank=distance>1?clearance.bankWeight(x,z)*THREE.MathUtils.smoothstep(distance,1,7):0;
+    bankWeights[index]=bank;
+    const bankHeight=bank*(.43+.42*noise(x*.24+3,z*.29-7));
     heights[index]=distance<0 ? Math.max(-2,distance*.12-.04)
-      : landHeight(x,z,distance,clearance(x,z))-.04;
+      : landHeight(x,z,distance,clearance(x,z))+bankHeight-.04;
   }
   const n=new THREE.Vector3();
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
@@ -379,10 +442,12 @@ function addTerrain(scene, texture, clearance) {
     if(!nearLand)continue;
     const columns=endX-col+1,rows=endZ-row+1,count=columns*rows;
     const positions=new Float32Array(count*3),uvs=new Float32Array(count*2),colors=new Float32Array(count*3),ns=new Float32Array(count*3);
+    const snowBanks=new Float32Array(count);
     const indices=[];
     for(let j=row;j<=endZ;j++)for(let i=col;i<=endX;i++){
       const a=(j-row)*columns+i-col,k=j*nx+i,x=gx[i],z=gz[j];
       positions.set([x,heights[k],z],a*3);
+      snowBanks[a]=bankWeights[k];
       ns.set(normals.subarray(k*3,k*3+3),a*3);
       uvs.set([x/27,z/27],a*2);
       tint.copy(packedSnow).lerp(freshSnow,.42+.40*noise(x*.10,z*.11)+.16*noise(x*.027,z*.031));
@@ -397,6 +462,7 @@ function addTerrain(scene, texture, clearance) {
     geometry.setAttribute('normal',new THREE.BufferAttribute(ns,3));
     geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    geometry.setAttribute('snowBank',new THREE.BufferAttribute(snowBanks,1));
     geometry.setIndex(indices);
     geometry.computeBoundingSphere();
     const snow=new THREE.Mesh(geometry,material);
@@ -850,7 +916,10 @@ export function createWorld(scene) {
   const frostTexture = makeIceTexture();
   const snowTexture = makeSnowTexture();
   let environment = scene.environment;
-  const { terrainHeight, surfaceHeight, ground } = addTerrain(scene, snowTexture, createTerrainClearance());
+  const clearance=createTerrainClearance();
+  const snowLayers={freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
+    freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null}};
+  const { terrainHeight, surfaceHeight, ground } = addTerrain(scene, snowTexture, clearance, snowLayers);
   const { accumulation: snowCover, ice, layers } = addLake(scene, frostTexture, snowTexture);
   const village = createVillage(scene, surfaceHeight, terrainHeight);
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
@@ -858,24 +927,28 @@ export function createWorld(scene) {
     const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);
     for(let i=0;i<points.count;i++){uv[i*2]=points.getX(i)/2.5;uv[i*2+1]=points.getZ(i)/2.5;}
     mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    mesh.geometry.setAttribute('snowBank',new THREE.BufferAttribute(new Float32Array(points.count),1));
     // Keep the tracks visible but do not multiply the snow scan by asphalt-dark tints.
     const colors=mesh.geometry.attributes.color;
     for(let i=0;colors&&i<colors.count;i++){
       colors.setXYZ(i,
-        THREE.MathUtils.lerp(colors.getX(i),1,.55),
-        THREE.MathUtils.lerp(colors.getY(i),1,.55),
-        THREE.MathUtils.lerp(colors.getZ(i),1,.55));
+        THREE.MathUtils.lerp(colors.getX(i),1,.25),
+        THREE.MathUtils.lerp(colors.getY(i),1,.25),
+        THREE.MathUtils.lerp(colors.getZ(i),1,.25));
     }
     if(colors)colors.needsUpdate=true;
-    makeMatteSnow(mesh.material);
+    makeMatteSnow(mesh.material,snowLayers,true);
   }
   const materialState = new Map([
     [ice,{fallback:frostTexture,maps:null,scale:.42}],
-    [ground,{fallback:snowTexture,maps:null,scale:.18}],
-    ...packedSurfaces.map(mesh=>[mesh.material,{fallback:null,maps:null,scale:.10}])
+    [ground,{fallback:snowTexture,maps:null,scale:.25}],
+    ...packedSurfaces.map(mesh=>[mesh.material,{fallback:null,maps:null,scale:.11}])
   ]);
   let materialDetail=true, materialFiltering=8, reflectionsEnabled=true;
   function refreshMaterialSettings(){
+    for(const ref of Object.values(snowLayers)){
+      const tex=ref.value;if(tex&&tex.anisotropy!==materialFiltering){tex.anisotropy=materialFiltering;tex.needsUpdate=true;}
+    }
     for(const [mat,state] of materialState){
       const maps=state.maps;
       const normal=materialDetail&&maps?maps.normalMap:null;
@@ -900,14 +973,20 @@ export function createWorld(scene) {
   }
   // The scene remains playable with its old materials if any asset cannot load.
   // The three sets arrive independently; failed downloads never prevent game startup.
-  loadWinterMaterial('fresh').then(maps=>{
-    applyPbr(ground,prepareWinterMaps(maps,27/1.65));
-    layers.snow.value=maps.map;
-  }).catch(error=>console.warn('Winter snow material unavailable',error));
-  loadWinterMaterial('packed').then(maps=>{
-    prepareWinterMaps(maps,2);
-    for(const mesh of packedSurfaces)applyPbr(mesh.material,maps);
-  }).catch(error=>console.warn('Packed snow material unavailable',error));
+  Promise.allSettled(['fresh','packed','bank'].map(loadWinterMaterial)).then(results=>{
+    const maps=results.map(result=>result.status==='fulfilled'?result.value:null);
+    const fresh=maps[0]||maps[1]||maps[2],packed=maps[1]||fresh,bank=maps[2]||fresh;
+    if(!fresh){console.warn('New snow material unavailable, using procedural snow');return;}
+    const names=['fresh','packed','bank'];
+    [fresh,packed,bank].forEach((m,i)=>{
+      snowLayers[names[i]+'Color'].value=m.map;
+      snowLayers[names[i]+'Normal'].value=m.normalMap;
+    });
+    applyPbr(ground,prepareWinterMaps(fresh,27/1.65));
+    layers.snow.value=fresh.map;
+    for(const mesh of packedSurfaces)applyPbr(mesh.material,prepareWinterMaps(packed,2));
+    refreshMaterialSettings();
+  });
   loadWinterMaterial('ice').then(maps=>{
     prepareWinterMaps(maps,1,45/3.5);
     applyPbr(ice,maps);
@@ -1109,6 +1188,10 @@ export function createWorld(scene) {
       return shoreDistance(x, z) < -0.65;
     },
     surfaceHeight,
+    isIce(x,z){return shoreDistance(x,z)<=0;},
+    isCleared(x,z){return clearance.isCleared(x,z);},
+    travelFactor(x,z,vehicle=false){return shoreDistance(x,z)<=0||clearance.isCleared(x,z) ? 1 : (vehicle ? .7 : .4);},
+    trackHeight(x,z){return terrainHeight(x,z)+(clearance.isCleared(x,z) ? .10 : .018);},
     depthAt(x, z) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);

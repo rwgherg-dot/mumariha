@@ -3,8 +3,9 @@ import { EXRLoader } from '../assets/vendor/three-addons/loaders/EXRLoader.js';
 
 const root = new URL('../assets/graphics/', import.meta.url);
 const groups = {
-  fresh: ['snow_02_diff_1k.jpg','snow_02_nor_gl_1k.exr','snow_02_rough_1k.jpg'],
-  packed: ['snow_03_diff_1k.jpg','snow_03_nor_gl_1k.exr','snow_03_rough_1k.jpg'],
+  fresh: ['Snow007A_1K-JPG_Color.jpg','Snow007A_1K-JPG_NormalGL.jpg','Snow007A_1K-JPG_Roughness.jpg'],
+  packed: ['Snow010A_1K-JPG_Color.jpg','Snow010A_1K-JPG_NormalGL.jpg','Snow010A_1K-JPG_Roughness.jpg'],
+  bank: ['Snow004_1K-JPG_Color.jpg','Snow004_1K-JPG_NormalGL.jpg','Snow004_1K-JPG_Roughness.jpg'],
   ice: ['Ice002_1K-JPG_Color.jpg','Ice002_1K-JPG_NormalGL.jpg','Ice002_1K-JPG_Roughness.jpg'],
 };
 const HDR_BYTES = 22281768;

@@ -1,11 +1,12 @@
+import { createSnowTracks } from './js/44-snow-tracks.js?v=snowroads1';
 import { createFishingMap } from './js/39-map.js?v=econ2';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=snowrelief1';
+import { createWorld } from './js/04-world.js?v=snowroads1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=market3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=econ1';
-import { createTransport } from './js/11-transport.js?v=snowrelief1';
+import { createTransport } from './js/11-transport.js?v=snowroads1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=market3';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
@@ -181,6 +182,7 @@ function buildGame() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(52, 1, 0.045, 2000);
   const world = createWorld(scene);
+  const snowTracks=createSnowTracks(scene,world);
   const catchView = createCatchView();
   const campLights = createCampLights(scene,world,storage);
   const audio = createGameAudio();
@@ -270,7 +272,7 @@ function buildGame() {
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
-    fishingMap,
+    fishingMap,snowTracks,
     traders: [
       { kind:'map', model:fishingMap.seller },
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
@@ -321,6 +323,7 @@ function newSession(reset) {
     game.fishing.reset();
     game.equipment.reset(game.spawn);
     game.world.reset();
+    game.snowTracks.reset();
     game.npc.reset();
     game.player.position.copy(game.spawn);
     game.session.catches = [];
@@ -811,7 +814,7 @@ function frame(now) {
       canWalk: world.canWalk,
       surfaceHeight: world.surfaceHeight,
       busy: !playing || !canWalkNow || game.helicopter.active || game.admin.dancing,
-      speedFactor: 0.58 + session.warmth * 0.42,
+      speedFactor: (0.58 + session.warmth * 0.42)*world.travelFactor(player.position.x,player.position.z),
       ...ride,
     });
     player.getForward(forward);
@@ -870,6 +873,11 @@ function frame(now) {
       action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) });
     transport.drawAvatars(dt);
     remoteTipUps.update(transport.getRenderRoster(), dt);
+    if(simulationActive)game.snowTracks.update(dt,weather,{
+      position:player.position,walking:playing&&!mode&&!game.helicopter.active&&Boolean(walk?.moving),
+      vehicle:{x:transport.vehiclePosition.x,z:transport.vehiclePosition.z,yaw:transport.vehicleYaw},
+      driving:mode==='driver'&&!game.helicopter.active,
+    },transport.getRenderRoster());
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
     // Limit GPU work only. Never skip controls, bites or network updates.
     if (graphics.shouldRender(now, screen)) {

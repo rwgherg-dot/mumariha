@@ -855,16 +855,17 @@ export function createSnowmobile(scene, world, spawn) {
     steering = THREE.MathUtils.damp(steering, steer, 8, dt);
 
     const oldSpeed = speed;
-    const maximumSpeed = admin ? 200 / 3.6 : MAX_SPEED_MPS;
+    const snowFactor=world.travelFactor?.(position.x,position.z,true)??1;
+    const maximumSpeed = (admin ? 200 / 3.6 : MAX_SPEED_MPS)*snowFactor;
     const speedRatio = Math.min(1, Math.abs(speed) / MAX_SPEED_MPS);
     const braking = brake || throttle * speed < -0.7;
     model.setBraking(riding && braking);
 
     const resistance = braking ? 4.6 : throttle ? 0.36 : 0.57;
-    const acceleration = braking ? 0 : (throttle >= 0 ? (admin ? 24 : 11.5) : 4.5) * throttle;
+    const acceleration = braking ? 0 : (throttle >= 0 ? (admin ? 24 : 11.5) : 4.5) * throttle * snowFactor;
     speed = THREE.MathUtils.clamp(
       speed * Math.exp(-resistance * dt) + acceleration * dt,
-      MAX_REVERSE_MPS,
+      MAX_REVERSE_MPS*snowFactor,
       maximumSpeed,
     );
     if (Math.abs(speed) < 0.025 && !throttle) speed = 0;
