@@ -545,3 +545,74 @@
 #hud .gear-load-panel[hidden]{display:none}
 .gear-load-panel div{display:grid;grid-template-columns:1fr auto;gap:3px;margin:5px 0}.gear-load-panel progress{grid-column:1/-1;width:100%;height:7px;accent-color:#525252}.gear-load-panel [data-over=true] progress{accent-color:#b65a3a}.gear-load-panel [data-over=true] b{color:#a44028}
 @media (max-width:680px),(max-height:520px){#hud .gear-load-panel{right:1%;top:25%;padding:5px 7px;font-size:10px;width:110px}.gear-load-panel div{margin:2px 0}}
+
+/* Three-column catalog: left filters, item cards, compact detail. Existing paper palette. */
+#game #market-screen:not([data-market=fish]) {width:min(1380px,96vw);height:min(880px,94dvh);max-height:94dvh;gap:12px}
+#market-screen:not([data-market=fish]) .market-toolbar {justify-content:flex-end;margin:0}
+#market-screen:not([data-market=fish]) .market-content {display:grid;grid-template-columns:minmax(135px,17%) minmax(0,1fr) minmax(225px,25%);grid-template-rows:minmax(0,1fr);gap:14px;min-height:0;max-height:none;flex:1 1 0}
+#market-screen[data-market=fish] .market-sidebar {display:none}
+#market-screen .market-sidebar {min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;border-right:1px solid #d3ceca;padding:0 10px 0 0;scrollbar-width:thin}
+#market-screen .market-sidebar summary {font-weight:700;font-size:15px;margin-bottom:8px;cursor:pointer}
+#market-screen .market-sidebar .rod-categories {display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0;gap:5px;overflow:visible}
+#game #market-screen .market-sidebar .rod-categories button {text-align:left;justify-content:flex-start;white-space:normal;min-height:33px;padding:6px 9px;font-size:13px;border-radius:8px}
+#market-screen .market-extra-filters {display:grid;gap:10px;margin-top:12px}
+#market-screen .market-extra-filters label {display:grid;gap:4px;font-size:12px;font-weight:600;min-width:0}
+#game #market-screen .market-extra-filters select {width:100%;min-width:0;min-height:34px;padding:5px 6px;font-size:12px;background:#e4dfda;color:#393837;border:1px solid #c9c4c0;border-radius:7px}
+#market-screen .market-extra-filters small {font-size:11px;color:#625c57;line-height:1.2}
+#market-screen .market-extra-filters .market-owned-filter {display:flex;align-items:center;gap:6px}
+#game #market-screen .market-extra-filters input[type=checkbox] {width:16px;height:16px;min-height:0;accent-color:#393533}
+#game #market-screen .market-extra-filters button {min-height:33px;padding:6px;font-size:12px;justify-content:center}
+#market-screen:not([data-market=fish]) .catalog {min-width:0;min-height:0;overflow:hidden}
+#market-screen:not([data-market=fish]) .market-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;align-items:stretch;gap:8px;padding:0 6px 2px 0;flex:1 1 0;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain}
+#market-screen:not([data-market=fish]) .market-list>p {grid-column:1/-1}
+#game #market-screen .market-list .market-tile {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;min-width:0;min-height:0;padding:7px;border:1px solid #d2ccc5;border-radius:10px;background:#e8e3df;color:#393837;font:550 12px/1.2 var(--sans);text-align:left;overflow:hidden}
+#game #market-screen .market-list .market-tile[aria-pressed=true] {border-color:#353433;box-shadow:inset 0 0 0 1px #353433;background:#d8d1ca;color:#292827}
+#game #market-screen .market-list .market-tile[aria-pressed=true]:hover {color:#292827}
+#market-screen .market-list .market-tile::after {content:none}
+#market-screen .market-thumb {display:block;width:100%;aspect-ratio:1/1;object-fit:contain;min-height:0;border-radius:7px;background:radial-gradient(ellipse,#f4f0eb,#d6cfca)}
+#market-screen .market-thumb:not([src]),#market-screen .market-thumb.unavailable {opacity:.72}
+#market-screen .market-tile-name {min-height:2.4em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#market-screen .market-tile b {font-weight:700;font-size:13px;white-space:normal;margin-top:auto}
+#game #market-screen .market-tile small {font-size:10px;line-height:1.1;margin:0;overflow-wrap:anywhere}
+#market-screen:not([data-market=fish]) .market-inspect {min-height:0;max-height:none;margin:0;overflow:auto;padding:0 3px 0 0;overscroll-behavior:contain}
+#market-screen:not([data-market=fish]) .market-preview {height:clamp(75px,16dvh,155px)}
+#market-screen:not([data-market=fish]) .market-inspect h3 {font-size:clamp(17px,1.65vw,24px);line-height:1.15;margin:7px 0 3px;overflow-wrap:anywhere}
+#market-screen:not([data-market=fish]) .item-price {font-size:16px}
+#market-screen:not([data-market=fish]) .market-inspect :is(p,dl div) {font-size:13px;line-height:1.3}
+#market-screen:not([data-market=fish]) .market-inspect dl {gap:5px;margin:8px 0;padding-top:8px}
+#market-screen:not([data-market=fish]) .market-inspect dl div {padding-left:24px}
+#market-screen:not([data-market=fish]) .market-inspect dl div::before {width:16px;height:16px}
+#game #market-screen:not([data-market=fish]) .market-inspect button {min-height:36px;font-size:14px;margin-top:6px}
+@media (max-width:950px) and (min-width:651px) {
+ #game #market-screen:not([data-market=fish]) {width:100%;height:100%;max-height:100%;padding:8px;gap:5px}
+ #market-screen:not([data-market=fish]) .market-content {grid-template-columns:minmax(105px,18%) minmax(0,1fr) minmax(150px,27%);gap:8px}
+ #market-screen:not([data-market=fish]) .market-list {gap:5px}
+ #game #market-screen .market-list .market-tile {padding:4px;font-size:10px}
+ #market-screen .market-tile b {font-size:11px}
+ #market-screen .market-sidebar {padding-right:5px}
+ #game #market-screen .market-sidebar .rod-categories button {min-height:27px;font-size:11px;padding:4px 5px}
+ #market-screen:not([data-market=fish]) .market-inspect h3 {font-size:16px}
+}
+@media (max-width:650px) {
+ #game #market-screen:not([data-market=fish]) {display:flex;flex-direction:column;width:100%;height:100%;max-height:100%;padding:8px;gap:6px;overflow:hidden}
+ #market-screen:not([data-market=fish]) .market-content {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1.15fr) minmax(0,1fr);gap:6px;flex:1 1 0}
+ #market-screen .market-sidebar {border-right:0;border-bottom:1px solid #d3ceca;padding:2px 0;max-height:28dvh;overflow:auto}
+ #market-screen .market-sidebar summary {margin:0;font-size:13px}
+ #market-screen .market-sidebar .rod-categories {display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;padding-top:5px}
+ #game #market-screen .market-sidebar .rod-categories button {min-height:26px;font-size:11px}
+ #market-screen .market-extra-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:5px}
+ #market-screen .market-extra-filters select {min-height:27px}
+ #market-screen:not([data-market=fish]) .market-list {gap:5px;padding-right:3px}
+ #game #market-screen .market-list .market-tile {padding:5px;gap:3px;font-size:11px}
+ #market-screen .market-tile b {font-size:11px}
+ #market-screen:not([data-market=fish]) .market-inspect {border-top:1px solid #d3ceca;padding-top:5px}
+ #market-screen:not([data-market=fish]) .market-inspect h3 {font-size:16px}
+ #market-screen:not([data-market=fish]) .market-preview {height:clamp(62px,11dvh,96px)}
+ #market-screen:not([data-market=fish]) .catalog-tools {flex:1 1 auto}
+ #game #market-screen:not([data-market=fish]) [data-search] {width:auto;min-width:0;flex:1}
+}
+
+/* Keep three compact rows in view on typical desktop screens. */
+#market-screen:not([data-market=fish]) .market-thumb {max-height:clamp(72px,14dvh,118px)}
+@media (max-width:950px) and (min-width:651px){#market-screen:not([data-market=fish]) .market-thumb {max-height:clamp(45px,12dvh,90px)}}
+@media (max-width:650px){#market-screen:not([data-market=fish]) .market-thumb {max-height:76px}}

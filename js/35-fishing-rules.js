@@ -1,5 +1,5 @@
 import { TIPUP_CHECK_SECONDS, NORMAL_GRADES } from './40-economy-rules.js?v=econ2';
-import { FISH_STOCK, fishWeights } from './20-tackle.js?v=econ2';
+import { FISH_STOCK, fishWeights } from './20-tackle.js?v=market3';
 
 // Grade probabilities use tenths of a percent. Species multipliers apply only
 // to compatible baits, after the night restriction has been applied.

@@ -1,5 +1,5 @@
-import { FISH_STOCK, TACKLE, ITEMS, CATCH_LABELS } from './20-tackle.js?v=econ2';
-import { standardRules, catchShares } from './35-fishing-rules.js?v=econ2';
+import { FISH_STOCK, TACKLE, ITEMS, CATCH_LABELS } from './20-tackle.js?v=market3';
+import { standardRules, catchShares } from './35-fishing-rules.js?v=market3';
 
 const copy = rule => ({...rule, grades:[...rule.grades], weights:{...rule.weights}});
 const format = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});

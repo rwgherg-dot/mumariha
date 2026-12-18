@@ -16,7 +16,7 @@
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="./02-style.css?v=bw1">
-  <link rel="stylesheet" href="./winter.css?v=econ2">
+  <link rel="stylesheet" href="./winter.css?v=market3">
   <link rel="stylesheet" href="./catch.css?v=festival1">
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
   <link rel="stylesheet" href="./admin.css?v=odds1">
@@ -28,7 +28,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=econ2"></script>
+  <script type="module" src="./03-game.js?v=market3"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -421,13 +421,13 @@
         </div>
         <div class="market-filters" data-filters></div>
         <div class="market-toolbar">
-          <div class="rod-categories"></div>
           <div class="catalog-tools">
               <input type="search" data-search placeholder="Поиск…" aria-label="Поиск в категории">
               <select title="Сортировка" data-sort aria-label="Сортировка"><option value="">По умолчанию</option><option value="low">Сначала дешевле</option><option value="high">Сначала дороже</option><option value="name">По алфавиту</option></select>
             </div>
         </div>
         <div class="market-content">
+          <details class="market-sidebar" open><summary>Фильтры</summary><div class="rod-categories"></div><div class="market-extra-filters"></div></details>
           <div class="catalog">
             
           <div class="market-list" data-list></div>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TACKLE, ITEMS, STARTER, ALL_RODS, SUPPLIES, fishWeights, rigLoads, tackleTiming, canKeepMinnow, fishPrice } from '../js/20-tackle.js?v=econ2';
-import { createStorage } from '../js/17-storage.js?v=econ2';
+import { TACKLE, ITEMS, STARTER, ALL_RODS, SUPPLIES, fishWeights, rigLoads, tackleTiming, canKeepMinnow, fishPrice } from '../js/20-tackle.js?v=market3';
+import { createStorage } from '../js/17-storage.js?v=market3';
 import { mapQuote, MAP_FULL_PRICE, NORMAL_GRADES, HOTSPOT_GRADES, TROPHY_RADIUS, TROPHY_SPOTS, DEEP_SPOT, DEEP_RADIUS, hotspotGrades, tipUpPlacement } from '../js/40-economy-rules.js?v=econ2';
 import { waterOutline } from '../js/18-shoreline.js';
 const setup=()=>{globalThis.localStorage={getItem:()=>null,setItem:()=>{}};return createStorage()};

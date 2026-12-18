@@ -102,6 +102,19 @@ for (const [baseId, id, name, price, properties] of variants) {
 for (const base of TACKLE.filter(item=>item.slot==='lure')) {
   for (const [key,label,color,condition] of COLORS) TACKLE.push({...base,id:base.id+'-color-'+key,name:base.name+' · '+label,color,condition,targetSource:base.id,price:Math.max(100,base.price+Math.max(60,Math.round(base.price*.08)))});
 }
+const nodCatalog={
+ 'lavsan-soft': ['mormyshka','Мормышечный кивок 0,1–0,5 г',[.1,.5],1.15],
+ 'lavsan-mid': ['mormyshka','Мормышечный кивок 0,5–2,5 г',[.5,2.5],.85],
+ 'steel-nod': ['spoon','Кивок для блесны 1–5 г',[1,5],.52],
+ 'nod-steel-4': ['spoon','Кивок для блесны 5–18 г',[5,18],.36],
+ 'nod-steel-2': ['balance','Балансирный кивок 2–8 г',[2,8],.50],
+ 'nod-steel-6': ['balance','Балансирный кивок 8–25 г',[8,25],.26]
+};
+for(const item of TACKLE.filter(item=>item.slot==='nod')){
+ const model=nodCatalog[item.id];
+ if(model){[item.nodClass,item.name,item.range,item.flex]=model;}
+ else item.legacy=true;
+}
 for (const item of TACKLE) {
   if (item.slot === 'rod') item.category = item.cat;
   if (item.slot === 'nod') {
@@ -318,12 +331,37 @@ const LURE_TARGETS = {
     "burbot": 12
   }
 };
-for (const item of TACKLE) {
-  if (LURE_TARGETS[item.id] || LURE_TARGETS[item.targetSource]) item.targets = LURE_TARGETS[item.id] || LURE_TARGETS[item.targetSource];
+// Combine each model's specialty with a shared diet for similar shapes/weights.
+// Color editions retain the exact same species distribution; weather affects bite frequency.
+const families = {
+ drop:{perch:25,ruff:22,roach:22,bleak:12,dace:10,rudd:5,'silver-bream':4},
+ uralka:{roach:17,bream:18,'silver-bream':15,ide:12,chub:10,dace:10,rudd:10,crucian:8},
+ devil:{bream:26,'silver-bream':21,ide:14,crucian:17,roach:10,rudd:8,ruff:4},
+ spoonLight:{perch:33,berch:15,zander:9,pike:7,whitefish:19,chub:11,dace:6},
+ spoonHeavy:{zander:32,berch:24,pike:20,burbot:12,perch:8,whitefish:4},
+ balanceLight:{perch:42,berch:24,zander:15,pike:10,whitefish:7,burbot:2},
+ balanceHeavy:{pike:36,zander:31,berch:18,burbot:12,perch:3}
+};
+const naturalFamilies={
+ 'hook-16':{roach:24,bleak:15,dace:15,rudd:12,ruff:12,'silver-bream':12,perch:10},
+ 'hook-14':{roach:15,dace:20,rudd:12,'silver-bream':12,crucian:15,ide:8,whitefish:12,chub:6},
+ 'hook-12':{bream:19,crucian:20,ide:17,chub:12,whitefish:10,perch:9,burbot:8,rudd:5},
+ 'hook-8':{pike:30,zander:27,berch:19,burbot:20,perch:4}
+};
+function blendTargets(primary, family, share=.45){
+ const sum=obj=>Object.values(obj).reduce((a,b)=>a+b,0);
+ const a=sum(primary),b=sum(family);
+ return Object.fromEntries(Object.keys(FISH_STOCK).map(id=>[id,(a?(primary[id]||0)/a*(1-share):0)+(b?(family[id]||0)/b*share:0)]).filter(([,v])=>v>0));
 }
+for(const item of TACKLE.filter(item=>(item.slot==='lure'||item.hook)&&!item.targetSource)){
+ const original=LURE_TARGETS[item.id]||item.targets||{};
+ let family=item.hook?naturalFamilies[item.hook]:families[item.shape==='spoon'?'spoon'+(item.weight<8?'Light':'Heavy'):item.shape==='balance'?'balance'+(item.weight<8?'Light':'Heavy'):item.shape];
+ item.targets=blendTargets(original,family||original);
+}
+for(const item of TACKLE.filter(item=>item.targetSource))item.targets=ITEMS[item.targetSource].targets;
 
 export function fishWeights(tackle, dark = false) {
-  const targets = LURE_TARGETS[tackle?.id] || tackle?.targets || {};
+  const targets = tackle?.targets || LURE_TARGETS[tackle?.id] || {};
   const entries = Object.keys(FISH_STOCK).map(id => [
     id, id === 'burbot' && !dark ? 0 : Math.max(0,targets[id] || 0),
   ]);
@@ -336,7 +374,7 @@ export function fishPrice(fish) {
 }
 
 function matchingNod(nod, lure) {
-  return lure.weight >= nod.range[0] && lure.weight <= nod.range[1];
+  return lure.weight >= nod.range[0] && lure.weight <= nod.range[1] && (!nod.nodClass || nod.nodClass === (lure.category==='jig'?'mormyshka':lure.category));
 }
 
 const ROD_LURE_TIMING = {
@@ -355,7 +393,7 @@ export function tackleTiming(rig, bait) {
     const matchingHook = Math.abs(hook.size - (ITEMS[ITEMS[bait]?.hook]?.size ?? 0)) <= .15;
     return (matchingHook ? .94 : 1.12) * lineDrag * leaderDrag * (subtle ? 1+Math.max(0,(rig.sinker?.weight||.2)-1)*.075 : 1);
   }
-  const nodTiming = lure.weight > 3 ? 1 : matchingNod(nod, lure) ? .91 : 1.10;
+  const nodTiming = matchingNod(nod, lure) ? .91 : 1.10;
   return ROD_LURE_TIMING[rod.action][lure.profile] * nodTiming * lineDrag * leaderDrag;
 }
 

@@ -1,5 +1,5 @@
 import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=econ2';
-import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=econ2';
+import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=market3';
 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
@@ -116,7 +116,7 @@ export function createStorage() {
   function buy(id) {
     if (!Object.hasOwn(ITEMS, id)) return false;
     const item = ITEMS[id];
-    if (!item.price || market.cash < item.price || (item.slot !== 'tipup' && market.owned.includes(id))) return false;
+    if (item.legacy || !item.price || market.cash < item.price || (item.slot !== 'tipup' && market.owned.includes(id))) return false;
     if (item.slot === 'tipup') {
       market.tipupCounts ||= { [STARTER.tipup]: 1 };
       if ((market.tipupCounts[id] || 0) >= MAX_ACTIVE_TIPUPS) return false;

@@ -458,3 +458,6 @@ export function createTackleModel(item) {
   }
   return root;
 }
+
+// Thumbnail-only meshes share the primitive geometries and materials with the game.
+export function disposeTacklePreview(root){const geometries=new Set();root.traverse(o=>{if(o.geometry&&![sphere,cylinder,cube].includes(o.geometry))geometries.add(o.geometry)});for(const g of geometries)g.dispose();}

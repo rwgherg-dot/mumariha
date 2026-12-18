@@ -1,12 +1,12 @@
 import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades } from './40-economy-rules.js?v=econ2';
 import { createDrop, fightMotion } from './38-line.js?v=econ2';
 import { nodSetup, extension } from './37-nod.js?v=econ2';
-import { standardRules, catchShares, catchGrade } from './35-fishing-rules.js?v=econ2';
+import { standardRules, catchShares, catchGrade } from './35-fishing-rules.js?v=market3';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
-import { createTipUpModel } from './21-tackle-models.js?v=econ2';
+import { createTipUpModel } from './21-tackle-models.js?v=market3';
 import { createGameAudio } from './16-audio.js';
-import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=econ2';
+import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=market3';
 import { createDrillMinigame } from './07-drilling.js';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
 

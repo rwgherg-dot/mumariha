@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAX_ACTIVE_TIPUPS, TIPUP_CHECK_SECONDS, NORMAL_GRADES, HOTSPOT_GRADES, ownedTipUpLimit, tipUpPlacement, tipUpTransition, mapQuote, formatMapTime, hotspotGrades} from '../js/40-economy-rules.js?v=econ1';
-import {createStorage} from '../js/17-storage.js?v=econ1';
-import {ITEMS, CATCH_LABELS} from '../js/20-tackle.js?v=econ1';
-import {standardRules} from '../js/35-fishing-rules.js?v=econ1';
+import {createStorage} from '../js/17-storage.js?v=market3';
+import {ITEMS, CATCH_LABELS} from '../js/20-tackle.js?v=market3';
+import {standardRules} from '../js/35-fishing-rules.js?v=market3';
 
 const time = iso => Date.parse(iso);
 function storage(initial) {
@@ -41,23 +41,23 @@ test('traps are probabilistic; no duplicate bite after flag',()=>{
 test('map resets at midnight/noon Moscow time and price prorates',()=>{
   const t=time('2026-12-17T11:30:00+03:00'),q=mapQuote(t);
   assert.equal(q.until,time('2026-12-17T12:00:00+03:00'));
-  assert.equal(q.price,8);
-  assert.equal(mapQuote(q.until).price,180);
+  assert.equal(q.price,30);
+  assert.equal(mapQuote(q.until).price,720);
   assert.equal(mapQuote(q.until).slot,q.slot+1);
   assert.equal(mapQuote(time('2026-12-17T23:59:59+03:00')).price,1);
-  assert.equal(mapQuote(time('2026-12-18T00:00:00+03:00')).price,180);
+  assert.equal(mapQuote(time('2026-12-18T00:00:00+03:00')).price,720);
   assert.equal(formatMapTime(12*3600*1000),'12:00:00');
 });
 test('map buy charges current price once, expires at boundary; insufficient balance safe',()=>{
   const g=storage(),now=time('2026-12-17T11:30:00+03:00'),q=mapQuote(now);
-  assert.equal(g.buyMap(now),false);g.state.market.cash=200;
+  assert.equal(g.buyMap(now),false);g.state.market.cash=800;
   assert.equal(g.buyMap(now),true);
-  assert.equal(g.state.market.cash,192);
+  assert.equal(g.state.market.cash,770);
   assert.equal(g.state.market.mapUntil,q.until);
   assert.equal(g.buyMap(now),false);
-  assert.equal(g.state.market.cash,192);
+  assert.equal(g.state.market.cash,770);
   assert.equal(g.buyMap(q.until),true);
-  assert.equal(g.state.market.cash,12);
+  assert.equal(g.state.market.cash,50);
 });
 test('old map access and inventory remain after load; prices and odds are valid',()=>{
   const until=time('2026-12-17T12:10:00+03:00');

@@ -1,4 +1,4 @@
-import { FISH_STOCK, fishDiet } from './20-tackle.js?v=econ2';
+import { FISH_STOCK, fishDiet } from './20-tackle.js?v=market3';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
@@ -296,7 +296,7 @@ export function createUI(document) {
  function renderFish(state) {
     const records = state?.species || {};
     const entries = Object.entries(FISH_STOCK).sort((a, b) => b[1].rate - a[1].rate);
-    text(find('fish-summary'), 'Справочник по рыбам озера. Цена за килограмм. Цифры — шанс, что на эту приманку клюнет эта рыба (днём; налим — только ночью).');
+    text(find('fish-summary'), 'Справочник по рыбам озера. Цена за килограмм и примеры подходящих типов наживок и приманок. Точные шансы ищи в магазине.');
     const list = find('fish-list');
     list.replaceChildren(...entries.map(([id, stock]) => {
       const row = document.createElement('li');
@@ -309,16 +309,9 @@ export function createUI(document) {
         details.appendChild(document.createElement('br'));
         details.appendChild(document.createTextNode('Твой рекорд: ' + weight(record.massKg)));
       }
-      const diet = fishDiet(id, id === 'burbot');
-      if (!diet.length) {
-        details.appendChild(document.createElement('br'));
-        details.appendChild(document.createTextNode('Нет приманки для этой рыбы.'));
-      } else {
-        for (const [i, entry] of diet.slice(0, 3).entries()) {
-          details.appendChild(document.createElement('br'));
-          details.appendChild(document.createTextNode(`${i + 1}. ${entry.item.name} — ${Math.round(entry.weight * 100)}%`));
-        }
-      }
+      const examples = {drop:'мелкие мормышки',uralka:'удлинённые мормышки',devil:'безмотыльные мормышки',spoon:'вертикальные блёсны',balance:'балансиры',bloodworm:'мотыль',worm:'червь',minnow:'живец',maggot:'опарыш',dough:'тесто',larva:'личинки','fish-cut':'рыбная нарезка',shrimp:'креветка',corn:'кукуруза'};
+      const hints=[...new Set(fishDiet(id,id==='burbot').map(({item})=>examples[item.shape||item.id]).filter(Boolean))].slice(0,4);
+      if(hints.length){details.appendChild(document.createElement('br'));details.appendChild(document.createTextNode('Попробуй: '+hints.join(', ')+'.'));}
       row.append(label, details);
       return row;
     }));

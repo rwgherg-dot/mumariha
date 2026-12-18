@@ -1,26 +1,26 @@
 import { createFishingMap } from './js/39-map.js?v=econ2';
-import { createCatchView } from './js/31-catch.js?v=econ2';
+import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=adminpanel1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=econ2';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=market3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=econ1';
 import { createTransport } from './js/11-transport.js?v=adminpanel1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=econ2';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=market3';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
-import { createNPCs } from './js/09-fishermen.js?v=econ2';
+import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=econ2';
+import { createStorage } from './js/17-storage.js?v=market3';
 import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=econ2';
-import { createMarketUI } from './js/23-market-ui.js?v=econ2';
+import { createUI, bindTouch } from './js/15-ui.js?v=market3';
+import { createMarketUI } from './js/23-market-ui.js?v=market3';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=adminpanel1';
 import { spawnPoint } from './js/18-shoreline.js';
 
 import { createGraphics } from './js/33-graphics.js?v=graphics1';
 
-import { createAdminPanel } from './js/34-admin-panel.js?v=econ2';
+import { createAdminPanel } from './js/34-admin-panel.js?v=market3';
 
 const find = (id) => document.getElementById(id);
 const canvas = find('viewport');
