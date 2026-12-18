@@ -2,7 +2,7 @@ import { createFishingMap } from './js/39-map.js?v=econ2';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=adminpanel1';
+import { createWorld } from './js/04-world.js?v=winterpbr1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=market3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=econ1';
 import { createTransport } from './js/11-transport.js?v=adminpanel1';

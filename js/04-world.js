@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=winterpbr1';
 
 import { waterOutline } from './18-shoreline.js';
 import { createVillage } from './19-village.js?v=graphics1';
@@ -56,7 +57,9 @@ function landHeight(x, z, distance) {
   const hillSlope = THREE.MathUtils.smoothstep(distance, 30, 220);
   const banks = 2 + 12 * east + 5 * noise(x * 0.016, z * 0.017);
   const hills = (6 + 24 * east) * noise(x * 0.005 - 4, z * 0.006 + 6);
-  return bankSlope * banks + hillSlope * hills;
+  // Real, broad snowdrifts in the terrain mesh. Keep their height consistent with player/road placement.
+  const drift = THREE.MathUtils.smoothstep(distance, 8, 35) * (.46 * noise(x * .071 + 2, z * .089) + .22 * noise(x * .039, z * .052 - 4));
+  return bankSlope * banks + hillSlope * hills + drift;
 }
 
 function randomSequence(seed) {
@@ -181,69 +184,69 @@ function makeIceTexture() {
   return texture;
 }
 
-function addLake(scene, texture) {
+function addLake(scene, texture, snowTexture) {
   const shape = new THREE.Shape(waterOutline.map(([x, z]) => new THREE.Vector2(x, -z)));
   const geometry = new THREE.ShapeGeometry(shape);
   geometry.rotateX(-Math.PI / 2);
   const points = geometry.attributes.position;
   const uv = geometry.attributes.uv;
-  for (let i = 0; i < points.count; i++) {
-    uv.setXY(i, points.getX(i) / 45, points.getZ(i) / 45);
-  }
+  for (let i=0;i<points.count;i++) uv.setXY(i,points.getX(i)/45,points.getZ(i)/45);
+
   const accumulation = { value: 0, bore: new THREE.Vector3(0,0,0) };
-  const skyLight = new THREE.Vector2(1, 1);
-  accumulation.skyLight = skyLight;
-  const ice = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.67, bumpMap: texture, bumpScale: 0.017 });
-  // A second, rotated sampling scale breaks up repeated patches on the broad ice.
-  ice.onBeforeCompile = (shader) => {
-    shader.uniforms.accumulation = accumulation;
-    shader.uniforms.bore = {value:accumulation.bore};
-    shader.uniforms.iceSky = { value: skyLight };
-    shader.fragmentShader = 'uniform vec3 bore; uniform float accumulation; uniform vec2 iceSky;\n' + shader.fragmentShader;
-    if (!ice.bumpMap) {
-      // Preserve holes and snow cover with a single texture sample.
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-        vec2 delta = vMapUv * 45.0 - bore.xy;
-        if (dot(delta, delta) < bore.z) discard;
-        vec3 surface = texture2D(map, vMapUv).rgb;
-        diffuseColor.rgb *= mix(surface * vec3(.86,.91,.98), vec3(.83,.89,.94), accumulation * .55);
-      `);
-      return;
-    }
-    shader.fragmentShader = shader.fragmentShader
+  const skyLight = new THREE.Vector2(1,1);
+  accumulation.skyLight=skyLight;
+  const layers={frost:{value:texture},snow:{value:snowTexture},pbr:{value:0}};
+  const ice=new THREE.MeshStandardMaterial({map:texture,roughness:.67,bumpMap:texture,bumpScale:.017,normalScale:new THREE.Vector2(.42,.42)});
+  // World UVs still use 45 m per unit: drilling coordinates do not change.
+  // PBR textures are sampled every 3.5 m, macro cracks/frost at the original 45 m scale.
+  ice.onBeforeCompile=shader=>{
+    shader.uniforms.accumulation=accumulation;
+    shader.uniforms.bore={value:accumulation.bore};
+    shader.uniforms.iceSky={value:skyLight};
+    shader.uniforms.macroFrost=layers.frost;
+    shader.uniforms.snowAlbedo=layers.snow;
+    shader.uniforms.pbrReady=layers.pbr;
+    shader.fragmentShader='uniform vec3 bore; uniform float accumulation; uniform vec2 iceSky; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
+    shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_fragment>', `
-        vec2 offsetFromBore = vMapUv * 45.0 - bore.xy;
-        if (dot(offsetFromBore, offsetFromBore) < bore.z) discard;
-        vec2 snowUv = mat2(0.79, -0.61, 0.61, 0.79) * vMapUv * 0.54 + vec2(0.34, 0.63);
-        vec3 iceGrain = texture2D(map, vMapUv).rgb;
-        vec3 windPacked = texture2D(map, snowUv * vec2(1.2, 2.8)).rgb;
-        float sweep = texture2D(map, snowUv * vec2(0.46, 5.9) + vec2(0.23, 0.12)).g;
-        float powder = smoothstep(0.48, 0.89, iceGrain.g * .57 + windPacked.g * .31 + sweep * .12 + accumulation * .18);
-        float crystals = texture2D(map, vMapUv * 18.9 + vec2(0.73, 0.37)).r;
-        vec3 crust = mix(iceGrain * vec3(.86, .91, .98), vec3(.83, .89, .94), powder);
-        float glaze = (1.0 - powder) * smoothstep(.36, .77, sweep);
-        diffuseColor.rgb *= mix(crust, iceGrain * vec3(.51,.68,.83), glaze) * (.89 + .17 * crystals);
+        vec2 lakeWorld = vMapUv * 45.0;
+        vec2 offsetFromBore = lakeWorld - bore.xy;
+        if(dot(offsetFromBore,offsetFromBore)<bore.z) discard;
+        vec2 driftUv=mat2(.79,-.61,.61,.79)*vMapUv*.54+vec2(.34,.63);
+        vec3 macro=texture2D(macroFrost,vMapUv).rgb;
+        float drift=texture2D(macroFrost,driftUv*vec2(1.2,2.8)).g;
+        float sweep=texture2D(macroFrost,driftUv*vec2(.46,5.9)+vec2(.23,.12)).g;
+        float powder=smoothstep(.35,.76,macro.g*.57+drift*.31+sweep*.12+accumulation*.28);
+        vec3 pbrIce=texture2D(map,lakeWorld/3.5).rgb;
+        vec3 pbrSnow=texture2D(snowAlbedo,lakeWorld/2.5).rgb;
+        float neutral=dot(pbrIce,vec3(.2126,.7152,.0722));
+        vec3 coldIce=mix(pbrIce,vec3(neutral)*vec3(.77,.96,1.16),.68);
+        vec3 blueIce=mix(macro*vec3(.86,.95,1.04),coldIce*vec3(.87,.98,1.04),pbrReady*.88);
+        // Keep the large existing frost/crack pattern under the detailed material.
+        blueIce*=mix(vec3(.82,.88,.92),vec3(1.13),macro.g);
+        float glaze=(1.0-powder)*smoothstep(.26,.65,sweep);
+        vec3 crust=mix(blueIce,pbrSnow*vec3(.94,.97,1.0),powder);
+        diffuseColor.rgb*=mix(crust,blueIce*vec3(.82,.92,1.04),glaze*.35);
       `)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(.22, .89, powder) - .055 * glaze;`)
+      .replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(clamp(roughnessFactor,.15,.68),.94,powder);
+      `)
       .replace('#include <opaque_fragment>', `
-        vec3 iceView = normalize(vViewPosition);
-        vec3 iceUp = normalize(mat3(viewMatrix) * vec3(0.,1.,0.));
-        vec3 moonRay = normalize(mat3(viewMatrix) * vec3(-46.,26.,-36.));
-        float lunar = max(0., dot(reflect(-iceView,iceUp),moonRay));
-        float grazing = pow(1.0 - clamp(dot(iceView,iceUp),0.,1.), 4.);
-        float sparkle = smoothstep(.72,.91,crystals) * smoothstep(.62,.81,windPacked.r);
-        float glints = pow(max(0.,dot(normal,normalize(iceView+moonRay))),90.);
-        outgoingLight += vec3(.41,.64,1.) * iceSky.x * iceSky.y *
-          (pow(lunar,48.) * (.016 + .13 * glaze) * (.3 + sweep) + grazing * .012);
-        outgoingLight += vec3(.76,.88,1.) * glints * sparkle * iceSky.y *
-          mix(.8,.09,iceSky.x) * (1.-smoothstep(4.,38.,length(vViewPosition)));
+        vec3 iceView=normalize(vViewPosition);
+        vec3 iceUp=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
+        vec3 moonRay=normalize(mat3(viewMatrix)*vec3(-46.,26.,-36.));
+        float lunar=max(0.,dot(reflect(-iceView,iceUp),moonRay));
+        float grazing=pow(1.0-clamp(dot(iceView,iceUp),0.,1.),4.);
+        outgoingLight+=vec3(.41,.64,1.)*iceSky.x*iceSky.y*
+          (pow(lunar,48.)*(.012+.075*glaze)*(.3+sweep)+grazing*.008);
         #include <opaque_fragment>
       `);
   };
-  const lake = new THREE.Mesh(geometry, ice);
-  lake.receiveShadow = true;
+  const lake=new THREE.Mesh(geometry,ice);
+  lake.receiveShadow=true;
   scene.add(lake);
-  return { accumulation, ice };
+  return {accumulation,ice,layers};
 }
 
 function makeSnowTexture() {
@@ -754,10 +757,64 @@ export function createWorld(scene) {
   addSkyReflections(scene);
   const frostTexture = makeIceTexture();
   const snowTexture = makeSnowTexture();
-  const environment = scene.environment;
+  let environment = scene.environment;
   const { terrainHeight, ground } = addTerrain(scene, snowTexture);
-  const { accumulation: snowCover, ice } = addLake(scene, frostTexture);
- const village = createVillage(scene, surfaceHeight, terrainHeight);
+  const { accumulation: snowCover, ice, layers } = addLake(scene, frostTexture, snowTexture);
+  const village = createVillage(scene, surfaceHeight, terrainHeight);
+  const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
+  for(const mesh of packedSurfaces){
+    const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);
+    for(let i=0;i<points.count;i++){uv[i*2]=points.getX(i)/2.5;uv[i*2+1]=points.getZ(i)/2.5;}
+    mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  }
+  const materialState = new Map([
+    [ice,{fallback:frostTexture,maps:null,scale:.42}],
+    [ground,{fallback:snowTexture,maps:null,scale:.72}],
+    ...packedSurfaces.map(mesh=>[mesh.material,{fallback:null,maps:null,scale:.62}])
+  ]);
+  let materialDetail=true, materialFiltering=8, reflectionsEnabled=true;
+  function refreshMaterialSettings(){
+    for(const [mat,state] of materialState){
+      const maps=state.maps;
+      const normal=materialDetail&&maps?maps.normalMap:null;
+      const bump=materialDetail&&!maps?state.fallback:null;
+      if(mat.normalMap!==normal||mat.bumpMap!==bump){
+        mat.normalMap=normal;mat.bumpMap=bump;mat.needsUpdate=true;
+      }
+      for(const tex of [mat.map,mat.normalMap,mat.roughnessMap,mat.bumpMap]){
+        if(tex&&tex.anisotropy!==materialFiltering){tex.anisotropy=materialFiltering;tex.needsUpdate=true;}
+      }
+    }
+  }
+  function applyPbr(mat,maps){
+    const state=materialState.get(mat);
+    state.maps=maps;
+    mat.map=maps.map;
+    mat.roughnessMap=maps.roughnessMap;
+    mat.roughness=1;
+    mat.normalScale.set(state.scale,state.scale);
+    mat.needsUpdate=true;
+    refreshMaterialSettings();
+  }
+  // The scene remains playable with its old materials if any asset cannot load.
+  // The three sets arrive independently; failed downloads never prevent game startup.
+  loadWinterMaterial('fresh').then(maps=>{
+    applyPbr(ground,prepareWinterMaps(maps,27/2.5));
+    layers.snow.value=maps.map;
+  }).catch(error=>console.warn('Winter snow material unavailable',error));
+  loadWinterMaterial('packed').then(maps=>{
+    prepareWinterMaps(maps,1);
+    for(const mesh of packedSurfaces)applyPbr(mesh.material,maps);
+  }).catch(error=>console.warn('Packed snow material unavailable',error));
+  loadWinterMaterial('ice').then(maps=>{
+    prepareWinterMaps(maps,1,45/3.5);
+    applyPbr(ice,maps);
+    layers.pbr.value=1;
+  }).catch(error=>console.warn('Ice material unavailable',error));
+  loadWinterEnvironment().then(texture=>{
+    environment=texture;
+    if(reflectionsEnabled)scene.environment=environment;
+  }).catch(error=>console.warn('Winter HDR unavailable; using procedural sky reflections',error));
 
   // Дом рыбака правее от торговцев (торговцы стоят на u=523..532, v=226; дом ставим на u=544, v=225)
   const cabinX = (544 - 590.64) * (3 / 1.38);
@@ -783,23 +840,16 @@ export function createWorld(scene) {
     if (shadows) shadow.mapSize.set(shadows, shadows);
     sky.scale.setScalar(distance / 2000);
     minFog = distance < 2000 ? 2.1 / distance : 0;
-    scene.environment = reflections ? environment : null;
+    reflectionsEnabled=Boolean(reflections);
+    scene.environment = reflectionsEnabled ? environment : null;
     setSnowAmount(snow);
     for (const mesh of forest) {
       mesh.count = Math.round(mesh.userData.treeCount * trees / 100);
       mesh.visible = mesh.count > 0;
     }
-    for (const material of [ice, ground]) {
-      if (material.map.anisotropy !== filtering) {
-        material.map.anisotropy = filtering;
-        material.map.needsUpdate = true;
-      }
-      const bump = detail ? material.map : null;
-      if (material.bumpMap !== bump) {
-        material.bumpMap = bump;
-        material.needsUpdate = true;
-      }
-    }
+    materialDetail=Boolean(detail);
+    materialFiltering=filtering;
+    refreshMaterialSettings();
   }
   let weatherRandom = randomSequence(84508);
   let networkClock = null;
@@ -893,7 +943,8 @@ export function createWorld(scene) {
     ambient.intensity = (.19 + 1.8 * light) * (1 - .25 * storm);
     ambient.color.setHex(0x779aca).lerp(dayAmbient, light);
     ambient.groundColor.setHex(0x25364e).lerp(dayGround, light);
-    scene.environmentIntensity = (.018 + .232 * light) * (1 - .36 * storm);
+    // The daylight HDR never becomes a bright daytime sky at night; weather/clock still control power.
+    scene.environmentIntensity = (.002 + .23 * light) * (1 - .62 * storm);
     const x = Math.round(camera.position.x * 2) / 2;
     const z = Math.round(camera.position.z * 2) / 2;
     daylight.target.position.set(x, 0, z);
