@@ -184,6 +184,42 @@ function makeIceTexture() {
   return texture;
 }
 
+// These source scans include baked-in dark hollows (and, in packed snow,
+// exposed ground). Under a second set of game lights they look like concrete.
+// Preserve their fine variation, but remap their linear albedo to clean snow.
+const snowAlbedoGLSL = `
+  vec3 cleanSnowAlbedo(vec3 source) {
+    float luminance = dot(source, vec3(.2126,.7152,.0722));
+    return mix(vec3(.75,.78,.82), vec3(.97,.98,.99),
+      smoothstep(.055,.48,luminance));
+  }
+`;
+function makeMatteSnow(material) {
+  material.metalness = 0;
+  material.roughness = .98;
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = snowAlbedoGLSL + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        #ifdef USE_MAP
+          vec4 snowSample = texture2D(map, vMapUv);
+          diffuseColor *= vec4(cleanSnowAlbedo(snowSample.rgb),snowSample.a);
+        #endif
+      `)
+      .replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        roughnessFactor = .92 + .08 * clamp(roughnessFactor,0.,1.);
+      `)
+      .replace('#include <lights_physical_fragment>', `
+        #include <lights_physical_fragment>
+        material.specularColor *= .25;
+        material.specularF90 *= .25;
+      `);
+  };
+  material.customProgramCacheKey = () => 'matte-snow-v2';
+  return material;
+}
+
 function addLake(scene, texture, snowTexture) {
   const shape = new THREE.Shape(waterOutline.map(([x, z]) => new THREE.Vector2(x, -z)));
   const geometry = new THREE.ShapeGeometry(shape);
@@ -206,7 +242,7 @@ function addLake(scene, texture, snowTexture) {
     shader.uniforms.macroFrost=layers.frost;
     shader.uniforms.snowAlbedo=layers.snow;
     shader.uniforms.pbrReady=layers.pbr;
-    shader.fragmentShader='uniform vec3 bore; uniform float accumulation; uniform vec2 iceSky; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
+    shader.fragmentShader=snowAlbedoGLSL+'uniform vec3 bore; uniform float accumulation; uniform vec2 iceSky; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 lakeWorld = vMapUv * 45.0;
@@ -218,19 +254,28 @@ function addLake(scene, texture, snowTexture) {
         float sweep=texture2D(macroFrost,driftUv*vec2(.46,5.9)+vec2(.23,.12)).g;
         float powder=smoothstep(.35,.76,macro.g*.57+drift*.31+sweep*.12+accumulation*.28);
         vec3 pbrIce=texture2D(map,lakeWorld/3.5).rgb;
-        vec3 pbrSnow=texture2D(snowAlbedo,lakeWorld/2.5).rgb;
+        vec3 pbrSnow=texture2D(snowAlbedo,lakeWorld/1.65).rgb;
         float neutral=dot(pbrIce,vec3(.2126,.7152,.0722));
         vec3 coldIce=mix(pbrIce,vec3(neutral)*vec3(.77,.96,1.16),.68);
         vec3 blueIce=mix(macro*vec3(.86,.95,1.04),coldIce*vec3(.87,.98,1.04),pbrReady*.88);
         // Keep the large existing frost/crack pattern under the detailed material.
         blueIce*=mix(vec3(.82,.88,.92),vec3(1.13),macro.g);
         float glaze=(1.0-powder)*smoothstep(.26,.65,sweep);
-        vec3 crust=mix(blueIce,pbrSnow*vec3(.94,.97,1.0),powder);
+        vec3 crust=mix(blueIce,cleanSnowAlbedo(pbrSnow),powder);
         diffuseColor.rgb*=mix(crust,blueIce*vec3(.82,.92,1.04),glaze*.35);
       `)
       .replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
-        roughnessFactor=mix(clamp(roughnessFactor,.15,.68),.94,powder);
+        roughnessFactor=mix(clamp(roughnessFactor,.15,.68),.99,powder);
+      `)
+      .replace('#include <normal_fragment_maps>', `
+        #include <normal_fragment_maps>
+        normal=normalize(mix(normal,nonPerturbedNormal,powder*.88));
+      `)
+      .replace('#include <lights_physical_fragment>', `
+        #include <lights_physical_fragment>
+        material.specularColor *= mix(1.,.25,powder);
+        material.specularF90 *= mix(1.,.25,powder);
       `)
       .replace('#include <opaque_fragment>', `
         vec3 iceView=normalize(vViewPosition);
@@ -289,8 +334,8 @@ function addTerrain(scene, texture) {
   const points = geometry.attributes.position;
   const uv = geometry.attributes.uv;
   const colors = new Float32Array(points.count * 3);
-  const packedSnow = new THREE.Color(0xa6aab1);
-  const freshSnow = new THREE.Color(0xe1e8ec);
+  const packedSnow = new THREE.Color(0xe9eff5);
+  const freshSnow = new THREE.Color(0xffffff);
   const tint = new THREE.Color();
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i);
@@ -305,9 +350,10 @@ function addTerrain(scene, texture) {
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
-  const snow = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    vertexColors: true, map: texture, roughness: 0.94, bumpMap: texture, bumpScale: 0.032,
-  }));
+  const snow = new THREE.Mesh(geometry, makeMatteSnow(new THREE.MeshStandardMaterial({
+    vertexColors: true, map: texture, roughness: .98, bumpMap: texture, bumpScale: .004,
+  })));
+  snow.name = 'Снежный покров';
   snow.receiveShadow = true;
   scene.add(snow);
 
@@ -766,11 +812,21 @@ export function createWorld(scene) {
     const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);
     for(let i=0;i<points.count;i++){uv[i*2]=points.getX(i)/2.5;uv[i*2+1]=points.getZ(i)/2.5;}
     mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    // Keep the tracks visible but do not multiply the snow scan by asphalt-dark tints.
+    const colors=mesh.geometry.attributes.color;
+    for(let i=0;colors&&i<colors.count;i++){
+      colors.setXYZ(i,
+        THREE.MathUtils.lerp(colors.getX(i),1,.55),
+        THREE.MathUtils.lerp(colors.getY(i),1,.55),
+        THREE.MathUtils.lerp(colors.getZ(i),1,.55));
+    }
+    if(colors)colors.needsUpdate=true;
+    makeMatteSnow(mesh.material);
   }
   const materialState = new Map([
     [ice,{fallback:frostTexture,maps:null,scale:.42}],
-    [ground,{fallback:snowTexture,maps:null,scale:.72}],
-    ...packedSurfaces.map(mesh=>[mesh.material,{fallback:null,maps:null,scale:.62}])
+    [ground,{fallback:snowTexture,maps:null,scale:.18}],
+    ...packedSurfaces.map(mesh=>[mesh.material,{fallback:null,maps:null,scale:.10}])
   ]);
   let materialDetail=true, materialFiltering=8, reflectionsEnabled=true;
   function refreshMaterialSettings(){
@@ -799,11 +855,11 @@ export function createWorld(scene) {
   // The scene remains playable with its old materials if any asset cannot load.
   // The three sets arrive independently; failed downloads never prevent game startup.
   loadWinterMaterial('fresh').then(maps=>{
-    applyPbr(ground,prepareWinterMaps(maps,27/2.5));
+    applyPbr(ground,prepareWinterMaps(maps,27/1.65));
     layers.snow.value=maps.map;
   }).catch(error=>console.warn('Winter snow material unavailable',error));
   loadWinterMaterial('packed').then(maps=>{
-    prepareWinterMaps(maps,1);
+    prepareWinterMaps(maps,2);
     for(const mesh of packedSurfaces)applyPbr(mesh.material,maps);
   }).catch(error=>console.warn('Packed snow material unavailable',error));
   loadWinterMaterial('ice').then(maps=>{
