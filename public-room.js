@@ -1,4 +1,6 @@
-import { species, publicIdentity } from './api.js';
+import { species, publicIdentity, holidayState } from './api.js';
+import { listenTree } from './holiday.js';
+listenTree(tree => broadcast(tree));
 const MAX_PLAYERS = 24;
 const MAX_HOLES = 180;
 const PHASES = new Set(['idle', 'drilling', 'seated', 'waiting', 'bite', 'reeling', 'vehicle', 'holding', 'clearing']);
@@ -194,6 +196,10 @@ function pose(value, client = null) {
   const vehicle = position(value.vehicle);
   return {
     ...player, phase: value.phase,
+    skins: ['sled','drill','suit'].map((_,i) => {
+      const id=value.skins?.[i];
+      return Number.isInteger(id) && id>=1 && id<=4 ? id : 0;
+    }),
     dance: client?.identity?.helicopter === true && value.dance === true && value.phase === 'idle' && !value.helicopter?.occupied,
     helicopter: cleanHelicopter(value.helicopter, client),
     action: cleanAction(value.action, player),
@@ -309,6 +315,7 @@ export async function publicMessage(ws, message) {
     if (isAdmin(client)) client.adminToken = packet.token;
     clients.set(ws, client);
     send(ws, { type: 'welcome', id: client.id, fishingRules:effectiveRules(client.id), helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift });
+    void holidayState().then(tree => send(ws,tree)).catch(()=>{});
     if (isAdmin(client)) send(ws, adminState());
     updatePlayers();
     return;

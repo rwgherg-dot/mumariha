@@ -1,4 +1,10 @@
 import pg from 'pg';
+import { donate, readTree } from './holiday.js';
+
+export async function holidayState() {
+  await initialize();
+  return readTree(pool);
+}
 import { readFile } from 'node:fs/promises';
 import { createAuth } from './auth.js';
 import { recordCatch, checkRewards } from './rewards.js';
@@ -120,6 +126,17 @@ export async function api(request, ip) {
       return reply(result, result.error ? 400 : 200);
     }
     const token = request.headers.get('authorization')?.replace(/^Bearer /, '');
+    if (url.pathname === '/api/tree' && request.method === 'POST') {
+      const player = await auth.current(token);
+      if (!player) return reply({ error:'Войди в профиль для участия.' },401);
+      const text=await request.text();
+      if(text.length>1024) return reply({error:'Слишком большой запрос.'},413);
+      const data=JSON.parse(text);
+      if(!['saleId','at','revision','round'].every(k=>Number.isSafeInteger(data?.[k]) && data[k]>0))
+        return reply({error:'Выбери рыбу из своего улова.'},400);
+      const result=await donate(pool,player.id,data);
+      return reply(result,result.error?409:200);
+    }
     if (url.pathname === '/api/session' && request.method === 'GET') {
       const player = await auth.current(token);
       return player ? reply({ player }) : reply({ error: 'Войдите в профиль.' }, 401);

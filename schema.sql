@@ -67,3 +67,19 @@ CREATE TABLE IF NOT EXISTS account_credit_grants (
 INSERT INTO account_credit_grants (grant_key, player_id, amount)
 SELECT 'owner-danil-20261207', id, 1000000 FROM players WHERE name_key = 'danil'
 ON CONFLICT (grant_key) DO NOTHING;
+
+-- One shared tree for the public room. Finish time is kept across relay restarts.
+CREATE TABLE IF NOT EXISTS holiday_tree (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  round_no INTEGER NOT NULL DEFAULT 1,
+  ornaments INTEGER NOT NULL DEFAULT 0,
+  finished_ms BIGINT NOT NULL DEFAULT 0
+);
+INSERT INTO holiday_tree(id) VALUES(1) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS holiday_offerings (
+  player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  sale_id BIGINT NOT NULL,
+  caught_ms BIGINT NOT NULL,
+  revision BIGINT NOT NULL,
+  PRIMARY KEY(player_id,sale_id)
+);
