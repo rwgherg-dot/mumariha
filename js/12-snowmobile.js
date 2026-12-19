@@ -1,3 +1,4 @@
+import { sledStyle } from './48-skins.js?v=gift1';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -695,6 +696,7 @@ export function createSnowmobileModel(scene, options = {}) {
 
   return {
     root,
+    setSkins:sledStyle(chassis,bodyMesh,skiGeo,bars,coat,primary,secondary,accent),
     clearSpray: spray.clear,
     setRiderVisible(visible) {
       riderArms.visible = visible;
@@ -930,6 +932,7 @@ export function createSnowmobile(scene, world, spawn) {
     get speed() { return speed; },
     getDriverPosition: model.getDriverPosition,
     getDriverEyePosition: model.getDriverEyePosition,
+    setSkins:model.setSkins,
     getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight, pitch: -wheelieAngle }; },
   };
 }

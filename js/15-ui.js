@@ -51,7 +51,7 @@ export function createUI(document) {
   touchHitch.parentElement.appendChild(touchHeadlight);
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
-   const screens = new Map(['loading', 'start', 'pause', 'admin', 'settings', 'graphics', 'tutorial', 'account', 'records', 'catch', 'journal', 'fish', 'gear', 'drink', 'actions', 'rooms', 'market', 'specimen']
+   const screens = new Map(['loading', 'start', 'pause', 'admin', 'settings', 'graphics', 'tutorial', 'account', 'records', 'catch', 'journal', 'fish', 'gear', 'drink', 'actions', 'rooms', 'market', 'holiday', 'specimen']
     .map((name) => [name, find(name === 'loading' ? name : name + '-screen')]));
   let noticeUntil = 0;
   let lastPhase = '';
@@ -126,6 +126,10 @@ export function createUI(document) {
         headline = gear + (context.headlight ? '  ·  Фары вкл.' : '  ·  Фары выкл.');
         amount = kmh + ' км/ч';
       }
+    } else if (context.trader==='tree' || context.trader==='radio') {
+      label='E';
+      headline=context.touchTarget.label;
+      hint=context.holidayHint;
     } else if (context.trader==='map') {
       label = 'E';
       headline = context.mapLabel || 'Карта трофейного места';

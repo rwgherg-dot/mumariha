@@ -23,7 +23,7 @@ function decodePlayer(player) {
 
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
-export function createPublicMultiplayer({ getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onFishingRules = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onServerTime = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
+export function createPublicMultiplayer({ onTree = () => {}, getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onFishingRules = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onServerTime = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
   let socket;
   let timer;
   let generation = 0;
@@ -88,6 +88,7 @@ export function createPublicMultiplayer({ getToken = () => null, onPermissions =
           let packet;
           try { packet = JSON.parse(data); } catch { return; }
           if (!packet || typeof packet !== 'object') return;
+          if (packet.type === 'holiday-tree' && ready) onTree(packet);
           if (packet.type === 'fishing-rules' && ready) {
             onFishingRules(packet.rules);
             onAdmin({ type:'admin-notice', kind:'fishing', actor:'Сервер', text:packet.message });

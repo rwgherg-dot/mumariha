@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
-import { createRemoteSled } from './10-equipment.js?v=smooth-rooms';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=snowroads1';
+import { createRemoteSled } from './10-equipment.js?v=gift1';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=gift1';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -102,6 +102,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         }
          const model = objects.vehicle;
         alignSnowmobileToGround(model.root,world,data.vehicle.x,data.vehicle.z,data.vehicle.yaw);
+        model.setSkins(data.skins);
         model.setSteer(data.vehicle.steer);
 
         model.setHeadlight(data.vehicle.headlight !== false);
@@ -143,6 +144,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         let front = null;
         if (data.sled?.tow === 'vehicle' && objects.vehicle) front = objects.vehicle.getHitch(hitch);
         if (data.sled?.tow === 'hand') front = hitch.set(data.x + Math.cos(data.yaw) * .17, data.y + .77, data.z - Math.sin(data.yaw) * .17);
+        objects.sled.setDrill(data.skins?.[1]);
         objects.sled.update(dt, data.sled, front, true);
       }
     }
@@ -191,6 +193,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       }
     },
     setPassenger,
+    setSkins:vehicle.setSkins,
     setAdmin(value) { vehicle.setAdmin(value); },
     setWheelie(value) { vehicle.setWheelie(value); },
     setBrake(active) { braking = active; },

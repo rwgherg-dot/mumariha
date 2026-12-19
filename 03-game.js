@@ -1,19 +1,20 @@
+import { createHoliday } from './js/49-holiday.js?v=gift1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=snowroads1';
 import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=polar2';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=market3';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=econ1';
-import { createTransport } from './js/11-transport.js?v=snowroads1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=gift1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=gift1';
+import { createTransport } from './js/11-transport.js?v=gift1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=market3';
-import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
+import { createEquipment } from './js/10-equipment.js?v=gift1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
-import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
-import { createStorage } from './js/17-storage.js?v=market3';
-import { createAccount } from './js/24-account.js?v=festival1';
-import { createUI, bindTouch } from './js/15-ui.js?v=holiday1';
+import { createGameAudio } from './js/16-audio.js?v=gift1';
+import { createStorage } from './js/17-storage.js?v=gift1';
+import { createAccount } from './js/24-account.js?v=gift1';
+import { createUI, bindTouch } from './js/15-ui.js?v=gift1';
 import { createMarketUI } from './js/23-market-ui.js?v=holiday1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=holiday1';
@@ -40,6 +41,17 @@ function updateMenuBalance() {
 window.addEventListener('account-profile-updated', updateMenuBalance);
 updateMenuBalance();
 let marketReturn = 'playing';
+let holidayReturn='playing';
+function openHoliday(atTree=false) {
+  holidayReturn=screen;
+  changeScreen('holiday');
+  if(document.pointerLockElement===canvas) document.exitPointerLock();
+  game.holiday.open(atTree);
+}
+function closeHoliday() {
+  if(screen==='holiday') changeScreen(holidayReturn);
+}
+find('open-styles').onclick=()=>openHoliday();
 const volume = find('volume');
 const sensitivity = find('sensitivity');
 const travelHint = find('travel-hint');
@@ -123,6 +135,7 @@ function changeScreen(next) {
         || (next === 'fish' && fishReturn === 'pause')
     || (next === 'tutorial' && tutorialReturn === 'settings')
     || (next === 'actions' && screen === 'pause')
+    || (next === 'holiday' && holidayReturn === 'pause')
     || (next === 'market' && marketReturn === 'pause');
   root.classList.toggle('menu-background', menuBackground);
   screen = next;
@@ -224,7 +237,9 @@ function buildGame() {
   const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast);
   const helicopter = createAdminHelicopter(scene, world, player, ui.toast);
   const admin = createAdminControls(storage, player, transport, helicopter, ui.toast, openAdmin);
+  const holiday=createHoliday(scene,world,storage,account,audio,ui.toast,closeHoliday,updateMenuBalance);
   const network = createPublicMultiplayer({
+    onTree:holiday.receive,
     getToken: () => account.sessionToken(),
     onPermissions(allowed) {
       admin.setAllowed(allowed);
@@ -237,6 +252,7 @@ function buildGame() {
     onFishingRules: fishing.setFishingRules,
     onServerTime: fishingMap.setServerTime,
     onState(state) {
+      holiday.connected(state.phase==='joined');
       roomState = state;
       if (state.phase !== 'joined') fishing.setNetworkSnow(false);
       const labels = { offline: 'Нет соединения с общим сервером.', connecting: 'Подключение к общему серверу…', joined: 'Подключено к общему серверу.', error: 'Не удалось подключиться к общему серверу.' };
@@ -272,8 +288,10 @@ function buildGame() {
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
-    fishingMap,snowTracks,
+    fishingMap,snowTracks,holiday,
     traders: [
+      {kind:'tree',model:holiday.tree},
+      {kind:'radio',model:holiday.radio},
       { kind:'map', model:fishingMap.seller },
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
@@ -430,6 +448,7 @@ function touchAction(state, trader) {
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
+  if (trader==='tree' || trader==='radio') return {code:'KeyE',label:game.holiday.label(trader)};
   if (trader==='map') return {code:'KeyE', label:game.fishingMap.actionLabel()};
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   
@@ -474,6 +493,8 @@ function touchAction(state, trader) {
 function interact() {
   const { fishing, player, forward } = game;
   const trader = aimedTrader();
+  if (trader==='tree') {openHoliday(true);return;}
+  if (trader==='radio') {game.holiday.toggleRadio();return;}
   if (trader==='map') { game.fishingMap.buy(); updateMenuBalance(); return; }
   if (trader) { openMarket(trader,'playing'); return; }
   const tipUpState = fishing.state;
@@ -620,6 +641,7 @@ function openFish(from) {
 
 function escape() {
   if (screen === 'admin') changeScreen(adminReturn);
+  else if (screen === 'holiday') closeHoliday();
   else if (screen === 'market') closeMarket();
   else if (screen === 'playing') changeScreen('pause');
   else if (screen === 'graphics') changeScreen('settings');
@@ -796,6 +818,11 @@ function frame(now) {
     const state = fishing.state;
     let currentFishing = state;
     const step = simulationActive ? dt : 0;
+    const skins=storage.state.collection.equipped;
+    player.setSkins(skins);
+    equipment.setDrill(skins[1]);
+    transport.setSkins(skins);
+    game.holiday.update(player.position,playing);
     game.admin.update(playing, state.phase, transport.mode());
     const phase = game.admin.dancing ? 'dance' : (state.phase === 'waiting' || state.phase === 'bite') ? 'fishing' : state.phase;
     let weather = world.state;
@@ -844,6 +871,7 @@ function frame(now) {
         inventory: equipment.state.inventory,
         nearNpc: npc.nearby(player.position),
         trader,
+        holidayHint:trader==='tree'||trader==='radio'?game.holiday.hint(trader):'',
         mapActive:game.fishingMap.active(),
         mapLabel:game.fishingMap.actionLabel(),
         mapHint:game.fishingMap.actionHint(),
@@ -868,7 +896,7 @@ function frame(now) {
       world.update(0, camera);
     }
     const networkPhase = mode === 'driver' ? 'vehicle' : currentFishing.phase === 'bite' ? 'waiting' : ['drilling', 'seated', 'waiting', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
-    game.network.tick(now, { x: player.position.x, y: player.position.y, z: player.position.z,
+    game.network.tick(now, { skins, x: player.position.x, y: player.position.y, z: player.position.z,
       yaw: Math.atan2(forward.x, forward.z), phase: networkPhase, catchCount: currentFishing.catchCount,
       action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) });
     transport.drawAvatars(dt);

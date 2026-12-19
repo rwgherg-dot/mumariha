@@ -1,3 +1,4 @@
+import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension } from './37-nod.js?v=econ2';
 import * as THREE from 'three';
 import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=market3';
@@ -624,7 +625,7 @@ function animateAdminDance(avatar,time) {
 
 export function createPlayer(scene, camera, canvas) {
   const m = makeAvatarMaterials();
-  const camouflage = camouflageMaterial();
+  const camouflage = camouflageMaterial().clone();
   m.coat = camouflage;
   m.yoke = camouflage;
   m.pants = camouflage;
@@ -636,6 +637,9 @@ export function createPlayer(scene, camera, canvas) {
   const { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle } = makeAvatar(scene, m);
   const skinState = new Map([...new Set([m.coat,m.yoke,m.pants,m.hat,m.knee,m.trim,m.skin,m.cheek,m.mitten])]
     .map(mat=>[mat,{color:mat.color.clone(),map:mat.map}]));
+  let dress=suitStyle(head,torso,m);
+  const bladeSkin=drillStyle(rotor,m.blade);
+  let currentSuit=0,adminColor=false;
   let hiddenPilot = false;
   const position = root.position;
   position.set(0, 0, 5);
@@ -1091,13 +1095,23 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       touchMove.set(0, 0);
     },
     setPilotHidden(value) { hiddenPilot = value === true; },
+    setSkins(skins) {
+      currentSuit=skins?.[2]||0;
+      dress(currentSuit);
+      bladeSkin(skins?.[1]);
+    },
     setAdmin(value) {
+      if(adminColor===Boolean(value)) return;
+      adminColor=Boolean(value);
+      dress(0);
       for(const [mat,original] of skinState) {
         mat.color.copy(original.color);
         mat.map=value?null:original.map;
         if(value)mat.color.setHex(0xcf2433);
         mat.needsUpdate=true;
       }
+      dress=suitStyle(head,torso,m);
+      dress(currentSuit);
     },
     update(dt, movement) {
       time += dt;
@@ -1199,7 +1213,10 @@ function makeAvatar(scene, m) {
     const brow = oval(head, m.hat, side * .046, .048, .154, .025, .006, .008);
     brow.rotation.z = side * -.16;
   }
-  addUshanka(head, m.hat, m.fur);
+  const hat=new THREE.Group();
+  hat.name='winter-hat';
+  head.add(hat);
+  addUshanka(hat, m.hat, m.fur);
 
   const legs = [-1, 1].map(side => makeLeg(root, m, side, true));
   const arms = [-1, 1].map(side => ({
@@ -1228,13 +1245,19 @@ function makeAvatar(scene, m) {
 }
 
 
+export function previewDrill(scene) {
+  const materials=makeMaterials();
+  const {rotor,auger}=makeAuger(scene,materials,false);
+  return {root:auger,set:drillStyle(rotor,materials.blade)};
+}
+
 export function createRemotePlayers(scene) {
   const players = new Map();
   const delta = new THREE.Vector3();
   const pull = new THREE.Vector3(0, -1, 0);
   function makeRemote(data) {
     const m = makeAvatarMaterials();
-    const camo = camouflageMaterial();
+    const camo = camouflageMaterial().clone();
     m.coat = m.yoke = m.pants = camo;
     m.knee = material(0x434c38); m.hat = material(0x343d2f);
     m.trim = material(0x606b51); m.pack = material(0x424b3a); m.strap = material(0x29382c);
@@ -1244,6 +1267,8 @@ export function createRemotePlayers(scene) {
       m.skin=m.cheek=material(0xed5862);m.mitten=material(0xa41f32);
     }
     const avatar = makeAvatar(scene, m);
+    avatar.dress=suitStyle(avatar.head,avatar.torso,m);
+    avatar.bladeSkin=drillStyle(avatar.rotor,m.blade);
     avatar.root.position.set(data.x, data.y, data.z);
     avatar.root.rotation.y = data.yaw;
     const labelCanvas = document.createElement('canvas');
@@ -1277,6 +1302,8 @@ export function createRemotePlayers(scene) {
         let a = players.get(data.id);
         if (a && a.admin !== Boolean(data.admin)) {remove(data.id);a=null;}
         if (!a) { a = makeRemote(data);a.admin=Boolean(data.admin); players.set(data.id, a); }
+        a.dress(data.skins?.[2]);
+        a.bladeSkin(data.skins?.[1]);
         a.dancing=data.admin===true && data.dance===true;
         a.snowmobileRider=data.snowmobileRider===true;
         a.riderQuaternion=data.riderQuaternion;

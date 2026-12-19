@@ -4,8 +4,18 @@ import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
 
+function readCollection(input) {
+  const valid = x => Number.isInteger(x) && x>0 && x<=4;
+  const owned = Array.isArray(input?.owned) ? [...new Set(input.owned.filter(id=>/^[012]:[1-4]$/.test(id)))] : [];
+  const equipped = [0,1,2].map(slot=>{
+    const id=input?.equipped?.[slot];
+    return valid(id) && owned.includes(slot+':'+id) ? id : 0;
+  });
+  return { owned,equipped,lastGift:Number.isSafeInteger(input?.lastGift)?input.lastGift:0 };
+}
+
 function fresh() {
-  return { settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0,
+  return { collection:readCollection(), settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0,
     market: { mapUntil: 0, cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
   };
 }
@@ -23,6 +33,7 @@ export function createStorage() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved && typeof saved === 'object') {
+      state.collection=readCollection(saved.collection);
       state.settings.volume = clamp(saved.settings?.volume, 0, 1, state.settings.volume);
       state.settings.sensitivity = clamp(saved.settings?.sensitivity, 0.25, 2, state.settings.sensitivity);
       state.catches = Array.isArray(saved.catches) ? saved.catches.filter(validCatch).slice(0, MAX_HISTORY) : [];
@@ -182,7 +193,7 @@ export function createStorage() {
     if (!rodItem || rodItem.slot !== 'rod' || (rodItem.price && !market.owned.includes(rodItem.id))) {
       market.equipped.rod = STARTER.rod;
     }
-    Object.assign(state, remote, { market });
+    Object.assign(state, remote, { market,collection:readCollection(remote.collection) });
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
     return true;
   }
@@ -196,7 +207,36 @@ export function createStorage() {
     return true;
   }
 
-  return { state, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  function confirmDonation(fish) {
+    market.unsold=market.unsold.filter(f=>f.saleId!==fish.saleId || f.at!==fish.at);
+    // The relay already committed this profile change in the tree transaction.
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  }
+  function equipSkin(slot,id,price) {
+    const {owned,equipped}=state.collection;
+    const key=slot+':'+id;
+    if(id && !owned.includes(key)) {
+      if(!Number.isSafeInteger(price) || price<=0 || market.cash<price) return false;
+      market.cash-=price;
+      owned.push(key);
+    }
+    equipped[slot]=id;
+    save();
+    return true;
+  }
+  function treeGift(round,catalog) {
+    const collection=state.collection;
+    if(!Number.isSafeInteger(round) || round<=collection.lastGift) return null;
+    const choices=catalog.filter(item=>item.id && !collection.owned.includes(item.slot+':'+item.id));
+    const gift=choices[Math.floor(Math.random()*choices.length)];
+    collection.lastGift=round;
+    if(gift) collection.owned.push(gift.slot+':'+gift.id);
+    else market.cash+=5000;
+    save();
+    return gift || {name:'5 000 ₽'};
+  }
+
+  return { state, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

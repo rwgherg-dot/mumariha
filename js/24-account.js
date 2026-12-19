@@ -89,6 +89,33 @@ export function createAccount(document, storage) {
     persist();
     void flush();
   });
+  async function donateFish(fish,round) {
+    if (!account || needsLogin) throw new Error('Войди в профиль для участия.');
+    if (saving || conflict) throw new Error('Дождись сохранения профиля.');
+    if (account.dirty) await flush();
+    if (saving || conflict || needsLogin || account.dirty || !account.revision)
+      throw new Error('Сначала синхронизируй профиль.');
+    saving=true;
+    const body={saleId:fish.saleId,at:fish.at,revision:account.revision,round};
+    try {
+      let result;
+      try { result=await call('tree',{body}); }
+      catch(error) {
+        if(error.status && error.status<500) throw error;
+        result=await call('tree',{body});
+      }
+      account.revision=Number(result.revision);
+      storage.confirmDonation(fish);
+      persist();
+      return result.tree;
+    } catch(error) {
+      if(error.status===401) needsLogin=true;
+      throw error;
+    } finally {
+      saving=false;
+      if(account.dirty) void flush();
+    }
+  }
   async function signIn(register) {
     const name = find('account-name').value;
     const password = find('account-password').value;
@@ -155,7 +182,7 @@ export function createAccount(document, storage) {
   find('account-register').addEventListener('click', () => void signIn(true));
   find('account-logout').addEventListener('click', async () => {
     await flush();
-    if (account?.dirty || account?.pending?.length) { status('Сначала дождись сохранения профиля.'); return; }
+    if (saving || account?.dirty || account?.pending?.length) { status('Сначала дождись сохранения профиля.'); return; }
     try { await call('logout', { body: {} }); } catch { status('Не удалось выйти. Проверь подключение.'); return; }
     account = null;
     persist();
@@ -217,6 +244,7 @@ export function createAccount(document, storage) {
     else void refresh();
   }
   return {
+    donateFish,
     sessionToken() { return account?.token || null; },
     hasAccount() { return Boolean(account?.token); },
     playerName() { return account?.name || 'Рыбак'; },

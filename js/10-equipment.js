@@ -1,3 +1,4 @@
+import { drillStyle } from './48-skins.js?v=gift1';
 import * as THREE from 'three';
 
 export const EQUIPMENT = Object.freeze([
@@ -137,6 +138,7 @@ function makeDrill(parent) {
   const flight = PAINT.clone();
   flight.side = THREE.DoubleSide;
   drill.add(new THREE.Mesh(geo, flight));
+  drill.userData.paint=drillStyle(drill,flight,true);
   bar(drill, [0, 0, 0.38], [0, 0, 0.47], 0.061, STEEL, 0.018);
   tube(drill, [[0, 0, -0.38], [0, 0.025, -0.47], [-0.117, 0.06, -0.53], [-0.12, 0.062, -0.65]], 0.015, PAINT, 14);
   bar(drill, [-0.12, 0.062, -0.56], [-0.12, 0.062, -0.66], 0.023, IRON);
@@ -475,6 +477,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
 
   reset();
   return {
+    setDrill:items.drill.userData.paint,
     reset,
     canAccess,
     toggle,
@@ -550,6 +553,7 @@ export function createRemoteSled(scene, world) {
   const ropeFront = new THREE.Vector3();
   root.visible = rope.mesh.visible = false;
   return {
+    setDrill:items.drill.userData.paint,
     get state() { return root.visible ? sledPose(root) : null; },
     getSeatPosition(out = new THREE.Vector3()) { return seatPosition(root, out); },
     update(dt, pose, hitch = null, interpolated = false) {

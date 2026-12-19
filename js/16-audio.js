@@ -1,3 +1,4 @@
+import { radioAudio, fireworkSound } from './50-radio.js?v=gift1';
 const SOUND_FILES = {
   'lake-ice-long-1': 'lake-ice-long-1.wav', 'lake-ice-long-2': 'lake-ice-long-2.wav', 'lake-ice-long-3': 'lake-ice-long-3.wav',
   'lake-ice-1': 'lake-ice-1.wav', 'lake-ice-2': 'lake-ice-2.wav',
@@ -43,7 +44,7 @@ export function createGameAudio() {
 
   const sounds = new Map();
   let context;
-  let master;
+  let master,radio;
   let windGain;
   let windSource;
   const engineSources = [null, null];
@@ -360,6 +361,12 @@ export function createGameAudio() {
   }
 
   return {
+    radio(level) {
+      if(!context || !master) return;
+      if(level && !radio) radio=radioAudio(context,master);
+      radio?.(level);
+    },
+    firework() { if(context && !muted) fireworkSound(context,master); },
     unlock() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Context) return;
