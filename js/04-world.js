@@ -3,7 +3,7 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=holiday1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=arrival1';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
@@ -1038,13 +1038,12 @@ export function createWorld(scene) {
     });
   }
 
-  // Дом рыбака правее от торговцев (торговцы стоят на u=523..532, v=226; дом ставим на u=544, v=225)
-  const cabinX = (544 - 590.64) * (3 / 1.38);
-// СТАЛО:
-  const spawnX = (544 - 590.64) * (3 / 1.38);
-  const spawnZ = (225 - 223.2) * (3 / 1.40);
+  // The packed exit leads from the square (538,222) to (541,216).
+  const spawnX = (537.45 - 590.64) * (3 / 1.38);
+  const spawnZ = (224.20 - 223.2) * (3 / 1.40);
+  const parkingYaw = Math.atan2(3 / 1.38, -6 / 1.40);
 
- addForest(scene, village, surfaceHeight);
+  addForest(scene, village, surfaceHeight);
   addShoreDetails(scene, village, surfaceHeight);
   const { updateSnow, setSnowAmount, setViewportHeight } = addSnowfall(scene);
   const forest = scene.children.filter(mesh => mesh.userData.treeCount);
@@ -1242,14 +1241,15 @@ export function createWorld(scene) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);
     },
-getSpawnPoint() {
+    parkingYaw,
+    getSpawnPoint() {
       return new THREE.Vector3(spawnX, surfaceHeight(spawnX, spawnZ), spawnZ);
     },
-    getParkingSpot(index) {
-      const spots = [[1.8, -4.1], [-1.8, -4.1], [4.5, -4.1]];
-      const [dx, dz] = spots[((index % spots.length) + spots.length) % spots.length];
-      const x = spawnX + dx;
-      const z = spawnZ + dz;
+    getParkingSpot(index = 0) {
+      // Keep all three online bays within the 3.5 m mounting range.
+      const offset = [0, -2.15, 2.15][((index % 3) + 3) % 3];
+      const x = spawnX + 2.48 * Math.sin(parkingYaw) + offset * Math.cos(parkingYaw);
+      const z = spawnZ + 2.48 * Math.cos(parkingYaw) - offset * Math.sin(parkingYaw);
       return new THREE.Vector3(x, surfaceHeight(x, z), z);
     },
     update(dt, camera) {

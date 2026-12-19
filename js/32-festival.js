@@ -68,7 +68,7 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
   for(const side of [-1,1]) sign('ЗИМНЯЯ РЫБАЛКА',gx+.18*side,gy+3.68,gz,6.15,.82,side*Math.PI/2);
   for(let i=-9;i<=9;i++)light(gx,gy+3.17,gz+i*.33,i%2?gold:snow,.075);
 
-  // The helipad and trading bays stay clear. Cables follow the outside edges.
+  // Perimeter lights and a clear exit to the lake.
   function row(coords) {
     let last;
     for(const [u,v] of coords) {
@@ -92,8 +92,38 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
       last=top;
     }
   }
-  row([[518,222.7],[521.8,222.7],[525,222.7],[530,222.7],[534,222.7],[538,222.7]]);
+  row([[518,222.7],[521.8,222.7],[525,222.7],[530,222.7],[534,222.7],[540.9,222.7]]);
   row([[517.7,229],[517.7,232],[517.7,235.4],[522,235.4],[526,235.4],[530,235.4],[534,235.4],[538,235.4],[538,232.3],[538,229.3]]);
+
+  // Strings fan out from the festival entrance over the shopping lane.
+  // Reuse the existing batched bulbs and additive halos, including on mobile.
+  function festoon(start,end,sag,spacing) {
+    const n=Math.ceil(start.distanceTo(end)/spacing);
+    let last=start;
+    for(let i=1;i<=n;i++){
+      const t=i/n, point=start.clone().lerp(end,t);
+      point.y-=4*sag*t*(1-t);
+      beam(last,point,dark,.012);
+      light(point.x,point.y-.055,point.z,i%4===0?0xffba57:0xffe6af,.061);
+      last=point;
+    }
+  }
+  const ends=[];
+  for(const u of [522.7,532.3]){
+    const [x,y,z]=place(u,228.8,.14,.14);
+    add(rod,wood,x,y+2,z,.105,4.35,.105);
+    add(cone,pine,x,y+4.24,z,.25,.38,.25);
+    light(x,y+4.48,z,gold,.12);
+    ends.push(new THREE.Vector3(x,y+4,z));
+  }
+  festoon(ends[0],ends[1],.68,.46);
+  for(const [u,end] of [[521.8,ends[0]],[525,ends[0]],[530,ends[1]],[534,ends[1]]]){
+    const [x,y,z]=place(u,222.7);
+    festoon(new THREE.Vector3(x,y+3.53,z),end,.42,.49);
+  }
+  for(const side of [-1,1]){
+    festoon(new THREE.Vector3(gx,gy+3.91,gz+side*3.2),ends[1],.62,.45);
+  }
 
   const [tx,ty,tz]=place(527.5,232.4,1.7,1.7);
   addHolidayTree(park,tx,ty,tz);

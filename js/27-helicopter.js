@@ -86,7 +86,7 @@ function buildHelicopter(scene) {
 }
 
 export function createAdminHelicopter(scene,world,player,toast) {
-  const pad=new THREE.Vector3((527.5-590.64)*(3/1.38),0,(226-223.2)*(3/1.40));
+  const pad=new THREE.Vector3((544-590.64)*(3/1.38),0,(225-223.2)*(3/1.40));
   pad.y=world.surfaceHeight(pad.x,pad.z);
   const marker=new THREE.Mesh(new THREE.RingGeometry(1.45,1.65,40),
     new THREE.MeshBasicMaterial({color:0xe9c572,transparent:true,opacity:.75,side:THREE.DoubleSide}));
@@ -116,7 +116,7 @@ export function createAdminHelicopter(scene,world,player,toast) {
     }
     if(!canBoard){toast('Сначала закончи рыбалку или выйди из транспорта');return;}
     const boardingPoint=local?.root.visible ? local.root.position : pad;
-    if(Math.hypot(player.position.x-boardingPoint.x,player.position.z-boardingPoint.z)>4) {toast('Подойди к площадке между торговыми ларьками');return;}
+    if(Math.hypot(player.position.x-boardingPoint.x,player.position.z-boardingPoint.z)>4) {toast('Подойди к вертолётной площадке за аркой со стороны озера');return;}
     local ||= buildHelicopter(scene);
     if(!local.root.visible || !local.root.userData.spawned) {local.root.position.copy(pad);local.root.rotation.y=yaw=0;}
     local.root.userData.spawned=true;local.root.visible=active=true;speed=0;
@@ -136,7 +136,7 @@ export function createAdminHelicopter(scene,world,player,toast) {
     toggle,
     setVertical(value){rise=value;},
     setAllowed(value){allowed=value===true;if(!allowed)hide(true);},
-    reset(){hide();},
+    reset(){hide(true);},
     roster(players) {
       const visible=new Set();
       for(const p of players) {

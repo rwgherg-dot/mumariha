@@ -349,9 +349,10 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   function reset(origin = spawn) {
     const x = Array.isArray(origin) ? origin[0] : origin.x;
     const z = Array.isArray(origin) ? origin[1] : origin.z;
-    sx = x - 0.20;
-    sz = z - 2.22;
-    yaw = -0.48;
+    // Beside the player, behind the line of parked snowmobiles.
+    yaw = world.parkingYaw;
+    sx = x + 1.65 * Math.cos(yaw) - .75 * Math.sin(yaw);
+    sz = z - 1.65 * Math.sin(yaw) - .75 * Math.cos(yaw);
     setTow('none');
     velocity.set(0, 0);
     angularSpeed = lean = 0;

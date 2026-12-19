@@ -1,4 +1,4 @@
-import { addFestival } from './32-festival.js?v=holiday1';
+import { addFestival } from './32-festival.js?v=arrival1';
 import { createHolidayStall } from './45-holiday-market.js?v=holiday1';
 import * as THREE from 'three';
 
@@ -471,10 +471,9 @@ function addBuildings(scene, height, collisions) {
   }
 }
 
-// Keep the helicopter's original central landing zone free; move the three
-// traders into matching wooden booths, with counters facing the main plaza.
+// Centre the three counters opposite the tree.
 function addShoreMarket(scene,height,collisions) {
-  for(const [u,v,kind] of [[522.2,226,'fish'],[532.2,226,'tackle'],[535.7,226,'map']]){
+  for(const [u,v,kind] of [[524.8,226,'fish'],[527.5,226,'tackle'],[530.2,226,'map']]){
     const [x,z]=worldPoint(u,v);
     // Attach directly to the world so the existing aimedTrader can use
     // trader.position without transforming it through a parent.
@@ -484,6 +483,7 @@ function addShoreMarket(scene,height,collisions) {
 
 export function createVillage(scene, surfaceHeight, terrainHeight) {
   const collisions = createCollisionGrid();
+  const [padX,padZ]=worldPoint(544,225);
   const verge = addRoads(scene, terrainHeight, roadCurves());
   addParkingSurface(scene, terrainHeight);
   addBuildings(scene, surfaceHeight, collisions);
@@ -494,6 +494,7 @@ export function createVillage(scene, surfaceHeight, terrainHeight) {
     blocks: collisions.blocks,
     blocksRope: collisions.crosses,
     clearsTree(x, z, radius) {
+      if (Math.hypot(x-padX,z-padZ)<radius+6) return true;
       if (collisions.blocks(x, z, radius + 1.2)) return true;
       const [minX, minZ] = worldPoint(517, 222);
       const [maxX, maxZ] = worldPoint(539, 236);

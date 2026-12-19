@@ -785,7 +785,7 @@ export function alignSnowmobileToGround(root, world, x, z, yaw) {
 export function createSnowmobile(scene, world, spawn) {
   const model = createSnowmobileModel(scene, { illuminate: true });
   model.root.name = 'Snowmobile rental';
-  const parked = new THREE.Vector3(spawn.x - 1.8, 0, spawn.z - 4.1);
+  const parked = world.getParkingSpot(0);
   const forward = new THREE.Vector3(0, 0, 1);
   const velocity = new THREE.Vector3();
   const hitch = new THREE.Vector3();
@@ -812,12 +812,12 @@ export function createSnowmobile(scene, world, spawn) {
     headlight = true;
     model.setHeadlight(headlight);
     model.setBraking(false);
-    yaw = 0;
+    yaw = world.parkingYaw;
     speed = steering = lean = pitch = wheelieAngle = 0;
     wheelieHeld = false;
     position.copy(parked);
     model.clearSpray();
-    forward.set(0, 0, 1);
+    forward.set(Math.sin(yaw), 0, Math.cos(yaw));
     velocity.set(0, 0, 0);
     updatePose();
     model.stepMotion(0.016, 0);
@@ -928,6 +928,12 @@ export function createSnowmobile(scene, world, spawn) {
     setHeadlight: model.setHeadlight,
     get headlight() { return headlight; },
     get riding() { return riding; },
+    parkAt(spot) {
+      position.copy(spot);
+      yaw = world.parkingYaw;
+      forward.set(Math.sin(yaw), 0, Math.cos(yaw));
+      updatePose();
+    },
     get yaw() { return yaw; },
     get speed() { return speed; },
     getDriverPosition: model.getDriverPosition,

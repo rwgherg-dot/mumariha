@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
-import { createRemoteSled } from './10-equipment.js?v=gift1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=gift1';
+import { createRemoteSled } from './10-equipment.js?v=arrival1';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=arrival1';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -188,7 +188,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (localId && localId !== previousId && !vehicle.riding) {
         const slot = [...localId].reduce((a, c) => a + c.charCodeAt(0), 0) % 3;
         const spot = world.getParkingSpot(slot);
-        vehicle.position.copy(spot);
+        vehicle.parkAt(spot);
         garage.copy(spot);
       }
     },
@@ -206,7 +206,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       vehicle.reset();
       const slot = (localId ? [...localId].reduce((a, c) => a + c.charCodeAt(0), 0) : 0) % 3;
       const spot = world.getParkingSpot(slot);
-      vehicle.position.copy(spot);
+      vehicle.parkAt(spot);
       garage.copy(spot);
       rented = false;
       previousYaw = null;
