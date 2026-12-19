@@ -1,4 +1,4 @@
-import { createHoliday } from './js/49-holiday.js?v=gift1';
+import { createHoliday } from './js/49-holiday.js?v=radio2';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=snowroads1';
 import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';

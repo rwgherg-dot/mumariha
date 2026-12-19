@@ -322,7 +322,7 @@ export function createHoliday(scene,world,storage,account,audio,toast,exit,refre
     },
     update(position,live) {
       if(radioOn || playing) {
-        const d=position.distanceTo(radio.root);
+        const d=position.distanceTo(radio.root.position);
         const level=radioOn && live ? 1-T.MathUtils.smoothstep(d,2,24):0;
         audio.radio(level);playing=level>0;
       }
