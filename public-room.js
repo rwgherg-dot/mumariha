@@ -1,5 +1,6 @@
 import { species, publicIdentity, holidayState } from './api.js';
 import { listenTree } from './holiday.js';
+import { sampleWeather, MAX_WIND } from './weather.js';
 listenTree(tree => broadcast(tree));
 const MAX_PLAYERS = 24;
 const MAX_HOLES = 180;
@@ -14,6 +15,7 @@ const worldElapsed = () => (Date.now() - worldStartedAt) / 1000;
 const restrictions = new Map();
 const history = [];
 let clockShift = 0;
+const weatherOverride = { snow:null, wind:null };
 const isAdmin = client => client?.identity?.helicopter === true;
 function restrictionFor(identity) {
   if (!identity || identity.helicopter) return null;
@@ -96,7 +98,7 @@ function adminState() {
   }
   const profiles = [...fishingProfiles.values()].map(({target,rules,until}) => ({target,rules,until}));
   return { type: 'admin-state', history, limits, capacity: MAX_PLAYERS, sent: Date.now(),
-    fishing: { revision:fishingRevision, profiles } };
+    weatherOverride:{...weatherOverride}, fishing: { revision:fishingRevision, profiles } };
 }
 
 function recordAdmin(client, text) {
@@ -146,6 +148,15 @@ async function moderate(ws, client, packet) {
       log = 'Время на водоёме · ' + [Math.floor(packet.minute / 60), packet.minute % 60].map(n => String(n).padStart(2, '0')).join(':');
     }
     broadcast(notify('time', log));
+  } else if (action === 'weather') {
+    const {field,value}=packet;
+    if(field!=='snow' && field!=='wind')return fail('Неизвестный параметр погоды.');
+    const max=field==='snow'?100:MAX_WIND;
+    if(value!==null && (!Number.isInteger(value)||value<0||value>max))return fail('Недопустимое значение погоды.');
+    weatherOverride[field]=value;
+    const name=field==='snow'?'Снег':'Ветер';
+    log=name+' · '+(value===null?'автоматически':value+(field==='snow'?'%':' м/с'));
+    broadcast(notify('weather',log));
   } else if (action === 'restore') {
     const item = [...restrictions].find(([, v]) => v.key === packet.target);
     if (!item || item[1].until <= Date.now()) return fail('Ограничение уже снято.');
@@ -263,7 +274,7 @@ function updatePlayers() {
   const now = Date.now(), dt = Math.min(1, (now - lastSnowAt) / 1000);
   lastSnowAt = now;
   const active = [...clients.values()];
-  const snowfall = active[0]?.pose.action?.snowfall ?? .12;
+  const { snowfall } = sampleWeather(worldElapsed(),weatherOverride);
   const drift = Math.max(0, snowfall - .12) ** 1.65 * .058 * dt;
   for (const hole of holes) {
     const nearby = active.filter(c => c.pose.action?.target && Math.hypot(c.pose.action.target.x - hole.x, c.pose.action.target.z - hole.z) < .1);
@@ -279,7 +290,7 @@ function updatePlayers() {
       if (hole.snow < (fishing ? .62 : 1)) hole.snow = Math.min(fishing ? .62 : 1, hole.snow + drift * (sheltered ? .1 : 1));
     }
   }
-  if (clients.size) broadcast({ type: 'players', players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift });
+  if (clients.size) broadcast({ type: 'players', players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift, weatherOverride });
 }
 
 setInterval(updatePlayers, 100).unref?.();
@@ -313,7 +324,7 @@ export async function publicMessage(ws, message) {
       identity, pose: initialPose, riding: null, lastPoseAt: performance.now() };
     if (isAdmin(client)) client.adminToken = packet.token;
     clients.set(ws, client);
-    send(ws, { type: 'welcome', id: client.id, fishingRules:effectiveRules(client.id), helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift });
+    send(ws, { type: 'welcome', id: client.id, fishingRules:effectiveRules(client.id), helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift, weatherOverride });
     void holidayState().then(tree => send(ws,tree)).catch(()=>{});
     if (isAdmin(client)) send(ws, adminState());
     updatePlayers();
@@ -394,3 +405,4 @@ function cleanHelicopter(value, client) {
   }
   return next;
 }
+
