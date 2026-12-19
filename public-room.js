@@ -136,15 +136,14 @@ async function moderate(ws, client, packet) {
     broadcast(notify('announce', message));
     log = 'Объявление · ' + message;
   } else if (action === 'time') {
-    const times = new Map([[420,'07:00'],[780,'13:00'],[1305,'21:45'],[1380,'23:00']]);
     if (packet.minute === null) {
       clockShift = 0;
       log = 'Восстановлено серверное время';
     } else {
-      if (!times.has(packet.minute)) return fail('Неизвестное время суток.');
+      if (!Number.isInteger(packet.minute) || packet.minute < 0 || packet.minute > 1439) return fail('Неизвестное время суток.');
       // Match START_TIME in the world clock without rewinding storm timers.
       clockShift = (packet.minute - 540 - worldElapsed() % 1440 + 2880) % 1440;
-      log = 'Время на водоёме · ' + times.get(packet.minute);
+      log = 'Время на водоёме · ' + [Math.floor(packet.minute / 60), packet.minute % 60].map(n => String(n).padStart(2, '0')).join(':');
     }
     broadcast(notify('time', log));
   } else if (action === 'restore') {
