@@ -11,7 +11,7 @@ import { createTransport } from './js/11-transport.js?v=gift1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=market3';
 import { createEquipment } from './js/10-equipment.js?v=gift1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
-import { createGameAudio } from './js/16-audio.js?v=gift1';
+import { createGameAudio } from './js/16-audio.js?v=audio2';
 import { createStorage } from './js/17-storage.js?v=gift1';
 import { createAccount } from './js/24-account.js?v=gift1';
 import { createUI, bindTouch } from './js/15-ui.js?v=gift1';
@@ -147,6 +147,7 @@ function changeScreen(next) {
     if (screen === 'fish') ui.renderFish(storage.state);
   if (screen === 'catch') ui.renderSession(game.session.catches);
   game?.audio.setMuted(screen !== 'playing');
+  if (screen === 'playing') game?.audio.unlock();
 }
 
 function launch() {
@@ -333,7 +334,6 @@ function finishTutorial() {
 
 function newSession(reset) {
   if (!game) return;
-  game.audio.unlock();
   if (reset) {
     game.campLights.reset();
     game.helicopter.reset();
@@ -752,6 +752,17 @@ for (const button of document.querySelectorAll('[data-game-action]')) button.add
   changeScreen('playing');
   press(button.dataset.gameAction);
 });
+// Keyboard movement and mouse look don't go through the action button handler.
+function wakeAudio(event) {
+  if (screen==='playing' && !event.repeat && game?.audio.needsGesture()) game.audio.unlock();
+}
+window.addEventListener('keydown',wakeAudio,true);
+window.addEventListener('pointerdown',wakeAudio,true);
+find('test-sound').onclick=async event=>{
+  const button=event.currentTarget;
+  button.textContent=await game.audio.testSound();
+};
+volume.addEventListener('input',()=>{find('test-sound').textContent='Проверить звук';});
 for (const input of [volume, sensitivity]) input.addEventListener('input', () => {
   storage.setSetting(input.id, Number(input.value) / 100);
   applySettings(game?.player, game?.audio);

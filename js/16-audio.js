@@ -26,9 +26,8 @@ const LEVELS = {
 };
 
 export function createGameAudio() {
-  const files = new Map(Object.entries(SOUND_FILES).map(([name, file]) => [
-    name,
-    fetch(new URL(`../assets/audio/${file}`, import.meta.url))
+  function download(file) {
+    return fetch(new URL(`../assets/audio/${file}`, import.meta.url))
       .then((response) => {
         if (!response.ok) {
           console.warn(`[audio] Не найден файл: assets/audio/${file} (HTTP ${response.status})`);
@@ -39,8 +38,10 @@ export function createGameAudio() {
       .catch((err) => {
         console.warn(`[audio] Ошибка загрузки assets/audio/${file}:`, err);
         return null;
-      }),
-  ]));
+      });
+  }
+  const files=new Map(Object.entries(SOUND_FILES).map(([name,file])=>[name,download(file)]));
+  const retryAt=new Map();
 
   const sounds = new Map();
   let context;
@@ -66,6 +67,7 @@ export function createGameAudio() {
   let moveGain = null;
   let moveMode = null;
   let moveToken = 0;
+  let pendingMove = 0;
 
   let muted = false;
   let volume = 0.85;
@@ -77,6 +79,11 @@ export function createGameAudio() {
   }
 
   function load(name) {
+    if (retryAt.has(name) && performance.now()>=retryAt.get(name)) {
+      retryAt.delete(name);
+      sounds.delete(name);
+      files.set(name,download(SOUND_FILES[name]));
+    }
     if (!sounds.has(name)) {
       const pending = files.get(name)
         .then((bytes) => {
@@ -87,6 +94,7 @@ export function createGameAudio() {
           console.warn(`[audio] Не удалось декодировать ${SOUND_FILES[name]}:`, err);
           return null;
         });
+      pending.then(buffer=>{if(!buffer) retryAt.set(name,performance.now()+5000);});
       sounds.set(name, pending);
     }
     return sounds.get(name);
@@ -164,11 +172,16 @@ export function createGameAudio() {
 
   function setMovementSound(nextMode) {
     const normalized = nextMode === 'walk' || nextMode === 'run' ? nextMode : null;
-    if (normalized === moveMode && (normalized === null || moveSource)) return;
+    if (normalized === moveMode && (normalized === null || moveSource || pendingMove ||
+        performance.now() < retryAt.get(normalized==='run'?'step2':'step'))) return;
     moveMode = normalized;
     moveToken += 1;
     stopMoveNode();
-    if (moveMode) startMoveNode(moveMode, moveToken);
+    pendingMove=0;
+    if (moveMode) {
+      const token=pendingMove=moveToken;
+      startMoveNode(moveMode,token).finally(()=>{if(pendingMove===token) pendingMove=0;});
+    }
   }
 
   async function startDrill({ intensity = 1, rate = 1 } = {}) {
@@ -263,13 +276,7 @@ export function createGameAudio() {
     engineStarting = true;
     try {
       const [idle, rev] = await Promise.all([load('snowmobile-idle'), load('snowmobile-rev')]);
-      for (const [name, buffer] of [['snowmobile-idle', idle], ['snowmobile-rev', rev]]) {
-        if (buffer) continue;
-        sounds.delete(name);
-        files.set(name, fetch(new URL(`../assets/audio/${SOUND_FILES[name]}`, import.meta.url))
-          .then((response) => response.ok ? response.arrayBuffer() : null)
-          .catch(() => null));
-      }
+
       if (rev) engineRevRecording = rev;
       // Use the steady part of the rev recording, with its ends aligned in phase.
       for (const [index, buffer, start, end, fade] of [[0, idle, 0, 8, 0.35], [1, rev, 1.51, 1.988958, 0.05]]) {
@@ -367,11 +374,37 @@ export function createGameAudio() {
       radio?.(level);
     },
     firework() { if(context && !muted) fireworkSound(context,master); },
+    needsGesture() { return context?.state!=='running' || (!windSource && performance.now()>=retryAt.get('wind')); },
+    async testSound() {
+      if (!volume) return 'Громкость 0% · передвинь ползунок';
+      try {
+        this.unlock();
+        if (!context) return 'Браузер не поддерживает звук';
+        if (context.state!=='running') await Promise.race([context.resume(),new Promise(resolve=>setTimeout(resolve,1200))]);
+        if (context.state!=='running') return 'Разреши звук для сайта';
+        // Settings mute the game bus. Use a short independent test tone.
+        const tone=context.createOscillator(),gain=context.createGain(),t=context.currentTime;
+        tone.frequency.value=523;
+        tone.frequency.setValueAtTime(784,t+.16);
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(volume*.14,t+.025);
+        gain.gain.exponentialRampToValueAtTime(.0001,t+.55);
+        tone.connect(gain).connect(context.destination);
+        tone.start(t);tone.stop(t+.56);
+        return 'Повторить проверку звука';
+      } catch {return 'Не удалось включить звук';}
+    },
     unlock() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Context) return;
       if (!context) {
-        context = new Context();
+        try {context = new Context();} catch {return;}
+        context.onstatechange=()=>{
+          if(context.state==='running') {
+            updateMaster();
+            if(!windSource) void startWind();
+          }
+        };
         master = context.createGain();
         master.gain.value = muted ? 0 : volume * 0.90;
         master.connect(context.destination);
