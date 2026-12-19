@@ -1,4 +1,4 @@
-import { radioAudio, fireworkSound } from './50-radio.js?v=live1';
+import { radioAudio, fireworkSound } from './50-radio.js?v=hook1';
 const SOUND_FILES = {
   'lake-ice-long-1': 'lake-ice-long-1.wav', 'lake-ice-long-2': 'lake-ice-long-2.wav', 'lake-ice-long-3': 'lake-ice-long-3.wav',
   'lake-ice-1': 'lake-ice-1.wav', 'lake-ice-2': 'lake-ice-2.wav',

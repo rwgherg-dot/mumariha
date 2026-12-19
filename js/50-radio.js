@@ -10,6 +10,9 @@ const tracks=[
   root+'a/a0/Silent_Night_%28choral%29.ogg/Silent_Night_%28choral%29.ogg.mp3',
 ];
 
+// First full refrain in the concert, first downbeats in the choral recordings.
+const cues=[43.03,.96,1.02];
+
 // Stream only the current track. Route the audio through the same volume
 // control as the lake, without decoding a whole concert into a PCM buffer.
 export function radioAudio(context,master) {
@@ -20,6 +23,11 @@ export function radioAudio(context,master) {
   channel.gain.value=0;
   context.createMediaElementSource(song).connect(channel).connect(master);
   let index=0,level=0,failures=0,pauseTimer,retryTimer,blocked=false;
+  let outsideSince=null;
+  function cue() {
+    if(song.readyState>=1 && song.duration>cues[index]) song.currentTime=cues[index];
+  }
+  song.onloadedmetadata=cue;
   function play() {
     if(!level) return;
     if(!song.src) song.src=tracks[index];
@@ -50,8 +58,11 @@ export function radioAudio(context,master) {
     channel.gain.setTargetAtTime(level*.68,context.currentTime,.09);
     if(!started && level) {
       clearTimeout(pauseTimer);
+      if(outsideSince!==null && performance.now()-outsideSince>2000) cue();
+      outsideSince=null;
       play();
     } else if(started && !level) {
+      outsideSince=performance.now();
       pauseTimer=setTimeout(()=>song.pause(),380);
     }
   }
