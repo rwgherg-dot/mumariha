@@ -3,7 +3,7 @@ import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=holiday1';
+import { createWorld } from './js/04-world.js?v=extreme1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=market3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=econ1';
 import { createTransport } from './js/11-transport.js?v=snowroads1';
@@ -19,7 +19,7 @@ import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=holiday1';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=graphics1';
+import { createGraphics } from './js/33-graphics.js?v=extreme1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=market3';
 
@@ -86,7 +86,7 @@ function resize() {
   const width = root.clientWidth;
   const height = root.clientHeight;
   if (width < 1 || height < 1) return;
-  const ratio = graphics.pixelRatio();
+  const ratio = graphics.pixelRatio(width, height);
   if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)
       || game.renderer.getPixelRatio() !== ratio) {
     game.renderer.setDrawingBufferSize(width, height, ratio);
@@ -881,6 +881,7 @@ function frame(now) {
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
     // Limit GPU work only. Never skip controls, bites or network updates.
     if (graphics.shouldRender(now, screen)) {
+      if (graphics.adapt(now, screen)) resize();
       if (screen === 'specimen') game.catchView.draw(renderer, now);
       else renderer.render(scene, camera);
     }

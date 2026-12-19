@@ -9,17 +9,24 @@ const presets = {
   high:   { scale: 85, distance: 1200, shadows: 1024, aa: 1, filtering: 4, detail: 1, reflections: 1, trees: 90,  snow: 75 },
   max:    { scale: 100,distance: 2000, shadows: 2048, aa: 1, filtering: 8, detail: 1, reflections: 1, trees: 100, snow: 100 },
 };
+for (const preset of Object.values(presets)) Object.assign(preset, { extreme: 0, adaptive: 0 });
+presets.extreme = {
+  ...presets.max, extreme: 1, adaptive: 1,
+  shadows: mobile ? 1024 : 2048, filtering: mobile ? 4 : 8,
+};
 const defaults = { ...presets[mobile ? 'fast' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 0 };
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
 const groups = [
   ['Экран', [
     ['scale', 'Разрешение 3D', { min: 35, max: 100, step: 5, unit: '%' }],
+    ['adaptive', 'Авторазрешение', toggle],
     ['limit', 'Лимит FPS', [[0, 'Без лимита'], [30, '30'], [45, '45'], [60, '60'], [90, '90'], [120, '120']]],
     ['counter', 'Счётчик FPS', toggle],
     ['brightness', 'Яркость', { min: 60, max: 160, step: 5, unit: '%' }],
     ['fov', 'Угол обзора', { min: 40, max: 90, step: 1, unit: '°' }],
   ]],
   ['Мир', [
+    ['extreme', 'Эффекты «Экстрим»', toggle],
     ['distance', 'Дальность', { min: 300, max: 2000, step: 100, unit: ' м' }],
     ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
     ['snow', 'Снежинки', { min: 0, max: 100, step: 5, unit: '%' }],
@@ -88,6 +95,7 @@ export function createGraphics(onChange) {
 
   const initialAA = settings.aa;
   let nextDraw = 0, lastScreen, sampleStart = 0, frames = 0;
+  let scaleFactor = 1, sampleAt = 0, rendered = 0, stable = 0;
   function refresh() {
     preset.value = Object.keys(presets).find(name =>
       Object.entries(presets[name]).every(([key, value]) => settings[key] === value)
@@ -96,12 +104,15 @@ export function createGraphics(onChange) {
     counter.hidden = !settings.counter;
     status.textContent = !persistent ? 'Браузер не сохранил настройки. Изменения действуют до перезагрузки.'
       : initialAA !== settings.aa ? 'Для смены сглаживания обновите страницу после рыбалки. Остальные настройки применены.'
+      : settings.extreme ? 'Динамичный свет, облака, детальный лес и лёд. ' + (settings.adaptive
+        ? 'Разрешение 3D подстраивается под FPS.' : 'Авторазрешение выключено.')
       : 'Изменения сохраняются на этом устройстве.';
   }
   function commit() {
     try { localStorage.setItem(storageKey, JSON.stringify(settings)); persistent = true; }
     catch { persistent = false; }
-    nextDraw = 0;
+    scaleFactor = 1;
+    sampleAt = rendered = stable = nextDraw = 0;
     refresh();
     onChange();
   }
@@ -117,9 +128,40 @@ export function createGraphics(onChange) {
 
   return {
     antialias: Boolean(initialAA),
-    pixelRatio() {
+    // Sample actual draws, independently of the FPS overlay. Ignore pauses,
+    // menu transitions and single slow frames during shader compilation.
+    adapt(now, screen) {
+      if (!settings.adaptive || screen !== 'playing') return false;
+      if (!sampleAt || now - sampleAt > 3200) {
+        sampleAt = now;
+        rendered = stable = 0;
+        return false;
+      }
+      rendered++;
+      if (now - sampleAt < 2000) return false;
+      const fps = rendered * 1000 / (now - sampleAt);
+      const target = Math.min(settings.limit || 60, mobile ? 30 : 48);
+      sampleAt = now;
+      rendered = 0;
+      const before = scaleFactor;
+      if (fps < target * .85) {
+        scaleFactor = Math.max(.60, scaleFactor - .1);
+        stable = 0;
+      } else if (fps >= target * 1.12 || (settings.limit && fps >= settings.limit * .97)) {
+        if (++stable >= 4) {
+          scaleFactor = Math.min(1, scaleFactor + .05);
+          stable = 0;
+        }
+      } else stable = 0;
+      return before !== scaleFactor;
+    },
+    pixelRatio(width, height) {
       const native = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
-      return native * settings.scale / 100;
+      const requested = native * settings.scale / 100;
+      if (!settings.adaptive) return requested;
+      const budget = mobile ? 1200000 : 3700000;
+      const peak = Math.min(requested, Math.sqrt(budget / (width * height)));
+      return Math.min(peak, Math.max(native * .35, peak * scaleFactor));
     },
     apply({ renderer, world, camera }) {
       renderer.shadowMap.enabled = settings.shadows > 0;
@@ -132,6 +174,7 @@ export function createGraphics(onChange) {
     shouldRender(now, screen) {
       if (lastScreen !== screen) {
         lastScreen = screen;
+        sampleAt = rendered = stable = 0;
         nextDraw = frames = 0;
         sampleStart = now;
       }
