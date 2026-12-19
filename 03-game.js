@@ -8,7 +8,7 @@ import { createWorld } from './js/04-world.js?v=weatheradmin1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=gift1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=gift1';
 import { createTransport } from './js/11-transport.js?v=arrival1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=market3';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shoal1';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
@@ -80,7 +80,7 @@ let roomsReturn = 'start';
 const tutorialKey = 'mumarikha.tutorial.complete';
 const tutorialSteps = [
   'Двигайся джойстиком, а для обзора проводи пальцем по экрану. На компьютере используй WASD и мышь. Кнопка действия меняется, когда ты смотришь на предмет.',
-  'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, играй приманкой. Кивок резко согнулся или поднялся — подсекай пробелом или кнопкой «Подсечь». У лунки можно поставить жерлицу или прикормить рыбу.',
+  'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, коротко качни приманку и выдержи паузу. Кивок резко согнулся или поднялся — подсекай пробелом или кнопкой «Подсечь». У лунки можно поставить жерлицу или прикормить рыбу.',
   'После вываживания брось рыбу на лёд, возьми пакет из корыта и подбери рыбу. Продать улов можно у приёмщика в ларьке «Приём рыбы» на берегу. Посмотри на него и нажми кнопку действия или E. Выбери рыбу или продай весь улов — деньги попадут на баланс.',
   'За снастями подойди к продавцу в ларьке «Рыболовные снасти». Открой магазин кнопкой действия или E, выбери категорию и товар, затем нажми «Купить». Купленные снасти можно выбрать в оснастке корыта. Дополнительные действия находятся в меню паузы.',
 ];

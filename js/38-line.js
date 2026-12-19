@@ -54,32 +54,50 @@ export function createDrop(bottom, rig, bait, mass, clearance) {
   return s;
 }
 
-export function fightMotion(species, line, holeDepth, reelSpeed=1) {
+export function fightMotion(species, line, holeDepth, reelSpeed=1, clean=false) {
   const power = clamp(Math.sqrt(species.massKg),.35,3.8);
   const gauge = lineDiameter(line);
   const predator = ['pike','zander','berch','chub'].includes(species.id);
   const bottomFish = ['bream','silver-bream','burbot','ruff'].includes(species.id);
   const drive = predator ? 1.16 : bottomFish ? .84 : 1;
-  let energy=1, pulse=0, turn=0, direction=Math.random()<.5?-1:1;
-  let rest=.3+Math.random()*.55, duration=1, lastRun=false;
+  const quick=['perch','ruff','dace','bleak'].includes(species.id);
+  let energy=clean ? .88 : 1, pulse=0, turn=0, direction=Math.random()<.5?-1:1;
+  let rest=(clean ? .87 : .34)+Math.random()*.43, duration=1, lastRun=false;
+  let yielded=false, recovery=0, pair=false;
   return function step(dt,depth,reeling) {
     const near=depth<1.1;
-    if(near&&!lastRun&&energy>.13) {rest=0;lastRun=true;}
+    recovery=Math.max(0,recovery-dt);
+    if(near&&!lastRun&&energy>.13 && !pulse) {rest=0;lastRun=true;}
     if(rest>0)rest=Math.max(0,rest-dt);
     if(rest===0 && pulse<=0) {
-      duration=(.42+Math.random()*.62)*(bottomFish?1.28:1);
+      duration=quick ? .42+Math.random()*.28 : bottomFish ? 1.12+Math.random()*.64 : .77+Math.random()*.45;
+      yielded=false;
       pulse=duration;direction*=-1;
     }
     const burst=Math.sin(Math.PI*pulse/duration)**2;
+    // Yield during a surge, then take up the line as the fish turns.
+    if(!yielded && !reeling && burst>.62) {
+      yielded=true;
+      energy=Math.max(.08,energy-.085);
+    }
     pulse=Math.max(0,pulse-dt);
-    if(!pulse && rest===0)rest=(.45+Math.random()*1.7)*species.surgePeriod/2.5;
+    if(!pulse && rest===0) {
+      pair=quick && !pair && !yielded && Math.random()<.54;
+      rest=pair ? .17 : (.64+Math.random()*1.45)*species.surgePeriod/2.5;
+      if(yielded) {
+        rest=Math.max(1.05,rest);
+        recovery=.95;
+      }
+    }
     energy=clamp(energy+dt*((reeling?-.032:.015)-burst*.12)/(1+.42*power),0,1);
     const pull=(.18+.82*burst)*species.strength*(.55+.45*energy)*(.8+.18*power)*drive;
     const load=clamp((.81+.21*power)*(.10/gauge)**.32,.68,1.52);
     const target=reeling ? .43+.11*load+.60*pull*load:.14+.33*pull;
     turn=approach(turn,direction*(.58+pull*2.35),5,dt);
-    const gain=reelSpeed*species.liftRate*clamp(1.29-.92*pull-.065*power,.11,1.12);
+    const gain=(recovery>0 ? 1.42 : 1)*reelSpeed*species.liftRate*clamp(1.29-.92*pull-.065*power,.11,1.12);
     const dive=(.055+pull*.22)*(bottomFish?1.38:1);
-    return {pull,target,turn,depth:Math.min(holeDepth-.04,depth+dt*(reeling?-gain:dive))};
+    const run=predator && energy>.38 ? Math.max(0,burst-.62)*.72 : 0;
+    const change=reeling ? -gain+run : dive+run;
+    return {pull,target,turn,depth:Math.min(holeDepth-.04,depth+dt*change)};
   };
 }
