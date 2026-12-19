@@ -50,7 +50,8 @@ export function createAdminPanel(getGame, close, resume) {
   const dialog=byId('confirm'), rows=new Map();
   const tabs=[...document.querySelectorAll('#admin-screen [data-page]')];
   const hours=[...document.querySelectorAll('#admin-screen [data-hour]')];
-  const timeRange=byId('time-range'), snowRange=byId('snow-range');
+  const timeRange=byId('time-range');
+  const weatherFields=['snow','wind'].map(key=>({key,range:byId(key+'-range'),value:byId(key+'-value'),apply:byId(key+'-apply'),reset:byId(key+'-reset'),edited:false}));
   let timeEdited=false;
   let localId=null;
   let odds;
@@ -60,7 +61,7 @@ export function createAdminPanel(getGame, close, resume) {
   const idleText=()=>server?'Общий сервер · действия администраторов записываются':'Серверные команды недоступны до обновления сервера.';
   function receive(packet) {
     if(packet.type==='admin-notice') {
-      const title={fishing:'Клёв',announce:'Объявление',warn:'Предупреждение',remove:'Отключение',time:'Время на водоёме'};
+      const title={fishing:'Клёв',announce:'Объявление',warn:'Предупреждение',remove:'Отключение',time:'Время на водоёме',weather:'Погода'};
       notice.querySelector('strong').textContent=(title[packet.kind] || 'Сообщение')+' · '+packet.actor;
       notice.querySelector('span').textContent=packet.text;
       notice.hidden=false;
@@ -160,7 +161,18 @@ export function createAdminPanel(getGame, close, resume) {
       byId('clock').textContent=clock(weather.time);
       byId('weather').textContent=weather.label;
       if(!timeEdited){timeRange.value=weather.time;byId('time-value').textContent=clock(weather.time);}
-      if(g.world.snowOverride===null){snowRange.value=Math.round(weather.snowfall*100);byId('snow-value').textContent=snowRange.value+'%';}
+      const shared=Boolean(server?.weatherOverride);
+      byId('weather-mode').textContent=shared
+        ? 'Общая погода · изменения действуют до сброса или перезапуска сервера.'
+        : 'Локальная настройка · общая погода доступна после обновления сервера.';
+      for(const field of weatherFields){
+        const manual=g.world.weatherOverride[field.key];
+        if(!field.edited)field.range.value=manual ?? Math.round(field.key==='snow'?weather.snowfall*100:weather.wind);
+        field.value.textContent=field.range.value+(field.key==='snow'?'%':' м/с')+(!field.edited&&manual!==null?' · вручную':'');
+        field.apply.disabled=busy;
+        field.reset.disabled=busy;
+        field.range.disabled=busy;
+      }
       byId('back').disabled=!previous;
       byId('travel-hint').textContent=travelError(g)||'Перемещает только твоего персонажа.';
     }
@@ -237,8 +249,32 @@ export function createAdminPanel(getGame, close, resume) {
   for(const btn of document.querySelectorAll('#admin-screen [data-trip]'))btn.onclick=()=>travel(btn.dataset.trip);
   timeRange.oninput=()=>{timeEdited=true;byId('time-value').textContent=clock(Number(timeRange.value));};
   byId('time-apply').onclick=()=>{const minute=Number(timeRange.value);ask('Установить '+clock(minute)+'?', 'Время изменится у всех игроков. Суточный цикл продолжится.',async()=>{if(await run('time',{minute}))timeEdited=false;});};
-  snowRange.oninput=()=>{const g=getGame();if(!visible||!g?.admin.allowed)return;g.world.setSnowOverride(Number(snowRange.value)/100);byId('snow-value').textContent=snowRange.value+'%';};
-  byId('snow-reset').onclick=()=>{const g=getGame();if(!visible||!g?.admin.allowed)return;g.world.setSnowOverride(null);render();};
+  for(const field of weatherFields){
+    const {key,range,value,apply,reset}=field, unit=key==='snow'?'%':' м/с';
+    range.oninput=()=>{
+      if(!visible||!getGame()?.admin.allowed)return;
+      field.edited=true;value.textContent=range.value+unit;
+      // Preserve the old live local preview until the relay is upgraded.
+      if(!server?.weatherOverride)getGame().world.setWeatherPreview(key,Number(range.value));
+    };
+    function change(next){
+      const g=getGame();
+      if(!visible||!g?.admin.allowed||busy)return;
+      if(!server?.weatherOverride){
+        g.world.setWeatherPreview(key,next);field.edited=false;render();
+        status('Погода изменена локально. Для общей погоды обнови сервер.');
+        return;
+      }
+      const what=key==='snow'?'Снег':'Ветер';
+      ask(next===null?'Вернуть автоматическую погоду?':what+' · '+next+unit+'?',
+        'Изменится у всех игроков на сервере.',async()=>{
+          if(await run('weather',{field:key,value:next}))field.edited=false;
+          render();
+        });
+    }
+    apply.onclick=()=>change(Number(range.value));
+    reset.onclick=()=>change(null);
+  }
   for(const btn of hours)btn.onclick=()=>{
     const minute=btn.dataset.hour==='reset'?null:Number(btn.dataset.hour);
     ask(btn.textContent+'?', 'Время изменится у всех игроков. Суточный цикл продолжится.',async()=>{if(await run('time',{minute}))timeEdited=false;});
@@ -266,13 +302,13 @@ export function createAdminPanel(getGame, close, resume) {
     get confirming(){return dialog.open;},
     roster(players,id){roster=players;localId=id;}, 
     show() {
-      visible=true;timeEdited=false;
+      visible=true;timeEdited=false;weatherFields.forEach(field=>field.edited=false);
       changePage(page);
       clearInterval(timer);
       timer=setInterval(render,800);
     },
     reset() {
-      hide();timeEdited=false;getGame()?.world.setSnowOverride(null);odds?.clear();localId=null;revision++;server=previous=null;roster=[];busy=false;
+      hide();timeEdited=false;weatherFields.forEach(field=>field.edited=false);odds?.clear();localId=null;revision++;server=previous=null;roster=[];busy=false;
       search.value=message.value=reason.value=logKey='';
       page='players';select(null);rows.clear();
       byId('map').getContext('2d')?.clearRect(0,0,960,340);
@@ -280,3 +316,4 @@ export function createAdminPanel(getGame, close, resume) {
     }
   };
 }
+

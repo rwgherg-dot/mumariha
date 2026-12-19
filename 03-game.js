@@ -4,9 +4,9 @@ import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=weatheradmin1';
+import { createWorld } from './js/04-world.js?v=snowstorm1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fight2';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=gift1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=snowstorm1';
 import { createTransport } from './js/11-transport.js?v=arrival1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=fight2';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
@@ -14,15 +14,15 @@ import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
 import { createStorage } from './js/17-storage.js?v=gift1';
 import { createAccount } from './js/24-account.js?v=gift1';
-import { createUI, bindTouch } from './js/15-ui.js?v=cleanhud1';
+import { createUI, bindTouch } from './js/15-ui.js?v=snowstorm1';
 import { createMarketUI } from './js/23-market-ui.js?v=holiday1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=arrival1';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=polar2';
+import { createGraphics } from './js/33-graphics.js?v=snowstorm1';
 
-import { createAdminPanel } from './js/34-admin-panel.js?v=weatheradmin1';
+import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 
 const find = (id) => document.getElementById(id);
 const canvas = find('viewport');
@@ -269,7 +269,7 @@ function buildGame() {
       if (state.phase === 'error') ui.toast(state.message || 'Ошибка подключения к комнате');
     },
     onSnowState(holes) { fishing.applyNetworkSnow(holes); },
-    onWorldClock(elapsed, shift) { world.setNetworkClock(elapsed, shift); },
+    onWorldClock(elapsed, shift, override) { world.setNetworkClock(elapsed, shift, override); },
     onRoster(roster, id, now, clockOffset) {
       if (admin.allowed) desk.roster(roster, id);
       helicopter.roster(roster);
@@ -285,7 +285,7 @@ function buildGame() {
       const messages = { spacing: 'До другой лунки должно быть не меньше 3 м', full: 'На сервере достигнут лимит лунок', distance: 'Сервер ещё не получил твоё положение. Попробуй снова.', invalid: 'Не удалось сохранить лунку на сервере' };
       ui.toast(messages[reason] || 'Сервер не подтвердил лунку. Попробуй снова.');
     },
-    onLeave() { remotePlayers.clear(); },
+    onLeave() { remotePlayers.clear(); world.clearNetworkWeather(); },
     getHoles() { return fishing.getHoles(); },
   });
   applySettings(player, audio);
@@ -897,7 +897,7 @@ function frame(now) {
       const hint = transport.hint();
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);
-    audio.setWind(.27 + (weather?.storm || 0) * .59);
+    audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94));
       audio.setMovementSound(!mode && walk?.moving ? (walk.running ? 'run' : 'walk') : null);
       if (walk?.stepped && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
         audio.play('ice');
@@ -933,3 +933,4 @@ if (siteMode) {
 } else {
   launch();
 }
+

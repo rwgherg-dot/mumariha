@@ -1,3 +1,4 @@
+import { SNOW_QUALITY } from './52-snowfall.js?v=snowstorm1';
 import { createWinterPost } from './47-winter-post.js?v=polar2';
 
 const storageKey = 'mumariha.graphics.v1';
@@ -6,14 +7,14 @@ const mobile = matchMedia('(pointer: coarse), (hover: none)').matches ||
 
 // A preset changes rendering cost without changing the player's view or FPS preference.
 const presets = {
-  fast:   { scale: 50, distance: 400,  shadows: 0,    aa: 0, filtering: 1, detail: 0, reflections: 0, trees: 50,  snow: 25 },
-  medium: { scale: 70, distance: 800,  shadows: 0,    aa: 0, filtering: 2, detail: 1, reflections: 0, trees: 75,  snow: 50 },
-  high:   { scale: 85, distance: 1200, shadows: 1024, aa: 1, filtering: 4, detail: 1, reflections: 1, trees: 90,  snow: 75 },
-  max:    { scale: 100,distance: 2000, shadows: 2048, aa: 1, filtering: 8, detail: 1, reflections: 1, trees: 100, snow: 100 },
+  fast:   { scale: 50, distance: 400,  shadows: 0,    aa: 0, filtering: 1, detail: 0, reflections: 0, trees: 50,  snow: 25, snowQuality: 0 },
+  medium: { scale: 70, distance: 800,  shadows: 0,    aa: 0, filtering: 2, detail: 1, reflections: 0, trees: 75,  snow: 50, snowQuality: 1 },
+  high:   { scale: 85, distance: 1200, shadows: 1024, aa: 1, filtering: 4, detail: 1, reflections: 1, trees: 90,  snow: 75, snowQuality: 2 },
+  max:    { scale: 100,distance: 2000, shadows: 2048, aa: 1, filtering: 8, detail: 1, reflections: 1, trees: 100, snow: 100, snowQuality: 2 },
 };
 for (const preset of Object.values(presets)) Object.assign(preset, { extreme: 0, adaptive: 0, shaders: 0 });
 presets.extreme = {
-  ...presets.max, extreme: 1, adaptive: 1, shaders: mobile ? 1 : 2,
+  ...presets.max, snowQuality: 3, extreme: 1, adaptive: 1, shaders: mobile ? 1 : 2,
   shadows: mobile ? 1024 : 2048, filtering: mobile ? 4 : 8,
 };
 const defaults = { ...presets[mobile ? 'fast' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 0 };
@@ -32,7 +33,8 @@ const groups = [
     ['extreme', 'Эффекты «Экстрим»', toggle],
     ['distance', 'Дальность', { min: 300, max: 2000, step: 100, unit: ' м' }],
     ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
-    ['snow', 'Снежинки', { min: 0, max: 100, step: 5, unit: '%' }],
+    ['snowQuality', 'Снег', SNOW_QUALITY.map((label,i)=>[i,label])],
+    ['snow', 'Количество снежинок', { min: 0, max: 100, step: 5, unit: '%' }],
     ['detail', 'Рельеф льда и снега', toggle],
     ['reflections', 'Отражения неба', toggle],
   ]],
@@ -57,6 +59,7 @@ export function createGraphics(onChange) {
 
   // Upgrade already-saved Extreme profiles without changing other presets.
   if (saved?.extreme === 1 && saved.shaders === undefined) settings.shaders = presets.extreme.shaders;
+  if (saved && saved.snowQuality === undefined) settings.snowQuality = saved.extreme === 1 ? 3 : 0;
   let post = null, postKey = '';
 
   for (const [title, rows] of groups) {
@@ -88,6 +91,8 @@ export function createGraphics(onChange) {
       }
       input.addEventListener('change', () => {
         settings[key] = Number(input.value);
+        // Selecting Extreme must visibly increase the snow even from a mobile preset.
+        if (key === 'snowQuality' && settings.snowQuality === 3) settings.snow = 100;
         commit();
       });
       fields.push(() => {
@@ -116,6 +121,7 @@ export function createGraphics(onChange) {
         + (settings.adaptive ? ' Разрешение 3D подстраивается под FPS.' : '')
       : settings.extreme ? 'Динамичный свет, облака, детальный лес и лёд.'
       : 'Изменения сохраняются на этом устройстве.';
+    if (settings.snowQuality === 3 && settings.snow > 0) status.textContent += ' Снег «Экстрим» повышает нагрузку на GPU.';
   }
   function commit() {
     try { localStorage.setItem(storageKey, JSON.stringify(settings)); persistent = true; }
@@ -220,3 +226,4 @@ export function createGraphics(onChange) {
     },
   };
 }
+

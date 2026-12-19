@@ -35,6 +35,7 @@ export function createUI(document) {
   const fishWeight = find('fish-weight');
   const heat = find('warmth');
   const weatherLabel = find('weather-label');
+  const pauseWeather = find('pause-weather');
   const touchUse = find('touch-use');
   const touchSecondary = find('touch-secondary');
   const touchFeed = find('touch-feed');
@@ -258,7 +259,9 @@ export function createUI(document) {
     text(heat, Math.round(warmth * 100) + '%');
     const minutes = weather?.time ?? 480;
     const time = String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
-    text(weatherLabel, (weather?.label || 'Морозное утро') + ' · ' + time);
+    const weatherText = (weather?.label || 'Морозное утро') + ' · ' + time;
+    text(weatherLabel, weatherText);
+    if(pauseWeather)text(pauseWeather, weatherText);
     if (!notice.hidden && performance.now() >= noticeUntil) notice.hidden = true;
   }
 
@@ -467,3 +470,4 @@ export function bindTouch(document, { move, look, press, release, active }) {
     held.clear();
   };
 }
+

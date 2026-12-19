@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createSnowfall } from './52-snowfall.js?v=snowstorm1';
+import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
 import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=polar2';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
@@ -832,109 +834,6 @@ function addLighting(scene) {
   return { ambient, daylight };
 }
 
-function addSnowfall(scene) {
-  const rng = randomSequence(10263);
-  const count = 7900;
-  const offsets = new Float32Array(count * 3);
-  const variation = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    offsets.set([rng() * 44, rng() * 10, rng() * 44], i * 3);
-    variation.set([rng(), rng(), rng()], i * 3);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(offsets, 3));
-  geometry.setAttribute('variation', new THREE.BufferAttribute(variation, 3));
-  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-    cameraOrigin: { value: new THREE.Vector3() },
-    windTravel: { value: new THREE.Vector2() },
-    wind: { value: new THREE.Vector2() },
-    weather: { value: 0 },
-    density: { value: 0.2 },
-    illumination: { value: 1 },
-    fallTime: { value: 0 },
-    elapsed: { value: 0 },
-    pixelScale: { value: 540 },
-  }]);
-  const flakes = new THREE.Points(geometry, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true, toneMapped: false, uniforms,
-    vertexShader: `
-      #include <fog_pars_vertex>
-      attribute vec3 variation;
-      uniform vec3 cameraOrigin;
-      uniform vec2 windTravel;
-      uniform vec2 wind;
-      uniform float weather;
-      uniform float density;
-      uniform float fallTime;
-      uniform float elapsed;
-      uniform float pixelScale;
-      varying vec2 streakAxis;
-      varying float strength;
-      varying float shape;
-      void main() {
-        float phase = variation.z * 37.51;
-        float flutter = sin(elapsed * (1.9 + variation.y) + phase);
-        vec2 travel = windTravel * (.51 + .82 * variation.x) + vec2(flutter, sin(phase + elapsed)) * (.12 + .36 * weather);
-        vec2 ground = cameraOrigin.xz + mod(position.xz + travel - cameraOrigin.xz + 22.0, 44.0) - 22.0;
-        float lower = cameraOrigin.y - 1.9;
-        float height = lower + mod(position.y - lower - fallTime * (.52 + 1.33 * variation.y), 10.0);
-        vec4 mvPosition = modelViewMatrix * vec4(ground.x, height, ground.y, 1.0);
-        vec3 viewWind = (viewMatrix * vec4(wind.x, -1.8, wind.y, 0.0)).xyz;
-        streakAxis = normalize(viewWind.xy + vec2(.0001, -.0001));
-        shape = weather * smoothstep(.29, .84, variation.y);
-        float depth = -mvPosition.z;
-        float border = 1.0 - smoothstep(16.0, 22.0, max(abs(ground.x - cameraOrigin.x), abs(ground.y - cameraOrigin.z)));
-        strength = smoothstep(0.2, 0.78, depth) * border * (.48 + .51 * variation.y);
-        strength *= 1.0 - smoothstep(density, density + .13, variation.z);
-        float flakeSize = (.018 + variation.x * variation.x * .073) * (1.0 + shape * 2.3);
-        gl_PointSize = clamp(pixelScale * flakeSize / max(depth, .45), 1.2, 38.0);
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }
-    `,
-    fragmentShader: `
-      #include <fog_pars_fragment>
-      uniform float illumination;
-      varying vec2 streakAxis;
-      varying float strength;
-      varying float shape;
-      void main() {
-        vec2 point = vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y) - .5;
-        vec2 rotated = vec2(dot(point, streakAxis), dot(point, vec2(-streakAxis.y, streakAxis.x)));
-        rotated.y *= 1.0 + shape * 2.8;
-        float flake = 1.0 - smoothstep(.054, .48, length(rotated));
-        float alpha = strength * flake;
-        if (alpha < .012) discard;
-        gl_FragColor = vec4(vec3(.79, .87, 1.0) * illumination, alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }
-    `,
-  }));
-  flakes.frustumCulled = false;
-  scene.add(flakes);
-  const updateSnow = (dt, camera, storm, snowfall, time, light) => {
-    uniforms.illumination.value = .12 + .88 * light;
-    const gust = 1 + (storm * (.74 + .18 * Math.sin(time * .65) + .07 * Math.sin(time * 1.78))) * 18;
-    uniforms.wind.value.set(gust, gust * (.29 + .075 * Math.sin(time * .14)));
-    uniforms.windTravel.value.addScaledVector(uniforms.wind.value, dt);
-    uniforms.fallTime.value += dt * (.65 + storm * 1.46);
-    uniforms.elapsed.value = time;
-    uniforms.density.value = snowfall ** 1.45;
-    uniforms.weather.value = storm;
-    uniforms.cameraOrigin.value.copy(camera.position);
-  };
-  return {
-    updateSnow,
-    setSnowAmount(percent) {
-      flakes.visible = percent > 0;
-      geometry.setDrawRange(0, Math.round(count * percent / 100));
-    },
-    setViewportHeight(height) { uniforms.pixelScale.value = height * .72; },
-  };
-}
-
 export function createWorld(scene) {
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.FogExp2(FOG, 0.0015);
@@ -1045,7 +944,8 @@ export function createWorld(scene) {
 
   addForest(scene, village, surfaceHeight);
   addShoreDetails(scene, village, surfaceHeight);
-  const { updateSnow, setSnowAmount, setViewportHeight } = addSnowfall(scene);
+  const snowEffect = createSnowfall(scene);
+  const { updateSnow, setSnowAmount, setViewportHeight } = snowEffect;
   const forest = scene.children.filter(mesh => mesh.userData.treeCount);
   const extreme = createExtreme(scene,sky,daylight,ambient,forest,randomSequence(2958));
   Object.assign(winter,extreme.uniforms);
@@ -1067,7 +967,7 @@ export function createWorld(scene) {
     reflectionsEnabled=Boolean(reflections);
     if (reflectionsEnabled) enableEnvironment();
     scene.environment = reflectionsEnabled ? environment : null;
-    setSnowAmount(snow);
+    setSnowAmount(snow, options.snowQuality);
     for (const mesh of forest) {
       mesh.count = Math.round(mesh.userData.treeCount * trees / 100);
       mesh.visible = mesh.count > 0 && !(options.extreme && mesh.userData.crown === 'needles');
@@ -1076,7 +976,6 @@ export function createWorld(scene) {
     materialFiltering=filtering;
     refreshMaterialSettings();
   }
-  let weatherRandom = randomSequence(84508);
   let networkClock = null;
   let clockShift = 0;
   const morning = new THREE.Color(0xcbd9eb);
@@ -1097,30 +996,22 @@ export function createWorld(scene) {
   const dayAmbient = new THREE.Color(0xe5efff);
   const dayGround = new THREE.Color(0x91acbc);
   let elapsed = 0;
-  let storm = 0;
-  let snowfall = 0.17;
-  let snowOverride = null;
+  let conditions = sampleWeather(0);
+  let visual = {...conditions};
+  let override = normalizeWeatherOverride(null);
   let visibility = 1100;
-  let stormAt;
-  let stormUntil;
   let time = START_TIME;
   let light = 1;
 
-  function planStorm(wait, base = elapsed) {
-    stormAt = base + wait;
-    stormUntil = stormAt + 30 + weatherRandom() * 17;
-  }
-
   function reset() {
-    weatherRandom = randomSequence(84508);
     elapsed = 0;
-    storm = 0;
-    snowfall = 0.17;
-    visibility = 1100;
+    conditions = sampleWeather(0,override);
+    visual = {...conditions};
+    visibility = snowOptics(conditions.snowfall,conditions.wind).visibility;
     snowCover.value = 0;
     time = START_TIME;
     light = 1;
-    planStorm(600);
+    snowEffect.reset();
   }
   reset();
 
@@ -1131,16 +1022,17 @@ export function createWorld(scene) {
     // A server restart starts a new shared world. Small packet jitter never rewinds it.
     if (networkClock && nextElapsed < elapsed - 10) reset();
     elapsed = Math.max(elapsed, nextElapsed);
-    while (elapsed > stormUntil + 12) {
-      planStorm(600, stormAt);
+    conditions = sampleWeather(elapsed,override);
+    // Physical weather is shared, but when an admin changes it the picture
+    // transitions smoothly rather than instantly flashing into a whiteout.
+    const blend = 1-Math.exp(-dt*2.5);
+    for(const key of ['snowfall','wind','storm','cloud']){
+      visual[key] = THREE.MathUtils.lerp(visual[key],conditions[key],blend);
     }
-    const entry = THREE.MathUtils.smoothstep(elapsed, stormAt, stormAt + 10);
-    const exit = THREE.MathUtils.smoothstep(elapsed, stormUntil - 6, stormUntil + 12);
-    storm = entry * (1 - exit);
-    const flurry = THREE.MathUtils.smoothstep(0.55 * Math.sin(elapsed * 0.107 - 1.23) +
-      0.45 * Math.sin(elapsed * 0.037 - 0.29), 0.25, 0.84);
-    snowfall = Math.min(1, .17 + flurry * .64 + storm * .86);
-    if(snowOverride!==null){snowfall=snowOverride;storm=THREE.MathUtils.smoothstep(snowfall,.65,1);}
+    visual.direction=conditions.direction;
+    visual.gustWind=conditions.gustWind;
+    const { snowfall } = conditions;
+    const storm = visual.cloud;
     const laying = THREE.MathUtils.smoothstep(snowfall, .28, 1);
     const change = dt * (laying * .031 - (1 - laying) * .0028);
     snowCover.value = THREE.MathUtils.clamp(snowCover.value + change, 0, 1);
@@ -1160,9 +1052,11 @@ export function createWorld(scene) {
     uniforms.night.value = darkness * darkness;
     uniforms.weather.value = storm;
     uniforms.drift.value = elapsed * .009;
-    scene.fog.density = .00155 + darkness * .0013 + snowfall ** 2 * .006 + storm ** 2.3 * .114;
-    visibility = Math.round(1.59 / scene.fog.density);
-    scene.fog.density = Math.max(minFog, scene.fog.density);
+    const optics = snowOptics(visual.snowfall,visual.wind,darkness);
+    // Background mist remains thin. The extra extinction is the contribution
+    // of snow suspended in the air; graphics quality never clears the storm.
+    scene.fog.density = Math.max(minFog,optics.density);
+    visibility = snowOptics(snowfall,conditions.wind,darkness).visibility;
     daylight.color.copy(warmDay).lerp(stormDay, storm).lerp(nightLight, darkness);
     daylight.color.lerp(sunsetLight, dusk * .58);
     daylight.intensity = (0.19 + 1.82 * light) * (1 - .77 * storm);
@@ -1177,7 +1071,7 @@ export function createWorld(scene) {
     daylight.target.position.set(x, 0, z);
     daylight.position.set(x - 46, 26 + light * 19, z - 36);
     extreme.update(time,elapsed,light,storm,camera,DAWN,NIGHTFALL);
-    updateSnow(dt, camera, storm, snowfall, elapsed, light);
+    updateSnow(dt, camera, conditions, elapsed, light);
   }
 
  function canFit(x, z, halfWidth, halfDepth = 0, yaw = 0) {
@@ -1204,23 +1098,25 @@ export function createWorld(scene) {
   return {
     applyGraphics, setViewportHeight, postLight:extreme.postLight,
     reset,
-    get snowOverride(){return snowOverride;},
-    setSnowOverride(value){snowOverride=Number.isFinite(value)?THREE.MathUtils.clamp(value,0,1):null;},
-    setNetworkClock(value, shift = 0) {
+    get weatherOverride(){return {...override};},
+    // Legacy relay: the admin can still preview weather locally until deploy.
+    setWeatherPreview(key,value){
+      if(key==='snow'||key==='wind')override=normalizeWeatherOverride({...override,[key]:value});
+    },
+    clearNetworkWeather(){
+      override=normalizeWeatherOverride(null);networkClock=null;clockShift=0;
+    },
+    setNetworkClock(value, shift = 0, weather) {
       clockShift = Number.isFinite(shift) ? shift : 0;
+      if (weather && typeof weather==='object')override=normalizeWeatherOverride(weather);
       if (Number.isFinite(value) && value >= 0) networkClock = { elapsed: value, receivedAt: performance.now() };
     },
     get state() {
       const night = time >= NIGHTFALL || time < DAWN;
-      const kind = storm > 0.55 ? 'storm' : night ? 'night' : 'clear';
+      const kind = conditions.storm > .55 ? 'storm' : night ? 'night' : 'clear';
       return {
-        storm,
-        snowfall,
-        visibility,
-        light,
-        night,
-        kind,
-        label: kind === 'storm' ? `Метель, видимость ${visibility} м` : snowfall > .56 ? 'Сильный снегопад' : storm > .13 ? 'Снег усиливается' : night ? 'Ночной снег' : 'Лёгкий снег',
+        ...conditions, visibility, light, night, kind,
+        label:weatherLabel({...conditions,visibility,night}),
         time: Math.floor(time),
       };
     },
@@ -1262,3 +1158,4 @@ export function createWorld(scene) {
     },
   };
 }
+

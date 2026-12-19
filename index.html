@@ -29,7 +29,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=fight2"></script>
+  <script type="module" src="./03-game.js?v=snowstorm1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -123,6 +123,7 @@
             <section class="menu-section" aria-labelledby="menu-game-title">
               <h3 id="menu-game-title">Игра</h3>
               <p class="online-status" data-online-status>Общий сервер: подключение…</p>
+              <p id="pause-weather">Морозное утро</p>
               <button id="admin-menu" class="button button-ghost" type="button" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>Панель админа</button>
               <button type="button" class="button button-ghost" id="open-styles">Скины и подарки</button>
               <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
@@ -303,9 +304,16 @@
             <input id="ad-time-range" type="range" min="0" max="1439" step="1" value="540" style="width:100%">
             <button type="button" id="ad-time-apply">Применить время</button>
             <button type="button" data-hour="reset">Вернуть обычное время</button>
-            <div class="ad-row"><label for="ad-snow-range">Интенсивность снега (локально) · <output id="ad-snow-value">17%</output></label></div>
+            <h3>Снег и ветер</h3>
+            <p id="ad-weather-mode">Погода меняется у всех игроков после применения.</p>
+            <div class="ad-row"><label for="ad-snow-range">Интенсивность снега · <output id="ad-snow-value">17%</output></label></div>
             <input id="ad-snow-range" type="range" min="0" max="100" step="1" value="17" style="width:100%">
+            <button type="button" id="ad-snow-apply">Применить снег</button>
             <button type="button" id="ad-snow-reset">Автоматический снегопад</button>
+            <div class="ad-row"><label for="ad-wind-range">Сила ветра · <output id="ad-wind-value">0 м/с</output></label></div>
+            <input id="ad-wind-range" type="range" min="0" max="25" step="1" value="0" style="width:100%">
+            <button type="button" id="ad-wind-apply">Применить ветер</button>
+            <button type="button" id="ad-wind-reset">Автоматический ветер</button>
           </div>
           <div class="ad-broadcast">
             <h3>Объявление всем игрокам</h3>
@@ -526,3 +534,4 @@
   </main>
 </body>
 </html>
+
