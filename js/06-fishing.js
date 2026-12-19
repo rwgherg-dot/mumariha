@@ -1117,6 +1117,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       + (species.id === 'pike' && tackle?.leader.protection > 0 ? tackle.leader.protection : 0));
     fight = {
       fromRod:!tipUp,
+      steering:0, edge:0, side:0, control:0,
       motion: fightMotion(species,tackle?.line,lakeDepth,tackle?.reel?.speed||1,clean),
       rig:tackle, loads: {rod:0,reel:0,line:0},
       cushion, slackBonus: clean ? .55 : tipUp?.slackBonus || 0, species, model, bounds, tail: model.getObjectByName('tail'), startDepth: depth, depth,
@@ -1124,7 +1125,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       landingFrom: null, landingTime: 0,
     };
     changePhase('reeling');
-    announce('hook', 'Рыба на крючке');
+    announce('hook', 'Рыба на крючке! Веди удочку против ухода лески · A/D или джойстик');
   }
 
   function setReeling(held) {
@@ -1297,7 +1298,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     if (t === 1) finishCatch();
   }
 
-  function updateFight(dt, position) {
+  function updateFight(dt, position, steer, view) {
     if (!darkness && fight.species.id === 'burbot') {
       releaseFish('Рассвело. Налим ушёл на глубину');
       return;
@@ -1309,7 +1310,21 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
 
     const { species, model, tail } = fight;
     const {pull,target:targetTension,turn,depth} = fight.motion(dt,fight.depth,reelHeld);
-    fight.tension = THREE.MathUtils.damp(fight.tension, Math.min(1.06, targetTension), 7.0, dt);
+    // Resolve the underwater run onto the camera's right axis. The side
+    // the player sees is the side that counts, even when looking backwards.
+    fight.swimAngle += dt*turn;
+    const rx=view?.[0] ?? 1, rz=view?.[2] ?? 0;
+    const side=(Math.sin(fight.swimAngle)*rx+Math.cos(fight.swimAngle)*rz)/Math.max(.001,Math.hypot(rx,rz));
+    fight.side=side;
+    fight.steering=THREE.MathUtils.damp(fight.steering,steer,10,dt);
+    const counter=-side*fight.steering;
+    fight.control=THREE.MathUtils.damp(fight.control,Math.max(0,counter),6,dt);
+    const pressure=THREE.MathUtils.clamp(pull,.15,1);
+    fight.edge=THREE.MathUtils.damp(fight.edge,
+      (.095+.092*pressure)*(1-.68*fight.control),8,dt);
+    const relief=fight.control*(.04+.14*pressure);
+    const tension=reelHeld ? targetTension-relief+.06*Math.max(0,-counter)*pressure : targetTension;
+    fight.tension = THREE.MathUtils.damp(fight.tension, Math.min(1.06, tension), 7.0, dt);
 
     fight.loads = rigLoads(fight.rig,fight.species,fight.tension);
     const hookLoad = fight.rig ? fight.loads.line*fight.rig.line.strength/fight.rig.hook.strength : 0;
@@ -1331,12 +1346,14 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       return;
     }
 
-    fight.depth = depth;
-    fight.swimAngle += dt * turn;
+    const gain=Math.max(0,fight.depth-depth);
+    const leverage=fight.depth<1.1 ? .95 : .53;
+    fight.depth=depth-gain*leverage*fight.control;
     const radius = Math.min(fight.depth * 0.61, 1.65) * (0.59 + pull * 0.62);
     model.position.copy(activeHole.position);
-    model.position.x += Math.sin(fight.swimAngle) * radius;
-    model.position.z += Math.cos(fight.swimAngle) * radius;
+    const reach=radius*(1-.5*fight.control);
+    model.position.x += Math.sin(fight.swimAngle) * reach;
+    model.position.z += Math.cos(fight.swimAngle) * reach;
     model.position.y = -fight.depth;
     const incline = reelHeld ? THREE.MathUtils.lerp(0.10, 1.0, 1 - Math.min(1, fight.depth * 1.55)) : -0.16;
     model.rotation.set(0.15 * Math.sin(fight.swimAngle), fight.swimAngle, incline);
@@ -1383,18 +1400,21 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       castPoint.set(FORMS[fight.species.id].half * 0.96, -0.011, 0);
       fight.model.localToWorld(castPoint);
     } else {
-      castPoint.x += Math.sin(fight.swimAngle) * 0.072;
+      castPoint.x += Math.sin(fight.swimAngle) * fight.edge;
       castPoint.y = 0.014;
-      castPoint.z += Math.cos(fight.swimAngle) * 0.072;
+      castPoint.z += Math.cos(fight.swimAngle) * fight.edge;
     }
+    if (fight && !fight.landingFrom && fight.edge>.135) ripple.visible=true;
     if (ripple.visible) {
-      const pulse = nearSurface ? (fight.landingFrom ? Math.min(1, fight.landingTime / 0.52) : (elapsed * 2) % 1)
+      const wake=fight && !fight.landingFrom;
+      const pulse = wake ? (elapsed*2.7)%1 : nearSurface ? (fight.landingFrom ? Math.min(1, fight.landingTime / 0.52) : (elapsed * 2) % 1)
         : jigRipple ? (sessionTime * 1.8) % 1
         : Math.min(1, elapsed / 0.42);
       ripple.position.copy(activeHole.position);
-      ripple.position.y += 0.019;
-      ripple.scale.setScalar(0.025 + pulse * (nearSurface ? 0.228 : jigRipple ? 0.095 : 0.13));
-      rippleMaterial.opacity = (1 - pulse) * (nearSurface ? 0.57 : jigRipple ? 0.24 : 0.35);
+      if(wake) ripple.position.lerp(castPoint,.66);
+      ripple.position.y=.019;
+      ripple.scale.setScalar(0.025 + pulse * (wake ? .11 : nearSurface ? 0.228 : jigRipple ? 0.095 : 0.13));
+      rippleMaterial.opacity = (1 - pulse) * (wake ? .68 : nearSurface ? 0.57 : jigRipple ? 0.24 : 0.35);
     }
     const slack = spring ? THREE.MathUtils.clamp(1-jigNod/Math.max(.05,spring.angle),0,1) : 0;
     const sag = lowered ? (.005 + .036*Math.max(slack,drop?.slack ?? 0)) : THREE.MathUtils.lerp(0.17, 0.004, Math.min(1, fight.tension * 1.43));
@@ -1436,7 +1456,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     dropletsShape.attributes.position.needsUpdate = true;
   }
 
-  function update(dt, position, rodTip, surfaceHeight) {
+  function update(dt, position, rodTip, surfaceHeight, steer=0, view=null) {
     elapsed += dt;
     sessionTime += dt;
     nearHole = findNearby(position);
@@ -1490,7 +1510,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
         changePhase('seated');
       }
     }
-    if (phase === 'reeling') updateFight(dt, position);
+    if (phase === 'reeling') updateFight(dt, position, steer, view);
     if (heldCatch) {
       const twitch = Math.sin(elapsed * 12) * Math.exp(-elapsed / 2.3);
       heldCatch.model.rotation.x = .18 * twitch;
@@ -1549,6 +1569,8 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
         snow,
         snowBlocked: snow >= SNOW_BLOCK,
 
+        rodSide: fight && !fight.landingFrom ? fight.steering : 0,
+        fishSide: fight && !fight.landingFrom ? fight.side : 0,
         tension: fight ? Math.min(1, fight.tension) : 0,
         gearLoads: fight?.rig ? fight.loads : null,
         tensionLimits: { low: SLACK_TENSION, high: DANGER_TENSION + (fight?.cushion ?? 0) },

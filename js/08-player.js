@@ -719,7 +719,7 @@ const touchMove = new THREE.Vector2();
   let cameraRoll = 0;
   let cameraReady = false;
   let driverView = false;
-  let tension = 0;
+  let tension = 0, rodSide=0, fishSide=0;
   let reelProgress = 0;
   let reelHeld = false, spoolSpeed = 0;
   let jigLift = 0;
@@ -870,7 +870,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       // Keep the loaded tip above the lower edge even with a narrow field of view.
       const halfHeight = Math.tan(camera.fov * Math.PI / 360);
       const handX = Math.min(.205, halfHeight * camera.aspect * .59);
-      firstPersonRod.position.set(handX, -Math.min(.213, halfHeight * .41) + castLift * .10 + lift, -.66);
+      const sweep=Math.min(.18,halfHeight*camera.aspect*.53);
+      firstPersonRod.position.set(handX+rodSide*sweep*.45, -Math.min(.213, halfHeight * .41) + castLift * .10 + lift, -.66);
 
       gripAim.set(-0.32, -0.16, -0.85);
       if (hasTarget) {
@@ -879,7 +880,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
         camera.worldToLocal(gripAim).sub(firstPersonRod.position);
       }
       gripAim.set(
-        THREE.MathUtils.clamp(gripAim.x, -0.67, 0.24),
+        THREE.MathUtils.clamp(gripAim.x, -0.67, 0.24)+sweep*(rodSide*1.35+fishSide*tension*.46),
         THREE.MathUtils.clamp(gripAim.y, -.15, .18) + castLift * .42 + jigLift * .21,
         Math.min(gripAim.z, -0.66),
       ).normalize();
@@ -1129,6 +1130,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       seatedPose = Boolean(mechanics.seated ?? localSeatedPhases.has(next));
       hasTarget = Boolean(nextTarget);
       if (nextTarget) target.copy(nextTarget);
+      rodSide=mechanics.rodSide ?? 0;
+      fishSide=mechanics.fishSide ?? 0;
       tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
       reelProgress = THREE.MathUtils.clamp(mechanics.reelProgress ?? 0, 0, 1);
       reelHeld = Boolean(mechanics.reelHeld);

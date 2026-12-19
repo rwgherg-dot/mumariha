@@ -5,10 +5,10 @@ import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=weatheradmin1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=gift1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fight2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=gift1';
 import { createTransport } from './js/11-transport.js?v=arrival1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shoal1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=fight2';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
@@ -872,7 +872,8 @@ function frame(now) {
         if (state.phase === 'drilling') fishing.drillTurn(dt * 6);
         else spaceDrilling = false;
       }
-      fishing.update(dt, player.position, rodTip, world.surfaceHeight);
+      const steerRod=playing && state.phase==='reeling' ? player.travelInput().steer : 0;
+      fishing.update(dt, player.position, rodTip, world.surfaceHeight, steerRod, camera.matrixWorld.elements);
       currentFishing = fishing.state;
       session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
       game.fishingMap.update(player);
