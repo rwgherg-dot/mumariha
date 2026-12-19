@@ -101,23 +101,39 @@ export const skyLight = `
   vec2 cuv = cloudUV(cameraPosition.xz,ray);
   float large = cloudLayer(cuv);
   float filaments = texture2D(winterField,cuv*vec2(4.,12.)-winterWind*.74).r;
-  float mass = large + .12*(filaments-.5);
+  // Three heights along the view ray give the underside of the cloud bank
+  // parallax. Use the same cloud field as the projected shadows on the lake.
+  vec2 climb = .013*ray.xz/max(.17,elevation);
+  float lower = cloudLayer(cuv-climb);
+  float upper = cloudLayer(cuv+climb);
+  float mass = .54*large+.23*(lower+upper)+.17*(filaments-.5);
   float coverage = smoothstep(.44,.62,mass)*smoothstep(.025,.16,elevation);
   float glow = clamp(dot(ray,winterSun),0.,1.);
   float lowSun = winterWarm * pow(glow,3.);
   vec3 sunlight = mix(vec3(1.,.91,.73),vec3(1.,.42,.15),winterWarm);
-  vec3 blue = mix(vec3(.68,.81,.94),vec3(.055,.185,.40),pow(elevation,.52));
+  vec3 blue = mix(vec3(.59,.76,.98),vec3(.034,.12,.32),pow(elevation,.39));
   blue = mix(blue,vec3(.98,.39,.17),lowSun*exp(-elevation*4.));
   sky = mix(sky,blue,winterDay);
   // Compare optical depths towards the light for silver cloud edges.
   float shade = cloudLayer(cuv+winterSun.xz*.021);
-  float edge = clamp((mass-shade)*4.+.45,0.,1.);
+  float edge = clamp((mass-shade)*4.+.48+(upper-lower)*1.6,0.,1.);
+  float extinction = smoothstep(.5,.71,lower)*smoothstep(.48,.65,shade);
   vec3 cloudColor = mix(vec3(.26,.36,.50),vec3(1.12,1.15,1.17),edge);
-  cloudColor *= 1.15-.48*smoothstep(.55,.79,mass);
+  cloudColor *= 1.06-.49*smoothstep(.55,.79,mass);
+  cloudColor = mix(cloudColor,vec3(.19,.27,.39),extinction*.77);
   cloudColor += sunlight*(.34+2.6*pow(glow,32.))*edge;
+  cloudColor = mix(cloudColor,cloudColor*vec3(1.38,.68,.48),winterWarm*(.28+.67*edge));
   sky = mix(sky,mix(bank*(.45+edge*.65),cloudColor,winterDay),coverage);
   float transmission = 1.-.94*smoothstep(.46,.69,mass);
-  float disc = 1.-smoothstep(.006,.009+fwidth(glow)*20.,length(ray-winterSun));
+  // A 22-degree ice halo with a warm inner rim and two parhelia at the
+  // sun's elevation. Work in angular space so the halo follows FOV changes.
+  float radius = length(ray-winterSun);
+  float ring = smoothstep(.369,.38,radius)*(1.-smoothstep(.38,.424,radius));
+  float dog = exp(-abs(elevation-winterSun.y)*43.)*exp(-abs(radius-.388)*38.);
+  vec3 spectrum = mix(vec3(1.,.49,.21),vec3(.53,.79,1.),smoothstep(.374,.395,radius));
+  sky += spectrum * glowStrength * transmission * smoothstep(.0,.11,elevation)
+      * (.18*ring + .76*dog) * (.25+filaments);
+  float disc = 1.-smoothstep(.006,.009+fwidth(glow)*20.,radius);
   sky += sunlight * glowStrength * transmission *
     (.39*pow(glow,7.) + 1.5*pow(glow,120.) + 3.2*pow(glow,1700.) + disc*14.);
 `;
@@ -307,6 +323,7 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   const haze = new THREE.Color(0xffcbab);
   const moon = new THREE.Vector3(-46,26,-36).normalize();
   const dir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+  const postLight = { sun:new THREE.Vector3(-.63,.39,-.62).normalize(), day:1, clear:1, warm:0 };
   let active=false, density=-1;
 
   function apply(options,materials) {
@@ -342,13 +359,21 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   }
 
   function update(time,elapsed,light,storm,camera,dawn,nightfall) {
-    if(!active) return;
+    postLight.day=light;
+    postLight.clear=1-storm;
+    if(!active) {
+      postLight.sun.set(-.63,.39,-.62).normalize();
+      postLight.warm=0;
+      return;
+    }
     const phase=THREE.MathUtils.clamp((time-dawn)/(nightfall-dawn),0,1)*Math.PI;
     const height=Math.sin(phase);
     const sun=uniforms.winterSun.value;
     sun.set(Math.cos(phase),.055+.51*height,.34+.66*height).normalize();
     const warm=1-THREE.MathUtils.smoothstep(height,.02,.71);
     const clear=1-storm;
+    postLight.sun.copy(sun);
+    postLight.warm=warm;
     uniforms.winterWarm.value=warm;
     uniforms.winterDay.value=light;
     uniforms.winterClear.value=clear;
@@ -377,5 +402,5 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
     origin.addScaledVector(up,Math.round(v/step)*step-v);
     daylight.position.copy(origin).addScaledVector(dir,66);
   }
-  return {uniforms,apply,update};
+  return {uniforms,apply,update,postLight};
 }

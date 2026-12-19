@@ -1,3 +1,5 @@
+import { createWinterPost } from './47-winter-post.js?v=polar2';
+
 const storageKey = 'mumariha.graphics.v1';
 const mobile = matchMedia('(pointer: coarse), (hover: none)').matches ||
   (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) <= 820);
@@ -9,9 +11,9 @@ const presets = {
   high:   { scale: 85, distance: 1200, shadows: 1024, aa: 1, filtering: 4, detail: 1, reflections: 1, trees: 90,  snow: 75 },
   max:    { scale: 100,distance: 2000, shadows: 2048, aa: 1, filtering: 8, detail: 1, reflections: 1, trees: 100, snow: 100 },
 };
-for (const preset of Object.values(presets)) Object.assign(preset, { extreme: 0, adaptive: 0 });
+for (const preset of Object.values(presets)) Object.assign(preset, { extreme: 0, adaptive: 0, shaders: 0 });
 presets.extreme = {
-  ...presets.max, extreme: 1, adaptive: 1,
+  ...presets.max, extreme: 1, adaptive: 1, shaders: mobile ? 1 : 2,
   shadows: mobile ? 1024 : 2048, filtering: mobile ? 4 : 8,
 };
 const defaults = { ...presets[mobile ? 'fast' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 0 };
@@ -26,6 +28,7 @@ const groups = [
     ['fov', 'Угол обзора', { min: 40, max: 90, step: 1, unit: '°' }],
   ]],
   ['Мир', [
+    ['shaders', 'Шейдеры', [[0, 'Выкл.'], [1, 'Сияние'], [2, 'Ультра']]],
     ['extreme', 'Эффекты «Экстрим»', toggle],
     ['distance', 'Дальность', { min: 300, max: 2000, step: 100, unit: ' м' }],
     ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
@@ -51,6 +54,10 @@ export function createGraphics(onChange) {
   let saved, persistent = true;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); }
   catch { saved = null; }
+
+  // Upgrade already-saved Extreme profiles without changing other presets.
+  if (saved?.extreme === 1 && saved.shaders === undefined) settings.shaders = presets.extreme.shaders;
+  let post = null, postKey = '';
 
   for (const [title, rows] of groups) {
     const group = document.createElement('fieldset');
@@ -103,9 +110,11 @@ export function createGraphics(onChange) {
     for (const sync of fields) sync();
     counter.hidden = !settings.counter;
     status.textContent = !persistent ? 'Браузер не сохранил настройки. Изменения действуют до перезагрузки.'
-      : initialAA !== settings.aa ? 'Для смены сглаживания обновите страницу после рыбалки. Остальные настройки применены.'
-      : settings.extreme ? 'Динамичный свет, облака, детальный лес и лёд. ' + (settings.adaptive
-        ? 'Разрешение 3D подстраивается под FPS.' : 'Авторазрешение выключено.')
+      : postKey && settings.shaders && !post ? 'HDR недоступен на этом устройстве. Игра продолжит работу без постобработки.'
+      : !settings.shaders && initialAA !== settings.aa ? 'Для смены сглаживания обновите страницу после рыбалки. Остальные настройки применены.'
+      : settings.shaders ? (settings.shaders === 2 ? 'Солнечные лучи, свечение и контактные тени.' : 'Солнечные лучи и мягкое свечение.')
+        + (settings.adaptive ? ' Разрешение 3D подстраивается под FPS.' : '')
+      : settings.extreme ? 'Динамичный свет, облака, детальный лес и лёд.'
       : 'Изменения сохраняются на этом устройстве.';
   }
   function commit() {
@@ -170,6 +179,22 @@ export function createGraphics(onChange) {
       camera.fov = settings.fov;
       camera.updateProjectionMatrix();
       world.applyGraphics(settings);
+      const key = settings.shaders + '/' + settings.aa;
+      if (key !== postKey) {
+        post?.dispose();
+        post = settings.shaders ? createWinterPost(renderer, settings.shaders, settings.aa) : null;
+        postKey = key;
+        refresh();
+      }
+    },
+    render({ renderer, world, scene, camera }) {
+      if (post) {
+        if (post.render(scene, camera, world.postLight)) return;
+        post.dispose();
+        post = null;
+        refresh();
+      }
+      renderer.render(scene, camera);
     },
     shouldRender(now, screen) {
       if (lastScreen !== screen) {

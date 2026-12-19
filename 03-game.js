@@ -3,7 +3,7 @@ import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=extreme1';
+import { createWorld } from './js/04-world.js?v=polar2';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=market3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=econ1';
 import { createTransport } from './js/11-transport.js?v=snowroads1';
@@ -19,7 +19,7 @@ import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=holiday1';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=extreme1';
+import { createGraphics } from './js/33-graphics.js?v=polar2';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=market3';
 
@@ -883,7 +883,7 @@ function frame(now) {
     if (graphics.shouldRender(now, screen)) {
       if (graphics.adapt(now, screen)) resize();
       if (screen === 'specimen') game.catchView.draw(renderer, now);
-      else renderer.render(scene, camera);
+      else graphics.render(game);
     }
   }
   requestAnimationFrame(frame);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=extreme1';
+import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=polar2';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
@@ -1201,7 +1201,7 @@ export function createWorld(scene) {
   }
 
   return {
-    applyGraphics, setViewportHeight,
+    applyGraphics, setViewportHeight, postLight:extreme.postLight,
     reset,
     setNetworkClock(value, shift = 0) {
       clockShift = Number.isFinite(shift) ? shift : 0;
