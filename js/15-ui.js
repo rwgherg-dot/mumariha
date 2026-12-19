@@ -221,7 +221,7 @@ export function createUI(document) {
 
     // Identical controls throughout the cast. Only the spring tip signals a bite.
     const lineDown = phase === 'waiting' || phase === 'bite';
-    action.hidden = lineDown;
+    action.hidden = lineDown || (!isTouch && phase === 'idle' && !context.inventory.drill && headline === 'Возьми ледобур');
     touchStrike.hidden = touchDepth.hidden = !isTouch || !lineDown;
     const displayedPhase = lineDown ? 'waiting' : phase;
 

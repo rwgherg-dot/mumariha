@@ -14,7 +14,7 @@ import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
 import { createStorage } from './js/17-storage.js?v=gift1';
 import { createAccount } from './js/24-account.js?v=gift1';
-import { createUI, bindTouch } from './js/15-ui.js?v=gift1';
+import { createUI, bindTouch } from './js/15-ui.js?v=cleanhud1';
 import { createMarketUI } from './js/23-market-ui.js?v=holiday1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=arrival1';
@@ -139,6 +139,7 @@ function changeScreen(next) {
     || (next === 'market' && marketReturn === 'pause');
   root.classList.toggle('menu-background', menuBackground);
   screen = next;
+  if(next !== 'playing') root.classList.remove('clean-view');
   ui.show(next);
   if (next === 'admin') desk.show();
   if (screen === 'gear') updateGear();
@@ -773,7 +774,14 @@ document.addEventListener('pointerlockchange', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && screen === 'playing') changeScreen('pause');
 });
+find('hide-hud').addEventListener('click',()=>{changeScreen('playing');root.classList.add('clean-view');});
+find('restore-hud').addEventListener('click',()=>root.classList.remove('clean-view'));
 window.addEventListener('keydown', (event) => {
+  if(screen === 'playing' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing && event.code === 'KeyU') {
+    event.preventDefault();
+    if(!event.repeat) root.classList.toggle('clean-view');
+    return;
+  }
   if (screen === 'site' || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
   if (screen === 'admin' && desk.confirming) return;
   if (event.code === 'F2' && game?.admin.allowed && ['pause','playing','admin'].includes(screen)) {
