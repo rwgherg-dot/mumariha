@@ -190,7 +190,14 @@ export function createHoliday(scene,world,storage,account,audio,toast,exit,refre
   const decorateTree=decorate(tree),show=fireworks(scene,tree,audio);
   const fishList=el('tree-fish'),submit=el('tree-submit'),action=el('style-action');
   let state,offset=0,online=false,busy=false,playing=false,tab='tree',item,preview;
-  let previousSecond=-1,notice='',radioOn=false,lastRound=0;
+  let previousSecond=-1,notice='',radioOn=true,lastRound=0;
+  try {radioOn=localStorage.getItem('mumariha.radio')!=='off';} catch {}
+  radio.light(radioOn);
+  const parking=scene.getObjectByName('Расчищенная парковка');
+  const bounds=new T.Box3().setFromObject(parking);
+  // Include the player spawn and rental sleds just east of the cleared lot.
+  bounds.expandByPoint(world.getSpawnPoint());
+  const nearest=new T.Vector3();
   const now=()=>Date.now()+offset;
   const remaining=()=>state?.finished?Math.max(0,state.finished+state.duration-now()):0;
   const count=()=>!state || (state.finished && !remaining())?0:state.count;
@@ -317,13 +324,16 @@ export function createHoliday(scene,world,storage,account,audio,toast,exit,refre
     },
     toggleRadio(){
       radioOn=!radioOn;
+      try {localStorage.setItem('mumariha.radio',radioOn?'on':'off');} catch {}
       radio.light(radioOn);
       toast(radioOn?'Радио 31.12  ·  Новогодние мелодии':'Радио выключено');
     },
     update(position,live) {
       if(radioOn || playing) {
         const d=position.distanceTo(radio.root.position);
-        const level=radioOn && live ? 1-T.MathUtils.smoothstep(d,2,24):0;
+        const outside=position.distanceTo(bounds.clampPoint(position,nearest));
+        const level=radioOn && live ? (1-.43*T.MathUtils.smoothstep(d,4,36))*
+          (1-T.MathUtils.smoothstep(outside,1,13)):0;
         audio.radio(level);playing=level>0;
       }
       const second=Math.floor(now()/1000);

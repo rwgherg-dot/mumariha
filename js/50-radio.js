@@ -1,79 +1,131 @@
-// Instrumental bell arrangements in eighth notes. No external streams.
-const tunes=[
-  [4,.238,[
-    'E4 E4 E8 E4 E4 E8','E4 G4 C6 D2 E16',
-    'F4 F4 F6 F2 F4 E4 E4 E2 E2','E4 D4 D4 E4 D8 G8',
-    'E4 E4 E8 E4 E4 E8','E4 G4 C6 D2 E16',
-    'F4 F4 F6 F2 F4 E4 E4 E2 E2','G4 G4 F4 D4 C16',
-  ],['C','C','F','G','C','C','F','C']],
-  [3,.259,[
-    'c4 c2 d2 c2 B2','A4 A4 A4','d4 d2 e2 d2 c2','B4 G4 G4',
-    'e4 e2 f2 e2 d2','c4 A4 G2 G2','A4 d4 B4','c8 G4',
-    'c4 c4 c4','B8 B4','c4 B4 A4','G8 d4',
-    'e4 d2 c2 B2 A2','G4 G4 G2 G2','A4 d4 B4','c12',
-  ],['C','F','D','G','E','A','G','C','C','G','A','G','C','C','G','C']],
+// Instrumental arrangements of traditional Christmas tunes. Each bar starts
+// with its chord, then melody notes in eighths. Uppercase C is middle C.
+const songs=[
+  {name:'Jingle Bells',bpm:128,beats:4,shift:0,swing:.14,bars:[
+    'C E2 E2 E4','C E2 E2 E4','C E2 G2 C3 D','C E8',
+    'F F2 F2 F3 F','C F2 E2 E2 E E','D D2 D2 E2 D2','G G8',
+    'C E2 E2 E4','C E2 E2 E4','C E2 G2 C3 D','C E8',
+    'F F2 F2 F3 F','C F2 E2 E2 E E','G G2 G2 F2 D2','C C8',
+  ]},
+  {name:'Deck the Halls',bpm:116,beats:4,shift:2,swing:.04,bars:[
+    'C G3 F E2 D2','C C2 D2 E2 C2','G D E F D E3 D','C C2 H2 C4',
+    'C G3 F E2 D2','C C2 D2 E2 C2','G D E F D E3 D','C C2 H2 C4',
+    'G D3 E F2 D2','C E3 F G2 D2','D E F G A B2 c2','G B2 A2 G4',
+    'C G3 F E2 D2','C C2 D2 E2 C2','F A A A A G3 F','C E2 D2 C4',
+  ]},
+  {name:'We Wish You a Merry Christmas',bpm:114,beats:3,shift:-3,swing:0,bars:[
+    'G -4 G2','C c2 c d c B','F A2 A2 A2','D d2 d e d c','G B2 G2 G2',
+    'E e2 e f e d','Am c2 A2 G G','G A2 d2 B2','C c4 G2',
+    'C c2 c2 c2','G B4 B2','Am c2 B2 A2','G G4 G2',
+    'E e2 d d c B','Am G2 G2 G G','G A2 d2 B2','C c6',
+  ]},
 ];
-const pitch={C:0,D:2,E:4,F:5,G:7,A:9,B:11,c:12,d:14,e:16,f:17};
-function score(context) {
-  const rate=22050;
-  const length=tunes.reduce((sum,[beats,step,bars])=>sum+beats*2*step*bars.length+1,0);
-  const buffer=context.createBuffer(1,Math.ceil(length*rate),rate);
-  const data=buffer.getChannelData(0);
-  // Cache the bell strikes at each pitch instead of scheduling hundreds of nodes.
-  const samples=new Map();
-  function note(time,key,gain) {
-    if(!samples.has(key)) {
-      const w=2*Math.PI*261.626*2**(key/12);
-      const sample=new Float32Array(rate*1.35);
-      for(let i=0;i<sample.length;i++) {
-        const t=i/rate, angle=w*t;
-        sample[i]=Math.min(1,t*150)*Math.exp(-4.3*t)*(Math.sin(angle)
-          +.33*Math.sin(angle*2.008)+.2*Math.sin(angle*3.99)*Math.exp(-7*t));
-      }
-      samples.set(key,sample);
+const notes={L:-5,H:-1,C:0,D:2,E:4,F:5,G:7,A:9,B:11,c:12,d:14,e:16,f:17};
+const chords={C:[0,4,7],F:[5,9,12],G:[-5,-1,2],D:[2,6,9],Am:[-3,0,4],E:[4,8,11]};
+
+// Generate a compact bank of one-shots once, instead of a PCM buffer for
+// the entire playlist. The browser resamples each instrument to concert pitch.
+function instruments(context) {
+  const rate=24000;
+  const bank={};
+  let seed=127;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648)-1;
+  function sample(name,length,fn) {
+    const b=context.createBuffer(1,Math.ceil(length*rate),rate),v=b.getChannelData(0);
+    for(let i=0;i<v.length;i++){
+      const t=i/rate;
+      v[i]=fn(t,1643.84*t)*Math.min(1,(length-t)*60);
     }
-    const start=Math.floor(time*rate),sample=samples.get(key);
-    for(let i=0;i<sample.length && i+start<data.length;i++) data[start+i]+=sample[i]*gain;
+    bank[name]=b;
   }
-  let time=.1;
-  for(const [beats,step,bars,chords] of tunes) {
-    bars.forEach((bar,i)=>{
-      const root=pitch[chords[i]]-12;
-      for(let j=0;j<beats*2;j+=2) {
-        note(time+j*step,root+(j?7:0),.16);
-        note(time+(j+1)*step,root+12,.085);
-      }
-      let at=time;
-      for(const token of bar.split(' ')) {
-        note(at,pitch[token[0]]+12,.28);
-        at+=Number(token.slice(1))*step/(beats===4?4:2);
-      }
-      time+=step*beats*2;
-    });
-    time+=1;
-  }
-  return buffer;
+  const sin=Math.sin,exp=Math.exp;
+  sample('keys',2.4,(t,a)=>Math.min(1,t*280)*(
+    (sin(a)+.38*sin(a*1.002))*exp(-1.85*t)*.57+
+    (.31*sin(2.003*a)+.17*sin(3.008*a)+.09*sin(5.03*a))*exp(-4.4*t)+.06*random()*exp(-65*t)));
+  sample('strings',4.2,(t,a)=>{
+    const phase=a+.19*sin(33*t);
+    return Math.min(1,t*9)*(.28*sin(phase)+.23*sin(phase*.994)+.25*sin(phase*1.006)
+      +.15*sin(phase*2.002)+.085*sin(phase*3.01)+.02*random());
+  });
+  sample('bass',1,(t,a)=>Math.min(1,t*230)*(.77*sin(a)+.22*sin(a*2)+.09*sin(a*3))*exp(-4.5*t));
+  sample('chime',3,(t,a)=>Math.min(1,t*160)*exp(-2.2*t)*(.7*sin(a)+.21*sin(a*2.74)+.13*sin(a*5.42)));
+  sample('kick',.4,t=>sin(345*t+23*(1-exp(-38*t)))*exp(-13*t));
+  let prev=0;
+  sample('bells',.29,t=>{
+    const n=random(),h=n-prev;prev=n;
+    return exp(-16*t)*(.18*h+.13*sin(25700*t)+.19*sin(32460*t)+.12*sin(38750*t));
+  });
+  sample('brush',.25,t=>(.4*random()+.25*sin(1180*t))*exp(-21*t));
+  return bank;
 }
 
 export function radioAudio(context,master) {
+  const bank=instruments(context);
   const channel=context.createGain();
-  const filter=context.createBiquadFilter();
-  filter.type='lowpass';filter.frequency.value=3500;
   channel.gain.value=0;
-  filter.connect(channel).connect(master);
-  let source,buffer,prev=0;
-  return level=>{
-    if(level>0 && !source) {
-      buffer ||= score(context);
-      source=context.createBufferSource();
-      source.buffer=buffer;source.loop=true;
-      source.connect(filter);source.start(0,(Date.now()/1000)%buffer.duration);
+  channel.connect(master);
+  const room=context.createDelay(.3),returnGain=context.createGain();
+  room.delayTime.value=.093;
+  returnGain.gain.value=.12;
+  channel.connect(room).connect(returnGain).connect(master);
+  let index=0,bar=0,next=0,timer=null,prev=0;
+  function play(name,at,pitch,volume,length) {
+    const source=context.createBufferSource(),gain=context.createGain();
+    source.buffer=bank[name];
+    source.playbackRate.value=2**(pitch/12);
+    gain.gain.setValueAtTime(volume,at);
+    gain.gain.setTargetAtTime(0,at+length,.036);
+    source.connect(gain).connect(channel);
+    source.start(at);
+    source.stop(at+length+.2);
+  }
+  function schedule() {
+    const now=context.currentTime;
+    if(next<now) next=now+.018;
+    if(next>now+.48) return;
+    const song=songs[index],beat=60/song.bpm;
+    const [key,...line]=song.bars[bar].split(' ');
+    const chord=chords[key].map(n=>n+song.shift);
+    const duration=beat*song.beats;
+    const strings=index===2 || (index===0 && bar>=16);
+    for(const n of chord) play('strings',next,n-12,.085,duration*.93);
+    for(let j=0;j<song.beats;j++) {
+      const t=next+j*beat;
+      if(j===0 || j===2 && song.beats===4) {
+        play('bass',t,chord[j===0?0:2]-24,.32,beat*1.22);
+        play('kick',t,0,.165,.31);
+      } else {
+        play('brush',t,0,.11,.21);
+        chord.forEach((n,k)=>play('keys',t+k*.011,n,.104,beat*.53));
+      }
+      play('bells',t,0,j%2?.13:.075,.19);
+      play('bells',t+beat*(.5+song.swing),2,.09,.16);
     }
-    if(Math.abs(prev-level)>.005 || level===0 && prev!==0) {
-      channel.gain.setTargetAtTime(level*.62,context.currentTime,.12);
+    let count=0;
+    for(const token of line) {
+      const steps=Number(token.slice(1))||1;
+      const t=next+beat*(count*.5+(count%2)*song.swing);
+      if(token[0]!=='-') {
+        const pitch=notes[token[0]]+song.shift;
+        play('keys',t,pitch,.34,beat*steps*.47);
+        if(strings) play('strings',t,pitch,.22,beat*steps*.43);
+        if(!strings || steps>=3) play('chime',t,pitch+12,.145,beat*steps*.53);
+      }
+      count+=steps;
+    }
+    next+=duration;
+    if(++bar===song.bars.length) {bar=0;index=(index+1)%songs.length;next+=.36;}
+  }
+  return level=>{
+    if(level>0 && timer===null) {
+      schedule();
+      timer=setInterval(schedule,180);
+    }
+    if(!level && timer!==null) {clearInterval(timer);timer=null;}
+    if(Math.abs(prev-level)>.005 || !level && prev) {
+      channel.gain.setTargetAtTime(level*.81,context.currentTime,level ? .13 : .07);
       prev=level;
     }
-    if(!level && source) {source.stop(context.currentTime+.5);source=null;}
   };
 }
 

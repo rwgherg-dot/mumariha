@@ -1,4 +1,4 @@
-import { createHoliday } from './js/49-holiday.js?v=radio2';
+import { createHoliday } from './js/49-holiday.js?v=carols1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=snowroads1';
 import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
@@ -11,7 +11,7 @@ import { createTransport } from './js/11-transport.js?v=gift1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=market3';
 import { createEquipment } from './js/10-equipment.js?v=gift1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
-import { createGameAudio } from './js/16-audio.js?v=gift1';
+import { createGameAudio } from './js/16-audio.js?v=carols1';
 import { createStorage } from './js/17-storage.js?v=gift1';
 import { createAccount } from './js/24-account.js?v=gift1';
 import { createUI, bindTouch } from './js/15-ui.js?v=gift1';
