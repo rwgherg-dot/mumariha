@@ -11,7 +11,7 @@ import { createTransport } from './js/11-transport.js?v=gift1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=market3';
 import { createEquipment } from './js/10-equipment.js?v=gift1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
-import { createGameAudio } from './js/16-audio.js?v=carols1';
+import { createGameAudio } from './js/16-audio.js?v=live1';
 import { createStorage } from './js/17-storage.js?v=gift1';
 import { createAccount } from './js/24-account.js?v=gift1';
 import { createUI, bindTouch } from './js/15-ui.js?v=gift1';
@@ -147,6 +147,7 @@ function changeScreen(next) {
     if (screen === 'fish') ui.renderFish(storage.state);
   if (screen === 'catch') ui.renderSession(game.session.catches);
   game?.audio.setMuted(screen !== 'playing');
+  if (game && screen==='playing') game.holiday.update(game.player.position,true);
 }
 
 function launch() {

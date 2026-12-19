@@ -1,4 +1,4 @@
-import { radioAudio, fireworkSound } from './50-radio.js?v=carols1';
+import { radioAudio, fireworkSound } from './50-radio.js?v=live1';
 const SOUND_FILES = {
   'lake-ice-long-1': 'lake-ice-long-1.wav', 'lake-ice-long-2': 'lake-ice-long-2.wav', 'lake-ice-long-3': 'lake-ice-long-3.wav',
   'lake-ice-1': 'lake-ice-1.wav', 'lake-ice-2': 'lake-ice-2.wav',
@@ -380,6 +380,7 @@ export function createGameAudio() {
         windGain.connect(master);
         for (const name of files.keys()) load(name);
       }
+      radio?.resume();
       startEngine().catch((error) => console.warn('[audio] Не удалось запустить двигатель:', error));
       startSled().catch((error) => console.warn('[audio] Не удалось запустить звук корыта:', error));
       if (context.state !== 'running') context.resume().then(startWind).catch(() => {});
