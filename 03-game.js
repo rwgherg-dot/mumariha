@@ -4,7 +4,7 @@ import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=arrival1';
+import { createWorld } from './js/04-world.js?v=weatheradmin1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=gift1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=gift1';
 import { createTransport } from './js/11-transport.js?v=arrival1';
@@ -22,7 +22,7 @@ import { spawnPoint } from './js/18-shoreline.js';
 
 import { createGraphics } from './js/33-graphics.js?v=polar2';
 
-import { createAdminPanel } from './js/34-admin-panel.js?v=market3';
+import { createAdminPanel } from './js/34-admin-panel.js?v=weatheradmin1';
 
 const find = (id) => document.getElementById(id);
 const canvas = find('viewport');

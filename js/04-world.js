@@ -1099,6 +1099,7 @@ export function createWorld(scene) {
   let elapsed = 0;
   let storm = 0;
   let snowfall = 0.17;
+  let snowOverride = null;
   let visibility = 1100;
   let stormAt;
   let stormUntil;
@@ -1139,6 +1140,7 @@ export function createWorld(scene) {
     const flurry = THREE.MathUtils.smoothstep(0.55 * Math.sin(elapsed * 0.107 - 1.23) +
       0.45 * Math.sin(elapsed * 0.037 - 0.29), 0.25, 0.84);
     snowfall = Math.min(1, .17 + flurry * .64 + storm * .86);
+    if(snowOverride!==null){snowfall=snowOverride;storm=THREE.MathUtils.smoothstep(snowfall,.65,1);}
     const laying = THREE.MathUtils.smoothstep(snowfall, .28, 1);
     const change = dt * (laying * .031 - (1 - laying) * .0028);
     snowCover.value = THREE.MathUtils.clamp(snowCover.value + change, 0, 1);
@@ -1202,6 +1204,8 @@ export function createWorld(scene) {
   return {
     applyGraphics, setViewportHeight, postLight:extreme.postLight,
     reset,
+    get snowOverride(){return snowOverride;},
+    setSnowOverride(value){snowOverride=Number.isFinite(value)?THREE.MathUtils.clamp(value,0,1):null;},
     setNetworkClock(value, shift = 0) {
       clockShift = Number.isFinite(shift) ? shift : 0;
       if (Number.isFinite(value) && value >= 0) networkClock = { elapsed: value, receivedAt: performance.now() };

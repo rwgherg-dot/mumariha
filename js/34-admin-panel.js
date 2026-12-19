@@ -50,6 +50,8 @@ export function createAdminPanel(getGame, close, resume) {
   const dialog=byId('confirm'), rows=new Map();
   const tabs=[...document.querySelectorAll('#admin-screen [data-page]')];
   const hours=[...document.querySelectorAll('#admin-screen [data-hour]')];
+  const timeRange=byId('time-range'), snowRange=byId('snow-range');
+  let timeEdited=false;
   let localId=null;
   let odds;
   let page='players', visible=false, roster=[], chosen=null, server=null, previous=null;
@@ -157,10 +159,12 @@ export function createAdminPanel(getGame, close, resume) {
       const weather=g.world.state;
       byId('clock').textContent=clock(weather.time);
       byId('weather').textContent=weather.label;
+      if(!timeEdited){timeRange.value=weather.time;byId('time-value').textContent=clock(weather.time);}
+      if(g.world.snowOverride===null){snowRange.value=Math.round(weather.snowfall*100);byId('snow-value').textContent=snowRange.value+'%';}
       byId('back').disabled=!previous;
       byId('travel-hint').textContent=travelError(g)||'Перемещает только твоего персонажа.';
     }
-    for(const button of [...hours,byId('warn'),byId('remove'),byId('send')])button.disabled=!server||busy;
+    for(const button of [...hours,byId('time-apply'),byId('warn'),byId('remove'),byId('send')])button.disabled=!server||busy;
   }
   function changePage(next) {
     page=next;
@@ -231,9 +235,13 @@ export function createAdminPanel(getGame, close, resume) {
   search.oninput=render;
   byId('go').onclick=()=>travel('player');
   for(const btn of document.querySelectorAll('#admin-screen [data-trip]'))btn.onclick=()=>travel(btn.dataset.trip);
+  timeRange.oninput=()=>{timeEdited=true;byId('time-value').textContent=clock(Number(timeRange.value));};
+  byId('time-apply').onclick=()=>{const minute=Number(timeRange.value);ask('Установить '+clock(minute)+'?', 'Время изменится у всех игроков. Суточный цикл продолжится.',async()=>{if(await run('time',{minute}))timeEdited=false;});};
+  snowRange.oninput=()=>{const g=getGame();if(!visible||!g?.admin.allowed)return;g.world.setSnowOverride(Number(snowRange.value)/100);byId('snow-value').textContent=snowRange.value+'%';};
+  byId('snow-reset').onclick=()=>{const g=getGame();if(!visible||!g?.admin.allowed)return;g.world.setSnowOverride(null);render();};
   for(const btn of hours)btn.onclick=()=>{
     const minute=btn.dataset.hour==='reset'?null:Number(btn.dataset.hour);
-    ask(btn.textContent+'?', 'Время изменится у всех игроков. Суточный цикл продолжится.',()=>run('time',{minute}));
+    ask(btn.textContent+'?', 'Время изменится у всех игроков. Суточный цикл продолжится.',async()=>{if(await run('time',{minute}))timeEdited=false;});
   };
   byId('send').onclick=()=>{
     const text=message.value.trim();
@@ -258,13 +266,13 @@ export function createAdminPanel(getGame, close, resume) {
     get confirming(){return dialog.open;},
     roster(players,id){roster=players;localId=id;}, 
     show() {
-      visible=true;
+      visible=true;timeEdited=false;
       changePage(page);
       clearInterval(timer);
       timer=setInterval(render,800);
     },
     reset() {
-      hide();odds?.clear();localId=null;revision++;server=previous=null;roster=[];busy=false;
+      hide();timeEdited=false;getGame()?.world.setSnowOverride(null);odds?.clear();localId=null;revision++;server=previous=null;roster=[];busy=false;
       search.value=message.value=reason.value=logKey='';
       page='players';select(null);rows.clear();
       byId('map').getContext('2d')?.clearRect(0,0,960,340);

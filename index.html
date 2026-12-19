@@ -29,7 +29,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=arrival1"></script>
+  <script type="module" src="./03-game.js?v=weatheradmin1"></script>
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
@@ -294,13 +294,13 @@
           <div>
             <h3>Время на сервере <span id="ad-clock"></span></h3>
             <p id="ad-weather"></p>
-            <div class="ad-grid">
-              <button type="button" data-hour="420">Утро · 07:00</button>
-              <button type="button" data-hour="780">День · 13:00</button>
-              <button type="button" data-hour="1305">Закат · 21:45</button>
-              <button type="button" data-hour="1380">Ночь · 23:00</button>
-            </div>
+            <div class="ad-row"><label for="ad-time-range">Время · <output id="ad-time-value">09:00</output></label></div>
+            <input id="ad-time-range" type="range" min="0" max="1439" step="1" value="540" style="width:100%">
+            <button type="button" id="ad-time-apply">Применить время</button>
             <button type="button" data-hour="reset">Вернуть обычное время</button>
+            <div class="ad-row"><label for="ad-snow-range">Интенсивность снега (локально) · <output id="ad-snow-value">17%</output></label></div>
+            <input id="ad-snow-range" type="range" min="0" max="100" step="1" value="17" style="width:100%">
+            <button type="button" id="ad-snow-reset">Автоматический снегопад</button>
           </div>
           <div class="ad-broadcast">
             <h3>Объявление всем игрокам</h3>
