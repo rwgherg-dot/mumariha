@@ -1,3 +1,4 @@
+import { createForecastUI } from './54-forecast-ui.js?v=forecast1';
 import { FISH_STOCK, fishDiet } from './20-tackle.js?v=market3';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
@@ -10,6 +11,7 @@ function text(element, value) {
 
 export function createUI(document) {
   const find = (id) => document.getElementById(id);
+  const forecastUI=createForecastUI(document);
   const site = find('site');
   const game = find('game');
   const hud = find('hud');
@@ -303,7 +305,7 @@ export function createUI(document) {
  function renderFish(state) {
     const records = state?.species || {};
     const entries = Object.entries(FISH_STOCK).sort((a, b) => b[1].rate - a[1].rate);
-    text(find('fish-summary'), 'Справочник по рыбам озера. Цена за килограмм и примеры подходящих типов наживок и приманок. Точные шансы ищи в магазине.');
+    text(find('fish-summary'), 'Справочник по рыбам озера. Цена за килограмм и примеры подходящих типов наживок и приманок. Текущие шансы смотри в разделе «Прогноз клёва».');
     const list = find('fish-list');
     list.replaceChildren(...entries.map(([id, stock]) => {
       const row = document.createElement('li');
@@ -336,7 +338,7 @@ export function createUI(document) {
     find('offer').disabled = servings <= 0 || !nearby;
   }
 
-  return { show, showGame, showSite, toast, draw, updateGear, renderSession, renderJournal, renderFish, updateThermos };
+  return { show, showGame, showSite, toast, draw, updateGear, renderSession, renderJournal, renderFish, ...forecastUI, updateThermos };
 }
 
 export function bindTouch(document, { move, look, press, release, active }) {

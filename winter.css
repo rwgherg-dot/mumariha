@@ -647,3 +647,36 @@
  #market-screen:not([data-market=fish]) .market-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  #game #market-screen .market-list .market-tile {font-size:13px}
 }
+
+
+/* The lake guide keeps the existing paper menu, typography and field colours. */
+#game #fish-screen { width:min(100%,850px);gap:12px }
+.forecast-tabs { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px }
+#game #fish-screen .forecast-tabs button { justify-content:center;text-align:center;padding:8px 6px;font-size:13px }
+#game #fish-screen .forecast-tabs button[aria-pressed=true] { border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--ink);font-weight:750 }
+.forecast-body { display:grid;gap:10px;min-width:0 }
+.forecast-body[hidden] { display:none }
+.forecast-body h3 { font-size:16px;margin:6px 0 0 }
+.forecast-context { background:var(--field);border:1px solid var(--edge);border-radius:14px;padding:12px;display:grid;gap:5px }
+.forecast-context strong { overflow-wrap:anywhere }
+.forecast-metrics { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px }
+#forecast-grades {grid-template-columns:repeat(3,minmax(0,1fr))}
+.forecast-metrics>div,.forecast-future>div { display:grid;gap:5px;align-content:start;background:var(--field);border:1px solid var(--edge);border-radius:12px;padding:10px;min-width:0 }
+.forecast-metrics small { font-size:12px;line-height:1.3 }
+.forecast-metrics strong {font-variant-numeric:tabular-nums;font-size:17px;overflow-wrap:anywhere}
+.forecast-species { list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px }
+.forecast-species li { display:grid;gap:5px;min-width:0;padding:8px 10px;background:var(--field);border:1px solid var(--edge);border-radius:10px }
+.forecast-species .forecast-row { display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px }
+.forecast-species .forecast-row b {font-variant-numeric:tabular-nums;white-space:nowrap}
+.forecast-species .forecast-meter {height:5px;border-radius:4px;background:var(--edge);overflow:hidden}
+.forecast-species .forecast-meter i {display:block;height:100%;background:var(--ink);border-radius:4px;width:0}
+.forecast-species li[data-zero=true] .forecast-row { color:var(--soft) }
+.forecast-future {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#fish-screen #fish-list {max-height:none;overflow:visible}
+@media(max-width:500px){
+  #game #fish-screen {padding:14px;gap:10px}
+  #game #fish-screen .forecast-tabs button {font-size:12px;min-height:44px}
+  .forecast-species { grid-template-columns:1fr;gap:5px }
+  .forecast-metrics>div,.forecast-future>div {padding:9px}
+  #forecast-grades strong {font-size:15px}
+}

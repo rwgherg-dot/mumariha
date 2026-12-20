@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FISH_STOCK, ITEMS, TACKLE, STARTER } from '../js/20-tackle.js?v=market3';
+import { catchShares, contextualCatchShares, fishingWeather, forecastShares, standardRules } from '../js/35-fishing-rules.js?v=forecast1';
+import { createForecastUI } from '../js/54-forecast-ui.js';
+import { sampleWeather, snowOptics } from '../js/51-weather.js';
+
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+test('all 16 species use the original bait probabilities and contextual modifiers',()=>{
+  for(const bait of TACKLE.filter(item=>item.targets)){
+    for(const dark of [false,true]){
+      assert.deepEqual(contextualCatchShares(bait,dark,standardRules),catchShares(bait,dark,standardRules));
+      const weights=contextualCatchShares(bait,dark,standardRules,{bottom:5,depth:4.9},true,true,{id:'perch'});
+      assert.equal(Object.keys(weights).length,Object.keys(FISH_STOCK).length);
+      assert.ok(Math.abs(sum(weights)-1)<1e-10);
+      if(!dark)assert.equal(weights.burbot,0);
+    }
+  }
+  const bait=ITEMS.minnow;
+  const day=contextualCatchShares(bait,false,standardRules);
+  const night=contextualCatchShares(bait,true,standardRules);
+  assert.equal(day.burbot,0);assert.ok(night.burbot>0);
+  const rules={...standardRules,weights:{...standardRules.weights,burbot:0}};
+  assert.equal(contextualCatchShares(bait,true,rules,{bottom:5,depth:4.9},true,true,{id:'burbot'}).burbot,0);
+  const low=contextualCatchShares(bait,true,standardRules,{bottom:6,depth:5.9});
+  const high=contextualCatchShares(bait,true,standardRules,{bottom:6,depth:2});
+  assert.ok(low.burbot>high.burbot);
+  const disabled={...standardRules,weights:Object.fromEntries(Object.keys(FISH_STOCK).map(id=>[id,0]))};
+  const fallback=forecastShares(contextualCatchShares(bait,true,disabled));
+  assert.equal(fallback.perch,1);assert.equal(sum(fallback),1);
+});
+
+test('weather modifier keeps the original balance and changes timing, not species',()=>{
+  const calm=fishingWeather({wind:0,snowfall:.8,storm:0,night:false});
+  assert.equal(calm.factor,.95);assert.equal(calm.flurry,.8);
+  const storm=fishingWeather({wind:25,snowfall:1,storm:1,night:true});
+  assert.ok(Math.abs(storm.factor-1.59)<1e-12);assert.equal(storm.dark,true);
+  assert.equal(fishingWeather({wind:25,snowfall:0,storm:0}).factor,1.2);
+  assert.equal(fishingWeather({wind:4,temperature:-14,storm:0}).factor,1);
+});
+
+test('forecast UI lists every fish, switches all three sections and refreshes without new rows',()=>{
+  class El{
+    constructor(){this.children=[];this.dataset={};this.style={};this.hidden=false;this.textContent='';this.attrs={};}
+    append(...nodes){this.children.push(...nodes);}
+    get firstElementChild(){return this.children[0];}
+    get lastElementChild(){return this.children.at(-1);}
+    setAttribute(k,v){this.attrs[k]=v;}
+    addEventListener(k,fn){this[k]=fn;}
+  }
+  const ids=new Map(),tabs=['forecast','weather','guide'].map(fishTab=>Object.assign(new El(),{dataset:{fishTab}}));
+  const document={getElementById(id){if(!ids.has(id))ids.set(id,new El());return ids.get(id);},createElement:()=>new El(),querySelectorAll:()=>tabs};
+  const ui=createForecastUI(document);
+  const weather={...sampleWeather(20,{snow:95,wind:25}),time:600,night:false,visibility:snowOptics(.95,25).visibility};
+  const weights=contextualCatchShares(ITEMS.minnow,false,standardRules);
+  const f={rod:ITEMS[STARTER.rod].name,bait:ITEMS.minnow.name,weights,grades:standardRules.grades,hasWater:false,interval:[25,45],weatherFactor:1.55,realChance:.8};
+  const future=[60,180].map(seconds=>({seconds,weather}));
+  ui.selectFishTab('forecast');ui.renderForecast(f,weather,future);
+  assert.equal(ids.get('forecast-fish').children.length,16);
+  assert.equal(ids.get('forecast-real').textContent,'80%');
+  assert.equal(ids.get('forecast-weather-details').children.length,8);
+  assert.equal(ids.get('forecast-weather-next').children.length,2);
+  const nightWeights=contextualCatchShares(ITEMS.minnow,true,standardRules);
+  ui.renderForecast({...f,weights:nightWeights}, {...weather,night:true},future);
+  assert.equal(ids.get('forecast-fish').children.length,16);
+  const burbot=ids.get('forecast-fish').children.find(e=>e.children[0].children[0].textContent.startsWith('Налим'));
+  assert.notEqual(burbot.children[0].children[1].textContent,'0%');
+  tabs[1].click();assert.equal(ids.get('fish-weather').hidden,false);assert.equal(ids.get('fish-forecast').hidden,true);
+  tabs[2].click();assert.equal(ids.get('fish-guide').hidden,false);
+});
+
+test('real fishing controller forecasts selected bait, actual cast and zone access without consuming bait',async()=>{
+  const savedDocument=globalThis.document,savedStorage=globalThis.localStorage;
+  const noop=()=>{},gradient={addColorStop:noop};
+  globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>gradient,fillRect:noop})})};
+  globalThis.localStorage={getItem:()=>null,setItem:noop};
+  try{
+    const THREE=await import('three');
+    const {createFishing}=await import('../js/06-fishing.js');
+    const {createStorage}=await import('../js/17-storage.js');
+    const loadout=createStorage();
+    const scene=new THREE.Scene(),position=new THREE.Vector3(10,0,10);
+    const audio=new Proxy({},{get:()=>noop});
+    let hot=false,deep=false;
+    const fishing=createFishing(scene,{canDrill:(x)=>x>0,depthAt:()=>5,inHotspot:()=>hot,inDeepZone:()=>deep,loadout,audio,setBore:noop});
+    const weather={wind:0,snowfall:0,storm:0,night:false};
+    const before=loadout.state.market.supplies.bloodworm;
+    const f=fishing.getForecast(position,weather);
+    assert.equal(f.bait,ITEMS.bloodworm.name);assert.equal(f.bottom,5);assert.equal(f.height,.1);
+    assert.equal(loadout.state.market.supplies.bloodworm,before);
+    assert.equal(f.hotspot,false);assert.equal(f.grades[2],90);
+    hot=deep=true;
+    const zone=fishing.getForecast(position,weather);
+    assert.equal(zone.hotspot,true);assert.equal(zone.deepZone,true);assert.equal(zone.grades[2],140);
+    const tip=fishing.getForecast(position,weather,'tipup');
+    assert.equal(tip.realChance,.4);assert.deepEqual(tip.interval,[720,720]);
+    assert.deepEqual(tip.weights,contextualCatchShares(ITEMS.minnow,false,standardRules,null,true));
+    fishing.addRemoteHole({x:10,z:10,snow:0});
+    fishing.cast(position);
+    loadout.setBait('minnow');
+    const cast=fishing.getForecast(position,weather);
+    assert.equal(cast.current,true);assert.equal(cast.bait,ITEMS.bloodworm.name);
+    assert.equal(loadout.state.market.supplies.bloodworm,before-1);
+  }finally{globalThis.document=savedDocument;globalThis.localStorage=savedStorage;}
+});

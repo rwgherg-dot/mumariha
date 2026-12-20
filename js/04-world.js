@@ -1110,6 +1110,16 @@ export function createWorld(scene) {
   return {
     applyGraphics, setViewportHeight, postLight:extreme.postLight,
     reset,
+    weatherForecast(seconds){
+      const offset=Math.max(0,Number(seconds)||0);
+      const futureTime=fishingTime(elapsed+clockShift+offset);
+      const futureLight=THREE.MathUtils.smoothstep(futureTime,DAWN-30,DAWN+30)
+        *(1-THREE.MathUtils.smoothstep(futureTime,NIGHTFALL-30,NIGHTFALL+30));
+      const future=sampleWeather(elapsed+offset,override);
+      const night=futureTime>=NIGHTFALL||futureTime<DAWN;
+      const visibility=snowOptics(future.snowfall,future.wind,1-futureLight).visibility;
+      return {...future,time:Math.floor(futureTime),night,visibility,label:weatherLabel({...future,night,visibility})};
+    },
     get weatherOverride(){return {...override};},
     // Legacy relay: the admin can still preview weather locally until deploy.
     setWeatherPreview(key,value){

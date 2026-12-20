@@ -1,7 +1,7 @@
-import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades } from './40-economy-rules.js?v=econ2';
+import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, TIPUP_BITE_CHANCE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades } from './40-economy-rules.js?v=econ2';
 import { createDrop, fightMotion } from './38-line.js?v=shoal1';
 import { nodSetup, extension } from './37-nod.js?v=econ2';
-import { standardRules, catchShares, catchGrade } from './35-fishing-rules.js?v=market3';
+import { standardRules, contextualCatchShares, fishingWeather, forecastShares, catchGrade } from './35-fishing-rules.js?v=forecast1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createTipUpModel } from './21-tackle-models.js?v=market3';
@@ -402,32 +402,7 @@ export function createRemoteFishModel(specimen) {
 }
 
 function rollFish(tackle, dark, rules, water = null, hotspot = false, deepZone = false, school = null) {
-  const weights = {...catchShares(tackle, dark, rules)};
-  if (hotspot) {
-    let total = 0;
-    for (const id of Object.keys(weights)) total += weights[id] *= FISH_STOCK[id].rate >= 200 ? 1.2 : 1;
-    if (total > 0) for (const id of Object.keys(weights)) weights[id] /= total;
-  }
-  if(deepZone){let total=0;for(const id of Object.keys(weights))total+=weights[id]*=['zander','berch','burbot','bream','silver-bream','ruff'].includes(id)?1.35:1; if(total>0)for(const id of Object.keys(weights))weights[id]/=total;}
-  if (water) {
-    const height = water.bottom-water.depth;
-    let total = 0;
-    for (const id of Object.keys(weights)) {
-      const bottomFish = ['bream','silver-bream','burbot','ruff','crucian','berch'].includes(id);
-      const highFish = ['bleak','rudd','dace'].includes(id);
-      const factor = bottomFish ? .025+.975*Math.exp(-height/.68)
-        : highFish ? .45+1.5*Math.min(1,height/1.6) : 1;
-      total += weights[id] *= factor;
-    }
-    if (total>0) for (const id of Object.keys(weights)) weights[id] /= total;
-  }
-  // A school follows the last successful depth, but cannot override bait,
-  // time of day or species disabled by a moderator.
-  if (school && weights[school.id]>0) {
-    const extra=weights[school.id]*2.2;
-    weights[school.id]+=extra;
-    for(const id of Object.keys(weights)) weights[id]/=1+extra;
-  }
+  const weights = contextualCatchShares(tackle,dark,rules,water,hotspot,deepZone,school);
   let roll = Math.random();
   const species = FISH.find(({ id }) => (roll -= weights[id]) < 0)
     ?? FISH.find(({ id }) => weights[id] > 0) ?? FISH[0];
@@ -719,18 +694,53 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
   }
 
   function setWeather(weather) {
-    const kind = typeof weather === 'string' ? weather : weather?.kind ?? weather?.condition ?? weather?.id;
-    const temperature = Number(weather?.temperature ?? weather?.temp);
-    const wind = Number(weather?.wind ?? weather?.windSpeed);
-    const light = Number(weather?.daylight ?? weather?.light);
-    darkness = weather?.night ?? (kind === 'night' || (Number.isFinite(light) && light < 0.33));
-    const extremes = (Number.isFinite(temperature) ? THREE.MathUtils.clamp((-14 - temperature) * 0.013, -0.09, 0.30) : 0)
-      + (Number.isFinite(wind) ? THREE.MathUtils.clamp((wind - 4) * 0.014, -0.05, 0.20) : 0);
-    const storm = Number.isFinite(weather?.storm) ? THREE.MathUtils.clamp(weather.storm, 0, 1)
-      : ['storm', 'blizzard', 'windy', 'snowstorm'].includes(kind) ? 0.74 : 0;
-    gust = storm;
-    flurry = THREE.MathUtils.clamp(Number.isFinite(weather?.snowfall) ? weather.snowfall : 0.12 + storm * 0.88, 0, 1);
-    weatherFactor = THREE.MathUtils.clamp((Number(weather?.biteFactor) || 1) + extremes + storm * 0.39, 0.76, 1.62);
+    const state=fishingWeather(weather);
+    darkness=state.dark;gust=state.storm;flurry=state.flurry;weatherFactor=state.factor;
+  }
+
+  function getForecast(position,weather,method='rod') {
+    if(method==='tipup'){
+      const hole=findNearby(position),location=hole?.position??position;
+      const hasWater=Boolean(hole||canDrill(location.x,location.z));
+      const hotspot=hasWater&&inHotspot(location);
+      const conditions=fishingWeather(weather),lure=ITEMS.minnow;
+      // A flag stores the night and trophy state. The species is drawn on
+      // hooking with no vertical/deep-zone/school multipliers.
+      const raw=contextualCatchShares(lure,conditions.dark,rules,null,hotspot);
+      return {weights:forecastShares(raw),grades:hotspotGrades(rules.grades,hotspot),
+        fallback:!Object.values(raw).some(n=>n>0),tipUp:true,
+        rod:(loadout?.getRig().tipup??ITEMS[STARTER.tipup]).name,bait:lure.name,
+        empty:amount(BAIT.findIndex(b=>b.id==='minnow'))<=0,hasWater,hotspot,
+        weatherFactor:conditions.factor,realChance:TIPUP_BITE_CHANCE,interval:[rules.tip,rules.tip]};
+    }
+    const current=Boolean(drop && activeHole && ['waiting','bite'].includes(phase));
+    const selected=selectedBaitIndex();
+    const empty=!current && amount(selected)<=0;
+    const bait=current?usedBait:BAIT[empty?BAIT.length-1:selected];
+    const gear=current?rig:loadout?.getRig()??null;
+    const lure=bait.id==='jig'?gear?.lure??ITEMS[STARTER.lure]:ITEMS[bait.id];
+    const rod=gear?.rod??ITEMS[STARTER.rod];
+    const hole=current?activeHole:findNearby(position);
+    const location=hole?.position??position;
+    const hasWater=Boolean(hole || canDrill(location.x,location.z));
+    const bottom=hasWater?(hole?bottomAt(hole):Math.max(.7,depthAt?.(location.x,location.z)??2.5)):null;
+    const height=bottom===null?null:current?drop.ready?drop.bottom-drop.depth:drop.clearance:
+      THREE.MathUtils.clamp(hole?.clearance??.10,0,bottom-.4);
+    const water=bottom===null?null:{bottom,depth:bottom-height};
+    const hotspot=hasWater&&inHotspot(location),deepZone=hasWater&&inDeepZone(location);
+    const school=current&&drop.ready?nearbySchool():null;
+    const conditions=fishingWeather(weather);
+    const raw=contextualCatchShares(lure,conditions.dark,rules,water,hotspot,deepZone,school);
+    const fallback=!Object.values(raw).some(n=>n>0);
+    const weights=forecastShares(raw);
+    const grades=hotspotGrades(rules.grades,hotspot);
+    const bonus=THREE.MathUtils.clamp(Number(rod.biteBonus??0),0,.9);
+    const colorMatch=bait.id==='jig' && lure.condition===(conditions.dark?'dark':conditions.flurry>.4?'cloud':'clear');
+    const timing=conditions.factor*tackleTiming(gear,bait.id)*(hotspot?1/HOTSPOT_RATE:1)*(colorMatch?1/1.12:1);
+    const interval=TIER_BITE_INTERVAL[getRodTier(rod)].map(n=>Math.max(1,Math.max(5,n*(1-bonus))*timing)/(rules.speed/100));
+    return {weights,grades, fallback, bait:lure.name, rod:rod.name, empty, current, hasWater, bottom,height,
+      hotspot,deepZone,school:Boolean(school), colorMatch, dark:conditions.dark,
+      weatherFactor:conditions.factor, realChance:rules.real?rules.real/100:getRealBiteChance(rod), interval};
   }
 
   function setFishingRules(next) {
@@ -1621,6 +1631,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     feed,
     setWeather,
     setFishingRules,
+    getForecast,
     toggleTipUp,
     hookTipUp,
     setRemoteTipUps(roster) {
@@ -1757,4 +1768,5 @@ export function createRemoteTipUps(scene) {
     },
   };
 }
+
 

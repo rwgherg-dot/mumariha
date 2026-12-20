@@ -4,17 +4,17 @@ import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=perf1';
+import { createWorld } from './js/04-world.js?v=forecast1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fight2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=perf1';
 import { createTransport } from './js/11-transport.js?v=arrival1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=fight2';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=forecast1';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
 import { createStorage } from './js/17-storage.js?v=gift1';
 import { createAccount } from './js/24-account.js?v=gift1';
-import { createUI, bindTouch } from './js/15-ui.js?v=snowstorm1';
+import { createUI, bindTouch } from './js/15-ui.js?v=forecast1';
 import { createMarketUI } from './js/23-market-ui.js?v=holiday1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=arrival1';
@@ -145,7 +145,7 @@ function changeScreen(next) {
   if (screen === 'gear') updateGear();
   if (screen === 'drink') updateThermos();
   if (screen === 'journal') ui.renderJournal(storage.state);
-    if (screen === 'fish') ui.renderFish(storage.state);
+    if (screen === 'fish') { ui.selectFishTab('forecast'); ui.renderFish(storage.state); refreshForecast(); }
   if (screen === 'catch') ui.renderSession(game.session.catches);
   game?.audio.setMuted(screen !== 'playing');
   if (game && screen==='playing') game.holiday.update(game.player.position,true);
@@ -638,6 +638,14 @@ function openJournal(from) {
   journalReturn = from;
   changeScreen('journal');
 }
+let forecastUpdatedAt=-Infinity;
+function refreshForecast(now=performance.now()){
+  if(!game)return;
+  const {world,fishing,player}=game;
+  const weather=world.state;
+  ui.renderForecast(fishing.getForecast(player.position,weather,find('forecast-method').value),weather,[60,180].map(seconds=>({seconds,weather:world.weatherForecast(seconds)})));
+  forecastUpdatedAt=now;
+}
 function openFish(from) {
   fishReturn = from;
   changeScreen('fish');
@@ -713,6 +721,7 @@ find('tutorial-next').addEventListener('click', () => {
 find('pause-actions').addEventListener('click', () => changeScreen('actions'));
 find('journal').addEventListener('click', () => openJournal('pause'));
 find('fish').addEventListener('click', () => openFish('pause'));
+find('forecast-method').addEventListener('change',()=>refreshForecast());
 find('catch-journal').addEventListener('click', () => openJournal('catch'));
 find('journal-back').addEventListener('click', () => changeScreen(journalReturn));
 find('fish-back').addEventListener('click', () => changeScreen(fishReturn));
@@ -907,6 +916,7 @@ function frame(now) {
       audio.setMovementSound(null);
       world.update(0, camera);
     }
+    if(screen==='fish' && now-forecastUpdatedAt>=1000)refreshForecast(now);
     const networkPhase = mode === 'driver' ? 'vehicle' : currentFishing.phase === 'bite' ? 'waiting' : ['drilling', 'seated', 'waiting', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
     game.network.tick(now, () => ({ skins, x: player.position.x, y: player.position.y, z: player.position.z,
       yaw: Math.atan2(forward.x, forward.z), phase: networkPhase, catchCount: currentFishing.catchCount,

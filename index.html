@@ -16,7 +16,7 @@
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="./02-style.css?v=bw1">
-  <link rel="stylesheet" href="./winter.css?v=market4">
+  <link rel="stylesheet" href="./winter.css?v=forecast1">
   <link rel="stylesheet" href="./catch.css?v=festival1">
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
   <link rel="stylesheet" href="./admin.css?v=odds1">
@@ -29,7 +29,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=perf1"></script>
+  <script type="module" src="./03-game.js?v=forecast1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -118,7 +118,7 @@
               <button class="button button-ghost" type="button" data-account><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
               <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
               <button id="journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
-                  <button id="fish" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 12Q14 2 23 12 14 22 7 12L1 7v10ZM18 11h.2M12 8l-1-3 5 2"/></svg>Рыбы озера</button>
+                  <button id="fish" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 12Q14 2 23 12 14 22 7 12L1 7v10ZM18 11h.2M12 8l-1-3 5 2"/></svg>Прогноз клёва / рыбы</button>
             </section>
             <section class="menu-section" aria-labelledby="menu-game-title">
               <h3 id="menu-game-title">Игра</h3>
@@ -416,10 +416,42 @@
         <ul id="journal-fish" class="result-list"></ul>
         <button id="journal-back" class="button button-ghost" type="button">Назад</button>
       </section>
-        <section id="fish-screen" class="menu-card results" hidden aria-labelledby="fish-title">
-        <h2 id="fish-title">Рыбы озера</h2>
-        <p id="fish-summary"></p>
-        <ul id="fish-list" class="result-list"></ul>
+      <section id="fish-screen" class="menu-card results" hidden aria-labelledby="fish-title">
+        <h2 id="fish-title">Рыбалка на озере</h2>
+        <nav class="forecast-tabs" aria-label="Разделы рыбалки">
+          <button type="button" class="button button-ghost" data-fish-tab="forecast" aria-pressed="true" aria-controls="fish-forecast">Прогноз клёва</button>
+          <button type="button" class="button button-ghost" data-fish-tab="weather" aria-pressed="false" aria-controls="fish-weather">Погода</button>
+          <button type="button" class="button button-ghost" data-fish-tab="guide" aria-pressed="false" aria-controls="fish-guide">Рыбы озера</button>
+        </nav>
+        <section id="fish-forecast" class="forecast-body">
+          <label for="forecast-method">Способ ловли</label>
+          <select id="forecast-method"><option value="rod">Зимняя удочка</option><option value="tipup">Жерлица</option></select>
+          <div class="forecast-context">
+            <strong id="forecast-bait"></strong><p id="forecast-location"></p>
+            <p id="forecast-conditions"></p><p id="forecast-note" hidden></p>
+          </div>
+          <div class="forecast-metrics">
+            <div><small>Настоящая поклёвка за проверку</small><strong id="forecast-real"></strong></div>
+            <div><small id="forecast-cycle-label">Базовый цикл новой снасти</small><strong id="forecast-interval"></strong></div>
+          </div>
+          <h3>Какой вид клюнет</h3>
+          <p id="forecast-explainer">Доли среди настоящих поклёвок, а не гарантия улова.</p>
+          <ul id="forecast-fish" class="forecast-species"></ul>
+          <h3>Размер рыбы при поклёвке</h3>
+          <div id="forecast-grades" class="forecast-metrics"></div>
+        </section>
+        <section id="fish-weather" class="forecast-body" hidden>
+          <h3 id="forecast-weather-title"></h3>
+          <div id="forecast-weather-details" class="forecast-metrics"></div>
+          <p id="forecast-weather-effect"></p>
+          <h3>Ближайшие изменения</h3>
+          <p>По игровому погодному циклу, если администратор не изменит условия. Время ожидания — реальное при активном ходе игровых часов.</p>
+          <div id="forecast-weather-next" class="forecast-future"></div>
+        </section>
+        <section id="fish-guide" class="forecast-body" hidden>
+          <p id="fish-summary"></p>
+          <ul id="fish-list" class="result-list"></ul>
+        </section>
         <button id="fish-back" class="button button-ghost" type="button">Назад</button>
       </section>
 

@@ -1,0 +1,75 @@
+import { FISH_STOCK } from './20-tackle.js?v=market3';
+const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const percent=n=>n>0&&n<.001?'<0,1%':number.format(n*100)+'%';
+const clock=min=>String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0');
+const weatherName=w=>w.storm>.58?'Метель':w.snowfall>=.65?'Сильный снегопад':w.snowfall>=.28?'Снегопад':w.snowfall>.025?'Лёгкий снег':w.night?'Ясная ночь':'Ясно';
+function text(element,value){if(element.textContent!==value)element.textContent=value;}
+
+export function createForecastUI(document){
+  const find=id=>document.getElementById(id);
+  const rows=new Map();
+  const tabs=[...document.querySelectorAll('[data-fish-tab]')];
+  function selectFishTab(tab){
+    for(const button of tabs){
+      const active=button.dataset.fishTab===tab;
+      button.setAttribute('aria-pressed',String(active));
+      find('fish-'+button.dataset.fishTab).hidden=!active;
+    }
+  }
+  for(const button of tabs)button.addEventListener('click',()=>selectFishTab(button.dataset.fishTab));
+
+  function metrics(container,values){
+    values.forEach(([label,value],i)=>{
+      let item=container.children[i];
+      if(!item){
+        item=document.createElement('div');
+        item.append(document.createElement('small'),document.createElement('strong'));
+        container.append(item);
+      }
+      text(item.firstElementChild,label);text(item.lastElementChild,value);
+    });
+  }
+  function renderForecast(f,w,future){
+    if(!f||!w)return;
+    const list=find('forecast-fish');
+    if(!rows.size){
+      for(const [id,stock] of Object.entries(FISH_STOCK)){
+        const row=document.createElement('li'),head=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),meter=document.createElement('div'),bar=document.createElement('i');
+        head.className='forecast-row';meter.className='forecast-meter';meter.setAttribute('aria-hidden','true');
+        label.textContent=stock.name+(id==='burbot'?' (ночь)':'');head.append(label,value);meter.append(bar);row.append(head,meter);
+        list.append(row);rows.set(id,{row,value,bar});
+      }
+    }
+    text(find('forecast-bait'),f.rod+' · '+f.bait);
+    text(find('forecast-location'),f.tipUp?(f.hasWater?'Расчёт для новой жерлицы · '+(f.hotspot?'трофейная зона':'обычная зона'):'На суше: базовый расчёт для жерлицы.') : f.hasWater?
+      (f.current?'Текущая снасть':'Расчёт для следующего заброса')+' · глубина '+number.format(f.bottom)+' м · над дном '+number.format(Math.max(0,f.height))+' м · '+(f.hotspot?'трофейная зона'+(f.deepZone?' и глубинная зона':''):f.deepZone?'глубинная зона':'обычная зона')
+      :'На суше: базовый расчёт без глубины и зон.');
+    text(find('forecast-conditions'),clock(w.time)+' · '+weatherName(w)+(f.school?' · косяк у приманки':'')+(f.colorMatch?' · цвет приманки подходит погоде':''));
+    const note=[f.empty?(f.tipUp?'Нет свободного живца для новой жерлицы.':'Выбранная наживка закончилась: при забросе используется искусственная приманка.'):'',f.fallback?'Нет совместимых видов по заданным весам; игра использует резервный вид (окунь).':''].filter(Boolean).join(' ');
+    find('forecast-note').hidden=!note;text(find('forecast-note'),note);
+    text(find('forecast-real'),percent(f.realChance));
+    text(find('forecast-cycle-label'),f.tipUp?'Интервал проверки жерлицы':'Базовый цикл новой снасти');
+    text(find('forecast-interval'),f.tipUp?(f.interval[0]%60===0?number.format(f.interval[0]/60)+' мин':f.interval[0]+' с'):f.interval.every(Number.isFinite)?Math.round(f.interval[0])+'–'+Math.round(f.interval[1])+' с':'Клёв остановлен');
+    text(find('forecast-explainer'),f.tipUp?'Доли видов при поднятии флажка. Жерлица проверяет клёв через указанный интервал; снег и ветер не меняют частоту проверок.':'Доли среди настоящих поклёвок, а не гарантия улова. Время цикла без прикормки, игры приманкой и косяка.');
+    for(const [id,entry] of rows){
+      const p=f.weights[id]||0;
+      text(entry.value,percent(p));entry.row.dataset.zero=String(p===0);
+      const width=(Math.min(1,p)*100)+'%';if(entry.bar.style.width!==width)entry.bar.style.width=width;
+    }
+    metrics(find('forecast-grades'),[['Обычная',percent((f.grades[0]+f.grades[1])/1000)],['Трофейная',percent(f.grades[2]/1000)],['Редкий трофей',percent(f.grades[3]/1000)]]);
+    text(find('forecast-weather-title'),weatherName(w)+' · '+clock(w.time));
+    metrics(find('forecast-weather-details'),[
+      ['Снегопад',percent(w.snowfall)],['Ветер',number.format(w.wind)+' м/с'],
+      ['Порывы',number.format(w.gustWind)+' м/с'],['Видимость',w.visibility+' м'],
+      ['Облачность',percent(w.cloud)],['Интенсивность метели',percent(w.storm)],
+      ['Время суток',w.night?'Ночь':'День'],['Интервал удочки из-за погоды',Math.round(f.weatherFactor*100)+'% от базового'],
+    ]);
+    const delta=Math.round((f.weatherFactor-1)*100);
+    text(find('forecast-weather-effect'),(delta===0?'Погода практически не меняет интервал поклёвки новой снасти.':'Погода '+(delta>0?'увеличивает':'сокращает')+' базовый интервал поклёвки новой снасти на '+Math.abs(delta)+'%.')+' На распределение видов напрямую не влияет; ночью становится доступен налим.');
+    metrics(find('forecast-weather-next'),future.map(({seconds,weather})=>[
+      'Через '+seconds/60+' мин · '+clock(weather.time),
+      weatherName(weather)+' · снег '+percent(weather.snowfall)+' · ветер '+number.format(weather.wind)+' м/с · '+weather.visibility+' м',
+    ]));
+  }
+  return {selectFishTab,renderForecast};
+}
