@@ -32,7 +32,7 @@ function getRealBiteChance(rod) {
   return TIER_REAL_CHANCE[getRodTier(rod)];
 }
 
-const BITE_SECONDS = 1.55;
+const BITE_SECONDS = 3.2;
 const LAND_SECONDS = 1.25;
 const DANGER_TENSION = 0.84;
 const SLACK_TENSION = 0.24;
@@ -698,7 +698,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     darkness=state.dark;gust=state.storm;flurry=state.flurry;weatherFactor=state.factor;
   }
 
-  function getForecast(position,weather,method='rod') {
+  function getForecast(position,weather,method='rod',preview='') {
     if(method==='tipup'){
       const hole=findNearby(position),location=hole?.position??position;
       const hasWater=Boolean(hole||canDrill(location.x,location.z));
@@ -713,11 +713,14 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
         empty:amount(BAIT.findIndex(b=>b.id==='minnow'))<=0,hasWater,hotspot,
         weatherFactor:conditions.factor,realChance:TIPUP_BITE_CHANCE,interval:[rules.tip,rules.tip]};
     }
-    const current=Boolean(drop && activeHole && ['waiting','bite'].includes(phase));
-    const selected=selectedBaitIndex();
-    const empty=!current && amount(selected)<=0;
+    const previewItem=ITEMS[preview];
+    const hypothetical=Boolean(previewItem&&(previewItem.slot==='lure'||previewItem.hook&&previewItem.slot==='supply'));
+    const current=!hypothetical&&Boolean(drop && activeHole && ['waiting','bite'].includes(phase));
+    const selected=hypothetical?BAIT.findIndex(b=>b.id===(previewItem.slot==='lure'?'jig':previewItem.id)):selectedBaitIndex();
+    const empty=!hypothetical&&!current && amount(selected)<=0;
     const bait=current?usedBait:BAIT[empty?BAIT.length-1:selected];
-    const gear=current?rig:loadout?.getRig()??null;
+    const equipped=loadout?.getRig()??null;
+    const gear=current?rig:hypothetical&&previewItem.slot==='lure'?{...equipped,lure:previewItem}:equipped;
     const lure=bait.id==='jig'?gear?.lure??ITEMS[STARTER.lure]:ITEMS[bait.id];
     const rod=gear?.rod??ITEMS[STARTER.rod];
     const hole=current?activeHole:findNearby(position);
@@ -738,7 +741,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     const colorMatch=bait.id==='jig' && lure.condition===(conditions.dark?'dark':conditions.flurry>.4?'cloud':'clear');
     const timing=conditions.factor*tackleTiming(gear,bait.id)*(hotspot?1/HOTSPOT_RATE:1)*(colorMatch?1/1.12:1);
     const interval=TIER_BITE_INTERVAL[getRodTier(rod)].map(n=>Math.max(1,Math.max(5,n*(1-bonus))*timing)/(rules.speed/100));
-    return {weights,grades, fallback, bait:lure.name, rod:rod.name, empty, current, hasWater, bottom,height,
+    return {weights,grades, fallback, bait:lure.name, rod:rod.name, empty, current, hypothetical, hasWater, bottom,height, lureCategory: bait.id!=='jig'?'Наживка':lure.category==='balance'?'Балансир':lure.category==='spoon'?'Блесна':'Мормышка',
       hotspot,deepZone,school:Boolean(school), colorMatch, dark:conditions.dark,
       weatherFactor:conditions.factor, realChance:rules.real?rules.real/100:getRealBiteChance(rod), interval};
   }
@@ -1090,10 +1093,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
 
   function hook() {
     if (phase === 'waiting') {
-      resetJigging();
-      changePhase('seated');
-      sound.play('miss');
-      announce('miss', 'Рано! Опусти снасть снова');
+      announce('notice', 'Пока нет поклёвки. Снасть остаётся в воде.');
       return;
     }
     if (phase !== 'bite') return;
@@ -1498,6 +1498,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
           hooked = rollFish(lure, darkness, rules, drop, inHotspot(activeHole.position),inDeepZone(activeHole.position),school);
           hooked.hookDepth = drop.depth;
           changePhase('bite');
+          sound.play('bite',.85);
           const rise = ['bream','silver-bream','roach','crucian'].includes(hooked.id) ? .78 : .12;
           biteStyle = drop.load>.4 && Math.random()<rise ? 0 : hooked.massKg>.55 || Math.random()<.32 ? 1 : 2;
         } else {
@@ -1594,6 +1595,11 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
         jigLift,
         jigNod,
         spoolSpeed: drop?.spool ?? 0,
+        lineReady: Boolean(drop?.ready),
+        lineDepth: drop?.depth ?? 0,
+        lineBottom: drop?.bottom ?? 0,
+        biteRemaining: phase==='bite'?Math.max(0,biteWindow-elapsed):0,
+        biteDuration: biteWindow,
         nearHole,
         activeHole,
         nearIceFish: nearIceFish ? nearIceFish.species : null,

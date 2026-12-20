@@ -103,3 +103,37 @@ test('real fishing controller forecasts selected bait, actual cast and zone acce
     assert.equal(loadout.state.market.supplies.bloodworm,before-1);
   }finally{globalThis.document=savedDocument;globalThis.localStorage=savedStorage;}
 });
+
+test('mormyshka lowers, bites and can land a fish; early strike does not pull it out',async()=>{
+  const savedDocument=globalThis.document,savedStorage=globalThis.localStorage,savedRandom=Math.random;
+  const noop=()=>{},gradient={addColorStop:noop};
+  const context=new Proxy({createRadialGradient:()=>gradient,createLinearGradient:()=>gradient,createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>o[k]??noop});
+  globalThis.document={createElement:()=>({getContext:()=>context})};
+  globalThis.localStorage={getItem:()=>null,setItem:noop};
+  Math.random=()=>.10;
+  try{
+    const THREE=await import('three');
+    const {createFishing}=await import('../js/06-fishing.js');
+    const {createStorage}=await import('../js/17-storage.js?v=bitefix1');
+    const loadout=createStorage(),scene=new THREE.Scene(),position=new THREE.Vector3(10,0,10),rodTip=new THREE.Vector3(10,1,10);
+    const audio=new Proxy({},{get:()=>noop});let landed=null;
+    const fishing=createFishing(scene,{canDrill:()=>true,depthAt:()=>5,loadout,audio,setBore:noop,onEvent:e=>{if(e.type==='landed')landed=e.fish;}});
+    const weather={wind:0,snowfall:0,storm:0,night:false};fishing.setWeather(weather);
+    loadout.equip('drop');assert.equal(loadout.state.market.bait,'jig');
+    const preview=fishing.getForecast(position,weather,'rod','mebaru');
+    assert.ok(preview.weights.pike>preview.weights.perch);assert.equal(preview.hypothetical,true);
+    const actual=fishing.getForecast(position,weather);
+    assert.ok(actual.weights.perch>0);assert.equal(actual.weights.pike,0);
+    fishing.addRemoteHole({x:10,z:10,snow:0});fishing.cast(position);fishing.hook();
+    assert.equal(fishing.state.phase,'waiting');
+    let t=0;
+    while(fishing.state.phase==='waiting'&&t<120){fishing.update(1/30,position,rodTip,()=>0);t+=1/30;}
+    assert.equal(fishing.state.phase,'bite');assert.ok(fishing.state.biteRemaining>3);
+    fishing.hook();fishing.setReeling(true);
+    for(let i=0;i<30*120&&fishing.state.phase==='reeling';i++){
+      fishing.update(1/30,position,rodTip,()=>0,-Math.sign(fishing.state.fishSide));
+    }
+    assert.ok(landed,'starter mormyshka must be able to land fish');
+    assert.equal(landed.id,'perch');
+  }finally{globalThis.document=savedDocument;globalThis.localStorage=savedStorage;Math.random=savedRandom;}
+});

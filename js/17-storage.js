@@ -148,6 +148,7 @@ export function createStorage() {
     const item = ITEMS[id];
     if (item.slot === 'supply' || item.slot === 'chart' || (item.price && !market.owned.includes(id))) return false;
     market.equipped[item.slot] = id;
+    if(item.slot==='lure')market.bait='jig';
     save();
     return true;
   }
@@ -243,3 +244,4 @@ function validCatch(fish) {
   return Boolean(fish && typeof fish.id === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(fish.id) &&
     typeof fish.name === 'string' && Number.isFinite(fish.massKg) && fish.massKg > 0 && fish.massKg < 100);
 }
+

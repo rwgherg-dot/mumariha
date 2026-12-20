@@ -680,3 +680,7 @@
   .forecast-metrics>div,.forecast-future>div {padding:9px}
   #forecast-grades strong {font-size:15px}
 }
+
+#game .interaction[data-phase="bite"] {border:2px solid #b86f22;background:#f9e3be;color:#33210f}
+#game .interaction[data-phase="bite"] #action-title {color:#8e4112;font-weight:900}
+#game .interaction[data-phase="bite"] #action-fill {background:#b86f22}

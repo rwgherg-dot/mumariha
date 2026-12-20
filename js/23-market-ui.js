@@ -462,7 +462,7 @@ export function createMarketUI(document, storage, close) {
       }, market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999) || (item.slot === 'tipup' && (market.tipupCounts?.[item.id] || 0) >= MAX_ACTIVE_TIPUPS));
     }
     if (item.slot !== 'supply' && item.slot !== 'chart' && owned(item.id)) {
-      const equipped = market.equipped[item.slot] === item.id;
+      const equipped = market.equipped[item.slot] === item.id && (item.slot!=='lure'||market.bait==='jig');
       button(detail, equipped ? 'Выбрано' : 'Выбрать', () => {
         if (!storage.equip(item.id)) return;
         announce('Выбрано: ' + item.name);
@@ -487,3 +487,4 @@ export function createMarketUI(document, storage, close) {
     hide() { preview(null); },
   };
 }
+

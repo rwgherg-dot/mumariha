@@ -1,4 +1,4 @@
-import { createForecastUI } from './54-forecast-ui.js?v=forecast1';
+import { createForecastUI } from './54-forecast-ui.js?v=bitefix1';
 import { FISH_STOCK, fishDiet } from './20-tackle.js?v=market3';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
@@ -152,6 +152,14 @@ export function createUI(document) {
       hint = 'Убираем снег и шугу';
       progress = fishing.progress;
       amount = Math.round(progress * 100) + '%';
+    } else if (phase === 'bite') {
+      label='Пробел';headline='Клюёт!';hint=isTouch?'Нажми «Подсечь»':'Нажми Пробел для подсечки';
+      amount=fishing.biteRemaining.toFixed(1).replace('.',',')+' с';
+      progress=fishing.biteRemaining/Math.max(.01,fishing.biteDuration);
+    } else if (phase === 'waiting') {
+      headline=fishing.lineReady?'Ожидаем поклёвку':'Приманка опускается';
+      hint=fishing.lineReady?'Следи за кивком · C — игра приманкой':'Дождись погружения снасти';
+      amount=fishing.lineDepth.toFixed(1).replace('.',',')+' / '+fishing.lineBottom.toFixed(1).replace('.',',')+' м';
     } else if (phase === 'holding') {
       if (seated) {
         label = 'R';
@@ -222,11 +230,11 @@ export function createUI(document) {
       hint = context.nearNpc ? 'B · Поговорить с рыбаком' : 'Найди свободное место на льду';
     }
 
-    // Identical controls throughout the cast. Only the spring tip signals a bite.
+    // Show an explicit bite cue as well as the animated nod.
     const lineDown = phase === 'waiting' || phase === 'bite';
-    action.hidden = lineDown || (!isTouch && phase === 'idle' && !context.inventory.drill && headline === 'Возьми ледобур');
+    action.hidden = (!isTouch && phase === 'idle' && !context.inventory.drill && headline === 'Возьми ледобур');
     touchStrike.hidden = touchDepth.hidden = !isTouch || !lineDown;
-    const displayedPhase = lineDown ? 'waiting' : phase;
+    const displayedPhase = phase;
 
     if (lastPhase !== displayedPhase) {
       lastPhase = displayedPhase;

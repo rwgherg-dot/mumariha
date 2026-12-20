@@ -1,4 +1,4 @@
-import { FISH_STOCK } from './20-tackle.js?v=market3';
+import { FISH_STOCK, TACKLE } from './20-tackle.js?v=market3';
 const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const percent=n=>n>0&&n<.001?'<0,1%':number.format(n*100)+'%';
 const clock=min=>String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0');
@@ -8,6 +8,14 @@ function text(element,value){if(element.textContent!==value)element.textContent=
 export function createForecastUI(document){
   const find=id=>document.getElementById(id);
   const rows=new Map();
+  const preview=find('forecast-preview');
+  for(const [category,label] of [['jig','Мормышки'],['spoon','Блёсны'],['balance','Балансиры'],['bait','Наживки']]){
+    const group=document.createElement('optgroup');group.label=label;
+    for(const item of TACKLE.filter(i=>!i.targetSource&&(category==='bait'?i.slot==='supply'&&i.hook:i.slot==='lure'&&i.category===category))){
+      const option=document.createElement('option');option.value=item.id;option.textContent=item.name;group.append(option);
+    }
+    preview.append(group);
+  }
   const tabs=[...document.querySelectorAll('[data-fish-tab]')];
   function selectFishTab(tab){
     for(const button of tabs){
@@ -40,9 +48,10 @@ export function createForecastUI(document){
         list.append(row);rows.set(id,{row,value,bar});
       }
     }
-    text(find('forecast-bait'),f.rod+' · '+f.bait);
+    find('forecast-preview-label').hidden=preview.hidden=Boolean(f.tipUp);
+    text(find('forecast-bait'),f.rod+' · '+(f.lureCategory?f.lureCategory+' — ':'')+f.bait);
     text(find('forecast-location'),f.tipUp?(f.hasWater?'Расчёт для новой жерлицы · '+(f.hotspot?'трофейная зона':'обычная зона'):'На суше: базовый расчёт для жерлицы.') : f.hasWater?
-      (f.current?'Текущая снасть':'Расчёт для следующего заброса')+' · глубина '+number.format(f.bottom)+' м · над дном '+number.format(Math.max(0,f.height))+' м · '+(f.hotspot?'трофейная зона'+(f.deepZone?' и глубинная зона':''):f.deepZone?'глубинная зона':'обычная зона')
+      (f.hypothetical?'Сравнение приманки':f.current?'Текущая снасть':'Расчёт для следующего заброса')+' · глубина '+number.format(f.bottom)+' м · над дном '+number.format(Math.max(0,f.height))+' м · '+(f.hotspot?'трофейная зона'+(f.deepZone?' и глубинная зона':''):f.deepZone?'глубинная зона':'обычная зона')
       :'На суше: базовый расчёт без глубины и зон.');
     text(find('forecast-conditions'),clock(w.time)+' · '+weatherName(w)+(f.school?' · косяк у приманки':'')+(f.colorMatch?' · цвет приманки подходит погоде':''));
     const note=[f.empty?(f.tipUp?'Нет свободного живца для новой жерлицы.':'Выбранная наживка закончилась: при забросе используется искусственная приманка.'):'',f.fallback?'Нет совместимых видов по заданным весам; игра использует резервный вид (окунь).':''].filter(Boolean).join(' ');
@@ -50,7 +59,7 @@ export function createForecastUI(document){
     text(find('forecast-real'),percent(f.realChance));
     text(find('forecast-cycle-label'),f.tipUp?'Интервал проверки жерлицы':'Базовый цикл новой снасти');
     text(find('forecast-interval'),f.tipUp?(f.interval[0]%60===0?number.format(f.interval[0]/60)+' мин':f.interval[0]+' с'):f.interval.every(Number.isFinite)?Math.round(f.interval[0])+'–'+Math.round(f.interval[1])+' с':'Клёв остановлен');
-    text(find('forecast-explainer'),f.tipUp?'Доли видов при поднятии флажка. Жерлица проверяет клёв через указанный интервал; снег и ветер не меняют частоту проверок.':'Доли среди настоящих поклёвок, а не гарантия улова. Время цикла без прикормки, игры приманкой и косяка.');
+    text(find('forecast-explainer'),f.tipUp?'Доли видов при поднятии флажка. Жерлица проверяет клёв через указанный интервал; снег и ветер не меняют частоту проверок.':'Вероятность для выбранной приманки, а не для всего озера. 0% — вид не берёт эту приманку или недоступен сейчас. Сравни другие приманки в списке выше.');
     for(const [id,entry] of rows){
       const p=f.weights[id]||0;
       text(entry.value,percent(p));entry.row.dataset.zero=String(p===0);

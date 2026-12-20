@@ -8,14 +8,14 @@ import { createWorld } from './js/04-world.js?v=forecast1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fight2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=perf1';
 import { createTransport } from './js/11-transport.js?v=arrival1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=forecast1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=bitefix1';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
-import { createStorage } from './js/17-storage.js?v=gift1';
+import { createStorage } from './js/17-storage.js?v=bitefix1';
 import { createAccount } from './js/24-account.js?v=gift1';
-import { createUI, bindTouch } from './js/15-ui.js?v=forecast1';
-import { createMarketUI } from './js/23-market-ui.js?v=holiday1';
+import { createUI, bindTouch } from './js/15-ui.js?v=bitefix1';
+import { createMarketUI } from './js/23-market-ui.js?v=bitefix1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=arrival1';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -643,7 +643,7 @@ function refreshForecast(now=performance.now()){
   if(!game)return;
   const {world,fishing,player}=game;
   const weather=world.state;
-  ui.renderForecast(fishing.getForecast(player.position,weather,find('forecast-method').value),weather,[60,180].map(seconds=>({seconds,weather:world.weatherForecast(seconds)})));
+  ui.renderForecast(fishing.getForecast(player.position,weather,find('forecast-method').value,find('forecast-preview').value),weather,[60,180].map(seconds=>({seconds,weather:world.weatherForecast(seconds)})));
   forecastUpdatedAt=now;
 }
 function openFish(from) {
@@ -722,6 +722,7 @@ find('pause-actions').addEventListener('click', () => changeScreen('actions'));
 find('journal').addEventListener('click', () => openJournal('pause'));
 find('fish').addEventListener('click', () => openFish('pause'));
 find('forecast-method').addEventListener('change',()=>refreshForecast());
+find('forecast-preview').addEventListener('change',()=>refreshForecast());
 find('catch-journal').addEventListener('click', () => openJournal('catch'));
 find('journal-back').addEventListener('click', () => changeScreen(journalReturn));
 find('fish-back').addEventListener('click', () => changeScreen(fishReturn));
