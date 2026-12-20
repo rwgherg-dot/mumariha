@@ -14,8 +14,8 @@ function readCollection(input) {
   return { owned,equipped,lastGift:Number.isSafeInteger(input?.lastGift)?input.lastGift:0 };
 }
 
-function fresh() {
-  return { collection:readCollection(), settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0,
+export function createFreshProfile() {
+  return { collection:readCollection(), settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0, rewardCredits: 0,
     market: { mapUntil: 0, cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
   };
 }
@@ -29,7 +29,7 @@ function clamp(value, min, max, fallback) {
 }
 
 export function createStorage() {
-  const state = fresh();
+  const state = createFreshProfile();
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved && typeof saved === 'object') {
@@ -80,7 +80,9 @@ export function createStorage() {
   }
 
   let onSave = null;
+  let writesLocked=false;
   function save() {
+    if(writesLocked)return;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
     onSave?.(state);
   }
@@ -179,11 +181,17 @@ export function createStorage() {
 
   function applyRemote(remote) {
     if (!remote || typeof remote !== 'object' || !remote.market || !remote.settings) return false;
-    Object.assign(market, migrateSave(remote.market));
+    // Replace rather than merge: a missing property must never inherit the
+    // previously loaded player's equipment, rewards or other progress.
+    const incoming=JSON.parse(JSON.stringify(remote));
+    const defaults=createFreshProfile();
+    const nextMarket={...defaults.market,...migrateSave(incoming.market)};
+    for(const key of Object.keys(market))delete market[key];
+    Object.assign(market,nextMarket);
     market.owned = Array.isArray(market.owned) ? market.owned.filter(id=>ITEMS[id]) : [];
     market.supplies = Object.fromEntries(Object.keys(SUPPLIES).map(id=>[id,Math.floor(clamp(market.supplies?.[id],0,9999,SUPPLIES[id]))]));
     market.mapUntil = Number.isFinite(remote.market.mapUntil) && remote.market.mapUntil>0 ? remote.market.mapUntil : 0;
-    market.tipupCounts ||= Object.fromEntries(Object.values(ITEMS).filter(item => item.slot === 'tipup')
+    if(!incoming.market.tipupCounts)market.tipupCounts=Object.fromEntries(Object.values(ITEMS).filter(item => item.slot === 'tipup')
       .map(item => [item.id, item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0]));
     if (!validBait(market.bait)) market.bait = 'bloodworm';
     market.equipped = {...STARTER,...market.equipped};
@@ -194,7 +202,8 @@ export function createStorage() {
     if (!rodItem || rodItem.slot !== 'rod' || (rodItem.price && !market.owned.includes(rodItem.id))) {
       market.equipped.rod = STARTER.rod;
     }
-    Object.assign(state, remote, { market,collection:readCollection(remote.collection) });
+    for(const key of Object.keys(state))if(key!=='market')delete state[key];
+    Object.assign(state, defaults, incoming, { market,collection:readCollection(incoming.collection) });
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
     return true;
   }
@@ -237,7 +246,7 @@ export function createStorage() {
     return gift || {name:'5 000 ₽'};
   }
 
-  return { state, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  return { state, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

@@ -1,6 +1,8 @@
+import { createFreshProfile } from './17-storage.js?v=accountfix1';
 const API = 'https://mumariha-rwgherg-7qfs.onreza.app/api/';
 const ACCOUNT_KEY = 'mumarikha.account.v1';
 const GAME_KEY = 'mumarikha.journal.v1';
+const OWNER_KEY = 'mumarikha.profile.owner.v1';
 const GUEST_KEY = 'mumarikha.guest.v1';
 
 function canonical(value) {
@@ -16,6 +18,8 @@ function loadAccount() {
 export function createAccount(document, storage) {
   let account = loadAccount();
   let saving = false;
+  let switching = false;
+  let recovering = false;
   let conflict = false;
   let needsLogin = false;
   let period = 'week';
@@ -28,7 +32,7 @@ export function createAccount(document, storage) {
   async function call(path, options = {}) {
     const response = await fetch(API + path, {
       method: options.body ? 'POST' : 'GET',
-      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(account?.token ? { Authorization: 'Bearer ' + account.token } : {}) },
+      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...((options.token ?? account?.token) ? { Authorization: 'Bearer ' + (options.token ?? account?.token) } : {}) },
       ...(options.body ? { body: JSON.stringify(options.body) } : {}),
     });
     const body = await response.json();
@@ -41,10 +45,10 @@ export function createAccount(document, storage) {
     if (needsLogin) find('account-name').value = account.name;
     find('account-logout').hidden = !account;
     find('account-conflict').hidden = !conflict;
-    status(needsLogin ? 'Сессия закончилась. Войди снова, чтобы сохранить изменения.' : account ? (conflict ? 'Профиль изменён на другом устройстве. Локальные изменения сохранены на этом устройстве.' : 'Игрок: ' + account.name) : 'Войди или зарегистрируйся, чтобы сохранить профиль и участвовать в рекордах.');
+    status(needsLogin ? 'Сессия закончилась. Войди снова, чтобы сохранить изменения.' : recovering ? 'Загружается профиль. До синхронизации прогресс не отправляется.' : account ? (conflict ? 'Профиль изменён на другом устройстве. Локальные изменения сохранены на этом устройстве.' : 'Игрок: ' + account.name) : 'Войди или зарегистрируйся, чтобы сохранить профиль и участвовать в рекордах.');
   }
   async function flush() {
-    if (!account || saving || conflict) return;
+    if (!account || saving || conflict || switching || recovering) return;
     saving = true;
     try {
       while (account?.dirty) {
@@ -84,13 +88,13 @@ export function createAccount(document, storage) {
     } finally { saving = false; }
   }
   storage.onSave(() => {
-    if (!account) return;
+    if (!account || switching || recovering) return;
     account.dirty = true;
     persist();
     void flush();
   });
   async function donateFish(fish,round) {
-    if (!account || needsLogin) throw new Error('Войди в профиль для участия.');
+    if (!account || needsLogin || switching || recovering) throw new Error('Войди в профиль для участия.');
     if (saving || conflict) throw new Error('Дождись сохранения профиля.');
     if (account.dirty) await flush();
     if (saving || conflict || needsLogin || account.dirty || !account.revision)
@@ -116,40 +120,47 @@ export function createAccount(document, storage) {
       if(account.dirty) void flush();
     }
   }
+  function setSwitching(value) {
+    switching=value;
+    for(const id of ['account-login','account-register','account-logout']) find(id).disabled=value;
+  }
   async function signIn(register) {
-    const name = find('account-name').value;
-    const password = find('account-password').value;
+    if(switching||saving)return;
+    const name=find('account-name').value,password=find('account-password').value;
+    setSwitching(true);
+    let reload=false;
     try {
-      const result = await call(register ? 'register' : 'login', { body: { name, password } });
-      if (needsLogin && account) {
-        if (String(result.player.id) !== String(account.playerId)) throw new Error('Войди под прежним именем, чтобы сохранить изменения.');
-        account.token = result.token;
-        needsLogin = false;
-        persist();
-        await flush();
-        await refresh();
-        updateView();
-        return;
+      // Keep new credentials provisional. A background autosave must never
+      // use the new token with the old player's in-memory progress.
+      const result=await call(register?'register':'login',{body:{name,password}});
+      if(needsLogin&&account){
+        if(String(result.player.id)!==String(account.playerId))throw new Error('Войди под прежним именем, чтобы сохранить изменения.');
+        account.token=result.token;needsLogin=false;persist();setSwitching(false);
+        await flush();await refresh();updateView();return;
       }
-      account = { token: result.token, name: result.player.name, playerId: result.player.id, revision: 0, dirty: false, pending: [] };
-      const remote = await call('profile');
-      const existing = localStorage.getItem(GAME_KEY);
-      if (existing) localStorage.setItem(GUEST_KEY, existing);
-      if (remote.profile) {
-        account.revision = Number(remote.profile.revision);
-        localStorage.setItem(GAME_KEY, JSON.stringify(remote.profile.state));
-      } else if (register) {
-        const saved = await call('profile', { body: { revision: 0, state: storage.state } });
-        account.revision = Number(saved.revision);
-      } else {
-        localStorage.removeItem(GAME_KEY);
+      const next={token:result.token,name:result.player.name,playerId:result.player.id,revision:0,dirty:false,pending:[]};
+      let remote=await call('profile',{token:next.token});
+      if(!remote.profile){
+        // Compatibility with relays which have not yet been updated: only
+        // send a brand-new starter state, never storage.state or guest data.
+        try{await call('profile',{token:next.token,body:{revision:0,state:createFreshProfile()}});}
+        catch(error){if(error.status!==409)throw error;}
+        remote=await call('profile',{token:next.token});
       }
-      persist();
-      location.reload();
-    } catch (error) { account = loadAccount(); status(error.message); }
-    finally { find('account-password').value = ''; }
+      if(!remote.profile||!remote.profile.state||!Number.isSafeInteger(Number(remote.profile.revision)))throw new Error('Не удалось получить новый профиль. Войди снова.');
+      const previous=localStorage.getItem(GAME_KEY);
+      if(!account&&previous)localStorage.setItem(GUEST_KEY,previous);
+      // Replace the in-memory state before attaching the new account.
+      if(!storage.applyRemote(remote.profile.state))throw new Error('Не удалось загрузить профиль.');
+      next.revision=Number(remote.profile.revision);
+      account=next;needsLogin=false;conflict=false;recovering=false;
+      localStorage.setItem(OWNER_KEY,String(next.playerId));
+      persist();storage.lockWrites();reload=true;location.reload();
+    }catch(error){status(error.message);}
+    finally{find('account-password').value='';if(!reload)setSwitching(false);}
   }
   async function resolveConflict(useServer) {
+    if(switching||saving||!account)return;
     try {
       const remote = await call('profile');
       if (!remote.profile) throw new Error('Не найден серверный профиль');
@@ -183,12 +194,15 @@ export function createAccount(document, storage) {
   find('account-logout').addEventListener('click', async () => {
     await flush();
     if (saving || account?.dirty || account?.pending?.length) { status('Сначала дождись сохранения профиля.'); return; }
-    try { await call('logout', { body: {} }); } catch { status('Не удалось выйти. Проверь подключение.'); return; }
-    account = null;
-    persist();
-    const guest = localStorage.getItem(GUEST_KEY);
-    if (guest) localStorage.setItem(GAME_KEY, guest); else localStorage.removeItem(GAME_KEY);
-    location.reload();
+    if(switching||!account)return;
+    setSwitching(true);
+    try { await call('logout', { body: {} }); } catch { setSwitching(false);status('Не удалось выйти. Проверь подключение.'); return; }
+    account=null;needsLogin=false;conflict=false;recovering=false;persist();
+    localStorage.removeItem(OWNER_KEY);
+    let guest;
+    try{guest=JSON.parse(localStorage.getItem(GUEST_KEY));}catch{}
+    storage.applyRemote(guest?.market&&guest?.settings?guest:createFreshProfile());
+    storage.lockWrites();location.reload();
   });
   async function records() {
     const list = find('account-records');
@@ -221,26 +235,43 @@ export function createAccount(document, storage) {
     for (const tab of document.querySelectorAll('[data-record-period]')) tab.setAttribute('aria-pressed', tab === button);
     void records(); });
   find('record-species').addEventListener('change', () => void records());
-  window.addEventListener('online', () => void flush());
-  setInterval(() => { if (account?.dirty || account?.pending?.length) void flush(); }, 30000);
+  window.addEventListener('online', () => recovering?void refresh():void flush());
+  setInterval(() => { if(recovering)void refresh();else if (account?.dirty || account?.pending?.length) void flush(); }, 30000);
   async function refresh() {
-    if (!account || account.dirty || saving || conflict) return;
+    if (!account || account.dirty || saving || conflict || switching) return;
+    const current=account,startRevision=account.revision;
     try {
       const remote = await call('profile');
-      if (remote.profile && Number(remote.profile.revision) !== account.revision && !account.dirty && !saving) {
+      if (current!==account||switching||account.revision!==startRevision)return;
+      if (remote.profile && !account.dirty && !saving && (recovering||Number(remote.profile.revision)>=account.revision) &&
+        (Number(remote.profile.revision)!==account.revision||localStorage.getItem(OWNER_KEY)!==String(account.playerId)||
+          JSON.stringify(canonical(remote.profile.state))!==JSON.stringify(canonical(storage.state)))) {
         if (!storage.applyRemote(remote.profile.state)) throw new Error('Не удалось загрузить профиль');
         account.revision = Number(remote.profile.revision);
+        localStorage.setItem(OWNER_KEY,String(account.playerId));
+        recovering=false;
         persist();
         window.dispatchEvent(new Event('account-profile-updated'));
         status('Профиль обновлён с сервера.');
       }
     } catch (error) {
+      if(current!==account||switching)return;
       if (error.status === 401) { needsLogin = true; updateView(); }
       else status('Нет связи с сервером профиля.');
     }
   }
   if (account) {
-    if (account.dirty || account.pending?.length) void flush();
+    const owner=localStorage.getItem(OWNER_KEY);
+    if(owner!==null&&owner!==String(account.playerId)){
+      // A stale local game belongs to another account. Quarantine it, never
+      // upload it under this token. Fetch the authenticated player's profile.
+      recovering=true;
+      const backup='mumarikha.profile.backup.owner.'+owner;
+      if(!localStorage.getItem(backup))localStorage.setItem(backup,JSON.stringify(storage.state));
+      storage.applyRemote(createFreshProfile());
+      account.dirty=false;persist();
+      void refresh();
+    }else if (account.dirty || account.pending?.length) void flush();
     else void refresh();
   }
   return {
@@ -255,7 +286,7 @@ export function createAccount(document, storage) {
     },
     showRecords() { void records(); },
     record(fish) {
-      if (!account || !fish.recordDetails) return;
+      if (!account || switching || recovering || !fish.recordDetails) return;
       account.pending ||= [];
       account.pending.push({ eventId: crypto.randomUUID(), speciesId: fish.id, speciesName: fish.name, weightKg: fish.massKg, ...fish.recordDetails });
       persist();
@@ -263,3 +294,4 @@ export function createAccount(document, storage) {
     },
   };
 }
+
