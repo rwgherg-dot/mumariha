@@ -1,3 +1,4 @@
+import { starterProfile } from './starter-profile.js';
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 
@@ -42,8 +43,14 @@ export function createAuth(pool) {
       if (!input) return { error: 'Имя должно содержать 2–24 символа, пароль — от 8 до 128 символов.' };
       const passwordHash = await hashPassword(input.password);
       const result = await pool.query(
-        'INSERT INTO players (name, name_key, password_hash) VALUES ($1, $2, $3) ON CONFLICT (name_key) DO NOTHING RETURNING id, name',
-        [input.displayName, input.nameKey, passwordHash]);
+        `WITH new_player AS (
+          INSERT INTO players (name, name_key, password_hash) VALUES ($1, $2, $3)
+          ON CONFLICT (name_key) DO NOTHING RETURNING id, name
+        ), new_profile AS (
+          INSERT INTO player_profiles (player_id, revision, state)
+          SELECT id, 1, $4::jsonb FROM new_player RETURNING player_id
+        ) SELECT p.id, p.name FROM new_player p JOIN new_profile s ON s.player_id=p.id`,
+        [input.displayName, input.nameKey, passwordHash, starterProfile()]);
       if (!result.rows.length) return { error: 'Это имя уже занято.' };
       return createSession(result.rows[0]);
     },

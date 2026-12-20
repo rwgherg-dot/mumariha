@@ -1,3 +1,4 @@
+import { ensureProfile } from './starter-profile.js';
 import pg from 'pg';
 import { donate, readTree } from './holiday.js';
 
@@ -175,6 +176,9 @@ export async function api(request, ip) {
     if (url.pathname === '/api/profile' && request.method === 'GET') {
       const player = await auth.current(token);
       if (!player) return reply({ error: 'Войдите в профиль.' }, 401);
+      // A legacy account without a profile gets the server starter, not
+      // whatever save happened to be open in its browser.
+      await ensureProfile(pool,player.id);
       await checkRewards(pool);
       if (helicopterAdmins.has(player.name.normalize('NFKC').trim().toLowerCase())) {
         await pool.query(`UPDATE player_profiles SET state = jsonb_set(state, '{market,cash}', '1000000000'::jsonb), revision = revision + 1, updated_at = now()
@@ -192,10 +196,12 @@ export async function api(request, ip) {
       if (!data.state || typeof data.state !== 'object' || !data.state.market || !Number.isFinite(data.state.market.cash) || data.state.market.cash < 0 || data.state.market.cash > 1000000000000 || (data.state.rewardCredits !== undefined && (!Number.isSafeInteger(data.state.rewardCredits) || data.state.rewardCredits < 0 || data.state.rewardCredits > 1000000000000)) || !Number.isSafeInteger(data.revision) || data.revision < 0) {
         return reply({ error: 'Некорректный профиль.' }, 400);
       }
+      if(data.revision===0){
+        await ensureProfile(pool,player.id);
+        return reply({error:'Начальный профиль создан сервером. Загрузите профиль заново.'},409);
+      }
       if (helicopterAdmins.has(player.name.normalize('NFKC').trim().toLowerCase())) data.state.market.cash = Math.max(1000000000, data.state.market.cash);
-      const result = data.revision === 0
-        ? await pool.query('INSERT INTO player_profiles (player_id, revision, state) VALUES ($1, 1, $2) ON CONFLICT DO NOTHING RETURNING revision', [player.id, data.state])
-        : await pool.query('UPDATE player_profiles SET state = $2, revision = revision + 1, updated_at = now() WHERE player_id = $1 AND revision = $3 RETURNING revision', [player.id, data.state, data.revision]);
+      const result = await pool.query('UPDATE player_profiles SET state = $2, revision = revision + 1, updated_at = now() WHERE player_id = $1 AND revision = $3 RETURNING revision', [player.id, data.state, data.revision]);
       if (!result.rows.length) return reply({ error: 'Профиль был изменён на другом устройстве.' }, 409);
       return reply({ revision: Number(result.rows[0].revision) });
     }
