@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { createSnowfall } from './52-snowfall.js?v=snowstorm1';
+import { createSnowfall } from './52-snowfall.js?v=perf1';
+import { partitionInstances, treeDrawCount } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=polar2';
+import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=perf1';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
@@ -549,15 +550,19 @@ function makePineGeometry(snow, distant) {
   return geometry;
 }
 
-function addPineGroup(scene, trees, distant, castShadow) {
+function addPineGroup(scene, trees, distant, castShadow, assets) {
   if (trees.length === 0) return;
-  const pineMaterial = new THREE.MeshStandardMaterial({ roughness: 0.96 });
-  const snowMaterial = new THREE.MeshStandardMaterial({ roughness: 0.89 });
-  const pines = new THREE.InstancedMesh(makePineGeometry(false, distant), pineMaterial, trees.length);
-  const tops = new THREE.InstancedMesh(makePineGeometry(true, distant), snowMaterial, trees.length);
-  const trunkGeometry = new THREE.CylinderGeometry(0.023, 0.038, 0.39, 6);
-  trunkGeometry.translate(0, 0.17, 0);
-  const trunks = new THREE.InstancedMesh(trunkGeometry, new THREE.MeshStandardMaterial({ color: 0x544941, roughness: 1 }), trees.length);
+  // All patches of the same kind use identical geometry and material.
+  // Share them rather than rebuilding and uploading copies for every patch.
+  const key=distant?'far':'near';
+  if(!assets[key]){
+    assets[key]={
+      pine:makePineGeometry(false,distant),snow:makePineGeometry(true,distant),
+    };
+  }
+  const pines = new THREE.InstancedMesh(assets[key].pine, assets.pineMaterial, trees.length);
+  const tops = new THREE.InstancedMesh(assets[key].snow, assets.snowMaterial, trees.length);
+  const trunks = new THREE.InstancedMesh(assets.trunk, assets.trunkMaterial, trees.length);
   const pose = new THREE.Object3D();
 
   for (let i = 0; i < trees.length; i++) {
@@ -578,10 +583,11 @@ function addPineGroup(scene, trees, distant, castShadow) {
   trunks.castShadow = castShadow;
   // Bounds cover all trees, including those restored by a higher preset.
   for (const mesh of [pines, tops, trunks]) {
-    mesh.computeBoundingSphere();
     mesh.userData.treeCount = trees.length;
+    if(distant) partitionInstances(scene,mesh,320);
+    else { mesh.computeBoundingSphere(); scene.add(mesh); }
   }
-  scene.add(pines, tops, trunks);
+
 }
 
 function addForest(scene, village, surfaceHeight) {
@@ -621,9 +627,15 @@ function addForest(scene, village, surfaceHeight) {
     if (!patches.has(key)) patches.set(key, []);
     patches.get(key).push(tree);
   }
-  for (const patch of patches.values()) addPineGroup(scene, patch, false, true);
+  const assets={
+    pineMaterial:new THREE.MeshStandardMaterial({roughness:.96}),
+    snowMaterial:new THREE.MeshStandardMaterial({roughness:.89}),
+    trunkMaterial:new THREE.MeshStandardMaterial({color:0x544941,roughness:1}),
+    trunk:new THREE.CylinderGeometry(.023,.038,.39,6).translate(0,.17,0),
+  };
+  for (const patch of patches.values()) addPineGroup(scene, patch, false, true,assets);
   const distantTrees = trees[1].filter(outsideVillage);
-  if (distantTrees.length) addPineGroup(scene, distantTrees, true, false);
+  if (distantTrees.length) addPineGroup(scene, distantTrees, true, false,assets);
 }
 
 function addShoreDetails(scene, village, surfaceHeight) {
@@ -675,7 +687,7 @@ function addShoreDetails(scene, village, surfaceHeight) {
     form.updateMatrix();
     rocks.setMatrixAt(Math.floor(i / 9), form.matrix);
   }
-  scene.add(reeds, rocks, drifts);
+  for(const mesh of [reeds,rocks,drifts]) partitionInstances(scene,mesh,320);
 }
 
 function addSkyReflections(scene) {
@@ -969,7 +981,7 @@ export function createWorld(scene) {
     scene.environment = reflectionsEnabled ? environment : null;
     setSnowAmount(snow, options.snowQuality);
     for (const mesh of forest) {
-      mesh.count = Math.round(mesh.userData.treeCount * trees / 100);
+      mesh.count = treeDrawCount(mesh,trees);
       mesh.visible = mesh.count > 0 && !(options.extreme && mesh.userData.crown === 'needles');
     }
     materialDetail=Boolean(detail);

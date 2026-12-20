@@ -87,8 +87,27 @@ function batch(scene,world,kind,capacity,clock) {
   material.customProgramCacheKey=()=> 'snow-tracks-fade-v1';
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name=kind==='foot'?'Следы ботинок':'Следы гусениц и лыж';
-  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.renderOrder=3;scene.add(mesh);
-  let next=0,count=0,dirty=false;
+  mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;mesh.renderOrder=3;scene.add(mesh);
+  let next=0,oldest=0,count=0,dirty=false,rangeDirty=false;
+  const dates=new Float32Array(capacity);
+  const materials=[material,material];
+  const stride=TRIS*3;
+  function updateRange(){
+    mesh.visible=count>0;
+    geometry.clearGroups();
+    // Preserve the original physical index order, even after the ring wraps.
+    // Only fully transparent, expired stamps are omitted.
+    if(count && oldest+count>capacity){
+      mesh.material=materials;
+      geometry.setDrawRange(0,capacity*stride);
+      geometry.addGroup(0,(oldest+count-capacity)*stride,0);
+      geometry.addGroup(oldest*stride,(capacity-oldest)*stride,1);
+    }else{
+      mesh.material=material;
+      geometry.setDrawRange(oldest*stride,count*stride);
+    }
+    rangeDirty=false;
+  }
   function stamp(x,z,yaw,side=0) {
     if(world.isIce(x,z))return false;
     const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
@@ -107,17 +126,27 @@ function batch(scene,world,kind,capacity,clock) {
     for(const [name,size] of [['position',3],['trailBirth',1],['trailOpacity',1]]){
       const attr=geometry.getAttribute(name);attr.addUpdateRange(start*size,VERTICES*size);
     }
-    next=(next+1)%capacity;count=Math.min(capacity,count+1);dirty=true;
+    dates[next]=clock.value;
+    if(count===capacity) oldest=(oldest+1)%capacity;
+    else count++;
+    next=(next+1)%capacity;dirty=rangeDirty=true;
     return true;
   }
   return {
     stamp,
     flush(){
-      if(!dirty)return;
-      for(const name of ['position','trailBirth','trailOpacity'])geometry.getAttribute(name).needsUpdate=true;
-      geometry.setDrawRange(0,count*TRIS*3);dirty=false;
+      // Shader clock and birth attributes are float32. Leave a small rounding
+      // margin after the exact zero-alpha threshold rather than fading early.
+      while(count && Math.fround(clock.value)-dates[oldest]>=life+.01){
+        oldest=(oldest+1)%capacity;count--;rangeDirty=true;
+      }
+      if(dirty){
+        for(const name of ['position','trailBirth','trailOpacity'])geometry.getAttribute(name).needsUpdate=true;
+        dirty=false;
+      }
+      if(rangeDirty)updateRange();
     },
-    reset(){next=count=0;geometry.setDrawRange(0,0);dirty=false;},
+    reset(){next=oldest=count=0;rangeDirty=true;updateRange();dirty=false;},
     get count(){return count;},
   };
 }
@@ -169,3 +198,4 @@ export function createSnowTracks(scene,world) {
     get counts(){return {foot:foot.count,vehicle:sled.count};},
   };
 }
+

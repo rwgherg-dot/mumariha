@@ -1,12 +1,12 @@
 import { createHoliday } from './js/49-holiday.js?v=carols1';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=snowroads1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=perf1';
 import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=snowstorm1';
+import { createWorld } from './js/04-world.js?v=perf1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fight2';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=snowstorm1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=perf1';
 import { createTransport } from './js/11-transport.js?v=arrival1';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=fight2';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
@@ -908,9 +908,9 @@ function frame(now) {
       world.update(0, camera);
     }
     const networkPhase = mode === 'driver' ? 'vehicle' : currentFishing.phase === 'bite' ? 'waiting' : ['drilling', 'seated', 'waiting', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
-    game.network.tick(now, { skins, x: player.position.x, y: player.position.y, z: player.position.z,
+    game.network.tick(now, () => ({ skins, x: player.position.x, y: player.position.y, z: player.position.z,
       yaw: Math.atan2(forward.x, forward.z), phase: networkPhase, catchCount: currentFishing.catchCount,
-      action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) });
+      action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) }));
     transport.drawAvatars(dt);
     remoteTipUps.update(transport.getRenderRoster(), dt);
     if(simulationActive)game.snowTracks.update(dt,weather,{

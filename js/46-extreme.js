@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { treeDrawCount, refreshInstanceBounds } from './53-render-optimise.js?v=perf1';
 
 // One seamless, mipmapped cloud field for the sky, reflected light and the
 // moving shade on the ground. The other channels hold independent crystal seeds.
@@ -287,7 +288,7 @@ function paintShade(forest,density,texture) {
   for(const mesh of forest) {
     if(mesh.userData.crown!=='needles') continue;
     const m=mesh.instanceMatrix.array;
-    const count=Math.round(mesh.userData.treeCount*density/100);
+    const count=treeDrawCount(mesh,density);
     for(let i=0;i<count*16;i+=16) {
       const x=m[i+12]+1024, y=m[i+14]+1152;
       const r=1.6+.38*Math.hypot(m[i],m[i+1],m[i+2]);
@@ -352,6 +353,7 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
       const shape=active?crowns[key]:original.get(mesh);
       mesh.geometry=shape.geometry;
       mesh.material=shape.material;
+      refreshInstanceBounds(mesh);
       mesh.receiveShadow=mesh.castShadow=active && key==='near';
     }
     // Draw the expensive sky only where opaque geometry left depth unfilled.
@@ -404,3 +406,4 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   }
   return {uniforms,apply,update,postLight};
 }
+

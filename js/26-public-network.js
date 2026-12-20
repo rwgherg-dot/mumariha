@@ -31,6 +31,7 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
   let id = null;
   let ready = false;
   let roster = [];
+  let snapshotProvider = null;
   let snapshot = { x: 0, y: 0, z: 0, yaw: Math.PI, phase: 'idle', catchCount: 0 };
   let lastSent = -Infinity;
   let clockOffset = Infinity;
@@ -82,7 +83,7 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
       try {
         const link = new WebSocket(URL);
         socket = link;
-        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, token: getToken(), pose: encodePose(snapshot) }); };
+        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, token: getToken(), pose: encodePose(snapshotProvider ? snapshotProvider() : snapshot) }); };
         link.onmessage = ({ data }) => {
           if (current !== generation) return;
           let packet;
@@ -177,10 +178,11 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
       open();
     },
     tick(now, pose) {
-      snapshot = pose;
+      snapshotProvider = typeof pose === 'function' ? pose : null;
+      if(!snapshotProvider) snapshot = pose;
       if (!ready || now - lastSent < 100 || socket?.bufferedAmount > 16 * 1024) return;
       lastSent = Math.max(lastSent + 100, now - 20);
-      send({ type: 'pose', pose: encodePose(pose) });
+      send({ type: 'pose', pose: encodePose(snapshotProvider ? snapshotProvider() : snapshot) });
     },
     shareHole(hole) { if (ready) send({ type: 'hole', hole }); },
     shareSnowClear(hole) { if (ready) send({ type: 'snow-clear', hole }); },

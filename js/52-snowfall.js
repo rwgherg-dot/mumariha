@@ -63,6 +63,13 @@ const vertexShader = `
     vec3 world = vec3(ground.x,altitude,ground.y);
     vec4 mvPosition = modelViewMatrix * vec4(world,1.);
     float depth = -mvPosition.z;
+    // A conservative sprite margin also preserves points touching the viewport.
+    vec4 clipPosition = projectionMatrix * mvPosition;
+    vec2 margin = (36./max(pixelScale,1.)) * vec2(abs(projectionMatrix[0][0]/projectionMatrix[1][1]),1.) * max(clipPosition.w,0.);
+    if(depth<=.1 || abs(clipPosition.x)>clipPosition.w+margin.x || abs(clipPosition.y)>clipPosition.w+margin.y ||
+       clipPosition.z < -clipPosition.w || clipPosition.z > clipPosition.w){
+      gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
+    }
     vec3 relative = world-cameraOrigin;
     float dist = length(relative);
     float edge = max(abs(relative.x),abs(relative.z));
@@ -71,6 +78,9 @@ const vertexShader = `
       *(1.-smoothstep(height*.83,height,altitude-bottom));
     float inner = rangeFade.x<.1 ? 1. : smoothstep(rangeFade.x*.65,rangeFade.x,edge);
     float nearFade = smoothstep(.20,.75,dist);
+    if(border*vertical*inner*nearFade<=0.){
+      gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
+    }
     float bank = sin(world.x*.19+world.z*.15-weatherTime*.49+sin(world.y*.27));
     float stream = sin(world.x*.44-world.z*.28+weatherTime*.83+world.y*.31);
     float field = mix(.91+.09*bank,.76+.24*bank+.12*stream,turbulent);
@@ -99,13 +109,17 @@ const vertexShader = `
     strength *= 1.-smoothstep(countFade*.90,countFade,variation.w);
     strength *= mix(1.,.83,turbulent*variation.z);
     strength = min(1.,strength*mix(1.,1.18,quality/3.));
+    if(strength<.006){
+      gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
+    }
     flakeLight = vec3(.85,.92,1.)*(.038+1.23*light);
     // Only the nearest real spotlights contribute: flakes light up in the
     // headlamp/vehicle beam, not everywhere in front of the camera.
     if(depth>0. && dist<44.) {
       for(int i=0;i<3;i++){
-        vec3 delta = world-lampPosition[i].xyz;
         float reach = lampPosition[i].w;
+        if(reach<=0.) continue;
+        vec3 delta = world-lampPosition[i].xyz;
         float d = length(delta);
         if(reach>0. && d<reach){
           float cone = dot(delta/max(d,.01),lampDirection[i].xyz);
@@ -116,9 +130,7 @@ const vertexShader = `
       }
     }
     gl_PointSize = pointSize;
-    gl_Position = projectionMatrix * mvPosition;
-    // Discard invisible wrap margins in the vertex stage to avoid fill cost.
-    if(strength<.006 || depth<=.1) gl_Position=vec4(2.,2.,2.,1.);
+    gl_Position = clipPosition;
     #include <fog_vertex>
   }
 `;
@@ -135,6 +147,7 @@ const fragmentShader = `
     vec2 q = vec2(dot(p,streakAxis),dot(p,vec2(-streakAxis.y,streakAxis.x)));
     q.y *= stretch;
     float r=length(q);
+    if(r>.436 && (abs(q.x)>=.48 || abs(q.y)>=.20)) discard;
     // Soft irregular ice crystal silhouette, with a tapered streak rather
     // than a rectangular rain line. Very near flakes are optically defocused.
     float contour = .40+.035*sin(atan(q.y,q.x+.00001)*5.+grain*14.);
