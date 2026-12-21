@@ -1,5 +1,6 @@
+import { createFilmCamera } from './55-cinematic-winter.js?v=arctic1';
 import { SNOW_QUALITY } from './52-snowfall.js?v=snowstorm1';
-import { createWinterPost } from './47-winter-post.js?v=polar2';
+import { createWinterPost } from './47-winter-post.js?v=arctic1';
 
 const storageKey = 'mumariha.graphics.v1';
 const mobile = matchMedia('(pointer: coarse), (hover: none)').matches ||
@@ -16,6 +17,15 @@ for (const preset of Object.values(presets)) Object.assign(preset, { extreme: 0,
 presets.extreme = {
   ...presets.max, snowQuality: 3, extreme: 1, adaptive: 1, shaders: mobile ? 1 : 2,
   shadows: mobile ? 1024 : 2048, filtering: mobile ? 4 : 8,
+};
+const cinemaDefaults = {
+  cinematic:0, planar:mobile?384:768, ice:100, clouds:1, aurora:1,
+  haze:65, bloom:70, shafts:95, sharp:25, film:0, portrait:0, focus:0,
+};
+for (const preset of Object.values(presets)) Object.assign(preset,cinemaDefaults);
+presets.super = {
+  ...presets.extreme, cinematic:1, scale:mobile?70:100, trees:mobile?75:100,
+  distance:mobile?1000:2000, snowQuality:mobile?2:3,
 };
 const defaults = { ...presets[mobile ? 'fast' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 0 };
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
@@ -38,6 +48,22 @@ const groups = [
     ['detail', 'Рельеф льда и снега', toggle],
     ['reflections', 'Отражения неба', toggle],
   ]],
+  ['Супер экстрим', [
+    ['cinematic', 'Северная зима', toggle],
+    ['planar', 'Отражения на льду', [[0,'Выкл.'],[384,'384 px'],[768,'768 px'],[1280,'1 280 px']]],
+    ['ice', 'Глубина льда', {min:0,max:100,step:5,unit:'%'}],
+    ['clouds', 'Слоистые облака', toggle],
+    ['haze', 'Дымка', {min:0,max:100,step:5,unit:'%'}],
+    ['aurora', 'Северное сияние', [[0,'Выкл.'],[1,'Редко'],[2,'Ясные ночи']]],
+    ['shafts', 'Световые лучи', {min:0,max:150,step:5,unit:'%'}],
+    ['bloom', 'Свечение', {min:0,max:150,step:5,unit:'%'}],
+    ['sharp', 'Резкость', {min:0,max:100,step:5,unit:'%'}],
+  ]],
+  ['Съёмка · Alt + U', [
+    ['film', 'Камера', [[0,'Обычная'],[1,'Плавная'],[2,'У поверхности']]],
+    ['portrait', 'Формат кадра', [[0,'Весь экран'],[1,'Вертикальный 9:16']]],
+    ['focus', 'Фокус по центру', [[0,'Выкл.'],[1,'Мягкий'],[2,'Портретный']]],
+  ]],
   ['Качество изображения', [
     ['shadows', 'Тени', [[0, 'Выкл.'], [512, 'Низкие'], [1024, 'Средние'], [2048, 'Высокие']]],
     ['aa', 'Сглаживание MSAA', toggle],
@@ -53,6 +79,7 @@ export function createGraphics(onChange) {
   const status = find('graphics-status');
   const settings = { ...defaults };
   const fields = [];
+  const filmCamera = createFilmCamera();
   let saved, persistent = true;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); }
   catch { saved = null; }
@@ -93,9 +120,19 @@ export function createGraphics(onChange) {
         settings[key] = Number(input.value);
         // Selecting Extreme must visibly increase the snow even from a mobile preset.
         if (key === 'snowQuality' && settings.snowQuality === 3) settings.snow = 100;
+        if (key==='cinematic' && settings.cinematic) {
+          settings.extreme=1;
+          settings.shaders ||= presets.super.shaders;
+          settings.reflections=1;
+        }
+        if (key==='extreme' && !settings.extreme) settings.cinematic=0;
+        if (key==='planar' && settings.planar) settings.reflections=1;
         commit();
       });
       fields.push(() => {
+        if (key in cinemaDefaults && key !== 'cinematic') {
+          input.disabled = !settings.cinematic || (!settings.shaders && ['sharp','bloom','shafts','focus'].includes(key));
+        }
         input.value = settings[key];
         if (output) output.value = input.value + spec.unit;
       });
@@ -105,6 +142,7 @@ export function createGraphics(onChange) {
     controls.append(group);
   }
 
+  if (!settings.extreme) settings.cinematic = 0;
   const initialAA = settings.aa;
   let nextDraw = 0, lastScreen, sampleStart = 0, frames = 0;
   let scaleFactor = 1, sampleAt = 0, rendered = 0, stable = 0;
@@ -117,6 +155,7 @@ export function createGraphics(onChange) {
     status.textContent = !persistent ? 'Браузер не сохранил настройки. Изменения действуют до перезагрузки.'
       : postKey && settings.shaders && !post ? 'HDR недоступен на этом устройстве. Игра продолжит работу без постобработки.'
       : !settings.shaders && initialAA !== settings.aa ? 'Для смены сглаживания обновите страницу после рыбалки. Остальные настройки применены.'
+      : settings.cinematic ? 'Северная зима · '+(settings.planar && settings.reflections?'отражения '+settings.planar+' px':'без зеркальных отражений')+(settings.adaptive?' · авторазрешение':'')
       : settings.shaders ? (settings.shaders === 2 ? 'Солнечные лучи, свечение и контактные тени.' : 'Солнечные лучи и мягкое свечение.')
         + (settings.adaptive ? ' Разрешение 3D подстраивается под FPS.' : '')
       : settings.extreme ? 'Динамичный свет, облака, детальный лес и лёд.'
@@ -143,6 +182,7 @@ export function createGraphics(onChange) {
 
   return {
     antialias: Boolean(initialAA),
+    get portrait() { return Boolean(settings.cinematic && settings.portrait); },
     // Sample actual draws, independently of the FPS overlay. Ignore pauses,
     // menu transitions and single slow frames during shader compilation.
     adapt(now, screen) {
@@ -155,7 +195,7 @@ export function createGraphics(onChange) {
       rendered++;
       if (now - sampleAt < 2000) return false;
       const fps = rendered * 1000 / (now - sampleAt);
-      const target = Math.min(settings.limit || 60, mobile ? 30 : 48);
+      const target = Math.min(settings.limit || 60, mobile ? 30 : settings.cinematic ? 60 : 48);
       sampleAt = now;
       rendered = 0;
       const before = scaleFactor;
@@ -193,14 +233,25 @@ export function createGraphics(onChange) {
         refresh();
       }
     },
-    render({ renderer, world, scene, camera }) {
-      if (post) {
-        if (post.render(scene, camera, world.postLight)) return;
-        post.dispose();
-        post = null;
-        refresh();
+    render(game, cleanView=false) {
+      const {renderer, world, scene, camera} = game;
+      const filming = cleanView && settings.cinematic;
+      const now = performance.now();
+      const view = filmCamera(game, filming ? settings.film : 0, now);
+      const visible = camera.visible;
+      try {
+        if (view !== camera) camera.visible = false;
+        if (settings.cinematic) world.captureLake(renderer, view, now);
+        if (post) {
+          if (post.render(scene, view, world.postLight, filming ? settings.focus : 0)) return;
+          post.dispose();
+          post = null;
+          refresh();
+        }
+        renderer.render(scene, view);
+      } finally {
+        camera.visible = visible;
       }
-      renderer.render(scene, camera);
     },
     shouldRender(now, screen) {
       if (lastScreen !== screen) {

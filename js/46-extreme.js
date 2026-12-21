@@ -1,3 +1,4 @@
+import { polarUniforms, polarSnow } from './55-cinematic-winter.js?v=arctic1';
 import * as THREE from 'three';
 import { treeDrawCount, refreshInstanceBounds } from './53-render-optimise.js?v=perf1';
 
@@ -80,7 +81,7 @@ function fractureMap(random) {
   return texture;
 }
 
-export const atmosphere = `
+export const atmosphere = polarUniforms + `
   #ifdef EXTREME_WINTER
     uniform sampler2D winterField;
     uniform vec3 winterSun;
@@ -151,6 +152,7 @@ export const surfaceLight = atmosphere + `
       float facet = 1.-smoothstep(.025,.12,length(seed-(.5+halfRay.xz*.41)));
       float fleck = smoothstep(.78,.97,texture2D(winterField,world*.37).g);
       float shine = facet*fleck*snow*sun*(1.-shade);
+      ${polarSnow}
       return lit+vec3(2.9,2.8,2.6)*shine*clamp(lit.g*3.,0.,1.);
     }
   #endif

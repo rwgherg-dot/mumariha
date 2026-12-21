@@ -73,6 +73,10 @@ const compose = common + `
   uniform sampler2D halo;
   uniform vec2 clipRange;
   uniform float focalPixels;
+  uniform vec4 cinema;
+  uniform vec4 atmosphereGrade;
+  uniform float eyeAdapt;
+  uniform float focusStrength;
   float distanceAt(vec2 uv) {
     float z=texture2D(frameDepth,uv).r;
     return clipRange.x / (1.-z*(1.-clipRange.x/clipRange.y));
@@ -106,14 +110,58 @@ const compose = common + `
     #ifdef CONTACTS
       rgb *= contacts(z);
     #endif
+    // Centre-weighted autofocus is opt-in and only active with the HUD hidden.
+    float blur=0.;
+    if(focusStrength>.0) {
+      float zFocus=distanceAt(vec2(.5));
+      float coc=abs(1./max(.3,z)-1./max(.3,zFocus));
+      blur=smoothstep(.011,.24,coc)*focusStrength;
+      if(blur>.01) {
+        vec2 radius=pixel*blur*min(8.,focalPixels*.006);
+        vec3 sum=rgb;
+        float weight=1.;
+        for(int i=0;i<16;i++){
+          float a=float(i)*2.399963;
+          vec2 uv=coord+vec2(cos(a),sin(a))*radius*sqrt((float(i)+.5)/16.);
+          float sampleZ=distanceAt(uv);
+          float w=smoothstep(.70,.97,sampleZ/z);
+          sum+=texture2D(frameColor,uv).rgb*w;
+          weight+=w;
+        }
+        rgb=sum/weight;
+      }
+    }
     vec4 veil = texture2D(halo,coord);
     vec2 wide=tile*2.7;
     vec3 bloom=.5*veil.rgb+.125*(
         texture2D(halo,coord+wide).rgb+texture2D(halo,coord-wide).rgb+
         texture2D(halo,coord+vec2(wide.x,-wide.y)).rgb+
         texture2D(halo,coord+vec2(-wide.x,wide.y)).rgb);
-    rgb += bloom*mix(.98,.54,day);
-    rgb += sunlight*veil.a*.36*smoothstep(.45,11.,z);
+    rgb += bloom*mix(.98,.54,day)*cinema.y;
+    rgb += sunlight*veil.a*.36*smoothstep(.45,11.,z)*cinema.z;
+    if(cinema.x>.5){
+      float warmth=atmosphereGrade.x;
+      float air=atmosphereGrade.y;
+      float wet=atmosphereGrade.z;
+      // Local contrast is bounded to prevent bright rims around line and rod.
+      vec3 nearby=.25*(texture2D(frameColor,coord+vec2(pixel.x,0.)).rgb+
+                       texture2D(frameColor,coord-vec2(pixel.x,0.)).rgb+
+                       texture2D(frameColor,coord+vec2(0.,pixel.y)).rgb+
+                       texture2D(frameColor,coord-vec2(0.,pixel.y)).rgb);
+      vec3 detail=texture2D(frameColor,coord).rgb-nearby;
+      rgb+=clamp(detail,-.11,.11)*cinema.w*(1.-blur);
+      float fog=air*(1.-exp(-.009*min(z,250.)))*(1.-smoothstep(325.,1050.,z));
+      vec3 mist=mix(vec3(.021,.051,.098),mix(vec3(.44,.62,.86),vec3(.87,.375,.235),warmth),day);
+      rgb=mix(rgb,mist,fog*(.175+.12*wet));
+      float luma=luminance(rgb);
+      vec3 cool=mix(vec3(.91,.985,1.08),vec3(.88,.81,1.13),warmth);
+      rgb*=mix(cool,vec3(1.05,1.,.945),smoothstep(.06,.92,luma));
+      rgb=mix(rgb,vec3(luma),.13*wet);
+      vec2 streak=(coord-.5)+(sun-.5)*.51;
+      streak.x*=pixel.y/pixel.x;
+      rgb+=sunlight*veil.a*.04*exp(-dot(streak,streak)*160.);
+      rgb=max(rgb*eyeAdapt,vec3(0.));
+    }
     // Keep blue shade and warm highlights separate before the ACES shoulder.
     float l=luminance(rgb);
     vec3 grade=mix(vec3(.91,.99,1.075),vec3(1.055,1.005,.96),smoothstep(.08,1.15,l));
@@ -146,6 +194,8 @@ export function createWinterPost(renderer, quality, antialias) {
     halo:{value:a.texture}, lights:{value:null},
     pixel:{value:new THREE.Vector2()}, tile:{value:new THREE.Vector2()},
     direction:{value:new THREE.Vector2()}, clipRange:{value:new THREE.Vector2()},
+    cinema:{value:new THREE.Vector4(0,1,1,0)}, atmosphereGrade:{value:new THREE.Vector4()},
+    eyeAdapt:{value:1},focusStrength:{value:0},
     day:{value:1}, focalPixels:{value:1}, sun:{value:new THREE.Vector2()},
     sunPower:{value:0}, sunlight:{value:new THREE.Vector3()},
   };
@@ -167,7 +217,8 @@ export function createWinterPost(renderer, quality, antialias) {
     renderer.setRenderTarget(target);
     renderer.render(mesh,flat);
   }
-  function render(scene,camera,sky) {
+  let lastDraw=0;
+  function render(scene,camera,sky,focus=0) {
     renderer.getDrawingBufferSize(size);
     const w=size.x,h=size.y;
     if(w<1 || h<1) return true;
@@ -188,6 +239,20 @@ export function createWinterPost(renderer, quality, antialias) {
     }
     renderer.render(scene,camera);
 
+    uniforms.focusStrength.value=focus*.5;
+    const fx=sky.cinema;
+    const now=performance.now();
+    if(fx?.enabled){
+      uniforms.cinema.value.set(1,fx.bloom,fx.shafts,fx.sharp);
+      uniforms.atmosphereGrade.value.set(sky.warm*sky.day*sky.clear,fx.haze,1-sky.clear,fx.aurora);
+      const target=1.36-.45*sky.day+.07*(1-sky.clear);
+      uniforms.eyeAdapt.value=lastDraw?THREE.MathUtils.damp(uniforms.eyeAdapt.value,target,1.65,(now-lastDraw)*.001):target;
+      lastDraw=now;
+    } else {
+      uniforms.cinema.value.set(0,1,1,0);
+      uniforms.eyeAdapt.value=1;
+      lastDraw=0;
+    }
     uniforms.day.value=sky.day;
     uniforms.sunlight.value.set(1,.89-.36*sky.warm,.7-.43*sky.warm);
     sunRay.copy(sky.sun).transformDirection(camera.matrixWorldInverse);

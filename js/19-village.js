@@ -329,6 +329,8 @@ function addBuildings(scene, height, collisions) {
   const groups = new Map();
   const brick = new THREE.MeshStandardMaterial({ roughness: .86 });
   const glazing = new THREE.MeshStandardMaterial({ roughness: .38, metalness: .08 });
+  glazing.emissive.setHex(0xff9f4d);
+  glazing.emissiveIntensity=0;
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
   const gable = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]);
   const gableGeometry = new THREE.ExtrudeGeometry(gable, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5);
@@ -469,6 +471,7 @@ function addBuildings(scene, height, collisions) {
     batch.receiveShadow = true;
     village.add(batch);
   }
+  return glazing;
 }
 
 // Centre the three counters opposite the tree.
@@ -486,12 +489,12 @@ export function createVillage(scene, surfaceHeight, terrainHeight) {
   const [padX,padZ]=worldPoint(544,225);
   const verge = addRoads(scene, terrainHeight, roadCurves());
   addParkingSurface(scene, terrainHeight);
-  addBuildings(scene, surfaceHeight, collisions);
+  const glazing=addBuildings(scene, surfaceHeight, collisions);
   addShoreMarket(scene, surfaceHeight, collisions);
   addFestival(scene, worldPoint, terrainHeight, collisions);
 
   return {
-    blocks: collisions.blocks,
+    glazing, blocks: collisions.blocks,
     blocksRope: collisions.crosses,
     clearsTree(x, z, radius) {
       if (Math.hypot(x-padX,z-padZ)<radius+6) return true;

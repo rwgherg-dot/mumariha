@@ -422,7 +422,7 @@ function makeTipUp(gear = false) {
   return createTipUpModel(item);
 }
 
-export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = () => false, inDeepZone = () => false, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
+export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHotspot = () => false, inDeepZone = () => false, audio = createGameAudio(), onEvent = () => {}, loadout, heldFishAnchor }) {
   const sound = audio;
   const drillGame = createDrillMinigame({ audio: sound });
   const holes = [];
@@ -440,6 +440,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     else baitStock[index]--;
   }
   const holeTemplate = makeHoleTemplate();
+  waterFX?.bind(holeTemplate);
   const tipUpTemplates = new Map();
   const linePoints = 9;
   const lineVertices = new Float32Array(linePoints * 3);
@@ -1414,7 +1415,10 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     const nearSurface = fight && fight.depth < 0.46 && fight.landingTime < 0.52;
     const jigRipple = lowered && jigLift > 0.18;
     ripple.visible = (phase === 'waiting' && elapsed < 0.42) || jigRipple || Boolean(nearSurface);
-    if (!line.visible) return;
+    if (!line.visible) {
+      waterFX?.clear();
+      return;
+    }
 
     castPoint.copy(activeHole.position);
     if (lowered) {
@@ -1430,6 +1434,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       castPoint.y = 0.014;
       castPoint.z += Math.cos(fight.swimAngle) * fight.edge;
     }
+    waterFX?.disturb(castPoint,nearSurface ? 1 : fight ? .63 : .16+jigLift*.33);
     if (fight && !fight.landingFrom && fight.edge>.135) ripple.visible=true;
     if (ripple.visible) {
       const wake=fight && !fight.landingFrom;

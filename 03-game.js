@@ -5,11 +5,11 @@ import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=market3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=forecast1';
+import { createWorld } from './js/04-world.js?v=arctic1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=nodphysics1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=perf1';
 import { createTransport } from './js/11-transport.js?v=arrival1';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=nodphysics1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=arctic1';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
@@ -21,7 +21,7 @@ import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=arrival1';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=snowstorm1';
+import { createGraphics } from './js/33-graphics.js?v=arctic1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 
@@ -96,9 +96,18 @@ find('back').hidden = !siteMode;
 
 function resize() {
   if (!game || root.hidden) return;
-  const width = root.clientWidth;
-  const height = root.clientHeight;
+  let width = root.clientWidth;
+  let height = root.clientHeight;
   if (width < 1 || height < 1) return;
+  const portrait = graphics.portrait && root.classList.contains('clean-view');
+  if (portrait) {
+    const unit = Math.max(1, Math.floor(Math.min(width / 9, height / 16)));
+    width = unit * 9;
+    height = unit * 16;
+  }
+  canvas.style.width = portrait ? width + 'px' : '';
+  canvas.style.height = portrait ? height + 'px' : '';
+  canvas.style.margin = portrait ? 'auto' : '';
   const ratio = graphics.pixelRatio(width, height);
   if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)
       || game.renderer.getPixelRatio() !== ratio) {
@@ -140,7 +149,7 @@ function changeScreen(next) {
     || (next === 'market' && marketReturn === 'pause');
   root.classList.toggle('menu-background', menuBackground);
   screen = next;
-  if(next !== 'playing') root.classList.remove('clean-view');
+  if(next !== 'playing') setCleanView(false);
   ui.show(next);
   if (next === 'admin') desk.show();
   if (screen === 'gear') updateGear();
@@ -211,6 +220,7 @@ function buildGame() {
   const session = { catches: [], warmth: 0.85, servings: 5 };
   const fishingMap = createFishingMap(scene,world,storage,ui.toast);
   const fishing = createFishing(scene, {
+    waterFX:world.waterFX,
     inHotspot: fishingMap.inside,
     inDeepZone: fishingMap.insideDeep,
     canDrill: (x, z) => world.canDrill(x, z) && !npc.isOccupied(x, z),
@@ -785,12 +795,17 @@ document.addEventListener('pointerlockchange', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && screen === 'playing') changeScreen('pause');
 });
-find('hide-hud').addEventListener('click',()=>{changeScreen('playing');root.classList.add('clean-view');});
-find('restore-hud').addEventListener('click',()=>root.classList.remove('clean-view'));
+function setCleanView(enabled) {
+  if(root.classList.contains('clean-view')===enabled) return;
+  root.classList.toggle('clean-view',enabled);
+  resize();
+}
+find('hide-hud').addEventListener('click',()=>{changeScreen('playing');setCleanView(true);});
+find('restore-hud').addEventListener('click',()=>setCleanView(false));
 window.addEventListener('keydown', (event) => {
   if(screen === 'playing' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing && event.code === 'KeyU') {
     event.preventDefault();
-    if(!event.repeat) root.classList.toggle('clean-view');
+    if(!event.repeat) setCleanView(!root.classList.contains('clean-view'));
     return;
   }
   if (screen === 'site' || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
@@ -937,7 +952,7 @@ function frame(now) {
       if (screen === 'specimen') game.catchView.draw(renderer, now);
       else {
         reflectGoggles(game,now);
-        graphics.render(game);
+        graphics.render(game,root.classList.contains('clean-view'));
       }
     }
   }

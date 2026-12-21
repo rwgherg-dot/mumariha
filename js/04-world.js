@@ -1,12 +1,13 @@
+import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=arctic1';
 import * as THREE from 'three';
 import { createSnowfall } from './52-snowfall.js?v=perf1';
 import { partitionInstances, treeDrawCount } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=perf1';
+import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=arctic1';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=arrival1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=arctic1';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
@@ -324,7 +325,7 @@ function addLake(scene, texture, snowTexture, winter) {
     shader.uniforms.macroFrost=layers.frost;
     shader.uniforms.snowAlbedo=layers.snow;
     shader.uniforms.pbrReady=layers.pbr;
-    shader.fragmentShader=surfaceLight+snowAlbedoGLSL+'uniform sampler2D winterFractures; uniform float winterReflect; uniform vec3 bore; uniform float accumulation; uniform vec2 iceSky; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
+    shader.fragmentShader=polarMirror+surfaceLight+snowAlbedoGLSL+'uniform sampler2D winterFractures; uniform float winterReflect; uniform vec3 bore; uniform float accumulation; uniform vec2 iceSky; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 lakeWorld = vMapUv * 45.0;
@@ -344,6 +345,7 @@ function addLake(scene, texture, snowTexture, winter) {
         blueIce*=mix(vec3(.82,.88,.92),vec3(1.13),macro.g);
         float glaze=(1.0-powder)*smoothstep(.26,.65,sweep);
         ${iceDepth}
+        ${polarDepth}
         vec3 crust=mix(blueIce,cleanSnowAlbedo(pbrSnow),powder);
         diffuseColor.rgb*=mix(crust,blueIce*vec3(.82,.92,1.04),glaze*.35);
       `)
@@ -372,13 +374,14 @@ function addLake(scene, texture, snowTexture, winter) {
         outgoingLight+=vec3(.41,.64,1.)*iceSky.x*iceSky.y*
           (pow(lunar,48.)*(.012+.075*glaze)*(.3+sweep)+grazing*.008);
         ${iceLight}
+        ${polarLight}
         #include <opaque_fragment>
       `);
   };
   const lake=new THREE.Mesh(geometry,ice);
   lake.receiveShadow=true;
   scene.add(lake);
-  return {accumulation,ice,layers};
+  return {accumulation,ice,layers,lake};
 }
 
 function makeSnowTexture() {
@@ -767,7 +770,12 @@ function addSky(scene) {
         float gradient = smoothstep(0.02, 0.75, elevation);
         vec3 sky = mix(horizon, zenith, gradient);
         #ifdef EXTREME_WINTER
-          ${winterSky}
+          #ifdef SUPER_WINTER
+            float coverage=0.;
+            ${polarSky}
+          #else
+            ${winterSky}
+          #endif
         #else
         vec2 cloudPlane = ray.xz / (0.23 + elevation) * 2.65 + vec2(drift, drift * .22);
         float broad = noise(cloudPlane * .74) * .67 + noise(cloudPlane * 1.37 + 2.2) * .33;
@@ -797,8 +805,7 @@ function addSky(scene) {
         float h = elevation - .085 - fold;
         float veil = smoothstep(-.018,.019,h) * exp(-max(h,0.) * 10.);
         float shafts = noise(vec2(ray.x * 102. - h * 6. + drift,drift*.75));
-        sky += mix(vec3(.012,.098,.069),vec3(.039,.026,.097),smoothstep(.0,.17,h))
-          * veil * (.28 + shafts * .72) * north * clearSky * night;
+        ${polarNight}
         sky += vec3(.64, .75, .94) * (moonDisc * 1.8 + halo) * night * clearSky;
         // A spherical grid uses longitude/latitude rather than a stretched horizon plane.
         vec2 starUv = vec2(atan(ray.z, ray.x) / 6.2831853 + .5, asin(clamp(ray.y, -1.0, 1.0)) / 3.1415927 + .5);
@@ -815,6 +822,9 @@ function addSky(scene) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         float horizonHaze = 1.0 - smoothstep(.018, .21, elevation);
+        #ifdef SUPER_WINTER
+          horizonHaze = .38*(1.-smoothstep(.003,.084,elevation));
+        #endif
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, max(horizonHaze * .75, smoothstep(.60, .985, weather)));
       }
     `,
@@ -861,7 +871,7 @@ export function createWorld(scene) {
   const snowLayers={freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null}};
   const { terrainHeight, surfaceHeight, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
-  const { accumulation: snowCover, ice, layers } = addLake(scene, frostTexture, snowTexture, winter);
+  const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
   const village = createVillage(scene, surfaceHeight, terrainHeight);
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
   for(const mesh of packedSurfaces){
@@ -960,13 +970,16 @@ export function createWorld(scene) {
   const { updateSnow, setSnowAmount, setViewportHeight } = snowEffect;
   const forest = scene.children.filter(mesh => mesh.userData.treeCount);
   const extreme = createExtreme(scene,sky,daylight,ambient,forest,randomSequence(2958));
-  Object.assign(winter,extreme.uniforms);
+  const cinema=createCinematicWinter(scene,sky,lake,daylight,ambient,village.glazing);
+  Object.assign(winter,extreme.uniforms,cinema.uniforms);
+  extreme.postLight.cinema=cinema.post;
   let minFog = 0;
 
   // Only called on load or when changing a setting. Camera turns never rebuild geometry.
   function applyGraphics(options) {
     const { shadows, distance, trees, snow, reflections, detail, filtering } = options;
     extreme.apply(options,materialState.keys());
+    cinema.apply(options,materialState.keys());
     daylight.castShadow = shadows > 0;
     const shadow = daylight.shadow;
     if (shadow.map && (!shadows || shadow.mapSize.x !== shadows)) {
@@ -1083,6 +1096,7 @@ export function createWorld(scene) {
     daylight.target.position.set(x, 0, z);
     daylight.position.set(x - 46, 26 + light * 19, z - 36);
     extreme.update(time,elapsed,light,storm,camera,DAWN,NIGHTFALL);
+    cinema.update(time,elapsed,light,visual,extreme.postLight);
     updateSnow(dt, camera, conditions, elapsed, light);
   }
 
@@ -1108,7 +1122,7 @@ export function createWorld(scene) {
   }
 
   return {
-    applyGraphics, setViewportHeight, postLight:extreme.postLight,
+    applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
     reset,
     weatherForecast(seconds){
       const offset=Math.max(0,Number(seconds)||0);
