@@ -14,7 +14,6 @@ export const polarUniforms = `
 #ifdef SUPER_WINTER
   uniform float polarSeconds;
   uniform float polarAurora;
-  uniform float polarClouds;
   uniform float polarIce;
   uniform float polarHaze;
   uniform float polarDrift;
@@ -43,36 +42,10 @@ export const polarSky = `
     atmosphereColor+=lightColor*mie*(.46+.38*winterWarm);
     vec3 nightBase=mix(vec3(.012,.036,.083),vec3(.001,.0035,.017),smoothstep(.01,.56,elevation));
     vec3 clearColor=mix(nightBase,atmosphereColor,winterDay);
-    float alpha=0.;
-    vec3 vapor=vec3(0.);
-    if(polarClouds>.5 && elevation>.005) {
-      // Front-to-back integration over five slices of a moving cloud layer.
-      vec2 uv=cloudUV(cameraPosition.xz,ray);
-      vec2 stepUV=ray.xz*.011/max(.105,elevation);
-      float n=texture2D(winterField,uv*vec2(4.,16.)-winterWind*.87).r;
-      float thin=smoothstep(.43,.64,n)*smoothstep(.04,.31,elevation);
-      clearColor=mix(clearColor,mix(vec3(.025,.038,.074),mix(vec3(.88,.96,1.),rose,winterWarm),winterDay),thin*.19);
-      for(int i=0;i<5;i++){
-        float f=float(i)*.25;
-        vec2 uvw=uv+stepUV*(f-.5)*3.;
-        float density=cloudLayer(uvw)+.105*(n-.5)+.055*weather-.17*abs(f-.5);
-        float a=smoothstep(.455,.67,density)*.52*smoothstep(.012,.12,elevation);
-        float toward=cloudLayer(uvw+.027*winterSun.xz);
-        float scatter=clamp(.53+(density-toward)*3.1+f*.42,0.,1.);
-        vec3 shadow=mix(vec3(.155,.24,.41),vec3(.13,.085,.20),winterWarm);
-        vec3 silver=mix(vec3(1.07,1.15,1.26),mix(rose,vec3(1.55,.88,.48),facing),winterWarm);
-        vec3 hue=mix(shadow,silver,scatter*scatter);
-        hue+=lightColor*(.09+mie*.76)*scatter;
-        hue=mix(vec3(.011,.022,.059)*(.56+scatter),hue,winterDay);
-        vapor+=(1.-alpha)*a*hue;
-        alpha+=(1.-alpha)*a;
-      }
-    }
-    coverage=alpha;
     float r=length(ray-winterSun);
     float disk=1.-smoothstep(.006,.009+fwidth(r)*.65,r);
-    float sunThrough=pow(1.-alpha,1.72)*glowStrength;
-    sky=clearColor*(1.-alpha)+vapor;
+    float sunThrough=glowStrength;
+    sky=clearColor;
     sky+=sunThrough*lightColor*(18.*disk+3.1*exp(-r*39.)+.36*exp(-r*6.));
     sky+=sunThrough*vec3(1.,.71,.56)*.055*exp(-abs(r-.384)*97.);
     sky+=vec3(.15,.16,.22)*polarHaze*exp(-elevation*12.)*winterDay*(1.-winterWarm);
@@ -193,7 +166,7 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
   const gold=new T.Color(0xff984d), violet=new T.Color(0x535da4);
   const uniforms={
     polarSeconds:{value:0},polarAurora:{value:0},polarIce:{value:0},
-    polarClouds:{value:1},polarHaze:{value:1},polarDrift:{value:0},polarDawn:{value:0},
+    polarHaze:{value:1},polarDrift:{value:0},polarDawn:{value:0},
     mirrorReady:{value:0},mirrorClip:{value:new T.Matrix4()},lakeMirror:{value:null},
   };
   Object.assign(sky.material.uniforms,uniforms);
@@ -223,7 +196,6 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
       uniforms.mirrorReady.value=0;
       uniforms.lakeMirror.value=null;
     }
-    uniforms.polarClouds.value=settings.clouds;
     uniforms.polarIce.value=settings.ice/100;
     uniforms.polarHaze.value=settings.haze/100;
     Object.assign(post,{enabled,sharp:settings.sharp/100,bloom:settings.bloom/100,

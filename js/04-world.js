@@ -1,10 +1,11 @@
-import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=arctic1';
+import { createVolumetricClouds } from './57-volumetric-clouds.js?v=clouds1';
+import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=clouds1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=tracks2';
 import { createSnowfall } from './52-snowfall.js?v=perf1';
 import { partitionInstances, treeDrawCount } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=arctic1';
+import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=clouds1';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
@@ -792,16 +793,10 @@ function addSky(scene) {
             ${winterSky}
           #endif
         #else
-        vec2 cloudPlane = ray.xz / (0.23 + elevation) * 2.65 + vec2(drift, drift * .22);
-        float broad = noise(cloudPlane * .74) * .67 + noise(cloudPlane * 1.37 + 2.2) * .33;
-        float cloud = noise(cloudPlane) * .47 + noise(cloudPlane * 2.14) * .26
-                    + noise(cloudPlane * 4.37) * .16 + noise(cloudPlane * 8.15) * .11;
-        float coverage = smoothstep(.34, .70, cloud * .74 + broad * .26) * smoothstep(.01, .18, elevation);
-        sky = mix(sky, bank * mix(.54, 1.23, broad), coverage * (1.0 - weather * .83));
+        float coverage = 0.;
         float glow = max(0.0, dot(ray, normalize(vec3(-0.63, 0.39, -0.62))));
-        float litCloud = mix(.48, 1.0, 1.0 - coverage);
-        sky += vec3(.30, .203, .124) * pow(glow, 11.0) * glowStrength * litCloud * smoothstep(.0, .08, elevation);
-        sky += vec3(1.14, .96, .74) * pow(glow, 384.0) * glowStrength * .37 * litCloud;
+        sky += vec3(.30, .203, .124) * pow(glow, 11.0) * glowStrength * smoothstep(.0, .08, elevation);
+        sky += vec3(1.14, .96, .74) * pow(glow, 384.0) * glowStrength * .37;
         #endif
         // Skip the stars and aurora in full daylight.
         if (night > 0.) {
@@ -833,6 +828,10 @@ function addSky(scene) {
           * smoothstep(.04, .25, elevation);
         }
         sky = mix(sky, horizon, weather * (.92 - elevation * .09));
+        if (cloudOn > .5 && ray.y > .0) {
+          vec4 volume = sampleCloudVolume(ray);
+          sky = sky * (1.-volume.a) + volume.rgb;
+        }
         gl_FragColor = vec4(sky, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -875,6 +874,7 @@ export function createWorld(scene) {
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.FogExp2(FOG, 0.0015);
   const sky = addSky(scene);
+  const volumetricClouds = createVolumetricClouds(sky);
   const winter = {};
   const { ambient, daylight } = addLighting(scene);
 
@@ -986,13 +986,14 @@ export function createWorld(scene) {
   const forest = scene.children.filter(mesh => mesh.userData.treeCount);
   const extreme = createExtreme(scene,sky,daylight,ambient,forest,randomSequence(2958));
   const cinema=createCinematicWinter(scene,sky,lake,daylight,ambient,village.glazing);
-  Object.assign(winter,extreme.uniforms,cinema.uniforms);
+  Object.assign(winter,extreme.uniforms,cinema.uniforms,volumetricClouds.uniforms);
   extreme.postLight.cinema=cinema.post;
   let minFog = 0;
 
   // Only called on load or when changing a setting. Camera turns never rebuild geometry.
   function applyGraphics(options) {
     const { shadows, distance, trees, snow, reflections, detail, filtering } = options;
+    volumetricClouds.apply(options.cloudQuality);
     extreme.apply(options,materialState.keys());
     cinema.apply(options,materialState.keys());
     daylight.castShadow = shadows > 0;
@@ -1052,6 +1053,7 @@ export function createWorld(scene) {
     time = START_TIME;
     light = 1;
     snowEffect.reset();
+    volumetricClouds.reset();
   }
   reset();
 
@@ -1111,6 +1113,7 @@ export function createWorld(scene) {
     daylight.target.position.set(x, 0, z);
     daylight.position.set(x - 46, 26 + light * 19, z - 36);
     extreme.update(time,elapsed,light,storm,camera,DAWN,NIGHTFALL);
+    volumetricClouds.update(dt,visual,sampleWeather(elapsed+32,override),light,Math.max(dusk,extreme.postLight.warm*light),elapsed,extreme.postLight.sun);
     cinema.update(time,elapsed,light,visual,extreme.postLight);
     updateSnow(dt, camera, conditions, elapsed, light);
   }
@@ -1137,7 +1140,7 @@ export function createWorld(scene) {
   }
 
   return {
-    applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
+    applyGraphics, renderClouds:volumetricClouds.render, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
     reset,
     weatherForecast(seconds){
       const offset=Math.max(0,Number(seconds)||0);

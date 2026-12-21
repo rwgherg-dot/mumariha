@@ -82,6 +82,15 @@ function fractureMap(random) {
 }
 
 export const atmosphere = polarUniforms + `
+  uniform sampler2D cloudMapA;
+  uniform sampler2D cloudMapB;
+  uniform float cloudBlend;
+  uniform float cloudOn;
+  vec4 sampleCloudVolume(vec3 ray) {
+    if(cloudOn<.5 || ray.y<=0.)return vec4(0.);
+    vec2 uv=vec2(atan(ray.x,ray.z)/6.2831853+.5,asin(clamp(ray.y,0.,1.))/1.5707963);
+    return mix(texture2D(cloudMapA,uv),texture2D(cloudMapB,uv),cloudBlend);
+  }
   #ifdef EXTREME_WINTER
     uniform sampler2D winterField;
     uniform vec3 winterSun;
@@ -89,44 +98,19 @@ export const atmosphere = polarUniforms + `
     uniform float winterDay;
     uniform float winterClear;
     uniform float winterWarm;
-    vec2 cloudUV(vec2 origin, vec3 ray) {
-      return (origin + 145. * ray.xz / max(.06,ray.y)) / 1060. + winterWind;
-    }
-    float cloudLayer(vec2 uv) {
-      return texture2D(winterField,uv).r*.74
-        + texture2D(winterField,mat2(2.4,1.3,-1.3,2.4)*uv+winterWind*.31).r*.26;
-    }
   #endif
 `;
 
 export const skyLight = `
-  vec2 cuv = cloudUV(cameraPosition.xz,ray);
-  float large = cloudLayer(cuv);
-  float filaments = texture2D(winterField,cuv*vec2(4.,12.)-winterWind*.74).r;
-  // Three heights along the view ray give the underside of the cloud bank
-  // parallax. Use the same cloud field as the projected shadows on the lake.
-  vec2 climb = .013*ray.xz/max(.17,elevation);
-  float lower = cloudLayer(cuv-climb);
-  float upper = cloudLayer(cuv+climb);
-  float mass = .54*large+.23*(lower+upper)+.17*(filaments-.5);
-  float coverage = smoothstep(.44,.62,mass)*smoothstep(.025,.16,elevation);
+  float coverage = 0.;
   float glow = clamp(dot(ray,winterSun),0.,1.);
   float lowSun = winterWarm * pow(glow,3.);
   vec3 sunlight = mix(vec3(1.,.91,.73),vec3(1.,.42,.15),winterWarm);
   vec3 blue = mix(vec3(.59,.76,.98),vec3(.034,.12,.32),pow(elevation,.39));
   blue = mix(blue,vec3(.98,.39,.17),lowSun*exp(-elevation*4.));
   sky = mix(sky,blue,winterDay);
-  // Compare optical depths towards the light for silver cloud edges.
-  float shade = cloudLayer(cuv+winterSun.xz*.021);
-  float edge = clamp((mass-shade)*4.+.48+(upper-lower)*1.6,0.,1.);
-  float extinction = smoothstep(.5,.71,lower)*smoothstep(.48,.65,shade);
-  vec3 cloudColor = mix(vec3(.26,.36,.50),vec3(1.12,1.15,1.17),edge);
-  cloudColor *= 1.06-.49*smoothstep(.55,.79,mass);
-  cloudColor = mix(cloudColor,vec3(.19,.27,.39),extinction*.77);
-  cloudColor += sunlight*(.34+2.6*pow(glow,32.))*edge;
-  cloudColor = mix(cloudColor,cloudColor*vec3(1.38,.68,.48),winterWarm*(.28+.67*edge));
-  sky = mix(sky,mix(bank*(.45+edge*.65),cloudColor,winterDay),coverage);
-  float transmission = 1.-.94*smoothstep(.46,.69,mass);
+  float transmission = 1.;
+  float filaments = .5;
   // A 22-degree ice halo with a warm inner rim and two parhelia at the
   // sun's elevation. Work in angular space so the halo follows FOV changes.
   float radius = length(ray-winterSun);
@@ -144,7 +128,7 @@ export const surfaceLight = atmosphere + `
   #ifdef EXTREME_WINTER
     vec3 winterFinish(vec3 lit,vec2 world,vec3 viewDir,float snow) {
       float sun = winterDay * winterClear;
-      float shade = smoothstep(.45,.65,cloudLayer(cloudUV(world,winterSun)));
+      float shade = (1.-winterClear)*.65;
       lit *= mix(vec3(1.),vec3(.69,.77,.87),shade*sun);
       // Subpixel crystals fade into the base scan through the texture mip chain.
       vec2 seed = texture2D(winterField,world*.52).gb;
@@ -178,8 +162,8 @@ export const iceLight = `
   #ifdef EXTREME_WINTER
     vec3 reflected = reflect(-lakeView,normalize(mix(vec3(0.,1.,0.),
       inverseTransformDirection(normal,viewMatrix),.36)));
-    float skyCloud = cloudLayer(cloudUV(lakeWorld,reflected));
-    vec3 skyTint = mix(vec3(.11,.29,.52),vec3(.81,.86,.95),smoothstep(.43,.64,skyCloud));
+    vec4 reflectedCloud = sampleCloudVolume(reflected);
+    vec3 skyTint = vec3(.11,.29,.52)*(1.-reflectedCloud.a)+reflectedCloud.rgb;
     float path = pow(clamp(dot(reflected,winterSun),0.,1.),260.);
     float direct = smoothstep(.12,.61,outgoingLight.g);
     outgoingLight += winterReflect * glaze * winterClear * winterDay *

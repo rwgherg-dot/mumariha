@@ -1,4 +1,4 @@
-import { createFilmCamera } from './55-cinematic-winter.js?v=arctic1';
+import { createFilmCamera } from './55-cinematic-winter.js?v=clouds1';
 import { SNOW_QUALITY } from './52-snowfall.js?v=snowstorm1';
 import { createWinterPost } from './47-winter-post.js?v=arctic1';
 
@@ -19,7 +19,7 @@ presets.extreme = {
   shadows: mobile ? 1024 : 2048, filtering: mobile ? 4 : 8,
 };
 const cinemaDefaults = {
-  cinematic:0, planar:mobile?384:768, ice:100, clouds:1, aurora:1,
+  cinematic:0, planar:mobile?384:768, ice:100, aurora:1,
   haze:65, bloom:70, shafts:95, sharp:25, film:0, portrait:0, focus:0,
 };
 for (const preset of Object.values(presets)) Object.assign(preset,cinemaDefaults);
@@ -27,6 +27,9 @@ presets.super = {
   ...presets.extreme, cinematic:1, scale:mobile?70:100, trees:mobile?75:100,
   distance:mobile?1000:2000, snowQuality:mobile?2:3,
 };
+for (const [name,quality] of Object.entries({fast:0,medium:1,high:2,max:3,extreme:3,super:4})) {
+  presets[name].cloudQuality = mobile ? 0 : quality;
+}
 const defaults = { ...presets[mobile ? 'fast' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 0 };
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
 const groups = [
@@ -43,6 +46,7 @@ const groups = [
     ['extreme', 'Эффекты «Экстрим»', toggle],
     ['distance', 'Дальность', { min: 300, max: 2000, step: 100, unit: ' м' }],
     ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
+    ['cloudQuality', 'Объёмные облака', [[0,'Выкл.'],[1,'Низкие'],[2,'Средние'],[3,'Высокие'],[4,'Ультра']]],
     ['snowQuality', 'Снег', SNOW_QUALITY.map((label,i)=>[i,label])],
     ['snow', 'Количество снежинок', { min: 0, max: 100, step: 5, unit: '%' }],
     ['detail', 'Рельеф льда и снега', toggle],
@@ -52,7 +56,6 @@ const groups = [
     ['cinematic', 'Северная зима', toggle],
     ['planar', 'Отражения на льду', [[0,'Выкл.'],[384,'384 px'],[768,'768 px'],[1280,'1 280 px']]],
     ['ice', 'Глубина льда', {min:0,max:100,step:5,unit:'%'}],
-    ['clouds', 'Слоистые облака', toggle],
     ['haze', 'Дымка', {min:0,max:100,step:5,unit:'%'}],
     ['aurora', 'Северное сияние', [[0,'Выкл.'],[1,'Редко'],[2,'Ясные ночи']]],
     ['shafts', 'Световые лучи', {min:0,max:150,step:5,unit:'%'}],
@@ -87,6 +90,7 @@ export function createGraphics(onChange) {
   // Upgrade already-saved Extreme profiles without changing other presets.
   if (saved?.extreme === 1 && saved.shaders === undefined) settings.shaders = presets.extreme.shaders;
   if (saved && saved.snowQuality === undefined) settings.snowQuality = saved.extreme === 1 ? 3 : 0;
+  if (saved?.cloudQuality === undefined && saved?.cinematic && saved.clouds === 0) settings.cloudQuality = 0;
   let post = null, postKey = '';
 
   for (const [title, rows] of groups) {
@@ -160,6 +164,7 @@ export function createGraphics(onChange) {
         + (settings.adaptive ? ' Разрешение 3D подстраивается под FPS.' : '')
       : settings.extreme ? 'Динамичный свет, облака, детальный лес и лёд.'
       : 'Изменения сохраняются на этом устройстве.';
+    if (mobile && settings.cloudQuality >= 2) status.textContent += ' Объёмные облака повышают нагрузку на телефон.';
     if (settings.snowQuality === 3 && settings.snow > 0) status.textContent += ' Снег «Экстрим» повышает нагрузку на GPU.';
   }
   function commit() {
@@ -241,6 +246,7 @@ export function createGraphics(onChange) {
       const visible = camera.visible;
       try {
         if (view !== camera) camera.visible = false;
+        world.renderClouds(renderer,view,now);
         if (settings.cinematic) world.captureLake(renderer, view, now);
         if (post) {
           if (post.render(scene, view, world.postLight, filming ? settings.focus : 0)) return;
