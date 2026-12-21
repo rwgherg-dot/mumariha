@@ -788,13 +788,22 @@ export function snowmobileTurn(steer, speed, lift = 0) {
 
 // Follow the supporting ground plane instead of driving level through snow hills.
 // Used by both local and remote models; the relay protocol does not change.
-export function alignSnowmobileToGround(root, world, x, z, yaw) {
-  const h=world.surfaceHeight,fx=Math.sin(yaw),fz=Math.cos(yaw);
+export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0) {
+  const h=world.vehicleSurfaceHeight??world.surfaceHeight,fx=Math.sin(yaw),fz=Math.cos(yaw);
   const front=h(x+fx*1.25,z+fz*1.25),rear=h(x-fx*1.25,z-fz*1.25);
   const right=h(x+fz*.62,z-fx*.62),left=h(x-fz*.62,z+fx*.62);
-  const y=Math.max(h(x,z),(front+rear)/2,(right+left)/2);
+  // A soft suspension averages the long skis and track, rather than snapping
+  // the complete model onto the highest point of a loose pile every frame.
+  const targetY=h(x,z)*.35+(front+rear)*.20+(right+left)*.125;
+  const targetPitch=THREE.MathUtils.clamp(-Math.atan2(front-rear,2.50),-.42,.42);
+  const targetRoll=THREE.MathUtils.clamp(Math.atan2(right-left,1.24),-.32,.32);
+  const blend=dt>0&&root.userData.snowSuspensionReady;
+  const y=blend?THREE.MathUtils.damp(root.position.y,targetY,12,dt):targetY;
+  const pitch=blend?THREE.MathUtils.damp(root.rotation.x,targetPitch,7,dt):targetPitch;
+  const roll=blend?THREE.MathUtils.damp(root.rotation.z,targetRoll,7,dt):targetRoll;
   root.position.set(x,y,z);
-  root.rotation.set(-Math.atan2(front-rear,2.50),yaw,Math.atan2(right-left,1.24),'YXZ');
+  root.rotation.set(pitch,yaw,roll,'YXZ');
+  root.userData.snowSuspensionReady=true;
 }
 
 export function createSnowmobile(scene, world, spawn) {
@@ -814,8 +823,8 @@ export function createSnowmobile(scene, world, spawn) {
   let headlight = true;
   let admin = false, wheelieHeld = false, wheelieAngle = 0;
   
-  function updatePose() {
-    alignSnowmobileToGround(model.root,world,position.x,position.z,yaw);
+  function updatePose(dt=0) {
+    alignSnowmobileToGround(model.root,world,position.x,position.z,yaw,dt);
     model.getHitch(hitch);
     model.setSteer(steering);
     model.setSuspension(lean, pitch, wheelieAngle);
@@ -920,7 +929,7 @@ export function createSnowmobile(scene, world, spawn) {
     wheelieAngle = THREE.MathUtils.damp(wheelieAngle,
       admin && riding && wheelieHeld && speed > 2 && !braking ? 70 * Math.PI / 180 : 0, 3.2, dt);
     pitch = Math.max(-70*Math.PI/180, pitch - wheelieAngle);
-    updatePose();
+    updatePose(dt);
     model.stepMotion(dt, speed);
   }
 

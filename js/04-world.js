@@ -1,5 +1,6 @@
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=arctic1';
 import * as THREE from 'three';
+import { createSnowDeformation } from './56-snow-deformation.js?v=tracks2';
 import { createSnowfall } from './52-snowfall.js?v=perf1';
 import { partitionInstances, treeDrawCount } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
@@ -434,6 +435,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
   const heights=new Float32Array(nx*nz);
   const coast=new Float32Array(nx*nz);
   const bankWeights=new Float32Array(nx*nz);
+  const looseDepth=new Float32Array(nx*nz), vertexColors=new Float32Array(nx*nz*3);
   const normals=new Float32Array(nx*nz*3);
   const packedSnow = new THREE.Color(0xe9eff5),freshSnow = new THREE.Color(0xffffff),tint=new THREE.Color();
   const material=makeMatteSnow(new THREE.MeshStandardMaterial({
@@ -445,9 +447,13 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     // Keep the entire ice plane at y=0, including the shoreline transition.
     const bank=distance>1?clearance.bankWeight(x,z)*THREE.MathUtils.smoothstep(distance,1,7):0;
     bankWeights[index]=bank;
-    const bankHeight=bank*(.43+.42*noise(x*.24+3,z*.29-7));
+    const bankHeight=bank*(.40+.36*noise(x*.24+3,z*.29-7));
+    const loose=distance>0 ? THREE.MathUtils.smoothstep(distance,2,12)*clearance(x,z)*(.18+.21*noise(x*.052+5,z*.063)) : 0;
     heights[index]=distance<0 ? Math.max(-2,distance*.12-.04)
-      : landHeight(x,z,distance,clearance(x,z))+bankHeight-.04;
+      : landHeight(x,z,distance,clearance(x,z))+bankHeight+loose-.04;
+    looseDepth[index]=Math.min(Math.max(0,heights[index]+.02),loose*.87+bankHeight*.76);
+    tint.copy(packedSnow).lerp(freshSnow,.42+.40*noise(x*.10,z*.11)+.16*noise(x*.027,z*.031));
+    tint.toArray(vertexColors,index*3);
   }
   const n=new THREE.Vector3();
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
@@ -456,6 +462,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     const dz=(heights[b*nx+i]-heights[t*nx+i])/(gz[b]-gz[t]);
     n.set(-dx,1,-dz).normalize().toArray(normals,(j*nx+i)*3);
   }
+  const deformation=createSnowDeformation(scene,material,gx,gz,heights,looseDepth,bankWeights,normals,vertexColors,(x,z)=>!clearance.isCleared(x,z));
   const tileSize=32;
   let tileNumber=0;
   for(let row=0;row<nz-1;row+=tileSize)for(let col=0;col<nx-1;col+=tileSize){
@@ -475,8 +482,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
       snowBanks[a]=bankWeights[k];
       ns.set(normals.subarray(k*3,k*3+3),a*3);
       uvs.set([x/27,z/27],a*2);
-      tint.copy(packedSnow).lerp(freshSnow,.42+.40*noise(x*.10,z*.11)+.16*noise(x*.027,z*.031));
-      tint.toArray(colors,a*3);
+      colors.set(vertexColors.subarray(k*3,k*3+3),a*3);
       if(i<endX&&j<endZ&&Math.max(coast[k],coast[k+1],coast[k+nx],coast[k+nx+1])>-6){
         const b=a+1,c=a+columns,d=c+1;
         indices.push(a,c,b,b,c,d);
@@ -489,6 +495,8 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
     geometry.setAttribute('snowBank',new THREE.BufferAttribute(snowBanks,1));
     geometry.setIndex(indices);
+    geometry.index.setUsage(THREE.DynamicDrawUsage);
+    deformation.registerTile(geometry,col,row,endX,endZ,coast);
     geometry.computeBoundingSphere();
     const snow=new THREE.Mesh(geometry,material);
     snow.name=tileNumber++?'Снежный покров — сектор':'Снежный покров';
@@ -502,15 +510,22 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     while(b-a>1){const mid=(a+b)>>1;if(axis[mid]<=x)a=mid;else b=mid;}
     return a;
   }
-  const heightAt=(x,z)=>{
+  const sampleGrid=(values,x,z)=>{
     x=THREE.MathUtils.clamp(x,gx[0],gx[nx-1]);z=THREE.MathUtils.clamp(z,gz[0],gz[nz-1]);
     const col=interval(gx,x),row=interval(gz,z);
     const u=(x-gx[col])/(gx[col+1]-gx[col]),v=(z-gz[row])/(gz[row+1]-gz[row]);
-    const k=row*nx+col,a=heights[k],b=heights[k+1],c=heights[k+nx],d=heights[k+nx+1];
+    const k=row*nx+col,a=values[k],b=values[k+1],c=values[k+nx],d=values[k+nx+1];
     return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+b*(1-v)+c*(1-u);
   };
+  const heightAt=(x,z)=>sampleGrid(heights,x,z)-deformation.offsetAt(x,z);
   const surfaceHeight=(x,z)=>shoreDistance(x,z)<=0?0:Math.max(0,heightAt(x,z)+.04);
-  return {terrainHeight:heightAt,surfaceHeight,ground:material};
+  const vehicleSurfaceHeight=(x,z)=>{
+    if(shoreDistance(x,z)<=0)return 0;
+    // The chassis is supported by compacted snow, not by its fluffy top.
+    const soft=clearance.isCleared(x,z)?0:sampleGrid(looseDepth,x,z);
+    return Math.max(0,sampleGrid(heights,x,z)+.04-Math.max(soft*.78,deformation.offsetAt(x,z)));
+  };
+  return {terrainHeight:heightAt,surfaceHeight,vehicleSurfaceHeight,deformation,ground:material};
 }
 
 function makePineGeometry(snow, distant) {
@@ -870,7 +885,7 @@ export function createWorld(scene) {
   const clearance=createTerrainClearance();
   const snowLayers={freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null}};
-  const { terrainHeight, surfaceHeight, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
+  const { terrainHeight, surfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
   const village = createVillage(scene, surfaceHeight, terrainHeight);
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
@@ -1168,11 +1183,14 @@ export function createWorld(scene) {
     canDrill(x, z) {
       return shoreDistance(x, z) < -0.65;
     },
-    surfaceHeight,
+    surfaceHeight,vehicleSurfaceHeight,
+    deformSnow(x,z,yaw){if(shoreDistance(x,z)>0)deformation.stamp(x,z,yaw);},
+    updateSnowDeformation(clock){deformation.tick(clock);},
+    resetSnowDeformation(){deformation.reset();},
     isIce(x,z){return shoreDistance(x,z)<=0;},
     isCleared(x,z){return clearance.isCleared(x,z);},
     travelFactor(x,z,vehicle=false){return shoreDistance(x,z)<=0||clearance.isCleared(x,z) ? 1 : (vehicle ? .7 : .4);},
-    trackHeight(x,z){return terrainHeight(x,z)+(clearance.isCleared(x,z) ? .10 : .018);},
+    trackHeight(x,z){return terrainHeight(x,z)+(clearance.isCleared(x,z) ? .070 : .014);},
     depthAt(x, z) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);

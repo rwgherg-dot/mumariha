@@ -1,0 +1,155 @@
+import * as THREE from 'three';
+
+// Only replace coarse ground cells that have actually been driven over.
+// The rest of the terrain keeps its original geometry and draw calls.
+const DIV=8, SIDE=DIV+1, V=SIDE*SIDE, I=DIV*DIV*6, CAP=640;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+function interval(axis,x){
+  let a=0,b=axis.length-1;
+  while(b-a>1){const m=(a+b)>>1;if(axis[m]<=x)a=m;else b=m;}
+  return a;
+}
+function tri(a,b,c,d,u,v){return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+b*(1-v)+c*(1-u);}
+export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWeights,normals,colors,canCompress){
+  const nx=gx.length,nz=gz.length;
+  const tileIds=new Int32Array(nx*nz).fill(-1),offsets=new Int32Array(nx*nz);
+  const tiles=[],active=new Map(),slots=[],free=[];
+  const geom=new THREE.BufferGeometry();
+  const attr=(name,size)=>{const a=new THREE.BufferAttribute(new Float32Array(CAP*V*size),size).setUsage(THREE.DynamicDrawUsage);geom.setAttribute(name,a);return a;};
+  const pos=attr('position',3),normal=attr('normal',3),uv=attr('uv',2),color=attr('color',3),bank=attr('snowBank',1);
+  const indices=new Uint16Array(CAP*I);
+  for(let slot=0;slot<CAP;slot++){
+    free.push(CAP-1-slot);
+    let at=slot*I;
+    for(let j=0;j<DIV;j++)for(let i=0;i<DIV;i++){
+      const a=slot*V+j*SIDE+i,b=a+1,c=a+SIDE,d=c+1;
+      indices.set([a,c,b,b,c,d],at);at+=6;
+    }
+  }
+  geom.setIndex(new THREE.BufferAttribute(indices,1));geom.setDrawRange(0,0);
+  const mesh=new THREE.Mesh(geom,material);
+  mesh.name='Уплотнённый снег — деформируемые участки';mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.visible=false;
+  scene.add(mesh);
+  let clock=0,lastRecovery=0,highest=-1,dirty=false;
+  const changedTiles=new Set(),vec=new THREE.Vector3();
+  const sample=(array,k,u,v,stride=1,channel=0)=>tri(array[k*stride+channel],array[(k+1)*stride+channel],array[(k+nx)*stride+channel],array[(k+nx+1)*stride+channel],u,v);
+  const effective=(cell,n)=>cell.depth[n]*(1-smooth(620*.32,620,clock-cell.born[n]));
+  function registerTile(geometry,col,row,endX,endZ,coast){
+    const id=tiles.length,columns=endX-col+1;
+    tiles.push({geometry,col,row,columns});
+    let offset=0;
+    for(let j=row;j<endZ;j++)for(let i=col;i<endX;i++){
+      const k=j*nx+i;
+      if(Math.max(coast[k],coast[k+1],coast[k+nx],coast[k+nx+1])<=-6)continue;
+      tileIds[k]=id;offsets[k]=offset;offset+=6;
+    }
+  }
+  function hideCell(k,hide){
+    const t=tiles[tileIds[k]],a=(Math.floor(k/nx)-t.row)*t.columns+k%nx-t.col;
+    const b=a+1,c=a+t.columns,d=c+1,offset=offsets[k],index=t.geometry.index;
+    index.array.set(hide?[a,a,a,a,a,a]:[a,c,b,b,c,d],offset);
+    index.addUpdateRange(offset,6);changedTiles.add(index);
+  }
+  function makeCell(k){
+    if(!free.length || tileIds[k]<0)return null;
+    const slot=free.pop(),i=k%nx,j=Math.floor(k/nx),cell={k,slot,i,j,depth:new Float32Array(V),born:new Float32Array(V),base:new Float32Array(V),loose:new Float32Array(V)};
+    highest=Math.max(highest,slot);slots[slot]=cell;active.set(k,cell);hideCell(k,true);
+    const start=slot*V;
+    for(let y=0;y<SIDE;y++)for(let x=0;x<SIDE;x++){
+      const u=x/DIV,v=y/DIV,n=y*SIDE+x,m=start+n;
+      const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v);
+      cell.base[n]=sample(heights,k,u,v);cell.loose[n]=sample(depths,k,u,v);
+      pos.setXYZ(m,px,cell.base[n],pz);uv.setXY(m,px/27,pz/27);
+      bank.setX(m,sample(bankWeights,k,u,v));
+      color.setXYZ(m,...[0,1,2].map(c=>sample(colors,k,u,v,3,c)));
+    }
+    for(const a of [uv,bank,color]){a.addUpdateRange(start*a.itemSize,V*a.itemSize);a.needsUpdate=true;}
+    return cell;
+  }
+  function updateCell(cell){
+    const start=cell.slot*V;
+    for(let n=0;n<V;n++)pos.setY(start+n,cell.base[n]-effective(cell,n));
+    // Base terrain normals stay continuous; only the indentation adds slope.
+    const dx=(gx[cell.i+1]-gx[cell.i])/DIV,dz=(gz[cell.j+1]-gz[cell.j])/DIV;
+    for(let j=0;j<SIDE;j++)for(let i=0;i<SIDE;i++){
+      const n=j*SIDE+i,l=Math.max(0,i-1),r=Math.min(DIV,i+1),t=Math.max(0,j-1),b=Math.min(DIV,j+1);
+      const sx=(effective(cell,j*SIDE+r)-effective(cell,j*SIDE+l))/((r-l)*dx);
+      const sz=(effective(cell,b*SIDE+i)-effective(cell,t*SIDE+i))/((b-t)*dz);
+      const k=cell.k,u=i/DIV,v=j/DIV;
+      vec.set(sample(normals,k,u,v,3,0)+sx,sample(normals,k,u,v,3,1),sample(normals,k,u,v,3,2)+sz).normalize();
+      normal.setXYZ(start+n,vec.x,vec.y,vec.z);
+    }
+    for(const a of [pos,normal]){a.addUpdateRange(start*3,V*3);a.needsUpdate=true;}
+    dirty=true;
+  }
+  function remove(cell){
+    hideCell(cell.k,false);active.delete(cell.k);free.push(cell.slot);slots[cell.slot]=null;
+    pos.array.fill(0,cell.slot*V*3,(cell.slot+1)*V*3);
+    pos.addUpdateRange(cell.slot*V*3,V*3);pos.needsUpdate=true;
+    while(highest>=0&&!slots[highest])highest--;
+    dirty=true;
+  }
+  function flush(){
+    for(const index of changedTiles)index.needsUpdate=true;
+    changedTiles.clear();
+    if(dirty){mesh.visible=active.size>0;geom.setDrawRange(0,(highest+1)*I);dirty=false;}
+  }
+  function stamp(x,z,yaw){
+    // Wide, softer channel in powder, with two shallow ski depressions.
+    // The finer tread is carried by the photogrammetric decal.
+    const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
+    const bounds=1.05,il=interval(gx,x-bounds),ir=interval(gx,x+bounds),jl=interval(gz,z-bounds),jr=interval(gz,z+bounds);
+    if(free.length<(ir-il+1)*(jr-jl+1))return;
+    if(x<gx[0]||x>gx[nx-1]||z<gz[0]||z>gz[nz-1])return;
+    for(let j=jl;j<=jr;j++)for(let i=il;i<=ir;i++){
+      const k=j*nx+i;
+      if(tileIds[k]<0 || Math.max(depths[k],depths[k+1],depths[k+nx],depths[k+nx+1])<.015)continue;
+      let cell=active.get(k),modified=false;
+      for(let v=0;v<SIDE;v++)for(let u=0;u<SIDE;u++){
+        const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u/DIV),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v/DIV);
+        const across=Math.abs((px-x)*rx+(pz-z)*rz),along=Math.abs((px-x)*fx+(pz-z)*fz);
+        const central=1-smooth(.20,.42,across);
+        const ski=(1-smooth(.06,.19,Math.abs(across-.45)))*.57;
+        const pressure=Math.max(central,ski)*(1-smooth(.32,.68,along));
+        if(pressure<.002)continue;
+        const n=v*SIDE+u,amount=sample(depths,k,u/DIV,v/DIV)*pressure;
+        if(amount<.003 || !canCompress(px,pz))continue;
+        cell??=makeCell(k);if(!cell)continue;
+        cell.depth[n]=Math.max(effective(cell,n),amount);
+        cell.born[n]=clock;modified=true;
+      }
+      if(modified)updateCell(cell);
+    }
+    flush();
+  }
+  function offsetAt(x,z){
+    const i=interval(gx,x),j=interval(gz,z),cell=active.get(j*nx+i);
+    if(!cell)return 0;
+    const u=clamp((x-gx[i])/(gx[i+1]-gx[i])*DIV,0,DIV),v=clamp((z-gz[j])/(gz[j+1]-gz[j])*DIV,0,DIV);
+    const a=Math.min(DIV-1,Math.floor(u)),b=Math.min(DIV-1,Math.floor(v)),n=b*SIDE+a,start=cell.slot*V;
+    // Sample exactly the rendered fine triangles (not a different analytic surface).
+    const d=q=>cell.base[q]-pos.getY(start+q);
+    return tri(d(n),d(n+1),d(n+SIDE),d(n+SIDE+1),u-a,v-b);
+  }
+  function tick(value){
+    clock=value;
+    if(clock-lastRecovery<2)return;
+    lastRecovery=clock;
+    for(const cell of active.values()){
+      let alive=false,fading=false;
+      for(let n=0;n<V;n++)if(cell.depth[n]>0){
+        const age=clock-cell.born[n];
+        if(age<620)alive=true;
+        if(age>=620*.32)fading=true;
+      }
+      if(!alive)remove(cell);else if(fading)updateCell(cell);
+    }
+    flush();
+  }
+  function reset(){
+    for(const cell of active.values())remove(cell);
+    clock=lastRecovery=0;flush();
+  }
+  return {registerTile,stamp,offsetAt,tick,reset};
+}
