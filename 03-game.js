@@ -1,3 +1,4 @@
+import { reflectGoggles } from './js/54-fisherman.js';
 import { createHoliday } from './js/49-holiday.js?v=carols1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=perf1';
 import { createFishingMap } from './js/39-map.js?v=holiday1';
@@ -934,7 +935,10 @@ function frame(now) {
     if (graphics.shouldRender(now, screen)) {
       if (graphics.adapt(now, screen)) resize();
       if (screen === 'specimen') game.catchView.draw(renderer, now);
-      else graphics.render(game);
+      else {
+        reflectGoggles(game,now);
+        graphics.render(game);
+      }
     }
   }
   requestAnimationFrame(frame);
