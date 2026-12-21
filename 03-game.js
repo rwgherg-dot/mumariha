@@ -5,7 +5,7 @@ import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=fishmodels2';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=clouds1';
+import { createWorld } from './js/04-world.js?v=overcast1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fishmodels2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=perf1';
 import { createTransport } from './js/11-transport.js?v=tracks2';
@@ -21,7 +21,7 @@ import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=arrival1';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=clouds1';
+import { createGraphics } from './js/33-graphics.js?v=overcast1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 

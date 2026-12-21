@@ -135,7 +135,7 @@ export const polarLight = `
     vec3 flatRay=reflect(-lakeView,vec3(0.,1.,0.));
     float pathWidth=dot(normalize(flatRay.xz+1e-6),normalize(winterSun.xz));
     float road=pow(clamp(pathWidth,0.,1.),130.)*exp(-abs(flatRay.y-winterSun.y)*6.5);
-    outgoingLight+=sunTint*road*clearPatch*winterDay*winterClear*(.12+1.08*winterWarm)*polarIce;
+    outgoingLight+=sunTint*road*clearPatch*winterDay*winterClear*(1.-skyOvercast)*(.12+1.08*winterWarm)*polarIce;
     outgoingLight+=polarAurora*vec3(.009,.058,.054)*clearPatch*max(0.,flatRay.z)*(.25+.75*grazing);
   }
 #endif

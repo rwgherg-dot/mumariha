@@ -1,11 +1,10 @@
-import { createVolumetricClouds } from './57-volumetric-clouds.js?v=clouds1';
-import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=clouds1';
+import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=overcast1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=tracks2';
 import { createSnowfall } from './52-snowfall.js?v=perf1';
 import { partitionInstances, treeDrawCount } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=clouds1';
+import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=overcast1';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
@@ -743,7 +742,8 @@ function addSky(scene) {
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       horizon: { value: color(0xd4e1e8) },
       zenith: { value: color(0x8cabc0) },
-      bank: { value: color(0xc6d7e1) },
+      skyOvercast: { value: 0 },
+      overcastTint: { value: color(0xb9c4ce) },
       glowStrength: { value: 1 },
       night: { value: 0 },
       weather: { value: 0 },
@@ -761,7 +761,6 @@ function addSky(scene) {
       ${atmosphere}
       uniform vec3 horizon;
       uniform vec3 zenith;
-      uniform vec3 bank;
       uniform vec3 fogColor;
       uniform float glowStrength;
       uniform float night;
@@ -799,7 +798,7 @@ function addSky(scene) {
         sky += vec3(1.14, .96, .74) * pow(glow, 384.0) * glowStrength * .37;
         #endif
         // Skip the stars and aurora in full daylight.
-        if (night > 0.) {
+        if (night > 0. && skyOvercast < .999) {
         // Fixed celestial directions avoid stars swimming as the camera moves.
         vec3 moonDirection = normalize(vec3(-46.0, 26.0, -36.0));
         float moonDistance = length(ray - moonDirection);
@@ -828,10 +827,10 @@ function addSky(scene) {
           * smoothstep(.04, .25, elevation);
         }
         sky = mix(sky, horizon, weather * (.92 - elevation * .09));
-        if (cloudOn > .5 && ray.y > .0) {
-          vec4 volume = sampleCloudVolume(ray);
-          sky = sky * (1.-volume.a) + volume.rgb;
-        }
+        // A continuous overcast ceiling, without cloud silhouettes or holes.
+        // Fade the entire dome together rather than opening gaps between clouds.
+        vec3 ceiling = overcastTint * mix(1.05, .91, gradient);
+        sky = mix(sky, ceiling, skyOvercast);
         gl_FragColor = vec4(sky, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -874,7 +873,6 @@ export function createWorld(scene) {
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.FogExp2(FOG, 0.0015);
   const sky = addSky(scene);
-  const volumetricClouds = createVolumetricClouds(sky);
   const winter = {};
   const { ambient, daylight } = addLighting(scene);
 
@@ -986,14 +984,13 @@ export function createWorld(scene) {
   const forest = scene.children.filter(mesh => mesh.userData.treeCount);
   const extreme = createExtreme(scene,sky,daylight,ambient,forest,randomSequence(2958));
   const cinema=createCinematicWinter(scene,sky,lake,daylight,ambient,village.glazing);
-  Object.assign(winter,extreme.uniforms,cinema.uniforms,volumetricClouds.uniforms);
+  Object.assign(winter,extreme.uniforms,cinema.uniforms, {skyOvercast:sky.material.uniforms.skyOvercast,overcastTint:sky.material.uniforms.overcastTint});
   extreme.postLight.cinema=cinema.post;
   let minFog = 0;
 
   // Only called on load or when changing a setting. Camera turns never rebuild geometry.
   function applyGraphics(options) {
     const { shadows, distance, trees, snow, reflections, detail, filtering } = options;
-    volumetricClouds.apply(options.cloudQuality);
     extreme.apply(options,materialState.keys());
     cinema.apply(options,materialState.keys());
     daylight.castShadow = shadows > 0;
@@ -1039,6 +1036,7 @@ export function createWorld(scene) {
   let elapsed = 0;
   let conditions = sampleWeather(0);
   let visual = {...conditions};
+  let skyCover = Number(conditions.snowfall > .025);
   let override = normalizeWeatherOverride(null);
   let visibility = 1100;
   let time = START_TIME;
@@ -1048,12 +1046,12 @@ export function createWorld(scene) {
     elapsed = 0;
     conditions = sampleWeather(0,override);
     visual = {...conditions};
+    skyCover = Number(conditions.snowfall > .025);
     visibility = snowOptics(conditions.snowfall,conditions.wind).visibility;
     snowCover.value = 0;
     time = START_TIME;
     light = 1;
     snowEffect.reset();
-    volumetricClouds.reset();
   }
   reset();
 
@@ -1074,7 +1072,12 @@ export function createWorld(scene) {
     visual.direction=conditions.direction;
     visual.gustWind=conditions.gustWind;
     const { snowfall } = conditions;
-    const storm = visual.cloud;
+    // Only two stable skies. The brief crossfade covers the entire dome at once.
+    const targetCover = Number(snowfall > .025);
+    skyCover = THREE.MathUtils.lerp(skyCover,targetCover,blend);
+    if (Math.abs(skyCover-targetCover) < .001) skyCover = targetCover;
+    const skyOvercast = skyCover;
+    const storm = Math.max(visual.cloud, skyOvercast * .48);
     const laying = THREE.MathUtils.smoothstep(snowfall, .28, 1);
     const change = dt * (laying * .031 - (1 - laying) * .0028);
     snowCover.value = THREE.MathUtils.clamp(snowCover.value + change, 0, 1);
@@ -1089,7 +1092,8 @@ export function createWorld(scene) {
     scene.fog.color.copy(clearFog).lerp(nightHaze, darkness).lerp(stormFog, storm * light).lerp(nightStorm, storm * darkness);
     uniforms.horizon.value.copy(morning).lerp(day, light).lerp(nightHaze, darkness).lerp(twilight, dusk * 0.44).lerp(scene.fog.color, storm);
     uniforms.zenith.value.copy(zenith).lerp(highSky, light).lerp(snowSky, storm).lerp(nightSky, darkness);
-    uniforms.bank.value.copy(day).lerp(nightHaze, darkness).lerp(nightStorm, darkness * storm);
+    uniforms.skyOvercast.value = skyOvercast;
+    uniforms.overcastTint.value.copy(snowSky).lerp(stormFog, .22 * visual.storm).lerp(nightStorm, darkness);
     uniforms.glowStrength.value = light * (1 - .94 * storm);
     uniforms.night.value = darkness * darkness;
     uniforms.weather.value = storm;
@@ -1113,8 +1117,8 @@ export function createWorld(scene) {
     daylight.target.position.set(x, 0, z);
     daylight.position.set(x - 46, 26 + light * 19, z - 36);
     extreme.update(time,elapsed,light,storm,camera,DAWN,NIGHTFALL);
-    volumetricClouds.update(dt,visual,sampleWeather(elapsed+32,override),light,Math.max(dusk,extreme.postLight.warm*light),elapsed,extreme.postLight.sun);
-    cinema.update(time,elapsed,light,visual,extreme.postLight);
+    extreme.postLight.clear *= 1 - skyOvercast;
+    cinema.update(time,elapsed,light,{...visual,cloud:Math.max(visual.cloud,skyOvercast)},extreme.postLight);
     updateSnow(dt, camera, conditions, elapsed, light);
   }
 
@@ -1140,7 +1144,7 @@ export function createWorld(scene) {
   }
 
   return {
-    applyGraphics, renderClouds:volumetricClouds.render, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
+    applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
     reset,
     weatherForecast(seconds){
       const offset=Math.max(0,Number(seconds)||0);

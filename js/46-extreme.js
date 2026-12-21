@@ -1,4 +1,4 @@
-import { polarUniforms, polarSnow } from './55-cinematic-winter.js?v=arctic1';
+import { polarUniforms, polarSnow } from './55-cinematic-winter.js?v=overcast1';
 import * as THREE from 'three';
 import { treeDrawCount, refreshInstanceBounds } from './53-render-optimise.js?v=perf1';
 
@@ -82,15 +82,8 @@ function fractureMap(random) {
 }
 
 export const atmosphere = polarUniforms + `
-  uniform sampler2D cloudMapA;
-  uniform sampler2D cloudMapB;
-  uniform float cloudBlend;
-  uniform float cloudOn;
-  vec4 sampleCloudVolume(vec3 ray) {
-    if(cloudOn<.5 || ray.y<=0.)return vec4(0.);
-    vec2 uv=vec2(atan(ray.x,ray.z)/6.2831853+.5,asin(clamp(ray.y,0.,1.))/1.5707963);
-    return mix(texture2D(cloudMapA,uv),texture2D(cloudMapB,uv),cloudBlend);
-  }
+  uniform float skyOvercast;
+  uniform vec3 overcastTint;
   #ifdef EXTREME_WINTER
     uniform sampler2D winterField;
     uniform vec3 winterSun;
@@ -127,7 +120,7 @@ export const skyLight = `
 export const surfaceLight = atmosphere + `
   #ifdef EXTREME_WINTER
     vec3 winterFinish(vec3 lit,vec2 world,vec3 viewDir,float snow) {
-      float sun = winterDay * winterClear;
+      float sun = winterDay * winterClear * (1.-skyOvercast);
       float shade = (1.-winterClear)*.65;
       lit *= mix(vec3(1.),vec3(.69,.77,.87),shade*sun);
       // Subpixel crystals fade into the base scan through the texture mip chain.
@@ -162,12 +155,11 @@ export const iceLight = `
   #ifdef EXTREME_WINTER
     vec3 reflected = reflect(-lakeView,normalize(mix(vec3(0.,1.,0.),
       inverseTransformDirection(normal,viewMatrix),.36)));
-    vec4 reflectedCloud = sampleCloudVolume(reflected);
-    vec3 skyTint = vec3(.11,.29,.52)*(1.-reflectedCloud.a)+reflectedCloud.rgb;
+    vec3 skyTint = mix(vec3(.11,.29,.52),overcastTint,skyOvercast);
     float path = pow(clamp(dot(reflected,winterSun),0.,1.),260.);
     float direct = smoothstep(.12,.61,outgoingLight.g);
     outgoingLight += winterReflect * glaze * winterClear * winterDay *
-      (skyTint*(.05+.43*grazing) + vec3(1.,.79,.54)*path*direct*1.35);
+      (skyTint*(.05+.43*grazing) + vec3(1.,.79,.54)*path*direct*1.35*(1.-skyOvercast));
     outgoingLight = winterFinish(outgoingLight,lakeWorld,lakeView,powder);
   #endif
 `;
