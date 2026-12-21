@@ -52,6 +52,7 @@ function showroom() {
       camera.position.set(0,1.23,3.98);camera.lookAt(0,.98,0);
     }
     model.visible=true;paint();
+    model.userData.ready?.then(paint);
   };
 }
 

@@ -1,3 +1,4 @@
+import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
@@ -62,7 +63,7 @@ function makeMaterials() {
     amber: material(0xf89d42, 0.55),
     carbon: material(0x273641, 0.42),
     blade: new THREE.MeshStandardMaterial({
-      color: 0x407979, metalness: 0.32, roughness: 0.44, side: THREE.DoubleSide,
+      color: 0x861828, metalness: 0.32, roughness: 0.44, side: THREE.DoubleSide,
     }),
   };
 }
@@ -174,6 +175,7 @@ function makeAuger(root, m, castShadow = true) {
   const upperGrip = bar(rotor, m.rubber, [-.10, 1.43, 0], [-.10, 1.57, 0], .027);
   upperGrip.name = 'auger-upper-grip';
 
+  auger.userData.ready=fitAuger(rotor,m.blade,castShadow);
   return { auger, rotor };
 }
 
@@ -465,6 +467,7 @@ function addContactShadow(root) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(0, 0.004, 0.08);
   root.add(shadow);
+  return shadow;
 }
 
 function makeAvatarMaterials() {
@@ -634,7 +637,9 @@ export function createPlayer(scene, camera, canvas) {
   m.trim = material(0x606b51);
   m.pack = material(0x424b3a);
   m.strap = material(0x29382c);
-  const { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle } = makeAvatar(scene, m);
+  const avatar=makeAvatar(scene,m);
+  const { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle } = avatar;
+  const cameraArms=fitArms(camera);
   const skinState = new Map([...new Set([m.coat,m.yoke,m.pants,m.hat,m.knee,m.trim,m.skin,m.cheek,m.mitten])]
     .map(mat=>[mat,{color:mat.color.clone(),map:mat.map}]));
   let dress=suitStyle(head,torso,m);
@@ -844,6 +849,17 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       for(const part of [firstPersonRod,gripHand,sleeve,cuff,glove,fishHand,cameraBag,cameraFish]) part.visible=false;
       for(const hand of drillHands) hand.sleeve.visible=hand.mitten.visible=false;
     }
+    const grips=[];
+    if (!hiddenPilot) {
+      if (gripHand.visible) grips.push({s:-1,start:sleeveBase,point:firstPersonRod.position,
+        axis:ROD_AXIS.clone().applyQuaternion(firstPersonRod.quaternion),grip:1});
+      if (glove.visible) grips.push({s:-1,start:sleeveBase,point:glove.position,axis:new THREE.Vector3(-1,0,0),grip:.55});
+      if (fishHand.visible) grips.push({s:1,start:new THREE.Vector3(-.42,-.49,-.30),
+        point:fishHand.position,axis:new THREE.Vector3(1,0,0),grip:.48});
+      for (const a of drillHands) if(a.mitten.visible) grips.push({s:a.side,start:drillHands[a.side<0?1:0].shoulder,point:a.hand,
+        axis:UP.clone().applyQuaternion(camera.quaternion.clone().invert()),grip:1});
+    }
+    cameraArms(grips,[sleeve,cuff,gripHand,glove,fishHand,...drillHands.flatMap(a=>[a.sleeve,a.mitten])],!adminColor&&!currentSuit);
     cameraReady = true;
     driverView = driving;
   }
@@ -1021,7 +1037,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       arm.elbow.set(s * 0.355, 1.15 - 0.26 * sittingAmount - 0.14 * gearAmount,
         drilling ? 0.37 : 0.026 + 0.15 * sittingAmount + 0.15 * gearAmount);
       if (drilling) {
-        setAugerGrip(aim, s).applyAxisAngle(UP, rotor.rotation.y).add(auger.position);
+        root.worldToLocal(rotor.localToWorld(setAugerGrip(aim,s)));
       } else if (holding) {
         aim.set(s * 0.136, torso.position.y + 0.24, 0.37);
       } else if (gear) {
@@ -1099,11 +1115,13 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     setSkins(skins) {
       currentSuit=skins?.[2]||0;
       dress(currentSuit);
+      avatar.pro.select(!currentSuit&&!adminColor);
       bladeSkin(skins?.[1]);
     },
     setAdmin(value) {
       if(adminColor===Boolean(value)) return;
       adminColor=Boolean(value);
+      avatar.pro.select(!currentSuit&&!adminColor);
       dress(0);
       for(const [mat,original] of skinState) {
         mat.color.copy(original.color);
@@ -1120,6 +1138,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       movePlayer(dt, movement);
       animateAvatar(dt);
       if (pose === 'dance') animateAdminDance({torso,head,legs,arms,stool,rod,auger},time);
+      if (root.visible) {
+        avatar.heldFish=heldFish;
+        avatar.bag=thirdPersonBag.visible;
+        avatar.pro.update();
+      }
       followCamera(dt, movement);
       return stepResult;
     },
@@ -1244,7 +1267,10 @@ function makeAvatar(scene, m) {
     bar(stool, m.steel, [side * 0.18, 0.031, 0.143], [side * 0.164, 0.467, -0.127], 0.016);
   }
 
-  return { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle };
+  const avatar={ root, torso, head, legs, arms, auger, rotor, rod, stool, tackle };
+  avatar.pro=fitFisherman(avatar);
+  root.userData.ready=avatar.pro.ready;
+  return avatar;
 }
 
 
@@ -1270,6 +1296,7 @@ export function createRemotePlayers(scene) {
       m.skin=m.cheek=material(0xed5862);m.mitten=material(0xa41f32);
     }
     const avatar = makeAvatar(scene, m);
+    avatar.contact=addContactShadow(avatar.root);
     avatar.dress=suitStyle(avatar.head,avatar.torso,m);
     avatar.bladeSkin=drillStyle(avatar.rotor,m.blade);
     avatar.root.position.set(data.x, data.y, data.z);
@@ -1291,11 +1318,12 @@ export function createRemotePlayers(scene) {
     const line = new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: 0x708287, transparent: true, opacity: .7 }));
     line.frustumCulled = false;
     avatar.root.add(line);
-    return { ...avatar, heldFish, line, action: null, target: new THREE.Vector3(data.x, data.y, data.z), yaw: data.yaw, phase: data.phase, clock: 0, stride: 0, walkPhase: 0, label, texture };
+    return Object.assign(avatar,{ heldFish, line, action: null, target: new THREE.Vector3(data.x, data.y, data.z), yaw: data.yaw, phase: data.phase, clock: 0, stride: 0, walkPhase: 0, label, texture });
   }
   function remove(id) {
     const a = players.get(id); if (!a) return;
-    scene.remove(a.root); a.line.geometry.dispose(); a.line.material.dispose(); a.label.material.dispose(); a.texture.dispose(); players.delete(id);
+    a.contact.geometry.dispose();a.contact.material.map.dispose();a.contact.material.dispose();
+    a.pro.dispose(); scene.remove(a.root); a.line.geometry.dispose(); a.line.material.dispose(); a.label.material.dispose(); a.texture.dispose(); players.delete(id);
   }
   return {
     setRoster(roster, interpolated = false) {
@@ -1306,8 +1334,10 @@ export function createRemotePlayers(scene) {
         if (a && a.admin !== Boolean(data.admin)) {remove(data.id);a=null;}
         if (!a) { a = makeRemote(data);a.admin=Boolean(data.admin); players.set(data.id, a); }
         a.dress(data.skins?.[2]);
+        a.pro.select(!data.skins?.[2] && !data.admin);
         a.bladeSkin(data.skins?.[1]);
         a.dancing=data.admin===true && data.dance===true;
+        a.towing=data.sled?.tow==='hand';
         a.snowmobileRider=data.snowmobileRider===true;
         a.riderQuaternion=data.riderQuaternion;
         a.riderGrips=data.riderGrips;
@@ -1320,6 +1350,7 @@ export function createRemotePlayers(scene) {
         a.drillAngle = data.drillAngle ?? 0;
         a.drillProgress = data.drillProgress ?? 0;
         a.onTransport = data.phase === 'vehicle' || data.phase === 'passenger';
+        a.contact.visible=!a.onTransport;
       }
       for (const id of players.keys()) if (!ids.has(id)) remove(id);
     },
@@ -1343,7 +1374,7 @@ export function createRemotePlayers(scene) {
         const clearingKick = clearing ? Math.sin(Math.PI * (a.action?.progress ?? 0)) : 0;
         const drilling = a.phase === 'drilling';
         const swing = Math.sin(a.walkPhase) * a.stride;
-        a.torso.position.set(0, seated ? .54 : .89, seated ? -.09 : 0);
+        a.torso.position.set(0, seated ? .54 : .89+.005*Math.sin(a.clock), seated ? -.09 : 0);
         a.torso.rotation.x = a.snowmobileRider ? .10 + Math.max(0,-a.pitch)*.18 : seated ? .13 : a.phase === 'drilling' || clearing ? .23 : .03;
         a.torso.updateMatrix();
         a.stool.visible = fishing || holding && a.action?.seated === true;
@@ -1445,6 +1476,7 @@ export function createRemotePlayers(scene) {
             points.needsUpdate = true;
           }
         }
+        a.pro.update();
       }
     },
     clear() { for (const id of players.keys()) remove(id); },

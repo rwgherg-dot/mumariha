@@ -192,7 +192,7 @@ function normalizeGltfFish(root, speciesId) {
   return wrapper;
 }
 
-import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+import('../assets/vendor/three-addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
   const loader = new GLTFLoader();
   for (const species of FISH) {
     if (!TARGET_LENGTH[species.id]) continue;

@@ -1,6 +1,7 @@
+import { fitArms } from './54-fisherman.js';
 import { sledStyle } from './48-skins.js?v=gift1';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
@@ -668,10 +669,14 @@ export function createSnowmobileModel(scene, options = {}) {
     part.quaternion.setFromUnitVectors(UP, direction.normalize());
   }
 
+  const proArms=fitArms(riderArms);
+  const originals=riderArms.children.slice();
+  let specialSuit=false;
+  const dress=sledStyle(chassis,bodyMesh,skiGeo,bars,coat,primary,secondary,accent);
   function updateRiderArms() {
     for (const arm of arms) {
       const { side, shoulder, bend, wrist, direction } = arm;
-      wrist.set(side * 0.315, 0.072, -0.015);
+      wrist.set(side * .325, .1825, -.075);
       bars.localToWorld(wrist);
       chassis.worldToLocal(wrist);
       bend.set(side * 0.42 + (wrist.x - side * 0.315) * 0.25, 1.29, -0.28);
@@ -684,6 +689,10 @@ export function createSnowmobileModel(scene, options = {}) {
       arm.mitten.position.copy(wrist);
       arm.mitten.quaternion.copy(bars.quaternion);
     }
+    if (riderArms.visible) proArms(arms.map(a=>({
+      s:a.side,start:a.shoulder,point:a.wrist,grip:1,
+      axis:new THREE.Vector3(-a.side*.05,-.025,.09).applyQuaternion(bars.quaternion).applyQuaternion(steerPivot.quaternion)
+    })),originals,!specialSuit);
   }
   updateRiderArms();
 
@@ -696,7 +705,12 @@ export function createSnowmobileModel(scene, options = {}) {
 
   return {
     root,
-    setSkins:sledStyle(chassis,bodyMesh,skiGeo,bars,coat,primary,secondary,accent),
+    setSkins(skins) {
+      dress(skins);
+      specialSuit=Boolean(skins?.[2]);
+      for(const o of originals) o.visible=true;
+      updateRiderArms();
+    },
     clearSpray: spray.clear,
     setRiderVisible(visible) {
       riderArms.visible = visible;
@@ -709,7 +723,7 @@ export function createSnowmobileModel(scene, options = {}) {
     },
     getRiderQuaternion(out) { return chassis.getWorldQuaternion(out); },
     getRiderGrip(side, out) {
-      return bars.localToWorld(out.set(side * .315, .072, -.015));
+      return bars.localToWorld(out.set(side * .325, .1825, -.075));
     },
     getDriverPosition(out) {
       return chassis.localToWorld(out.copy(driver));
@@ -751,6 +765,7 @@ export function createSnowmobileModel(scene, options = {}) {
       chassis.position.y = suspensionHeight + (Math.sin(animTime * 55) + 0.6 * Math.sin(animTime * 31)) * vib;
     },
     dispose() {
+      proArms.dispose();
       spray.dispose();
       root.removeFromParent();
       for (const beam of headlights) beam.dispose();
