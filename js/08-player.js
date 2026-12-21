@@ -2,7 +2,7 @@ import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=market3';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=fishmodels2';
 import { createRodHandle } from './21-tackle-models.js?v=nodphysics1';
 
 const UP = new THREE.Vector3(0, 1, 0);

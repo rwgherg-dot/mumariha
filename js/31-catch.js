@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRemoteFishModel } from './06-fishing.js?v=market3';
+import { createRemoteFishModel } from './06-fishing.js?v=fishmodels2';
 import { fishPrice, FISH_STOCK } from './20-tackle.js?v=market3';
 
 const number = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});
@@ -68,6 +68,16 @@ export function createCatchView() {
       ['Глубина поклёвки',number.format(Math.round(fish.hookDepth*10)/10)+' м'],['Вываживание',fish.fightSeconds+' с']]) {
       const pair=document.createElement('div'), term=document.createElement('dt'), data=document.createElement('dd');
       term.textContent=name;data.textContent=value;pair.append(term,data);info.append(pair);
+    }
+    const modelCredits={
+      pike:['Mint · CC0','https://mint.gg/free-3d-models/northern-pike'],
+      bream:['Nullified · CC BY 4.0','https://sketchfab.com/3d-models/bream-abramis-brama-4d4cded6977c470ebdfd18f226700009'],
+      crucian:['ffish.asia / floraZia.com · CC0','https://sketchfab.com/3d-models/cc0-crucian-carp-1059a32b057c43c28c00433df832c1f2'],
+    };
+    if(modelCredits[fish.id]){
+      const [credit,url]=modelCredits[fish.id],pair=document.createElement('div'),term=document.createElement('dt'),data=document.createElement('dd'),link=document.createElement('a');
+      term.textContent='3D-модель';link.textContent=credit;link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+      link.style.color='inherit';data.append(link);pair.append(term,data);info.append(pair);
     }
     const thresholds=FISH_STOCK[fish.id].limits;
     const target=fish.grade===3 ? ['Предел веса',thresholds[4]] :
