@@ -1,6 +1,6 @@
 import { polarUniforms, polarSnow } from './55-cinematic-winter.js?v=overcast1';
 import * as THREE from 'three';
-import { treeDrawCount, refreshInstanceBounds } from './53-render-optimise.js?v=perf1';
+import { treeDrawCount } from './53-render-optimise.js?v=perf1';
 
 // One seamless, mipmapped cloud field for the sky, reflected light and the
 // moving shade on the ground. The other channels hold independent crystal seeds.
@@ -164,99 +164,6 @@ export const iceLight = `
   #endif
 `;
 
-// Bake one snow-laden bough, then compose it into a whole spruce for the
-// outer forest. Geometry and textures are shared across all instances.
-function spruceGeometry(random) {
-  const bough = document.createElement('canvas');
-  bough.width=512;
-  bough.height=256;
-  const c=bough.getContext('2d');
-  c.lineCap='round';
-  function stroke(x,y,dx,dy,width,tint) {
-    c.beginPath();
-    c.moveTo(x,y);
-    c.lineTo(x+dx,y+dy);
-    c.lineWidth=width;
-    c.strokeStyle=tint;
-    c.stroke();
-  }
-  const needles=['#203434','#243f3d','#36534c','#436155','#4a665a'];
-  const snow=['#728994','#96adbd','#c7d7e4','#eef5fa','#ffffff'];
-  for(let layer=0;layer<3;layer++) {
-    for(let i=0;i<42;i++) {
-      const t=i/42,x=t*437,y=63+64*t+42*Math.sin(t*2.7)-layer*13;
-      const length=(1.03-t*.68)*(.55+.45*random());
-      const dx=74*length,dy=(70+random()*54-layer*25)*length;
-      stroke(x,y,dx,dy,13,needles[layer]);
-      for(let j=0;j<28;j++) {
-        const f=j/28;
-        stroke(x+dx*f,y+dy*f,(random()-.18)*48,random()*38,1+random()*4,needles[Math.floor(random()*5)]);
-      }
-      if(random()<.18) continue;
-      for(let j=0;j<5;j++) {
-        const h=y+dy*.32-j*6;
-        stroke(x,h,dx*.82,dy*.53,12+random()*12,snow[j]);
-      }
-      for(let j=0;j<15;j++) {
-        const f=random();
-        stroke(x+dx*f,y+dy*.63*f+random()*13-7,random()*9,random()*6,2+random()*6,snow[2+Math.floor(random()*3)]);
-      }
-    }
-  }
-  const tree=document.createElement('canvas');
-  tree.width=512;
-  tree.height=1024;
-  const ctx=tree.getContext('2d');
-  ctx.fillStyle='#322e27';
-  ctx.fillRect(251,75,10,825);
-  for(let tier=0;tier<24;tier++) {
-    const f=tier/24;
-    for(let j=0;j<5;j++) {
-      const w=(253*(1-f)**.82+14)*(.54+.46*random());
-      ctx.save();
-      ctx.translate(256,802-792*f+random()*33);
-      ctx.scale(j%2?-1:1,1);
-      ctx.rotate(-.07+random()*.24-f*.34);
-      ctx.drawImage(bough,-w*.05,-w*.08,w,w*.51);
-      ctx.restore();
-    }
-  }
-
-  function build(far) {
-    const pos=[],norm=[],uv=[],idx=[];
-    const tiers=far?1:17;
-    for(let t=0;t<tiers;t++) {
-      const h=t/tiers,n=far?6:9-Math.floor(h*4);
-      for(let i=0;i<n;i++) {
-        const a=i*Math.PI*2/n+t*2.39;
-        const x=Math.cos(a),z=Math.sin(a);
-        const w=far ? .32 : (.25*(1-h)**.8+.012)*(.69+random()*.45);
-        const y=far?1:.24+h*.795+random()*.024;
-        const drop=far?0:w*(.18-.53*h+random()*.2);
-        const span=far?1:w*.63;
-        const start=pos.length/3;
-        pos.push(0,y-span,0, x*w,y-span-drop,z*w, x*w,y-drop,z*w, 0,y,0);
-        const u=far ? .5 : 0,v=far&&i%2?0:1;
-        uv.push(u,0,v,0,v,1,u,1);
-        for(const slope of [.27,.38,.84,.68]) norm.push(x,slope,z);
-        idx.push(start,start+1,start+2,start,start+2,start+3,
-                 start+2,start+1,start,start+3,start+2,start);
-      }
-    }
-    const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-    geometry.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));
-    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-    geometry.setIndex(idx);
-    const map=new THREE.CanvasTexture(far?tree:bough);
-    map.colorSpace=THREE.SRGBColorSpace;
-    const material=new THREE.MeshStandardMaterial({map,alphaTest:.34,roughness:.92});
-    material.color.setRGB(1.46,1.38,1.28);
-    return {geometry,material};
-  }
-  return {near:build(false),far:build(true)};
-}
-
 // Static, diffuse contact shadows under the trees, including those outside
 // the directional light's 70 m shadow camera. Repaint only on density changes.
 function paintShade(forest,density,texture) {
@@ -264,14 +171,14 @@ function paintShade(forest,density,texture) {
   const pixels=texture?.image.data ?? new Uint8Array(size*size);
   pixels.fill(0);
   for(const mesh of forest) {
-    if(mesh.userData.crown!=='needles') continue;
+    if(!mesh.userData.forestShade) continue;
     const m=mesh.instanceMatrix.array;
     const count=treeDrawCount(mesh,density);
     for(let i=0;i<count*16;i+=16) {
       const x=m[i+12]+1024, y=m[i+14]+1152;
       const r=1.6+.38*Math.hypot(m[i],m[i+1],m[i+2]);
-      for(let j=Math.floor(y-r);j<=y+r;j++) {
-        for(let k=Math.floor(x-r);k<=x+r;k++) {
+      for(let j=Math.max(0,Math.floor(y-r));j<=Math.min(size-1,y+r);j++) {
+        for(let k=Math.max(0,Math.floor(x-r));k<=Math.min(size-1,x+r);k++) {
           const d2=((j+.5-y)**2+(k+.5-x)**2)/(r*r);
           if(d2>=1) continue;
           const index=j*size+k;
@@ -294,8 +201,6 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
     winterDay:{value:1}, winterWarm:{value:0}, winterClear:{value:1},
   };
   Object.assign(sky.material.uniforms,uniforms);
-  let crowns;
-  const original = new Map();
   const cold = new THREE.Color(0xb9d7ff);
   const gold = new THREE.Color(0xffa05a);
   const skyBlue = new THREE.Color(0x608dc2);
@@ -316,28 +221,19 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
     if(active && !uniforms.winterField.value) {
       uniforms.winterField.value=winterNoise(random);
       uniforms.winterFractures.value=fractureMap(random);
-      crowns=spruceGeometry(random);
     }
     for(const mat of [sky.material,...materials]) {
       if(active) mat.defines.EXTREME_WINTER=1;
       else delete mat.defines.EXTREME_WINTER;
       mat.needsUpdate=true;
     }
-    for(const mesh of forest) {
-      const key=mesh.userData.crown;
-      if(!key) continue;
-      if(key==='needles') continue;
-      if(!original.has(mesh)) original.set(mesh,{geometry:mesh.geometry,material:mesh.material});
-      const shape=active?crowns[key]:original.get(mesh);
-      mesh.geometry=shape.geometry;
-      mesh.material=shape.material;
-      refreshInstanceBounds(mesh);
-      mesh.receiveShadow=mesh.castShadow=active && key==='near';
-    }
     // Draw the expensive sky only where opaque geometry left depth unfilled.
     sky.renderOrder=active?1:-10;
   }
 
+  function refreshForest(){
+    if(active)uniforms.forestShade.value=paintShade(forest,density,uniforms.forestShade.value);
+  }
   function update(time,elapsed,light,storm,camera,dawn,nightfall) {
     postLight.day=light;
     postLight.clear=1-storm;
@@ -382,6 +278,6 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
     origin.addScaledVector(up,Math.round(v/step)*step-v);
     daylight.position.copy(origin).addScaledVector(dir,66);
   }
-  return {uniforms,apply,update,postLight};
+  return {uniforms,apply,update,postLight,refreshForest};
 }
 

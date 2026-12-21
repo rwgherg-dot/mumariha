@@ -1,10 +1,11 @@
+import { createMappedForest } from './58-mapped-forest.js?v=forest1';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=overcast1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=tracks2';
 import { createSnowfall } from './52-snowfall.js?v=perf1';
-import { partitionInstances, treeDrawCount } from './53-render-optimise.js?v=perf1';
+import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=overcast1';
+import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=forest1';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
@@ -528,134 +529,6 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
   return {terrainHeight:heightAt,surfaceHeight,vehicleSurfaceHeight,deformation,ground:material};
 }
 
-function makePineGeometry(snow, distant) {
-  const nearTiers = [[0.11, 0.45, 0.235], [0.30, 0.39, 0.190], [0.47, 0.34, 0.144], [0.63, 0.29, 0.103], [0.77, 0.24, 0.065]];
-  const farTiers = [[0.12, 0.52, 0.224], [0.39, 0.45, 0.161], [0.66, 0.35, 0.093]];
-  const snowRows = distant
-    ? [[0.22, 0.95], [0.56, 0.63], [1.03, 0.029]]
-    : [[0.22, 0.94], [0.33, 0.83], [0.56, 0.63], [0.83, 0.30], [1.03, 0.029]];
-  const greenRows = distant
-    ? [[0.00, 0.54], [0.09, 1.00], [0.53, 0.57], [1.00, 0.012]]
-    : [[0.00, 0.54], [0.09, 1.00], [0.22, 0.87], [0.53, 0.59], [0.83, 0.25], [1.00, 0.012]];
-  const tiers = distant ? farTiers : nearTiers;
-  const rows = snow ? snowRows : greenRows;
-  const segments = distant ? 7 : 12;
-  const position = [];
-  const index = [];
-
-  for (let tier = 0; tier < tiers.length; tier++) {
-    const [base, height, maximum] = tiers[tier];
-    for (let row = 0; row < rows.length; row++) {
-      const [rise, scale] = rows[row];
-      for (let column = 0; column < segments; column++) {
-        const angle = column / segments * TAU + tier * 0.27;
-        const wave = Math.cos(angle * 3 + tier * 1.9) * 0.06 + Math.sin(angle * 5 - tier) * (snow ? 0.055 : 0.105);
-        const r = maximum * scale * (1 + wave);
-        const scallop = row < 3 ? (snow ? 0.07 : 0.09) * Math.sin(angle * 3 + tier * 2.4) : 0;
-        position.push(Math.cos(angle) * r + tier * 0.002, base + height * (rise + scallop), Math.sin(angle) * r);
-        if (row === rows.length - 1) continue;
-        const offset = tier * rows.length * segments + row * segments;
-        const current = offset + column;
-        const next = offset + ((column + 1) % segments);
-        index.push(current, current + segments, next, next, current + segments, next + segments);
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function addPineGroup(scene, trees, distant, castShadow, assets) {
-  if (trees.length === 0) return;
-  // All patches of the same kind use identical geometry and material.
-  // Share them rather than rebuilding and uploading copies for every patch.
-  const key=distant?'far':'near';
-  if(!assets[key]){
-    assets[key]={
-      pine:makePineGeometry(false,distant),snow:makePineGeometry(true,distant),
-    };
-  }
-  const pines = new THREE.InstancedMesh(assets[key].pine, assets.pineMaterial, trees.length);
-  const tops = new THREE.InstancedMesh(assets[key].snow, assets.snowMaterial, trees.length);
-  const trunks = new THREE.InstancedMesh(assets.trunk, assets.trunkMaterial, trees.length);
-  const pose = new THREE.Object3D();
-
-  for (let i = 0; i < trees.length; i++) {
-    const tree = trees[i];
-    pose.position.set(tree.x, tree.y, tree.z);
-    pose.rotation.set(tree.lean, tree.turn, tree.lean * 0.23);
-    pose.scale.set(tree.height * tree.width, tree.height, tree.height * tree.width);
-    pose.updateMatrix();
-    pines.setMatrixAt(i, pose.matrix);
-    tops.setMatrixAt(i, pose.matrix);
-    trunks.setMatrixAt(i, pose.matrix);
-    pines.setColorAt(i, tree.color);
-    tops.setColorAt(i, tree.snow);
-  }
-  pines.userData.crown = 'needles';
-  tops.userData.crown = distant ? 'far' : 'near';
-  pines.castShadow = castShadow;
-  trunks.castShadow = castShadow;
-  // Bounds cover all trees, including those restored by a higher preset.
-  for (const mesh of [pines, tops, trunks]) {
-    mesh.userData.treeCount = trees.length;
-    if(distant) partitionInstances(scene,mesh,320);
-    else { mesh.computeBoundingSphere(); scene.add(mesh); }
-  }
-
-}
-
-function addForest(scene, village, surfaceHeight) {
-  const rng = randomSequence(28);
-  const trees = [[], []];
-  const dark = new THREE.Color(0x253b39);
-  const evergreen = new THREE.Color(0x63725d);
-  const snow = new THREE.Color(0x97adb2);
-  const fresh = new THREE.Color(0xd9e4e9);
-
-  for (let attempt = 0; attempt < 14000; attempt++) {
-    const x = THREE.MathUtils.lerp(area.west, area.east, rng());
-    const z = THREE.MathUtils.lerp(area.north, area.south, rng());
-    const distance = shoreDistance(x, z);
-    if (distance < 7 || distance > 140) continue;
-    const woods = noise(x * 0.023 + 9, z * 0.015) + (x > 0 ? 0.15 : -0.12);
-    if (woods < 0.34 + 0.37 * rng()) continue;
-    const group = distance < 42 && rng() < 0.32 ? 0 : 1;
-    if (trees[group].length >= (group ? 1350 : 400)) continue;
-    trees[group].push({
-      x,
-      y: surfaceHeight(x, z) - 0.14,
-      z,
-      height: 3 + 11 * rng() ** 1.6,
-      width: 0.65 + rng() * 0.5,
-      turn: rng() * TAU,
-      lean: (rng() - 0.5) * 0.12,
-      color: dark.clone().lerp(evergreen, rng()),
-      snow: snow.clone().lerp(fresh, 0.21 + rng() * 0.69),
-    });
-  }
-
-  const outsideVillage = tree => !village.clearsTree(tree.x, tree.z, tree.height * tree.width * .24);
-  const patches = new Map();
-  for (const tree of trees[0].filter(outsideVillage)) {
-    const key = `${Math.floor(tree.x / 170)},${Math.floor(tree.z / 170)}`;
-    if (!patches.has(key)) patches.set(key, []);
-    patches.get(key).push(tree);
-  }
-  const assets={
-    pineMaterial:new THREE.MeshStandardMaterial({roughness:.96}),
-    snowMaterial:new THREE.MeshStandardMaterial({roughness:.89}),
-    trunkMaterial:new THREE.MeshStandardMaterial({color:0x544941,roughness:1}),
-    trunk:new THREE.CylinderGeometry(.023,.038,.39,6).translate(0,.17,0),
-  };
-  for (const patch of patches.values()) addPineGroup(scene, patch, false, true,assets);
-  const distantTrees = trees[1].filter(outsideVillage);
-  if (distantTrees.length) addPineGroup(scene, distantTrees, true, false,assets);
-}
-
 function addShoreDetails(scene, village, surfaceHeight) {
   const rng = randomSequence(139);
   let roots = [];
@@ -977,20 +850,22 @@ export function createWorld(scene) {
   const spawnZ = (224.20 - 223.2) * (3 / 1.40);
   const parkingYaw = Math.atan2(3 / 1.38, -6 / 1.40);
 
-  addForest(scene, village, surfaceHeight);
+  const woodland=createMappedForest(scene,village,surfaceHeight,shoreDistance,area);
   addShoreDetails(scene, village, surfaceHeight);
   const snowEffect = createSnowfall(scene);
   const { updateSnow, setSnowAmount, setViewportHeight } = snowEffect;
-  const forest = scene.children.filter(mesh => mesh.userData.treeCount);
+  const forest = woodland.meshes;
   const extreme = createExtreme(scene,sky,daylight,ambient,forest,randomSequence(2958));
   const cinema=createCinematicWinter(scene,sky,lake,daylight,ambient,village.glazing);
   Object.assign(winter,extreme.uniforms,cinema.uniforms, {skyOvercast:sky.material.uniforms.skyOvercast,overcastTint:sky.material.uniforms.overcastTint});
   extreme.postLight.cinema=cinema.post;
   let minFog = 0;
+  woodland.load(()=>extreme.refreshForest());
 
   // Only called on load or when changing a setting. Camera turns never rebuild geometry.
   function applyGraphics(options) {
     const { shadows, distance, trees, snow, reflections, detail, filtering } = options;
+    woodland.apply(options);
     extreme.apply(options,materialState.keys());
     cinema.apply(options,materialState.keys());
     daylight.castShadow = shadows > 0;
@@ -1006,10 +881,6 @@ export function createWorld(scene) {
     if (reflectionsEnabled) enableEnvironment();
     scene.environment = reflectionsEnabled ? environment : null;
     setSnowAmount(snow, options.snowQuality);
-    for (const mesh of forest) {
-      mesh.count = treeDrawCount(mesh,trees);
-      mesh.visible = mesh.count > 0 && !(options.extreme && mesh.userData.crown === 'needles');
-    }
     materialDetail=Boolean(detail);
     materialFiltering=filtering;
     refreshMaterialSettings();
@@ -1216,6 +1087,7 @@ export function createWorld(scene) {
     update(dt, camera) {
       sky.position.copy(camera.position);
       updateWeather(dt, camera);
+      woodland.update(camera);
     },
   };
 }
