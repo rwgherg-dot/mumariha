@@ -1,8 +1,8 @@
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
-import { extension } from './37-nod.js?v=econ2';
+import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
 import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=market3';
-import { createRodHandle } from './21-tackle-models.js?v=market3';
+import { createRodHandle } from './21-tackle-models.js?v=nodphysics1';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ROD_AXIS = new THREE.Vector3(0, 0, 1);
@@ -241,8 +241,8 @@ function makeRod(parent, m) {
   blank.frustumCulled = false;
 
   const guides = new Map([4, 8, springStart, sections].map((section, index) => {
-    const radius = index === 3 ? 0.011 : 0.013 - index * 0.0019;
-    return [section, { radius, hoop: ring(rod, index === 3 ? marker : m.steel, radius, index === 3 ? .003 : .0019, 0, 0, 0, 12) }];
+    const radius = index === 3 ? 0.0022 : 0.013 - index * 0.0019;
+    return [section, { radius, hoop: ring(rod, index === 3 ? marker : m.steel, radius, index === 3 ? .00055 : .0019, 0, 0, 0, 12) }];
   }));
   const tip = guides.get(sections).hoop;
   const tangent = new THREE.Vector3();
@@ -271,7 +271,7 @@ function makeRod(parent, m) {
       springFinish.emissiveIntensity = steel ? 0 : .3;
       marker.color.setHex(indicator.trimColor);
       if (steel && !coils) {
-        coils = new THREE.InstancedMesh(new THREE.TorusGeometry(.004,.00095,5,10),m.steel,(sections-springStart)*3);
+        coils = new THREE.InstancedMesh(new THREE.TorusGeometry(.0024,.00055,5,10),m.steel,(sections-springStart)*3);
         coils.frustumCulled=false;
         rod.add(coils);
       }
@@ -281,12 +281,12 @@ function makeRod(parent, m) {
 
   function flex(bend, direction, nod = 0) {
     bend *= bendScale;
-    const softTip = THREE.MathUtils.clamp(nod,-.24,1.52);
+    const softTip = THREE.MathUtils.clamp(nod,-.12,NOD_MAX_ANGLE);
     const step = nodLength/(sections-springStart);
     const sectionAngle = (index) => {
       const tail = Math.max(0, (index - springStart) / (sections - springStart));
       return bend * Math.min(1,index/springStart) ** 1.8 * .63
-        + Math.min(1.48,softTip + Math.max(0,bend-.12)*.36) * tail * (2-tail);
+        + softTip * nodCurve(tail);
     };
     center.set(0, 0, 0.108);
     tubeSide.crossVectors(ROD_AXIS, direction);
@@ -314,8 +314,8 @@ function makeRod(parent, m) {
           coils.setMatrixAt((i-springStart-1)*3+turn,coilPose.matrix);
         }
       }
-      const radius = i<=springStart ? THREE.MathUtils.lerp(.009,.0036,t**.58) : steel ? .0017 : .0065-.003*t;
-      const flattened = i>springStart && !steel ? .21 : 1;
+      const radius = i<=springStart ? THREE.MathUtils.lerp(.009,.0036,t**.58) : steel ? .0011 : THREE.MathUtils.lerp(.0030,.0016,(i-springStart)/(sections-springStart));
+      const flattened = i>springStart && !steel ? .17 : 1;
       for (let j = 0; j < sides; j += 1) {
         const radialAngle = j * Math.PI * 2 / sides;
         const u = Math.cos(radialAngle);
@@ -333,7 +333,7 @@ function makeRod(parent, m) {
       }
       const guide = guides.get(i);
       if (guide) {
-        guide.hoop.position.copy(center).addScaledVector(tubeNormal, guide.radius + radius * 0.55);
+        guide.hoop.position.copy(center).addScaledVector(tubeNormal, guide.radius + radius * flattened * 0.55);
         guide.hoop.quaternion.setFromUnitVectors(ROD_AXIS, tangent);
       }
     }
@@ -1150,7 +1150,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     getForward(out = new THREE.Vector3()) {
       return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
     },
-    setTackle(rod, nod) { firstPersonTackle.configure(rod,nod); },
+    setTackle(rod, nod) { firstPersonTackle.configure(rod,nod); tackle.configure(rod,nod); },
     getRodTip(out = new THREE.Vector3()) {
       return firstPersonTackle.tip.getWorldPosition(out);
     },

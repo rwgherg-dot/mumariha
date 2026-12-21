@@ -1,9 +1,9 @@
 import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=econ2';
-import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=econ2';
+import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=nodphysics1';
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights, canKeepMinnow } from './20-tackle.js?v=market3';
-import { createTackleModel, disposeTacklePreview } from './21-tackle-models.js?v=market3';
+import { createTackleModel, disposeTacklePreview } from './21-tackle-models.js?v=nodphysics1';
 
 import { fitsMarket, targetScore } from './42-market-filters.js?v=market3';
 

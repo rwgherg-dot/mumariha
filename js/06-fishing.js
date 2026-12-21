@@ -1,10 +1,10 @@
 import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, TIPUP_BITE_CHANCE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades } from './40-economy-rules.js?v=econ2';
 import { createDrop, fightMotion } from './38-line.js?v=shoal1';
-import { nodSetup, extension } from './37-nod.js?v=econ2';
+import { nodSetup, extension, nodLoadAngle, advanceNod } from './37-nod.js?v=nodphysics1';
 import { standardRules, contextualCatchShares, fishingWeather, forecastShares, catchGrade } from './35-fishing-rules.js?v=forecast1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
-import { createTipUpModel } from './21-tackle-models.js?v=market3';
+import { createTipUpModel } from './21-tackle-models.js?v=nodphysics1';
 import { createGameAudio } from './16-audio.js';
 import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=market3';
 import { createDrillMinigame } from './07-drilling.js';
@@ -510,6 +510,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
   let spring = null, springModel = null;
   let drop = null, hooked = null, gust = 0;
   let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
+  let liftVelocity=0, liftAcceleration=0, nodTension=0;
  let biteAccum = 0;
   let lastMoveTime = -999;
   let liftStarted=-1, pauseStarted=-999, rhythm=0, followUp=false;
@@ -530,6 +531,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     jigHeld = false;
     jigLift = 0;
     jigNod = nodVelocity = tapUntil = 0;
+    liftVelocity=liftAcceleration=nodTension=0;
     liftStarted=-1;
     pauseStarted=-999;
     rhythm=0;
@@ -560,12 +562,25 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     jigHeld = next;
   }
 
- function updateJigging(dt) {
+  function updateJigging(dt) {
     if (phase !== 'waiting' && phase !== 'bite') {
       jigHeld = false;
       jigLift = THREE.MathUtils.damp(jigLift, 0, 14, dt);
-      jigNod  = THREE.MathUtils.damp(jigNod, 0, 14, dt);
-      nodVelocity = 0;
+      liftVelocity=liftAcceleration=0;
+      if(phase==='reeling' && fight) {
+        const gear=fight.rig ?? rig;
+        const indicator=gear?.nod ?? ITEMS[STARTER.nod];
+        if(springModel!==indicator || spring?.length!==extension(indicator) || !spring) {
+          springModel=indicator;
+          spring=nodSetup(indicator,gear?.lure ?? ITEMS[STARTER.lure],usedBait.id,gear?.sinker);
+        }
+        // Fight tension is a normalized gameplay load, not a force in newtons.
+        const target=Math.atan(Math.max(0,fight.tension)*9);
+        ({angle:jigNod,velocity:nodVelocity}=advanceNod(jigNod,nodVelocity,target,spring,dt));
+      } else {
+        jigNod=THREE.MathUtils.damp(jigNod,0,20,dt);
+        nodVelocity=nodTension=0;
+      }
       return;
     }
 
@@ -575,37 +590,36 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       springModel = indicator;
       spring = nodSetup(indicator, rig?.lure ?? ITEMS[STARTER.lure], usedBait.id,rig?.sinker);
     }
-
     const oldLift = jigLift;
-    const targetLift = jigHeld ? .67 : 0;
-    jigLift = THREE.MathUtils.damp(jigLift, targetLift, jigHeld ? 6 : 9, dt);
-
-    // Пока удилище реально качается — это «движение», обновляем метку
-    if (Math.abs(jigLift - oldLift) > 0.003) lastMoveTime = sessionTime;
-
-    const liftSpeed = (jigLift - oldLift) / Math.max(dt, .001);
-    const { angle, stress, omega, damping } = spring;
+    jigLift = THREE.MathUtils.damp(jigLift, jigHeld ? .67 : 0, jigHeld ? 6 : 9, dt);
+    if (Math.abs(jigLift - oldLift) > .003) lastMoveTime = sessionTime;
     drop.step(dt, jigLift);
-    const suspended = drop.load;
-    const inertia = Math.min(1.35, Math.sqrt(stress));
-    let load = angle * suspended + inertia * (liftSpeed * .068 * suspended + .009 * Math.sin(sessionTime * 3.2));
-    if (phase === 'bite') {
-      const t = elapsed;
-      const pull = biteStyle === 0 ? -angle * suspended * .94
-        : Math.min(Math.max(.04, 1.48 - angle), (biteStyle === 1 ? .76 : .59) * inertia);
-      const rise=THREE.MathUtils.smoothstep(t,0,biteStyle===0 ? .34:.105);
-      const pulse=biteStyle===2 ? .54+.46*Math.cos(t*23) : 1+.08*Math.sin(16*t);
-      const shake=hooked.id==='perch' ? .16*Math.sin(39*t) : 0;
-      load+=pull*rise*(pulse+shake);
+    if(dt>0) {
+      const speed=(jigLift-oldLift)/dt;
+      // The wrist accelerates the suspended lure, then unloads it as it drops.
+      liftAcceleration=THREE.MathUtils.damp(liftAcceleration,(speed-liftVelocity)/dt,18,dt);
+      liftVelocity=speed;
+    }
+    const suspended=drop.load;
+    let load=suspended*(1+THREE.MathUtils.clamp(liftAcceleration*.035,-.85,.85));
+    if (phase === 'bite' && hooked) {
+      const t=elapsed;
+      const rise=THREE.MathUtils.smoothstep(t,0,biteStyle===0?.28:.12);
+      if(biteStyle===0) {
+        // A fish lifting the lure removes its weight; the nod springs upward.
+        load*=1-.96*rise;
+      } else {
+        const strength=THREE.MathUtils.clamp(Math.sqrt(hooked.massKg)*1.7,.45,2.4);
+        const pulse=biteStyle===2 ? .30+.70*Math.pow(Math.sin(t*13),2) : .90+.10*Math.sin(t*8);
+        load+=rise*strength*pulse;
+      }
     } else if (sessionTime < tapUntil) {
-      load += .28 * inertia * Math.sin(Math.PI * (tapUntil - sessionTime) / .12);
+      const progress=THREE.MathUtils.clamp(1-(tapUntil-sessionTime)/.12,0,1);
+      load+=.50*Math.sin(Math.PI*progress);
     }
-    const steps = Math.max(1, Math.ceil(dt * 120));
-    const h = dt / steps;
-    for (let i = 0; i < steps; i++) {
-      nodVelocity += ((load - jigNod) * omega * omega - nodVelocity * damping) * h;
-      jigNod += nodVelocity * h;
-    }
+    nodTension=Math.max(0,load);
+    const target=nodLoadAngle(spring,nodTension);
+    ({angle:jigNod,velocity:nodVelocity}=advanceNod(jigNod,nodVelocity,target,spring,dt));
   }
 
   function nearbySchool() {
@@ -1099,7 +1113,9 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
     if (phase !== 'bite') return;
     const timing=elapsed/biteWindow;
     const clean=timing>=(biteStyle===0 ? .19 : .09) && timing<=.68;
+    const savedAngle=jigNod, savedVelocity=nodVelocity;
     resetJigging();
+    jigNod=savedAngle; nodVelocity=savedVelocity;
     beginFight(usedBait,rig,null,nightBite,false,clean);
   }
 
@@ -1426,7 +1442,7 @@ export function createFishing(scene, { setBore, canDrill, depthAt, inHotspot = (
       ripple.scale.setScalar(0.025 + pulse * (wake ? .11 : nearSurface ? 0.228 : jigRipple ? 0.095 : 0.13));
       rippleMaterial.opacity = (1 - pulse) * (wake ? .68 : nearSurface ? 0.57 : jigRipple ? 0.24 : 0.35);
     }
-    const slack = spring ? THREE.MathUtils.clamp(1-jigNod/Math.max(.05,spring.angle),0,1) : 0;
+    const slack = THREE.MathUtils.clamp(1-nodTension,0,1);
     const sag = lowered ? (.005 + .036*Math.max(slack,drop?.slack ?? 0)) : THREE.MathUtils.lerp(0.17, 0.004, Math.min(1, fight.tension * 1.43));
     const bow = sag*(.15+gust*1.35)*Math.sin(sessionTime*2.7+.3*Math.sin(sessionTime*5));
     lineMaterial.opacity = lowered ? 0.82 : 0.67 + Math.min(1, fight.tension) * 0.26;

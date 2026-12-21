@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { nodCurve, defaultLength } from './37-nod.js?v=nodphysics1';
 
 const colors = new Map();
 const surface = (color, metalness = 0) => {
@@ -337,46 +338,52 @@ export function createTackleModel(item) {
     hook(root, item.size, steel);
   } else if (item.slot === 'nod') {
     const steel=item.category==='steel';
-    const turns=7+item.modelIndex%5;
-    const steps=steel?turns*12:24;
-    const samples=[];
-    for(let i=0;i<=steps;i++) {
-      const t=i/steps, a=t*Math.PI*2*turns;
-      samples.push(new THREE.Vector3(Math.cos(a)*.004,Math.sin(a)*.004,t*.13));
+    const steps=32, sides=8;
+    const geometry=new THREE.BufferGeometry();
+    const attr=new THREE.BufferAttribute(new Float32Array((steps+1)*sides*3),3);
+    const indices=[];
+    for(let i=0;i<steps;i++)for(let j=0;j<sides;j++){
+      const a=i*sides+j,b=i*sides+(j+1)%sides;
+      indices.push(a,b,a+sides,b,b+sides,a+sides);
     }
-    const geometry=steel
-      ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3(samples),steps,.0012,5,false)
-      : new THREE.BoxGeometry(.012,.002,.13,1,1,steps).translate(0,0,.065);
-    mesh(root,geometry,item.color,[0,0,0],[1,1,1],steel ? .6 : 0);
-    const attr=geometry.attributes.position;
-    const source=attr.array.slice();
-    const eye=ring(root,[0,0,.13],.006,.0018,item.trimColor);
-    box(root,item.trimColor,[0,0,0],[.022,.023,.028]);
+    geometry.setAttribute('position',attr);
+    geometry.setIndex(indices);
+    mesh(root,geometry,item.color,[0,0,0],[1,1,1],steel?.6:0);
+    const eye=ring(root,[0,0,0],.0022,.00055,item.trimColor);
+    box(root,item.trimColor,[0,0,0],[.012,.013,.022]);
+    const coils=[];
+    if(steel)for(let i=0;i<16;i++)coils.push(ring(root,[0,0,0],.0024,.00055,0xabb8b8));
     root.userData.bend=({length,angle})=>{
       const arc=length/1000;
       let y=0,z=0;
-      for(let i=1;i<=steps;i++) {
-        const t=(i-.5)/steps, a=angle*t*(2-t);
-        y-=Math.sin(a)*arc/steps;
-        z+=Math.cos(a)*arc/steps;
-        samples[i].set(0,y,z);
-      }
-      samples[0].set(0,0,0);
-      for(let i=0;i<attr.count;i++) {
-        const j=3*i;
-        const k=steel?Math.floor(i/6):Math.round(source[j+2]/.13*steps);
-        const t=k/steps, a=angle*t*(2-t);
-        const dy=source[j+1], dz=source[j+2]-.13*t;
-        attr.setXYZ(i,source[j],samples[k].y+dy*Math.cos(a)-dz*Math.sin(a),
-          samples[k].z+dy*Math.sin(a)+dz*Math.cos(a));
+      for(let i=0;i<=steps;i++){
+        const t=i/steps,a=angle*nodCurve(t);
+        if(i>0){
+          const mid=angle*nodCurve((i-.5)/steps);
+          y-=Math.sin(mid)*arc/steps;
+          z+=Math.cos(mid)*arc/steps;
+        }
+        const radius=steel?.0011:.003-.0014*t;
+        for(let j=0;j<sides;j++){
+          const radial=j*Math.PI*2/sides;
+          const x=radius*Math.sin(radial);
+          const h=radius*(steel?1:.17)*Math.cos(radial);
+          attr.setXYZ(i*sides+j,x,y-h*Math.cos(a),z-h*Math.sin(a));
+        }
+        if(steel && i>0 && i%2===0){
+          const coil=coils[i/2-1];
+          coil.position.set(0,y,z); coil.rotation.x=a;
+        }
       }
       attr.needsUpdate=true;
       geometry.computeVertexNormals();
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
-      eye.position.set(0,y-.006,z);
+      const offset=.0022+(steel?.0011:.0016*.17)*.55;
+      eye.position.set(0,y-offset*Math.cos(angle),z-offset*Math.sin(angle));
       eye.rotation.x=angle;
     };
+    root.userData.bend({length:defaultLength(item),angle:0});
   } else if (item.slot === 'line') {
     const spoolSize=.88+(item.modelIndex%4)*.12;
     root.scale.set(spoolSize,1+(item.modelIndex%3)*.18,spoolSize);
