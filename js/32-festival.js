@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addHolidayTree } from './45-holiday-market.js?v=holiday1';
+import { addHolidayTree } from './45-holiday-market.js?v=vendors1';
 
 // Static decorations are batched by shape, including bulbs and the tree ornaments.
 export function addFestival(scene, worldPoint, terrainHeight, collisions) {

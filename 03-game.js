@@ -5,7 +5,7 @@ import { createFishingMap } from './js/39-map.js?v=holiday1';
 import { createCatchView } from './js/31-catch.js?v=fishmodels2';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=forest1';
+import { createWorld } from './js/04-world.js?v=vendors1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fishmodels2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=perf1';
 import { createTransport } from './js/11-transport.js?v=sled3';

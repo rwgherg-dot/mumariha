@@ -1,5 +1,5 @@
-import { addFestival } from './32-festival.js?v=arrival1';
-import { createHolidayStall } from './45-holiday-market.js?v=holiday1';
+import { addFestival } from './32-festival.js?v=vendors1';
+import { createHolidayStall } from './45-holiday-market.js?v=vendors1';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite

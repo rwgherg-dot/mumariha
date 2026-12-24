@@ -62,7 +62,7 @@ function sign(title,subtitle) {
 // Keep the interaction anchor alive even if the network or GLB fails.
 async function dressTrader(trader, kind) {
   const [name, phase] = {fish:['Petrovich',0], tackle:['Alexey',1.6], map:['Marina',3.2]}[kind];
-  const url = new URL('../assets/models/'+name+'.glb', import.meta.url);
+  const url = new URL('../assets/models/'+name+'.glb?v=vendors1', import.meta.url);
   const {scene} = await loader.loadAsync(url.href);
   function part(id) {
     const mesh = scene.getObjectByName(name+'_'+id);
