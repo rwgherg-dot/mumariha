@@ -889,6 +889,9 @@ function frame(now) {
       transport.updateSled(dt, forward);
       audio.setSled(equipment.state.speed);
       npc.update(dt, player.position);
+      for (const {model} of game.traders) {
+        model?.userData?.updateVendor?.(player.position, dt, now / 1000);
+      }
       fishing.setWeather(weather);
       if (touchDrilling) {
         if (state.phase === 'drilling') fishing.drillTurn(dt * 8.5);

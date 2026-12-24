@@ -59,6 +59,46 @@ function sign(title,subtitle) {
   mesh.position.set(0,2.32,1.49);return mesh;
 }
 
+// Keep the interaction anchor alive even if the network or GLB fails.
+async function dressTrader(trader, kind) {
+  const [name, phase] = {fish:['Petrovich',0], tackle:['Alexey',1.6], map:['Marina',3.2]}[kind];
+  const url = new URL('../assets/models/'+name+'.glb', import.meta.url);
+  const {scene} = await loader.loadAsync(url.href);
+  function part(id) {
+    const mesh = scene.getObjectByName(name+'_'+id);
+    if (!mesh?.isMesh) throw new Error(name+' missing '+id);
+    return mesh;
+  }
+  const coat = part('Coat'), head = part('Head'), eyes = part('Eyes');
+  const lod = new THREE.LOD();
+  lod.name = name;
+  lod.addLevel(coat,0);
+  lod.addLevel(part('LOD1'),9,.1);
+  lod.addLevel(part('LOD2'),23,.1);
+  // Align the palms with the open counter without moving the shop target.
+  lod.position.set(-.19,-.005,-.10/trader.scale.z);
+  lod.scale.setScalar(.94/trader.scale.y);
+  lod.traverse(o => {
+    if (!o.isMesh) return;
+    o.receiveShadow = true;
+    o.castShadow = o === coat || o === head;
+  });
+  const rest = head.position.y;
+  trader.userData.updateVendor = (player, dt, seconds) => {
+    const dx = player.x-trader.position.x-lod.position.x*trader.scale.x, dz = player.z-trader.position.z-lod.position.z*trader.scale.z;
+    const d2 = dx*dx+dz*dz;
+    if (d2 > 100) return;
+    const t = seconds+phase;
+    const yaw = dz>0 && d2<25 ? THREE.MathUtils.clamp(Math.atan2(dx,dz),-.45,.45) : 0;
+    head.rotation.y = THREE.MathUtils.damp(head.rotation.y,yaw,5,dt);
+    head.position.y = rest + .005*Math.sin(t*1.9);
+    eyes.scale.y = Math.min(1,.05+Math.abs(t%(4.2+phase*.2)-2)*12);
+  };
+  // Fallback primitives share materials and geometry with other market objects.
+  trader.clear();
+  trader.add(lod);
+}
+
 export function createHolidayStall(scene, colliders, height, x,z,kind) {
   const descriptions={
     fish:{name:'fish-trader',title:'ПРИЁМ РЫБЫ',subtitle:'Продажа улова',supplies:false},
@@ -70,7 +110,7 @@ export function createHolidayStall(scene, colliders, height, x,z,kind) {
   const backup=emergencyStall();root.add(backup);replaceWhenReady(root,backup,'christmas-stall');
   root.add(sign(d.title,d.subtitle));
   // Warm interior and counter illumination; no expensive shadow-casting lights.
-  const lantern=new THREE.PointLight(0xffc482,16,7,2);lantern.position.set(0,1.82,.85);root.add(lantern);
+  const lantern=new THREE.PointLight(0xffd5a4,2.7,4,2);lantern.position.set(0,1.94,1.65);root.add(lantern);
   const glimmer=stringLights(2.8,.11,11);glimmer.position.set(0,1.98,1.54);root.add(glimmer);
   scene.add(root);
   // NPCs have world-space positions: existing aiming, touch action, and shop
@@ -78,6 +118,7 @@ export function createHolidayStall(scene, colliders, height, x,z,kind) {
   const trader=createTrader(d.supplies);trader.name=d.name;trader.position.set(x,y+.045,z+.45);trader.rotation.y=0;
   if(kind==='map')trader.scale.setScalar(1.015);
   trader.userData.marketStall=kind;scene.add(trader);
+  dressTrader(trader,kind).catch(error=>console.warn('Market trader fallback: '+kind,error));
   colliders.add(x,z,1.76,1.53,0);
   return trader;
 }
