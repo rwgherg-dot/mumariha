@@ -221,6 +221,7 @@ function pose(value, client = null) {
     vehicle: vehicle && { ...vehicle, steer: number(value.vehicle.steer, 1),
       speed: number(value.vehicle.speed, client?.identity?.helicopter ? 200/3.6 : 75/3.6),
       headlight: value.vehicle.headlight !== false,
+      brake: typeof value.vehicle.brake === 'boolean' ? value.vehicle.brake : undefined,
       pitch: client?.identity?.helicopter ? Math.max(-70*Math.PI/180, Math.min(0, number(value.vehicle.pitch, 70*Math.PI/180))) : 0 },
   };
 }
@@ -405,4 +406,5 @@ function cleanHelicopter(value, client) {
   }
   return next;
 }
+
 
