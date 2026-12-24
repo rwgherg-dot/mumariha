@@ -76,8 +76,8 @@ test('real fishing controller forecasts selected bait, actual cast and zone acce
   globalThis.localStorage={getItem:()=>null,setItem:noop};
   try{
     const THREE=await import('three');
-    const {createFishing}=await import('../js/06-fishing.js');
-    const {createStorage}=await import('../js/17-storage.js');
+    const {createFishing}=await import('../js/06-fishing.js?v=polish1');
+    const {createStorage}=await import('../js/17-storage.js?v=polish1');
     const loadout=createStorage();
     const scene=new THREE.Scene(),position=new THREE.Vector3(10,0,10);
     const audio=new Proxy({},{get:()=>noop});
@@ -96,6 +96,11 @@ test('real fishing controller forecasts selected bait, actual cast and zone acce
     assert.equal(tip.realChance,.4);assert.deepEqual(tip.interval,[720,720]);
     assert.deepEqual(tip.weights,contextualCatchShares(ITEMS.minnow,false,standardRules,null,true));
     fishing.addRemoteHole({x:10,z:10,snow:0});
+    fishing.setRemoteTipUps([{action:{tipUps:[{x:10,z:10,snow:0}]}}]);
+    fishing.cast(position);
+    assert.equal(fishing.state.phase,'idle');
+    assert.equal(loadout.state.market.supplies.bloodworm,before);
+    fishing.setRemoteTipUps([]);
     fishing.cast(position);
     loadout.setBait('minnow');
     const cast=fishing.getForecast(position,weather);
@@ -113,8 +118,8 @@ test('mormyshka lowers, bites and can land a fish; early strike does not pull it
   Math.random=()=>.10;
   try{
     const THREE=await import('three');
-    const {createFishing}=await import('../js/06-fishing.js');
-    const {createStorage}=await import('../js/17-storage.js?v=bitefix1');
+    const {createFishing}=await import('../js/06-fishing.js?v=polish1');
+    const {createStorage}=await import('../js/17-storage.js?v=polish1');
     const loadout=createStorage(),scene=new THREE.Scene(),position=new THREE.Vector3(10,0,10),rodTip=new THREE.Vector3(10,1,10);
     const audio=new Proxy({},{get:()=>noop});let landed=null;
     const fishing=createFishing(scene,{canDrill:()=>true,depthAt:()=>5,loadout,audio,setBore:noop,onEvent:e=>{if(e.type==='landed')landed=e.fish;}});
@@ -129,6 +134,10 @@ test('mormyshka lowers, bites and can land a fish; early strike does not pull it
     let t=0;
     while(fishing.state.phase==='waiting'&&t<120){fishing.update(1/30,position,rodTip,()=>0);t+=1/30;}
     assert.equal(fishing.state.phase,'bite');assert.ok(fishing.state.biteRemaining>3);
+    const remaining=fishing.state.biteRemaining;
+    for(let i=0;i<30*20;i++)fishing.update(1/30,position,rodTip,()=>0,0,null,false);
+    assert.equal(fishing.state.phase,'bite');
+    assert.equal(fishing.state.biteRemaining,remaining,'a menu must not consume the bite window');
     fishing.hook();fishing.setReeling(true);
     for(let i=0;i<30*120&&fishing.state.phase==='reeling';i++){
       fishing.update(1/30,position,rodTip,()=>0,-Math.sign(fishing.state.fishSide));

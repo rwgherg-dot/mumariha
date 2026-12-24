@@ -25,6 +25,10 @@ function texture(kind) {
       c.beginPath();c.moveTo(64-width/2,y+5);c.lineTo(64,y+13);c.lineTo(64+width/2,y+5);c.stroke();
     }
     c.restore();
+  }else if(kind==='sled'){
+    c.fillStyle='rgba(93,117,138,.42)';c.fillRect(40,0,48,256);
+    c.fillStyle='rgba(98,126,150,.30)';c.fillRect(10,0,11,256);c.fillRect(107,0,11,256);
+    c.fillStyle='rgba(56,76,95,.36)';for(let y=0;y<256;y+=18)c.fillRect(42,y,44,6);
   }
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
@@ -53,12 +57,21 @@ function batch(scene,world,kind,capacity,clock) {
   geometry.setAttribute('trailBirth',new THREE.BufferAttribute(birth,1).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('trailOpacity',new THREE.BufferAttribute(opacity,1).setUsage(THREE.DynamicDrawUsage));
   geometry.setIndex(new THREE.BufferAttribute(index,1));geometry.setDrawRange(0,0);
-  const loader=new THREE.TextureLoader();
-  const scan=vehicle?loader.load('./assets/graphics/snowmobile/track-color.webp'):texture(kind);
-  const bump=vehicle?loader.load('./assets/graphics/snowmobile/track-bump.webp'):null;
-  if(vehicle){scan.colorSpace=THREE.SRGBColorSpace;scan.wrapT=THREE.RepeatWrapping;scan.anisotropy=4;bump.wrapT=THREE.RepeatWrapping;bump.anisotropy=4;}
-  const material=new THREE.MeshStandardMaterial({map:scan,bumpMap:bump,bumpScale:vehicle?.026:0,roughness:1,metalness:0,transparent:true,
+  let scan=texture(kind),bump=null;
+  if(vehicle)scan.wrapT=THREE.RepeatWrapping;
+  const material=new THREE.MeshStandardMaterial({map:scan,bumpScale:vehicle?.026:0,roughness:1,metalness:0,transparent:true,
     depthWrite:false,alphaTest:.008,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  if(vehicle&&typeof document.createElementNS==='function'){
+    const loader=new THREE.TextureLoader();
+    loader.load('./assets/graphics/snowmobile/track-color.webp',loaded=>{
+      loaded.colorSpace=THREE.SRGBColorSpace;loaded.wrapT=THREE.RepeatWrapping;loaded.anisotropy=4;
+      scan.dispose();scan=loaded;material.map=loaded;material.needsUpdate=true;
+    },undefined,()=>{});
+    loader.load('./assets/graphics/snowmobile/track-bump.webp',loaded=>{
+      loaded.wrapT=THREE.RepeatWrapping;loaded.anisotropy=4;
+      bump=loaded;material.bumpMap=bump;material.needsUpdate=true;
+    },undefined,()=>{});
+  }
   const life=kind==='foot'?500:620;
   material.onBeforeCompile=shader=>{
     shader.uniforms.trailClock=clock;
@@ -99,7 +112,7 @@ function batch(scene,world,kind,capacity,clock) {
   function stamp(x,z,yaw,side=0,distance=0) {
     if(world.isIce(x,z))return false;
     const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
-    const width=vehicle?1.55:.15,length=vehicle?.69:.30;
+    const width=vehicle?1.14:.15,length=vehicle?.69:.30;
     const cx=x+rx*side,cz=z+rz*side;
     if(world.isIce(cx,cz))return false;
     if(vehicle)world.deformSnow?.(cx,cz,yaw);
@@ -159,10 +172,10 @@ export function createSnowTracks(scene,world) {
     if(!active||!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z)){samples.delete(key);return;}
     seen.add(key);
     const x=pose.x,z=pose.z,previous=samples.get(key);
-    if(!previous){samples.set(key,{x,z,carry:0,side:1,distance:0});return;}
+    if(!previous){samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw});return;}
     const dx=x-previous.x,dz=z-previous.z,dist=Math.hypot(dx,dz);
     // Never connect a teleport, resync, or respawn with an artificial trail.
-    if(dist>7){samples.set(key,{x,z,carry:0,side:1,distance:0});return;}
+    if(dist>7){samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw});return;}
     if(dist<.0005)return;
     const step=kind==='foot' ? .51 : .58;
     const heading=Math.atan2(dx,dz);
@@ -172,10 +185,14 @@ export function createSnowTracks(scene,world) {
       if(kind==='foot'){
         const side=previous.side*.105;
         foot.stamp(px,pz,heading+previous.side*.065,side);previous.side*=-1;
-      }else sled.stamp(px,pz,heading,0,previous.distance+progress);
+      }else {
+        const a=Number.isFinite(previous.yaw)?previous.yaw:heading,b=Number.isFinite(pose.yaw)?pose.yaw:a;
+        const yaw=a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
+        sled.stamp(px,pz,yaw,0,previous.distance+progress);
+      }
       progress+=step;
     }
-    previous.distance+=dist;previous.carry=(previous.carry+dist)%step;previous.x=x;previous.z=z;
+    previous.distance+=dist;previous.carry=(previous.carry+dist)%step;previous.x=x;previous.z=z;previous.yaw=pose.yaw;
   }
   return {
     update(dt,weather,local,roster=[]){

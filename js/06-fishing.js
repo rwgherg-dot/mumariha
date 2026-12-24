@@ -479,9 +479,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   const amount = (index) => Math.max(0, rawAmount(index) - (BAIT[index].id === 'minnow' ? reservedMinnows() : 0));
   const feedStock = () => loadout ? loadout.state.market.supplies.feed : feedRemaining;
   function useBait(index) {
-    if (BAIT[index].id === 'jig') return;
-    if (loadout) loadout.consumeSupply(BAIT[index].id);
-    else baitStock[index]--;
+    if (BAIT[index].id === 'jig') return true;
+    if (loadout) return loadout.consumeSupply(BAIT[index].id);
+    if(baitStock[index]<=0)return false;
+    baitStock[index]--;return true;
   }
   const holeTemplate = makeHoleTemplate();
   waterFX?.bind(holeTemplate);
@@ -1013,7 +1014,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       announce('notice', 'Лунку занесло снегом · E — расчистить');
       return;
     }
-    if (hole.tipUp) {
+    if (hole.tipUp || hole.remoteTipUp) {
       announce('notice', 'Эта лунка занята жерлицей');
       return;
     }
@@ -1025,7 +1026,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       announce('bait', 'Наживка закончилась, выбрана искусственная приманка');
     }
     usedBait = BAIT[index];
-    useBait(index);
+    if(!useBait(index)){announce('notice','Наживка закончилась. Выбери другую.');return;}
     rig = loadout ? { ...loadout.getRig() } : null;
     springModel = rig?.nod ?? ITEMS[STARTER.nod];
     spring = nodSetup(springModel,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id,rig?.sinker);
@@ -1370,10 +1371,6 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
 
   function updateFight(dt, position, steer, view) {
-    if (!darkness && fight.species.id === 'burbot') {
-      releaseFish('Рассвело. Налим ушёл на глубину');
-      return;
-    }
     if (fight.landingFrom) {
       guideFishToHand(dt, position);
       return;
@@ -1531,15 +1528,16 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     dropletsShape.attributes.position.needsUpdate = true;
   }
 
-  function update(dt, position, rodTip, surfaceHeight, steer=0, view=null) {
-    elapsed += dt;
+  function update(dt, position, rodTip, surfaceHeight, steer=0, view=null, interactive=true) {
+    if(interactive) elapsed += dt;
     sessionTime += dt;
     nearHole = findNearby(position);
     nearIceFish = findNearbyIceFish(position);
     updateSnow(dt);
     updateTipUps(dt, position);
-    updateJigging(dt);
     updateIceFish(dt, surfaceHeight);
+    if(!interactive){showWaterEffects();followLine(rodTip);return;}
+    updateJigging(dt);
     drillGame.update(phase === 'drilling' ? dt : 0);
     const drillState = drillGame.state;
     const breakthrough = phase === 'drilling' && drillState.done;
@@ -1602,6 +1600,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     for (const item of iceFish) scene.remove(item.model);
     iceFish.length = 0;
     if (fight) scene.remove(fight.model);
+    heldCatch?.model.removeFromParent();
     drillGame.reset();
     catches.length = 0;
     for (let i = 0; i < BAIT.length; i += 1) baitStock[i] = BAIT[i].stock;
@@ -1750,6 +1749,11 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       placeHole({ position: new THREE.Vector3(data.x, 0, data.z), snow });
       return true;
     },
+    removeRemoteHole({x,z}){
+      const i=holes.findIndex(h=>Math.hypot(h.position.x-x,h.position.z-z)<.05);
+      if(i<0||holes[i]===activeHole||holes[i].tipUp)return false;
+      removeHoleAt(i);return true;
+    },
     clearRemoteSnow({ x, z }) {
       const hole = holes.find(h => Math.hypot(h.position.x - x, h.position.z - z) < 0.05);
       if (!hole) return false;
@@ -1758,6 +1762,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       return true;
     },
     rejectRemoteHole(data) {
+      if(!data)return;
       const i = holes.findIndex(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < 0.05);
       if (i >= 0) removeHoleAt(i);
     },
@@ -1774,6 +1779,7 @@ export function createRemoteTipUps(scene) {
   const models = new Map();
   const effects = new Map();
   const groundFish = new Map();
+  const targetPosition=new THREE.Vector3(),targetRotation=new THREE.Quaternion();
   return {
     update(roster, dt) {
       const visible = new Set();
@@ -1791,8 +1797,8 @@ export function createRemoteTipUps(scene) {
             model.quaternion.fromArray(data.q);
             scene.add(model); groundFish.set(key, model);
           }
-          model.position.lerp(new THREE.Vector3(data.x, data.y, data.z), 1 - Math.exp(-18 * dt));
-          model.quaternion.slerp(new THREE.Quaternion().fromArray(data.q), 1 - Math.exp(-18 * dt));
+          model.position.lerp(targetPosition.set(data.x,data.y,data.z),1-Math.exp(-18*dt));
+          model.quaternion.slerp(targetRotation.fromArray(data.q),1-Math.exp(-18*dt));
         }
         if ((player.phase === 'clearing' || player.phase === 'drilling') && action?.target) {
           activeEffects.add(player.id);

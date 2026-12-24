@@ -18,7 +18,12 @@ export function createFishingMap(scene,world,storage,toast) {
   document.getElementById('hud').append(map);
   const ctx=map.getContext('2d');
   const facing=new THREE.Vector3();
-  let last=0, previous=-1, pending=null, serverAnchor=null;
+  let last=0,previous=-1,pending=null,serverAnchor=null,lastTrophy=false,target='trophy';
+  map.setAttribute('role','button');
+  map.setAttribute('aria-label','Карта рыбалки');
+  function switchTarget(){if(!active()||!deepOwned())return false;target=target==='trophy'?'deep':'trophy';last=-Infinity;return true;}
+  map.addEventListener('click',switchTarget);
+  map.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();switchTarget();}});
   function setServerTime(epoch) {
     if (Number.isFinite(epoch) && epoch > 0) serverAnchor = { epoch, local: performance.now() };
   }
@@ -57,23 +62,27 @@ export function createFishingMap(scene,world,storage,toast) {
   }
   function update(player){
     const now=clock();
-    if(!active(now)&&!deepOwned()){
-      if(!map.hidden && previous!==-1)toast('Срок трофейной карты истёк');
-      map.hidden=true;
-      previous=-1;
-      return;
-    }
-    if(!map.hidden && now-last<100)return;
-    last=now; map.hidden=false;
+    const trophy=active(now),deep=deepOwned();
+    if(lastTrophy&&!trophy)toast('Срок трофейной карты истёк');
+    lastTrophy=trophy;
+    if(!trophy&&!deep){map.hidden=true;previous=-1;return;}
+    const canSwitch=trophy&&deep;
+    if(!trophy)target='deep';else if(!deep)target='trophy';
+    map.style.pointerEvents=canSwitch?'auto':'none';
+    map.tabIndex=canSwitch?0:-1;
+    map.setAttribute('aria-label',canSwitch?'Карта: '+(target==='trophy'?'трофейная зона':'глубины')+'. Нажми для смены цели':'Карта рыбалки');
+    if(!map.hidden&&now-last<100)return;
+    last=now;map.hidden=false;
     const slot=mapQuote(now).slot;
-    if(active(now) && previous!==-1 && previous!==slot)toast('На карте отмечено новое место');
-    previous=slot;
-    const trophy=active(now), deep=deepOwned();
-    const [a,b]=trophy?spot(now):DEEP_SPOT;
-    const targetRadius=trophy?radius:DEEP_RADIUS;
+    if(trophy&&previous!==-1&&previous!==slot)toast('На карте отмечено новое место');
+    previous=trophy?slot:-1;
+    const guidingTrophy=trophy&&target==='trophy';
+    const [a,b]=guidingTrophy?spot(now):DEEP_SPOT;
+    const targetRadius=guidingTrophy?radius:DEEP_RADIUS;
     const {x,z}=player.position;
     const distance=Math.hypot(x-a,z-b);
-    const span=deep&&trophy?Math.max(distance+2*radius,2*Math.hypot(DEEP_SPOT[0]-(x+a)/2,DEEP_SPOT[1]-(z+b)/2)+2*DEEP_RADIUS):distance+2*targetRadius;
+    const other=guidingTrophy?DEEP_SPOT:spot(now),otherRadius=guidingTrophy?DEEP_RADIUS:radius;
+    const span=deep&&trophy?Math.max(distance+2*targetRadius,2*Math.hypot(other[0]-(x+a)/2,other[1]-(z+b)/2)+2*otherRadius):distance+2*targetRadius;
     const scale=280/Math.max(150,span);
     const px=v=>180+(v-(x+a)/2)*scale;
     const py=v=>177+(v-(z+b)/2)*scale;
@@ -84,18 +93,19 @@ export function createFishingMap(scene,world,storage,toast) {
     ctx.strokeStyle='#888b88';ctx.lineWidth=3;ctx.stroke();
     ctx.beginPath();ctx.moveTo(px(x),py(z));ctx.lineTo(px(a),py(b));
     ctx.setLineDash([6,8]);ctx.stroke();ctx.setLineDash([]);
-    if(trophy){ctx.beginPath();ctx.arc(px(a),py(b),radius*scale,0,Math.PI*2);
-    ctx.fillStyle='#e49a344d';ctx.fill();ctx.strokeStyle='#b0640e';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#774000';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText('Трофеи',px(a),py(b)-radius*scale-5);}
+    if(trophy){const [tx,tz]=spot(now);ctx.beginPath();ctx.arc(px(tx),py(tz),radius*scale,0,Math.PI*2);
+    ctx.fillStyle='#e49a344d';ctx.fill();ctx.strokeStyle='#b0640e';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#774000';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText('Трофеи',px(tx),py(tz)-radius*scale-5);}
     if(deep){ctx.beginPath();ctx.arc(px(DEEP_SPOT[0]),py(DEEP_SPOT[1]),DEEP_RADIUS*scale,0,Math.PI*2);ctx.fillStyle='#5385a44d';ctx.fill();ctx.strokeStyle='#315f80';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#315f80';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText('Глубины',px(DEEP_SPOT[0]),py(DEEP_SPOT[1])-DEEP_RADIUS*scale-5);}
     player.getForward(facing);
     ctx.save();ctx.translate(px(x),py(z));ctx.rotate(Math.atan2(facing.x,-facing.z));
     ctx.beginPath();ctx.moveTo(0,-21);ctx.lineTo(15,15);ctx.lineTo(0,9);ctx.lineTo(-15,15);ctx.closePath();
     ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#222';ctx.fill();ctx.restore();
-    const timer=trophy?formatMapTime(market.mapUntil-now):'Глубины';
+    const timer=guidingTrophy?formatMapTime(market.mapUntil-now):'Глубины';
     ctx.fillStyle=distance<=targetRadius?'#23553e':'#262626';ctx.fillRect(0,344,360,54);
     ctx.fillStyle='#fff';ctx.font='bold 23px Arial';ctx.textAlign='center';
-    ctx.fillText((distance<=targetRadius?'На месте':Math.ceil(Math.max(0,distance-targetRadius))+' м до зоны')+'   ·   '+timer,180,382);
+    ctx.fillText((distance<=targetRadius?'На месте':Math.ceil(Math.max(0,distance-targetRadius))+' м до зоны')+'   ·   '+timer,180,375);
+    if(canSwitch){ctx.font='13px Arial';ctx.fillText('N / нажми: '+(guidingTrophy?'глубины':'трофеи'),180,393);}
   }
-  return {seller,active,buy,inside,insideDeep,update,setServerTime,actionLabel,actionHint};
+  return {seller,active,buy,inside,insideDeep,update,setServerTime,actionLabel,actionHint,switchTarget};
 }
 

@@ -132,6 +132,7 @@ export function createAdminHelicopter(scene,world,player,toast) {
   panel.hidden=true;
   return {
     get active(){return active;},
+    canBoardHere(){const p=local?.root.visible?local.root.position:pad;return allowed&&Math.hypot(player.position.x-p.x,player.position.z-p.z)<=4;},
     get location(){return local?.root.visible ? local.root.position : pad;},
     toggle,
     setVertical(value){rise=value;},

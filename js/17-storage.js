@@ -40,7 +40,7 @@ export function createStorage() {
       state.fishCount = Math.floor(clamp(saved.fishCount, 0, 100000000, state.catches.length));
       state.totalWeight = clamp(saved.totalWeight, 0, 100000000, state.catches.reduce((sum, fish) => sum + fish.massKg, 0));
       state.rewardCredits = Math.floor(clamp(saved.rewardCredits, 0, 1e12, 0));
-      const oldMarket = migrateSave(saved.market);
+      const oldMarket = saved.market && typeof saved.market==='object' ? migrateSave({...saved.market,owned:Array.isArray(saved.market.owned)?saved.market.owned:[],equipped:saved.market.equipped&&typeof saved.market.equipped==='object'?{...saved.market.equipped}:{}}) : null;
       if (oldMarket && typeof oldMarket === 'object') {
         const market = state.market;
         if (validBait(oldMarket.bait)) market.bait = oldMarket.bait;
@@ -164,7 +164,7 @@ export function createStorage() {
   }
 
   function consumeSupply(id) {
-    if (!Object.hasOwn(SUPPLIES, id) || market.supplies[id] <= 0) return false;
+    if (!Object.hasOwn(SUPPLIES,id)||!Number.isSafeInteger(market.supplies[id])||market.supplies[id]<=0)return false;
     market.supplies[id]--;
     save();
     return true;
@@ -180,31 +180,47 @@ export function createStorage() {
   }
 
   function applyRemote(remote) {
-    if (!remote || typeof remote !== 'object' || !remote.market || !remote.settings) return false;
-    // Replace rather than merge: a missing property must never inherit the
-    // previously loaded player's equipment, rewards or other progress.
-    const incoming=JSON.parse(JSON.stringify(remote));
-    const defaults=createFreshProfile();
-    const nextMarket={...defaults.market,...migrateSave(incoming.market)};
-    for(const key of Object.keys(market))delete market[key];
-    Object.assign(market,nextMarket);
-    market.owned = Array.isArray(market.owned) ? market.owned.filter(id=>ITEMS[id]) : [];
-    market.supplies = Object.fromEntries(Object.keys(SUPPLIES).map(id=>[id,Math.floor(clamp(market.supplies?.[id],0,9999,SUPPLIES[id]))]));
-    market.mapUntil = Number.isFinite(remote.market.mapUntil) && remote.market.mapUntil>0 ? remote.market.mapUntil : 0;
-    if(!incoming.market.tipupCounts)market.tipupCounts=Object.fromEntries(Object.values(ITEMS).filter(item => item.slot === 'tipup')
-      .map(item => [item.id, item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0]));
-    if (!validBait(market.bait)) market.bait = 'bloodworm';
-    market.equipped = {...STARTER,...market.equipped};
-    for (const slot of Object.keys(STARTER)) {const item=ITEMS[market.equipped[slot]]; if(item?.slot!==slot || (item.price&&!market.owned.includes(item.id))) market.equipped[slot]=STARTER[slot];}
-    const nod = ITEMS[market.equipped.nod];
-    if (nod?.slot !== 'nod' || (nod.price && !market.owned.includes(nod.id))) market.equipped.nod = STARTER.nod;
-    const rodItem = ITEMS[market.equipped?.rod];
-    if (!rodItem || rodItem.slot !== 'rod' || (rodItem.price && !market.owned.includes(rodItem.id))) {
-      market.equipped.rod = STARTER.rod;
+    if (!remote || typeof remote!=='object' || !remote.market || !remote.settings) return false;
+    let incoming;
+    try{incoming=JSON.parse(JSON.stringify(remote));}catch{return false;}
+    if(!incoming.market||Array.isArray(incoming.market)||typeof incoming.market!=='object')return false;
+    const defaults=createFreshProfile(), raw=incoming.market;
+    const src=migrateSave({...raw,owned:Array.isArray(raw.owned)?raw.owned:[],equipped:raw.equipped&&typeof raw.equipped==='object'&&!Array.isArray(raw.equipped)?{...raw.equipped}:{}});
+    const next={...defaults.market,...src};
+    next.cash=Math.floor(clamp(src.cash,0,1e12,0));
+    next.owned=[...new Set(src.owned.filter(id=>typeof id==='string'&&Object.hasOwn(ITEMS,id)&&ITEMS[id].price&&ITEMS[id].slot!=='supply'))];
+    next.supplies=Object.fromEntries(Object.keys(SUPPLIES).map(id=>[id,Math.floor(clamp(src.supplies?.[id],0,9999,SUPPLIES[id]))]));
+    next.mapUntil=Number.isFinite(src.mapUntil)&&src.mapUntil>0?src.mapUntil:0;
+    next.tipupCounts=Object.fromEntries(Object.values(ITEMS).filter(i=>i.slot==='tipup').map(i=>[i.id,
+      Math.floor(clamp(src.tipupCounts?.[i.id],0,999,i.id===STARTER.tipup||next.owned.includes(i.id)?1:0))]));
+    const owned=new Set(next.owned);
+    next.equipped={...STARTER};
+    for(const slot of [...Object.keys(STARTER),'light']){
+      const id=src.equipped?.[slot],item=Object.hasOwn(ITEMS,id)?ITEMS[id]:null;
+      if(item?.slot===slot&&(!item.price||owned.has(id)))next.equipped[slot]=id;
     }
+    if(!validBait(next.bait))next.bait='bloodworm';
+    const ids=new Set();
+    next.unsold=Array.isArray(src.unsold)?src.unsold.filter(f=>{
+      if(!validCatch(f)||!Number.isSafeInteger(f.saleId)||f.saleId<1||ids.has(f.saleId))return false;
+      ids.add(f.saleId);return true;
+    }):[];
+    const history=Array.isArray(incoming.catches)?incoming.catches.filter(validCatch).slice(0,MAX_HISTORY):[];
+    const species=Object.create(null);
+    for(const item of Object.values(incoming.species&&typeof incoming.species==='object'?incoming.species:{})){
+      if(validCatch(item))species[item.id]={...item,count:Math.floor(clamp(item.count,1,1e8,1))};
+    }
+    const fishCount=next.unsold.reduce((n,f)=>Math.max(n,f.saleId),Math.floor(clamp(incoming.fishCount,0,1e8,history.length)));
+    const settings={...defaults.settings,volume:clamp(incoming.settings.volume,0,1,defaults.settings.volume),
+      sensitivity:clamp(incoming.settings.sensitivity,.25,2,defaults.settings.sensitivity)};
+    const normalized={...defaults,...incoming,settings,collection:readCollection(incoming.collection),catches:history,species,fishCount,
+      totalWeight:clamp(incoming.totalWeight,0,1e8,history.reduce((sum,f)=>sum+f.massKg,0)),
+      rewardCredits:Math.floor(clamp(incoming.rewardCredits,0,1e12,0))};
+    for(const key of Object.keys(market))delete market[key];
+    Object.assign(market,next);
     for(const key of Object.keys(state))if(key!=='market')delete state[key];
-    Object.assign(state, defaults, incoming, { market,collection:readCollection(incoming.collection) });
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    Object.assign(state,normalized,{market});
+    try {localStorage.setItem(KEY,JSON.stringify(state));}catch{}
     return true;
   }
 

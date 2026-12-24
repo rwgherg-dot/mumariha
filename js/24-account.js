@@ -1,4 +1,4 @@
-import { createFreshProfile } from './17-storage.js?v=accountfix1';
+import { createFreshProfile } from './17-storage.js?v=polish1';
 const API = 'https://mumariha-rwgherg-7qfs.onreza.app/api/';
 const ACCOUNT_KEY = 'mumarikha.account.v1';
 const GAME_KEY = 'mumarikha.journal.v1';
@@ -30,14 +30,25 @@ export function createAccount(document, storage) {
     else localStorage.removeItem(ACCOUNT_KEY);
   }
   async function call(path, options = {}) {
-    const response = await fetch(API + path, {
-      method: options.body ? 'POST' : 'GET',
-      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...((options.token ?? account?.token) ? { Authorization: 'Bearer ' + (options.token ?? account?.token) } : {}) },
-      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-    });
-    const body = await response.json();
-    if (!response.ok) { const error = new Error(body.error || 'Ошибка подключения'); error.status = response.status; throw error; }
-    return body;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    timeout?.unref?.();
+    try {
+      const token=options.token??account?.token;
+      const response=await fetch(API+path,{
+        method:options.body?'POST':'GET',signal:controller.signal,
+        headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},
+        ...(options.body?{body:JSON.stringify(options.body)}:{}),
+      });
+      let body;
+      try{body=await response.json();}catch{body=null;}
+      if(!response.ok){const error=new Error(body?.error||'Ошибка сервера профилей');error.status=response.status;throw error;}
+      if(!body||typeof body!=='object')throw new Error('Сервер вернул неполный ответ.');
+      return body;
+    } catch(error) {
+      if(controller.signal.aborted)throw new Error('Сервер не ответил вовремя. Изменения сохранены на устройстве.');
+      throw error;
+    } finally {clearTimeout(timeout);}
   }
   function updateView() {
     find('account-form').hidden = Boolean(account) && !needsLogin;
@@ -48,7 +59,7 @@ export function createAccount(document, storage) {
     status(needsLogin ? 'Сессия закончилась. Войди снова, чтобы сохранить изменения.' : recovering ? 'Загружается профиль. До синхронизации прогресс не отправляется.' : account ? (conflict ? 'Профиль изменён на другом устройстве. Локальные изменения сохранены на этом устройстве.' : 'Игрок: ' + account.name) : 'Войди или зарегистрируйся, чтобы сохранить профиль и участвовать в рекордах.');
   }
   async function flush() {
-    if (!account || saving || conflict || switching || recovering) return;
+    if (!account || saving || conflict || switching || recovering || needsLogin) return;
     saving = true;
     try {
       while (account?.dirty) {
@@ -63,8 +74,13 @@ export function createAccount(document, storage) {
         try {
           await call('catches', { body: entry });
         } catch (error) {
-          if (error.status === 400) continue;
-          throw error;
+          if(error.status===400){
+            // Permanent validation failure, not a lost fish or profile. Preserve a
+            // local diagnostic rather than blocking every future sync and logout.
+            try{const key='mumarikha.rejected-records.'+account.playerId;const raw=JSON.parse(localStorage.getItem(key)||'[]');
+              localStorage.setItem(key,JSON.stringify([...(Array.isArray(raw)?raw:[]),{entry,message:error.message}].slice(-50)));
+            }catch{}
+          } else throw error;
         }
         const index = account?.pending?.indexOf(entry) ?? -1;
         if (index >= 0) account.pending.splice(index,1);
@@ -161,6 +177,7 @@ export function createAccount(document, storage) {
   }
   async function resolveConflict(useServer) {
     if(switching||saving||!account)return;
+    setSwitching(true);
     try {
       const remote = await call('profile');
       if (!remote.profile) throw new Error('Не найден серверный профиль');
@@ -182,10 +199,11 @@ export function createAccount(document, storage) {
         }
         account.dirty = true;
         persist();
-        await flush();
+        setSwitching(false);await flush();
         updateView();
       }
     } catch (error) { status(error.message); }
+    finally{setSwitching(false);}
   }
   find('account-use-server').addEventListener('click', () => void resolveConflict(true));
   find('account-use-local').addEventListener('click', () => void resolveConflict(false));
@@ -204,13 +222,16 @@ export function createAccount(document, storage) {
     storage.applyRemote(guest?.market&&guest?.settings?guest:createFreshProfile());
     storage.lockWrites();location.reload();
   });
+  let recordsGeneration=0;
   async function records() {
+    const generation=++recordsGeneration;
     const list = find('account-records');
     list.replaceChildren();
     try {
       const data = await call('records?period=' + period + '&species=' + encodeURIComponent(find('record-species').value));
-      if (!data.records.length) { const li = document.createElement('li'); li.textContent = 'Пока нет рекордов'; list.append(li); }
-      for (const item of data.records.slice(0, 5)) {
+      if(generation!==recordsGeneration)return;
+      if (!data.records?.length) { const li = document.createElement('li'); li.textContent = 'Пока нет рекордов'; list.append(li); }
+      for (const item of (data.records||[]).slice(0, 5)) {
         const li = document.createElement('li');
         li.className = 'record-entry';
         const fish = document.createElement('span');
@@ -229,7 +250,7 @@ export function createAccount(document, storage) {
         li.append(fish, details);
         list.append(li);
       }
-    } catch { const li = document.createElement('li'); li.textContent = 'Не удалось загрузить рекорды'; list.append(li); }
+    } catch { if(generation!==recordsGeneration)return;const li = document.createElement('li'); li.textContent = 'Не удалось загрузить рекорды'; list.append(li); }
   }
   for (const button of document.querySelectorAll('[data-record-period]')) button.addEventListener('click', () => { period = button.dataset.recordPeriod;
     for (const tab of document.querySelectorAll('[data-record-period]')) tab.setAttribute('aria-pressed', tab === button);
@@ -262,11 +283,11 @@ export function createAccount(document, storage) {
   }
   if (account) {
     const owner=localStorage.getItem(OWNER_KEY);
-    if(owner!==null&&owner!==String(account.playerId)){
+    if(owner!==String(account.playerId)){
       // A stale local game belongs to another account. Quarantine it, never
       // upload it under this token. Fetch the authenticated player's profile.
       recovering=true;
-      const backup='mumarikha.profile.backup.owner.'+owner;
+      const backup='mumarikha.profile.backup.owner.'+(owner??'unknown');
       if(!localStorage.getItem(backup))localStorage.setItem(backup,JSON.stringify(storage.state));
       storage.applyRemote(createFreshProfile());
       account.dirty=false;persist();

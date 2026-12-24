@@ -23,9 +23,9 @@ function decodePlayer(player) {
 
 const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
-export function createPublicMultiplayer({ onTree = () => {}, getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onFishingRules = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onServerTime = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onSnowClear = () => {}, onRejectedHole, onLeave }) {
+export function createPublicMultiplayer({ onTree = () => {}, getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onFishingRules = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onServerTime = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onHoleRemoved=()=>{}, onSnowClear = () => {}, onRejectedHole, onLeave }) {
   let socket;
-  let timer;
+  let timer, watchdog, attempts=0, lastPacket=0;
   let generation = 0;
   let name = 'Рыбак';
   let id = null;
@@ -36,6 +36,8 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
   let lastSent = -Infinity;
   let clockOffset = Infinity;
   let rosterKey = null;
+  let confirmedHoles=new Map();
+  const holeKey=h=>h.x.toFixed(3)+','+h.z.toFixed(3);
   let canManage = false, requestId = 0;
   let pending;
   function finish(ok, message) {
@@ -50,11 +52,13 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
   }
 
   function send(packet) {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet));
+    if (socket?.readyState === WebSocket.OPEN) {
+      try{socket.send(JSON.stringify(packet));}catch{socket.close();}
+    }
   }
 
   function clearConnection() {
-    clearTimeout(timer);
+    clearTimeout(timer);clearTimeout(watchdog);watchdog=undefined;
     if (socket) {
       const old = socket;
       socket = undefined;
@@ -82,13 +86,20 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
       if (current !== generation) return;
       try {
         const link = new WebSocket(URL);
-        socket = link;
+        socket = link;lastPacket=performance.now();
+        const check=()=>{
+          if(current!==generation||socket!==link)return;
+          if(performance.now()-lastPacket>16000){link.close();return;}
+          watchdog=setTimeout(check,4000);watchdog?.unref?.();
+        };
+        watchdog=setTimeout(check,4000);watchdog?.unref?.();
         link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, token: getToken(), pose: encodePose(snapshotProvider ? snapshotProvider() : snapshot) }); };
         link.onmessage = ({ data }) => {
           if (current !== generation) return;
           let packet;
           try { packet = JSON.parse(data); } catch { return; }
           if (!packet || typeof packet !== 'object') return;
+          lastPacket=performance.now();
           if (packet.type === 'holiday-tree' && ready) onTree(packet);
           if (packet.type === 'fishing-rules' && ready) {
             onFishingRules(packet.rules);
@@ -106,13 +117,18 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
             id = packet.id;
             onFishingRules(packet.fishingRules || null);
             onPermissions(packet.helicopterAllowed === true);
-            ready = true;
+            ready = true;attempts=0;
             if (Array.isArray(packet.holes)) for (const hole of packet.holes) onHole(hole);
           }
           if (packet.type === 'welcome' || packet.type === 'players') {
             if (!Array.isArray(packet.players)) return;
             roster = packet.players.map(decodePlayer);
-            if (Array.isArray(packet.holes)) onSnowState(packet.holes);
+            if (Array.isArray(packet.holes)) {
+              const known=new Map(packet.holes.filter(h=>Number.isFinite(h?.x)&&Number.isFinite(h?.z)).map(h=>[holeKey(h),h]));
+              for(const [key,hole] of confirmedHoles)if(!known.has(key))onHoleRemoved(hole);
+              confirmedHoles=known;
+              onSnowState([...known.values()]);
+            }
             const now = performance.now();
             if (Number.isFinite(packet.serverNow)) onServerTime(packet.serverNow);
             // Estimate the clock difference using the quickest packet seen so far.
@@ -132,6 +148,7 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
             }
           }
           if (packet.type === 'hole') onHole(packet.hole);
+          if(packet.type==='hole-removed'&&packet.hole){confirmedHoles.delete(holeKey(packet.hole));onHoleRemoved(packet.hole);}
           if (packet.type === 'snow-clear') onSnowClear(packet.hole);
           if (packet.type === 'ride-denied') onRideDenied();
           if (packet.type === 'rejected-hole' && packet.hole) onRejectedHole(packet.hole, packet.reason);
@@ -146,11 +163,11 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
           if (event.code === 4004) {
             report('offline', 'Доступ к общему серверу ограничен. Повтор через 30 с.');
             timer = setTimeout(() => { if (generation === current) open(); }, 30000);
-          } else open(Math.min(5000, 900 + current * 400));
+          } else open(Math.min(15000,900*2**Math.min(4,attempts++)));
         };
         link.onerror = () => link.close();
       } catch {
-        if (current === generation) open(2000);
+        if (current === generation) open(Math.min(15000,900*2**Math.min(4,attempts++)));
       }
     }, delay);
   }
@@ -168,14 +185,14 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
     },
     connect(playerName) {
       name = String(playerName || 'Рыбак').trim().slice(0, 22) || 'Рыбак';
-      generation++;
+      generation++;attempts=0;
       clearConnection();
       open();
     },
     leave() {
-      generation++;
+      generation++;attempts=0;
       clearConnection();
-      open();
+      report('offline','Отключено. Можно снова подключиться к общему серверу.');
     },
     tick(now, pose) {
       snapshotProvider = typeof pose === 'function' ? pose : null;

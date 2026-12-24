@@ -88,7 +88,7 @@ function createPreview(canvas) {
       cache.set(item.id, { rig, bounds: new THREE.Box3().setFromObject(rig) });
     }
     current?.rig.removeFromParent();
-    current = cache.get(item.id);
+    current = cache.get(item.id);cache.delete(item.id);cache.set(item.id,current);
     if(cache.size>24){for(const [id,old] of cache){if(id===item.id)continue; if(ITEMS[id]?.slot!=='light')disposeTacklePreview(old.rig);cache.delete(id);break;}}
     if (setup && item.slot==='nod') {
       const mesh=current.rig.children[0];
@@ -137,7 +137,7 @@ export function createMarketUI(document, storage, close) {
       dock.replaceChildren();
       return;
     }
-    const buttons = detail.querySelectorAll('button');
+    const buttons = detail.querySelectorAll('button:not([data-favorite-toggle])');
     if (!buttons.length) return;
     const label = document.createElement('strong');
     label.textContent = detail.querySelector('h3').textContent;
@@ -150,20 +150,26 @@ export function createMarketUI(document, storage, close) {
   const search = screen.querySelector('[data-search]');
   const sort = screen.querySelector('[data-sort]');
   const inspect = screen.querySelector('.market-inspect');
-  const normalize = value => value.trim().toLowerCase().replaceAll('ё', 'е');
+  const normalize = value => String(value??'').trim().toLowerCase().replaceAll('ё','е').replace(/[,]/g,'.');
+  const favoriteKey='mumarikha.shop.favorites.v1';
+  let favorites=new Set();
+  try {const ids=JSON.parse(localStorage.getItem(favoriteKey)||'[]');if(Array.isArray(ids))favorites=new Set(ids.filter(id=>typeof id==='string'&&Object.hasOwn(ITEMS,id)));}catch{}
+  const saveFavorites=()=>{try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]));}catch{}};
+  const matchesSearch=(item,query)=>{const description=normalize([item.name,item.category,item.weight,item.description].filter(v=>v!==undefined).join(' '));return query.split(/\s+/).every(word=>description.includes(word));};
+  let listKey='', searchTimer;
   function refreshCatalog() {
     list.scrollTop = inspect.scrollTop = 0;
     status.textContent = '';
     selected = null;
     render();
   }
-  search.addEventListener('input', refreshCatalog);
+  search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(!screen.hidden)refreshCatalog();},100);});
   sort.addEventListener('change', refreshCatalog);
   const market = storage.state.market;
   let kind, slot, selected;
   let shelf = 'rod';
   let rodCategory = 'all';
-  const defaults=()=>({fish:'all',weight:'all',color:'all',weather:'all',budget:'',owned:false,spec:'all'});
+  const defaults=()=>({fish:'all',weight:'all',color:'all',weather:'all',budget:'',owned:false,favorite:false,spec:'all'});
   let advanced=defaults();
   const categories = {
     rod: [['mormyshka','Мормышечные'],['bezmotyl','Безмотыльные'],['predator','Для хищника'],['heavy','Тяжёлые']],
@@ -288,6 +294,9 @@ export function createMarketUI(document, storage, close) {
       const box=node('input','',label);box.type='checkbox';box.checked=advanced.owned;
       label.append(document.createTextNode('Купленные'));box.onchange=()=>{advanced.owned=box.checked;refreshCatalog();};
     }
+    const favLabel=node('label','',extraFilters);favLabel.className='market-owned-filter';
+    const favBox=node('input','',favLabel);favBox.type='checkbox';favBox.checked=advanced.favorite;
+    favLabel.append(document.createTextNode('Избранное'));favBox.onchange=()=>{advanced.favorite=favBox.checked;refreshCatalog();};
     button(extraFilters,'Сбросить фильтры',()=>{advanced=defaults();rodCategory='all';search.value='';sort.value='';refreshCatalog();});
     node('small','Найдено: '+visibleCount,extraFilters);
   }
@@ -303,12 +312,11 @@ export function createMarketUI(document, storage, close) {
     
     screen.querySelector('.rod-categories')?.replaceChildren();
     filters.replaceChildren();
-    list.replaceChildren();
     detail.replaceChildren();
     dock.replaceChildren();
 
     if (kind === 'fish') {
-      preview(null);
+      listKey='';list.replaceChildren();preview(null);
       if (!market.unsold.length) {
         node('p', 'Улов на продажу пока пуст. Подбери рыбу со льда в пакет.', list);
         return;
@@ -365,7 +373,7 @@ export function createMarketUI(document, storage, close) {
       (!item.legacy || (kind==='rig'&&owned(item.id))));
     const query = normalize(search.value);
     const visible = slotPool.filter(item => (kind !== 'rig' || slot === 'supply' || owned(item.id))
-      && normalize(item.name).includes(query) && fitsMarket(item,{...advanced,category:rodCategory},owned(item.id)));
+      && matchesSearch(item,query) && (!advanced.favorite||favorites.has(item.id)) && fitsMarket(item,{...advanced,category:rodCategory},owned(item.id)));
     renderAdvanced(visible.length);
     if (!sort.value && advanced.fish!=='all') visible.sort((a,b)=>targetScore(b,advanced.fish)-targetScore(a,advanced.fish));
     if (sort.value === 'name') visible.sort((a,b) => a.name.localeCompare(b.name, 'ru'));
@@ -374,7 +382,7 @@ export function createMarketUI(document, storage, close) {
     }
     
     if (visible.length === 0) {
-      preview(null);
+      listKey='';list.replaceChildren();preview(null);
       node('p', query ? 'Ничего не найдено. Измени запрос или выбери другой раздел.' : 'В этой категории пока нет доступных снастей.', list);
       return;
     }
@@ -382,31 +390,39 @@ export function createMarketUI(document, storage, close) {
     const item = visible.find(item => item.id === selected) ?? visible[0];
     selected = item.id;
     
-    for (const entry of visible) {
-      const equipped = market.equipped[entry.slot] === entry.id;
-      const count = entry.slot === 'tipup' ? market.tipupCounts?.[entry.id] || 0
-        : entry.slot === 'supply' ? market.supplies[entry.id] || 0 : null;
-      const state = [equipped ? 'Выбрано' : count === null && owned(entry.id) ? 'Куплено' : '',
-        count !== null ? 'В наличии ' + count + ' шт.' : ''].filter(Boolean).join(' · ');
-      const row = button(list, '', () => {
-        inspect.scrollTop = 0;
-        selected = entry.id;
-        render();
-        list.querySelector('[aria-pressed="true"]').focus();
-      });
-      row.className='market-tile';
-      const image=node('span','',row);image.className='market-thumb';image.setAttribute('aria-hidden','true');setThumbnail(image,entry);
-      row.title=entry.name;
-      const label = node('span', entry.name, row);label.className='market-tile-name';
-      node('b', entry.price ? price(entry.price) : 'Бесплатно', row);
-      if (state) node('small', state, row);
-      row.setAttribute('aria-pressed', entry.id === selected);
+    const tiles=visible.map(entry=>{
+      const equipped=market.equipped[entry.slot]===entry.id;
+      const count=entry.slot==='tipup'?market.tipupCounts?.[entry.id]||0:entry.slot==='supply'?market.supplies[entry.id]||0:null;
+      const state=[equipped?'Выбрано':count===null&&owned(entry.id)?'Куплено':'',count!==null?'В наличии '+count+' шт.':''].filter(Boolean).join(' · ');
+      return {entry,state,favorite:favorites.has(entry.id)};
+    });
+    const newKey=kind+'|'+tiles.map(({entry,state,favorite})=>entry.id+':'+state+':'+favorite).join('|');
+    if(newKey!==listKey){
+      listKey=newKey;
+      const fragment=document.createDocumentFragment();
+      for(const {entry,state,favorite} of tiles){
+        const row=button(fragment,'',()=>{
+          inspect.scrollTop=0;selected=entry.id;render();
+          list.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+        });
+        row.className='market-tile';row.dataset.itemId=entry.id;
+        const image=node('span','',row);image.className='market-thumb';image.setAttribute('aria-hidden','true');setThumbnail(image,entry);
+        row.title=entry.name;
+        const label=node('span',entry.name,row);label.className='market-tile-name';
+        node('b',entry.price?price(entry.price):'Бесплатно',row);
+        if(state||favorite)node('small',[favorite?'★':'',state].filter(Boolean).join(' '),row);
+      }
+      list.replaceChildren(fragment);
     }
-    
+    for(const row of list.querySelectorAll('[data-item-id]'))row.setAttribute('aria-pressed',String(row.dataset.itemId===selected));
     list.scrollTop = scroll;
     canvas.setAttribute('aria-label', '3D-модель ' + item.name + '. Поворот стрелками или перетаскиванием.');
     if(item.slot!=='nod')preview(item);
     node('h3', item.name, detail);
+    const favorite=button(detail,favorites.has(item.id)?'★ В избранном':'☆ В избранное',()=>{
+      if(favorites.has(item.id))favorites.delete(item.id);else favorites.add(item.id);
+      saveFavorites();render();
+    });favorite.dataset.favoriteToggle='true';favorite.setAttribute('aria-pressed',String(favorites.has(item.id)));
     if (item.price) node('strong', 'Цена: ' + price(item.price), detail).className = 'item-price';
     if (item.slot === 'rod') {
       const specs = node('dl', '', detail);
@@ -428,7 +444,10 @@ export function createMarketUI(document, storage, close) {
       const loads={Удилище:candidate.rod.maxLine,Катушка:candidate.reel.maxDrag,Леска:candidate.line.strength};
       const min=Math.min(...Object.values(loads)), weakest=Object.entries(loads).filter(([,v])=>v===min).map(([k])=>k).join(', ');
       node('p','Запас оснастки: '+min+' кгс. Ограничивает: '+weakest+'. '+(item.slot!=='line' && item.price && min<(item.maxLine||item.maxDrag)?'Для использования всей мощности потребуется усилить другие детали.':''),detail);
-      if(rig[item.slot]?.id!==item.id)node('p','Сейчас установлено: '+rig[item.slot].name,detail);
+      if(rig[item.slot]?.id!==item.id){
+        const previous=Math.min(rig.rod.maxLine,rig.reel.maxDrag,rig.line.strength),delta=min-previous;
+        node('p','Сейчас: '+rig[item.slot].name+' · запас всей оснастки '+mass.format(previous)+' кгс. После замены: '+mass.format(min)+' кгс ('+(delta>0?'+':'')+mass.format(delta)+').',detail);
+      }
     }
     if(item.slot==='lure' && item.profile==='heavy' && rig.rod.action==='light') node('p','Тяжёлая приманка хуже работает с установленной лёгкой удочкой.',detail);
     if(item.slot==='sinker' && market.bait==='jig')node('p','Грузило не влияет на искусственную приманку: у неё собственный вес.',detail);
@@ -474,7 +493,7 @@ export function createMarketUI(document, storage, close) {
 
   return {
     open(type) {
-      search.value = sort.value = '';
+      clearTimeout(searchTimer);search.value = sort.value = '';
       list.scrollTop = inspect.scrollTop = screen.scrollTop = 0;
       kind = type;
       slot = shelf = 'rod';
@@ -484,7 +503,7 @@ export function createMarketUI(document, storage, close) {
       status.textContent = '';
       render();
     },
-    hide() { preview(null); },
+    hide() {clearTimeout(searchTimer);preview(null); },
   };
 }
 

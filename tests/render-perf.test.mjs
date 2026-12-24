@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {partitionInstances,treeDrawCount,refreshInstanceBounds} from '../js/53-render-optimise.js';
-import {createPublicMultiplayer} from '../js/26-public-network.js';
-import {createSnowTracks} from '../js/44-snow-tracks.js';
+import {createPublicMultiplayer} from '../js/26-public-network.js?v=polish1';
+import {createSnowTracks} from '../js/44-snow-tracks.js?v=polish1';
 
 test('spatial batches preserve instance colour, transforms, density prefix and bounds',()=>{
   const geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshBasicMaterial();
@@ -59,6 +59,12 @@ test('pose payload is built only for hello and when a packet is actually due',as
     link.bufferedAmount=20000;network.tick(180,provider);assert.equal(builds,2);
     link.bufferedAmount=0;network.tick(181,provider);assert.equal(builds,3);
     assert.deepEqual(link.packets.map(p=>p.type),['hello','pose','pose']);
+    network.leave();
+    assert.equal(link.readyState,3);
+    link.onclose({code:1000}); // old socket must not schedule an automatic reconnect
+    await new Promise(r=>setTimeout(r,5));
+    assert.equal(link.readyState,3);
+
   }finally{globalThis.WebSocket=saved;}
 });
 

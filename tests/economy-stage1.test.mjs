@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAX_ACTIVE_TIPUPS, TIPUP_CHECK_SECONDS, NORMAL_GRADES, HOTSPOT_GRADES, ownedTipUpLimit, tipUpPlacement, tipUpTransition, mapQuote, formatMapTime, hotspotGrades} from '../js/40-economy-rules.js?v=econ1';
-import {createStorage} from '../js/17-storage.js?v=market3';
+import {createStorage} from '../js/17-storage.js?v=polish1';
 import {ITEMS, CATCH_LABELS} from '../js/20-tackle.js?v=market3';
 import {standardRules} from '../js/35-fishing-rules.js?v=market3';
 

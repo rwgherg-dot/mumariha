@@ -1,27 +1,27 @@
 import { reflectGoggles } from './js/54-fisherman.js';
-import { createHoliday } from './js/49-holiday.js?v=carols1';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=tracks2';
-import { createFishingMap } from './js/39-map.js?v=holiday1';
-import { createCatchView } from './js/31-catch.js?v=fishmodels2';
+import { createHoliday } from './js/49-holiday.js?v=polish1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=polish1';
+import { createFishingMap } from './js/39-map.js?v=polish1';
+import { createCatchView } from './js/31-catch.js?v=polish1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=vendors1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fishmodels2';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=perf1';
-import { createTransport } from './js/11-transport.js?v=sled3';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=fishmodels2';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=polish1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=polish1';
+import { createTransport } from './js/11-transport.js?v=polish1';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=polish1';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
-import { createNPCs } from './js/09-fishermen.js?v=market3';
+import { createNPCs } from './js/09-fishermen.js?v=polish1';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
-import { createStorage } from './js/17-storage.js?v=accountfix1';
-import { createAccount } from './js/24-account.js?v=accountfix1';
-import { createUI, bindTouch } from './js/15-ui.js?v=bitefix1';
-import { createMarketUI } from './js/23-market-ui.js?v=nodphysics1';
+import { createStorage } from './js/17-storage.js?v=polish1';
+import { createAccount } from './js/24-account.js?v=polish1';
+import { createUI, bindTouch } from './js/15-ui.js?v=polish1';
+import { createMarketUI } from './js/23-market-ui.js?v=polish1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
-import { createAdminHelicopter } from './js/27-helicopter.js?v=arrival1';
+import { createAdminHelicopter } from './js/27-helicopter.js?v=polish1';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=overcast1';
+import { createGraphics } from './js/33-graphics.js?v=polish1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 
@@ -275,7 +275,7 @@ function buildGame() {
       find('room-players').textContent = state.peers?.length ? 'В комнате: ' + state.peers.map(p => p.name).join(', ') : '';
       find('room-copy').hidden = !state.inviteUrl || !['hosting', 'joined'].includes(state.phase);
       find('room-leave').hidden = !['hosting', 'joined', 'connecting'].includes(state.phase);
-      find('room-create').disabled = find('room-join').disabled = state.phase === 'connecting';
+      find('room-create').disabled = find('room-join').disabled = state.phase === 'connecting' || state.phase === 'joined';
       if (state.inviteUrl && ['hosting', 'joined'].includes(state.phase)) roomInvite.value = state.inviteUrl;
       if (state.phase === 'error') ui.toast(state.message || 'Ошибка подключения к комнате');
     },
@@ -290,6 +290,7 @@ function buildGame() {
     onRide(owner) { transport.setPassenger(owner); },
     onRideDenied() { ui.toast('Корыто занято, движется или слишком далеко'); },
     onHole(hole) { return fishing.addRemoteHole(hole); },
+    onHoleRemoved(hole){fishing.removeRemoteHole(hole);},
     onSnowClear(hole) { fishing.clearRemoteSnow(hole); },
     onRejectedHole(hole, reason) {
       fishing.rejectRemoteHole(hole);
@@ -363,6 +364,7 @@ function newSession(reset) {
     game.session.warmth = .85;
     game.session.servings = 5;
   }
+  game.sessionStarted=true;
   game.network.connect(account.playerName());
   let seenTutorial = false;
   try { seenTutorial = localStorage.getItem(tutorialKey) === '1'; } catch {}
@@ -459,7 +461,7 @@ function touchAction(state, trader) {
   const mode = transport.mode();
   if (mode === 'driver') {
     const stopped = Math.round(Math.abs(transport.getVehicleSpeed()) * 3.6) === 0;
-    return stopped ? { code: 'KeyM', label: 'Слезть' } : { code: 'Space', label: 'Тормоз' };
+    return { code: 'Space', label: 'Тормоз', secondary: stopped ? {code:'KeyM',label:'Слезть'} : null };
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
@@ -578,20 +580,24 @@ const actions = {
     else game.fishing.feed(game.player.position);
   },
   KeyV: () => {
+    if (game.transport.mode()==='driver') {game.admin.setWheelie(true);return;}
     game.fishing.cycleBait();
     const bait = game.fishing.state.bait;
     ui.toast(bait.name + (bait.remaining === null ? '' : ' · осталось ' + bait.remaining));
   },
-  KeyH: () => changeScreen('drink'),
+  KeyH: () => {
+    if (game.helicopter.active || (game.admin.allowed && game.helicopter.canBoardHere() && !game.transport.mode() && game.fishing.state.phase==='idle')) {
+      game.helicopter.toggle(!game.transport.mode() && game.fishing.state.phase==='idle');
+    } else changeScreen('drink');
+  },
+  Thermos: () => changeScreen('drink'),
   KeyB: say,
   KeyQ: () => {
     if (game.equipment.putAwayBag()) ui.toast('Пакет убран');
     else changeScreen('gear');
   },
   KeyG: () => { if (game.fishing.state.phase === 'idle') toggleRope(); },
-  KeyH: () => game.helicopter.toggle(!game.transport.mode() && game.fishing.state.phase === 'idle'),
   KeyP: () => game.admin.toggleDance(),
-  KeyV: () => game.admin.setWheelie(true),
   KeyL: () => {
     if (game.transport.mode() === 'driver') {
       const on = game.transport.toggleHeadlight();
@@ -609,6 +615,7 @@ const actions = {
     if (game.fishing.state.phase === 'idle') game.transport.useSeat(game.network);
     else ui.toast('Сначала закончи рыбалку и встань');
   },
+  KeyN: () => {if(!game.fishingMap.switchTarget())ui.toast('Нужны обе карты: трофейная и глубинная');},
   KeyJ: () => openJournal('playing'),
   Tab: () => changeScreen('actions'),
   Space: () => {
@@ -624,8 +631,8 @@ function press(code) {
   if (screen !== 'playing' || !actions[code]) return;
   if (game.helicopter.active && !['KeyH', 'Space', 'Tab'].includes(code)) return;
   const mode = game.transport.mode();
-if (mode && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'KeyL' || code === 'KeyV' || code === 'HitchSled' || code === 'Space'))) return;
-  if (hasBagInHands() && code !== 'KeyE' && code !== 'KeyQ' && code !== 'Tab') {
+if (mode && code !== 'KeyN' && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'KeyL' || code === 'KeyV' || code === 'HitchSled' || code === 'Space'))) return;
+  if (hasBagInHands() && code !== 'KeyE' && code !== 'KeyQ' && code !== 'Tab' && code !== 'KeyN') {
     game.equipment.putAwayBag();
     ui.toast('Пакет убран');
   }
@@ -704,8 +711,9 @@ for (const button of document.querySelectorAll('[data-records]')) button.addEven
 });
 find('records-back').addEventListener('click', () => changeScreen(recordsReturn));
 find('room-back').addEventListener('click', () => changeScreen(roomsReturn));
-find('room-create').addEventListener('click', () => game.network.create(find('room-name').value));
-find('room-join').addEventListener('click', () => game.network.join(find('room-name').value, roomInvite.value));
+const connectPublicRoom=()=>game?.network.connect(account.hasAccount()?account.playerName():find('room-name').value);
+find('room-create').addEventListener('click',connectPublicRoom);
+find('room-join').addEventListener('click',connectPublicRoom);
 find('room-leave').addEventListener('click', () => game.network.leave());
 find('room-copy').addEventListener('click', async () => {
   const link = roomState.inviteUrl;
@@ -775,7 +783,7 @@ for (const button of document.querySelectorAll('[data-pause]')) button.addEventL
 for (const button of document.querySelectorAll('[data-resume]')) button.addEventListener('click', () => changeScreen('playing'));
 for (const button of document.querySelectorAll('[data-game-action]')) button.addEventListener('click', () => {
   changeScreen('playing');
-  press(button.dataset.gameAction);
+  const code=button.dataset.gameAction;press(code);release(code);
 });
 for (const input of [volume, sensitivity]) input.addEventListener('input', () => {
   storage.setSetting(input.id, Number(input.value) / 100);
@@ -840,7 +848,7 @@ canvas.addEventListener('wheel', event => {
 }, {passive:false});
 
 function frame(now) {
-  const dt = game.previousTime === null ? 0 : Math.min(.05, (now - game.previousTime) / 1000);
+  const dt = game.previousTime === null ? 0 : Math.min(.10, Math.max(0,(now - game.previousTime) / 1000));
   game.previousTime = now;
   if (!root.hidden) {
     const { world, player, audio, npc, equipment, fishing, camera, renderer, scene, rodTip, forward, session, transport, remoteTipUps } = game;
@@ -851,7 +859,7 @@ function frame(now) {
       || (screen === 'journal' && journalReturn === 'pause')
       || (screen === 'rooms' && roomsReturn === 'pause')
       || (screen === 'tutorial' && tutorialReturn === 'settings');
-    const simulationActive = playing || menuActive;
+    const simulationActive = playing || menuActive || (game.sessionStarted && !['start','loading','site'].includes(screen));
     const state = fishing.state;
     let currentFishing = state;
     const step = simulationActive ? dt : 0;
@@ -864,7 +872,8 @@ function frame(now) {
     const phase = game.admin.dancing ? 'dance' : (state.phase === 'waiting' || state.phase === 'bite') ? 'fishing' : state.phase;
     let weather = world.state;
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
-    const ride = helicopterRide || transport.update(dt, simulationActive && screen !== 'admin');
+    const transportRide=transport.update(dt,simulationActive&&screen!=='admin'&&!game.helicopter.active);
+    const ride=helicopterRide||transportRide;
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? transport.getVehicleThrottle() : 0);
     player.setPilotHidden(game.helicopter.active);
@@ -902,10 +911,11 @@ function frame(now) {
         else spaceDrilling = false;
       }
       const steerRod=playing && state.phase==='reeling' ? player.travelInput().steer : 0;
-      fishing.update(dt, player.position, rodTip, world.surfaceHeight, steerRod, camera.matrixWorld.elements);
+      fishing.update(dt, player.position, rodTip, world.surfaceHeight, steerRod, camera.matrixWorld.elements, playing);
       currentFishing = fishing.state;
-      session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
+      if(playing)session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
       game.fishingMap.update(player);
+      if(playing){
       const trader = aimedTrader(currentFishing.phase);
       const target = touchAction(currentFishing, trader);
       ui.draw(currentFishing, session.warmth, weather, {
@@ -926,6 +936,7 @@ function frame(now) {
       const hint = transport.hint();
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);
+      }
     audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94));
       audio.setMovementSound(!mode && walk?.moving ? (walk.running ? 'run' : 'walk') : null);
       if (walk?.stepped && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {

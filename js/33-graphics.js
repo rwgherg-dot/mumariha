@@ -259,8 +259,10 @@ export function createGraphics(onChange) {
         nextDraw = frames = 0;
         sampleStart = now;
       }
-      if (settings.limit) {
-        const interval = 1000 / settings.limit;
+      const menuLimit=screen==='playing'?0:screen==='specimen'?45:20;
+      const limit=settings.limit&&menuLimit?Math.min(settings.limit,menuLimit):settings.limit||menuLimit;
+      if (limit) {
+        const interval = 1000 / limit;
         if (now + 0.5 < nextDraw) return false;
         nextDraw = nextDraw && now - nextDraw < interval ? nextDraw + interval : now + interval;
       }

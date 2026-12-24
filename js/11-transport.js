@@ -317,7 +317,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         return data;
       });
       remotePlayers.setRoster(poses, true);
-      remotePlayers.update(dt);
+      remotePlayers.update(dt,player.position);
     },
     snapshot() {
       const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStorage,createFreshProfile} from '../js/17-storage.js?v=accountfix1';
-import {createAccount} from '../js/24-account.js?v=accountfix1';
+import {createStorage,createFreshProfile} from '../js/17-storage.js?v=polish1';
+import {createAccount} from '../js/24-account.js?v=polish1';
 
 const GAME='mumarikha.journal.v1',ACCOUNT='mumarikha.account.v1',OWNER='mumarikha.profile.owner.v1',GUEST='mumarikha.guest.v1';
 const settle=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};

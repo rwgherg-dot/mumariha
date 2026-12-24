@@ -62,6 +62,7 @@ export function createUI(document) {
 
   const touchStrike = find('touch-strike');
   const touchDepth = find('touch-depth');
+  const touchDepthDown = find('touch-depth-down');
 
   function showSite() {
     site.hidden = false;
@@ -233,7 +234,9 @@ export function createUI(document) {
     // Show an explicit bite cue as well as the animated nod.
     const lineDown = phase === 'waiting' || phase === 'bite';
     action.hidden = (!isTouch && phase === 'idle' && !context.inventory.drill && headline === 'Возьми ледобур');
-    touchStrike.hidden = touchDepth.hidden = !isTouch || !lineDown;
+    touchStrike.hidden = !isTouch || !lineDown;
+    touchDepth.hidden = !isTouch || !lineDown;
+    touchDepthDown.hidden = !isTouch || !lineDown;
     const displayedPhase = phase;
 
     if (lastPhase !== displayedPhase) {
@@ -407,7 +410,9 @@ export function bindTouch(document, { move, look, press, release, active }) {
     const x = dx / distance;
     const y = dy / distance;
     stick.style.transform = 'translate(' + x * radius + 'px,' + y * radius + 'px)';
-    move(x, -y);
+    const strength=Math.hypot(x,y);
+    const gain=strength>.12 ? (strength-.12)/(.88*strength) : 0;
+    move(x*gain, -y*gain);
   }
 
   joystick.addEventListener('pointerdown', (event) => {
@@ -454,17 +459,19 @@ export function bindTouch(document, { move, look, press, release, active }) {
       event.stopPropagation();
       const code = button.dataset.action;
       button.setPointerCapture(event.pointerId);
+      if(!code||held.has(event.pointerId))return;
+      const already=[...held.values()].includes(code);
       held.set(event.pointerId, code);
-      press(code);
+      if(!already)press(code);
     });
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, (event) => {
       const code = held.get(event.pointerId);
       if (!code) return;
       held.delete(event.pointerId);
-      release(code);
+      if(![...held.values()].includes(code))release(code);
     });
     button.addEventListener('click', (event) => {
-      if (event.detail === 0 && active()) {
+      if (event.detail === 0 && active() && ![...held.values()].includes(button.dataset.action)) {
         press(button.dataset.action);
         release(button.dataset.action);
       }
@@ -476,7 +483,7 @@ export function bindTouch(document, { move, look, press, release, active }) {
     lookPointer = null;
     move(0, 0);
     stick.style.transform = '';
-    for (const code of held.values()) release(code);
+    for (const code of new Set(held.values())) release(code);
     held.clear();
   };
 }

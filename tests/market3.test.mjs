@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TACKLE, ITEMS, FISH_STOCK, fishWeights } from '../js/20-tackle.js?v=market3';
 import { fitsMarket, targetScore } from '../js/42-market-filters.js?v=market3';
-import { createStorage } from '../js/17-storage.js?v=market3';
+import { createStorage } from '../js/17-storage.js?v=polish1';
 test('every fish has at least three distinct models or baits with a 10% chance',()=>{
  const base=TACKLE.filter(i=>i.targets&&!i.targetSource);
  for(const id of Object.keys(FISH_STOCK)){

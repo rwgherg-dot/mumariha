@@ -29,7 +29,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=vendors1"></script>
+  <script type="module" src="./03-game.js?v=polish1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -75,7 +75,8 @@
           <button type="button" data-action="KeyE" id="touch-use" class="touch-primary">Действие</button>
           <button type="button" data-action="Tab" class="touch-more" aria-label="Другие действия">Ещё</button>
           <button type="button" id="touch-strike" data-action="Space" hidden>Подсечь</button>
-          <button type="button" id="touch-depth" data-action="KeyZ" hidden>Глубина</button>
+          <button type="button" id="touch-depth" data-action="ArrowUp" hidden>Выше</button>
+          <button type="button" id="touch-depth-down" data-action="ArrowDown" hidden>Ниже</button>
           <div class="touch-hole-actions">
             <button type="button" data-action="KeyT" id="touch-secondary" hidden>Поставить жерлицу</button>
             <button type="button" data-action="Feed" id="touch-feed" hidden>Прикормить</button>
@@ -191,15 +192,14 @@
 
       <section id="rooms-screen" class="menu-card" hidden aria-labelledby="rooms-title">
         <h2 id="rooms-title">Игра с друзьями</h2>
-        <p>Создай комнату и отправь ссылку другу. Оставь игру открытой.</p>
+        <p>Все игроки подключаются к одному общему заливу. Можно отключиться и продолжить одному.</p>
         <label for="room-name">Твоё имя</label>
         <input id="room-name" maxlength="22" value="Рыбак" autocomplete="nickname">
-        <label for="room-invite">Ссылка или код комнаты</label>
-        <input id="room-invite" autocomplete="off" placeholder="Вставь ссылку друга">
-        <button id="room-create" class="button button-orange" type="button">Создать комнату</button>
-        <button id="room-join" class="button button-ghost" type="button">Войти по ссылке</button>
+        <input id="room-invite" type="hidden" autocomplete="off">
+        <button id="room-create" class="button button-orange" type="button">Подключиться к серверу</button>
+        <button id="room-join" class="button button-ghost" type="button" hidden>Подключиться</button>
         <button id="room-copy" class="button button-ghost" type="button" hidden>Скопировать приглашение</button>
-        <button id="room-leave" class="button button-ghost" type="button" hidden>Выйти из комнаты</button>
+        <button id="room-leave" class="button button-ghost" type="button" hidden>Отключиться от сервера</button>
         <p id="room-status" role="status">Можно играть одному или с друзьями.</p>
         <p id="room-players"></p>
         <button id="room-back" class="button button-ghost" type="button">Назад</button>
@@ -557,8 +557,9 @@
         <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyV">Сменить наживку <kbd>V</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="Feed">Прикормить</button>
-        <button class="button button-ghost" type="button" data-game-action="KeyH">Термос <kbd>H</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="Thermos">Термос <kbd>H</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyJ">Дневник рыбака <kbd>J</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyN">Сменить цель карты <kbd>N</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyB">Поговорить <kbd>B</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyM">Прокат / снегоход <kbd>M</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyG">Взять / закрепить верёвку <kbd>G</kbd></button>

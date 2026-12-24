@@ -2,7 +2,7 @@ import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=fishmodels2';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=polish1';
 import { createRodHandle } from './21-tackle-models.js?v=nodphysics1';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1354,7 +1354,7 @@ export function createRemotePlayers(scene) {
       }
       for (const id of players.keys()) if (!ids.has(id)) remove(id);
     },
-    update(dt) {
+    update(dt,viewer=null) {
       for (const a of players.values()) {
         const distance = Math.hypot(a.root.position.x - a.target.x, a.root.position.z - a.target.z);
         const walking = !a.dancing && !a.onTransport && (a.phase === 'idle' || a.phase === 'holding' && !a.action?.seated);
@@ -1367,6 +1367,14 @@ export function createRemotePlayers(scene) {
         // Advance the walk cycle by distance, keeping it still when the player stops.
         a.clock += dt * (2 + a.stride * 9);
         if (walking) a.walkPhase += Math.min(distance, 5 * dt) * 3.8;
+        if(!a.root.visible)continue;
+        // The distant LODs occupy few pixels. Update the expensive skeleton
+        // less frequently without slowing network position/yaw interpolation.
+        const gap=viewer?Math.hypot(a.root.position.x-viewer.x,a.root.position.z-viewer.z):0;
+        const interval=gap>220?.20:gap>100?.10:gap>40?.05:0;
+        a.animationDebt=(a.animationDebt||0)+dt;
+        if(a.animationDebt+1e-6<interval)continue;
+        const animDt=Math.min(.25,a.animationDebt);a.animationDebt=0;
         const fishing = ['seated', 'waiting', 'bite', 'reeling'].includes(a.phase);
         const holding = a.phase === 'holding';
         const clearing = a.phase === 'clearing';
@@ -1387,7 +1395,7 @@ export function createRemotePlayers(scene) {
             a.root.worldToLocal(a.auger.position);
           } else a.auger.position.set(0, 0, .80);
           a.auger.position.y += .015 - .32 * a.drillProgress;
-          a.rotor.rotation.y = THREE.MathUtils.damp(a.rotor.rotation.y, a.drillAngle, 18, dt);
+          a.rotor.rotation.y = THREE.MathUtils.damp(a.rotor.rotation.y, a.drillAngle, 18, animDt);
         } else a.rotor.rotation.y = 0;
         for (const leg of a.legs) {
           const step = leg.side * swing;
@@ -1461,9 +1469,9 @@ export function createRemotePlayers(scene) {
             delta.sub(a.rod.position).normalize();
             a.rod.quaternion.setFromUnitVectors(ROD_AXIS, delta);
           } else a.rod.rotation.set(a.phase === 'reeling' ? -.49 : -.20, -.15, 0);
-          a.nod = THREE.MathUtils.damp(a.nod ?? 0, a.action?.jigNod ?? 0, 24, dt);
+          a.nod = THREE.MathUtils.damp(a.nod ?? 0, a.action?.jigNod ?? 0, 24, animDt);
           a.tackle.flex(a.phase === 'reeling' ? .43 + (a.action?.tension ?? 0) : .15, pull, a.nod);
-          if (a.phase === 'reeling' && a.action?.reelHeld) a.tackle.crank.rotation.x -= dt * 6.8;
+          if (a.phase === 'reeling' && a.action?.reelHeld) a.tackle.crank.rotation.x -= animDt * 6.8;
           if (a.line.visible) {
             a.root.updateMatrixWorld(true);
             a.tackle.tip.getWorldPosition(delta);
