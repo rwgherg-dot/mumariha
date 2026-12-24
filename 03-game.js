@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=forest1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fishmodels2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=perf1';
-import { createTransport } from './js/11-transport.js?v=tracks2';
+import { createTransport } from './js/11-transport.js?v=sled3';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=fishmodels2';
 import { createEquipment } from './js/10-equipment.js?v=arrival1';
 import { createNPCs } from './js/09-fishermen.js?v=market3';
@@ -866,7 +866,7 @@ function frame(now) {
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
     const ride = helicopterRide || transport.update(dt, simulationActive && screen !== 'admin');
     const mode = transport.mode();
-    audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? player.travelInput().throttle : 0);
+    audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? transport.getVehicleThrottle() : 0);
     player.setPilotHidden(game.helicopter.active);
     player.setEquipment(equipment.state.inventory, state.catchCount || 0);
     const rig = state.castRig ?? storage.getRig();
@@ -963,4 +963,5 @@ if (siteMode) {
 } else {
   launch();
 }
+
 

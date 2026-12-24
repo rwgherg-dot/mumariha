@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=arrival1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=tracks2';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=sled3';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -114,23 +114,25 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         const signedDistance = vdx * headingX + vdz * headingZ;
         const derivedSpeed = dt > 0 ? signedDistance / dt : 0;
         const speed = Number.isFinite(data.vehicle.speed) ? data.vehicle.speed : derivedSpeed;
-        const lift = data.admin ? Math.max(0, -(data.vehicle.pitch || 0)) : 0;
-        const turn = snowmobileTurn(data.vehicle.steer || 0, speed, lift);
-        objects.lean = THREE.MathUtils.damp(objects.lean || 0,
-          THREE.MathUtils.clamp(turn * speed * .012, -.14, .14), 7, dt);
-        model.setSuspension(objects.lean, -lift, lift);
-        // The relay sends speed, so infer braking without adding new packets.
-        const magnitude = Math.abs(speed);
-        const delta = (objects.lastSpeed ?? magnitude) - magnitude;
-        if (delta !== 0) {
-          const elapsed = Math.max(dt, (objects.speedAge || 0) + dt);
-          if (delta > Math.max(.15, magnitude * .85 * elapsed)) objects.stopLight = .2;
-          objects.speedAge = 0;
-        } else objects.speedAge = (objects.speedAge || 0) + dt;
-        objects.lastSpeed = magnitude;
-        objects.stopLight = Math.max(0, (objects.stopLight || 0) - dt);
-        model.setBraking(objects.stopLight > 0);
-        model.stepMotion(dt, speed);
+        const lift=data.admin?Math.max(0,-(data.vehicle.pitch||0)):0;
+        const ice=world.isIce?.(data.vehicle.x,data.vehicle.z)??false;
+        const factor=world.travelFactor?.(data.vehicle.x,data.vehicle.z,true)??1;
+        const turn=snowmobileTurn(data.vehicle.steer||0,speed,lift,ice?.60:factor<.9?.81:.96);
+        objects.lean=THREE.MathUtils.damp(objects.lean||0,THREE.MathUtils.clamp(turn*speed*.022,-.15,.15),5.4,dt);
+        const magnitude=Math.abs(speed),delta=(objects.lastSpeed??magnitude)-magnitude;
+        const deceleration=dt>0?THREE.MathUtils.clamp(delta/dt,-8,8):0;
+        objects.deceleration=THREE.MathUtils.damp(objects.deceleration||0,deceleration,6,dt);
+        objects.pitch=THREE.MathUtils.damp(objects.pitch||0,THREE.MathUtils.clamp(objects.deceleration*.016,-.075,.085),5.8,dt);
+        model.setSuspension(objects.lean,objects.pitch-lift,lift);
+        // New relay sends the actual input, including a stationary brake. Legacy
+        // peers remain compatible via a damped speed-based estimate.
+        if(objects.deceleration>(ice?.85:1.55)&&magnitude>.08)objects.stopLight=.4;
+        objects.stopLight=Math.max(0,(objects.stopLight||0)-dt);
+        objects.lastSpeed=magnitude;
+        model.setBraking(typeof data.vehicle.brake==='boolean'?data.vehicle.brake:objects.stopLight>0);
+        const dx=data.vehicle.x-player.position.x,dz=data.vehicle.z-player.position.z;
+        model.setLightBudget(dx*dx+dz*dz<85*85);
+        model.stepMotion(dt,speed,{ice,factor,ground:world.vehicleSurfaceHeight??world.surfaceHeight});
         objects.prevVehicle = { x: data.vehicle.x, z: data.vehicle.z };
 
       } else if (objects.vehicle) {
@@ -155,6 +157,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     mode,
     getRenderRoster() { return renderRoster; },
     getVehicleSpeed() { return vehicle.speed; },
+    getVehicleThrottle(){return vehicle.throttle;},
     get vehiclePosition() { return vehicle.position; },
     get vehicleYaw() { return vehicle.yaw; },
     canHitchAimed(camera) {
@@ -260,13 +263,16 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       let eyeRoll;
       if (vehicle.riding) {
         const input = player.travelInput(false);
-        vehicle.update(playing ? dt : 0, { ...input, brake: input.brake || braking });
+        vehicle.update(playing ? dt : 0, { ...input, brake: input.brake || braking, towing: equipment.state.tow==='vehicle' });
         vehicle.getDriverPosition(anchor);
         vehicle.getDriverEyePosition(cameraAnchor);
         driverCamera.yaw = vehicle.yaw;
         driverCamera.speed = vehicle.speed;
-        return { anchor, cameraAnchor, eyeHeight: 1.25, driverCamera };
-      } else if (passengerOf) {
+        return { anchor, cameraAnchor, eyeHeight: 1.25, eyeRoll: vehicle.eyeRoll, driverCamera };
+      } else {
+        vehicle.update(dt);
+      }
+      if (passengerOf) {
         const sled = models.get(passengerOf)?.sled;
         if (sled) {
           sled.getSeatPosition(anchor);
@@ -331,4 +337,5 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     },
   };
 }
+
 

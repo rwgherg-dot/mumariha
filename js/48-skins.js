@@ -59,11 +59,11 @@ function attachment(parent,slot,build) {
   };
 }
 
-export function sledStyle(chassis,body,ski,bars,coat,primary,secondary,accent) {
+export function sledStyle(chassis,body,ski,bars,coat,primary,secondary,accent,extra=[]) {
   const sources=[primary,secondary,accent].map(c=>new T.Color(c));
   let masks;
   const change=attachment(chassis,0,({id,main,base,accent:trim},{box})=>{
-    if(!masks) masks=[body.geometry,ski,...bars.children.map(part=>part.geometry)].filter(g=>g?.attributes.color).map(g=>{
+    if(!masks) masks=[body.geometry,ski,...bars.children.map(part=>part.geometry),...extra.map(part=>part.geometry??part)].filter(g=>g?.attributes.color).map(g=>{
       const attr=g.attributes.color;
       const indices=[[],[],[]],c=new T.Color();
       for(let i=0;i<attr.count;i++) {
@@ -193,3 +193,4 @@ export function suitStyle(head,torso,m) {
   });
   return id=>{coat(id);face(id);};
 }
+

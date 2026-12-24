@@ -1,0 +1,50 @@
+// Game-tuned track vehicle dynamics. SI units; no instantaneous surface-speed clamp.
+export const MAX_SPEED = 75 / 3.6;
+export const MAX_REVERSE = 4.1;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const approach = (x, y, d) => x + clamp(y - x, -d, d);
+export const createDriveState = () => ({ speed: 0, power: 0, brake: false, hold: 0 });
+
+export function stepDrive(state, dt, input, surface = {}) {
+  const { ice = false, factor = 1, admin = false, towing = false } = surface;
+  const snow = clamp((1 - factor) / .3, 0, 1);
+  const desired = clamp(input.throttle || 0, -1, 1);
+  const old = state.speed;
+  const v = Math.abs(old);
+  const opposing = v > .06 && desired * old < 0;
+  const explicit = Boolean(input.brake);
+  const rolling = (ice ? .18 : .35 + .47 * snow) + (towing ? .18 : 0);
+  const drag = rolling + .035 * v + .0013 * v * v;
+  const target = (desired < 0 ? MAX_REVERSE : admin ? 200 / 3.6 : MAX_SPEED) * factor * (towing ? .91 : 1);
+  const hold = Math.max(0, state.hold - dt);
+  state.hold = hold;
+  state.brake = explicit || opposing || hold > 0;
+  state.power += ((state.brake ? 0 : desired) - state.power) * (1 - Math.exp(-dt * 10));
+  if (state.brake) {
+    // Weak track braking on ice, additional resistance in loose snow.
+    const brakingForce = (ice ? 1.15 : 2.15 + .35 * snow) + (towing ? -.12 : 0);
+    state.speed = approach(old, 0, (drag + brakingForce) * dt);
+    if (Math.abs(state.speed) < .055) {
+      state.speed = 0;
+      if (opposing) state.hold = .24;
+    }
+  } else if (Math.abs(desired) < .01) {
+    state.speed = approach(old, 0, drag * dt);
+  } else {
+    const sign = Math.sign(desired);
+    const ratio = clamp(v / Math.max(.01, target), 0, 1);
+    const motor = (desired < 0 ? 3.8 : admin ? 14 : 7.2) * factor * (towing ? .8 : 1);
+    const acceleration = motor * (1 - .52 * ratio) * Math.abs(state.power);
+    if (v >= target && old * sign >= 0) {
+      state.speed = approach(old, target * sign, (drag + .75 * snow) * dt);
+    } else {
+      const next = old + sign * Math.max(0, acceleration - drag) * dt;
+      state.speed = sign * Math.min(target, Math.abs(next));
+    }
+  }
+  if (Math.abs(state.speed) < .01 && !desired) state.speed = 0;
+  return state;
+}
+export function steeringGrip(ice, factor) {
+  return ice ? .60 : .96 - .15 * clamp((1 - factor) / .3, 0, 1);
+}
