@@ -1,3 +1,4 @@
+import { panel } from './59-parking.js?v=lot1';
 import * as THREE from 'three';
 import { GLTFLoader } from '../assets/vendor/market-three-addons/loaders/GLTFLoader.js';
 import { createTrader } from './22-market-scene.js?v=hill1';
@@ -47,18 +48,6 @@ function replaceWhenReady(root,fallback,name,scale=1) {
     root.add(imported);root.userData.assetReady=true;
   }).catch(error=>console.warn('Holiday market: fallback retained for '+name,error));
 }
-function sign(title,subtitle) {
-  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
-  const c=canvas.getContext('2d');c.fillStyle='#153e37';c.fillRect(0,0,768,192);
-  c.strokeStyle='#e7c68e';c.lineWidth=7;c.strokeRect(12,12,744,168);
-  c.fillStyle='#fff4dc';c.textAlign='center';c.textBaseline='middle';
-  c.font='bold 65px Georgia, serif';c.fillText(title,384,74,710);
-  c.font='33px Arial, sans-serif';c.fillText(subtitle,384,137,700);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.52,.62),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
-  mesh.position.set(0,2.32,1.49);return mesh;
-}
-
 // Keep the interaction anchor alive even if the network or GLB fails.
 async function dressTrader(trader, kind) {
   const [name, phase] = {fish:['Petrovich',0], tackle:['Alexey',1.6], map:['Marina',3.2]}[kind];
@@ -101,14 +90,16 @@ async function dressTrader(trader, kind) {
 
 export function createHolidayStall(scene, colliders, height, x,z,kind) {
   const descriptions={
-    fish:{name:'fish-trader',title:'ПРИЁМ РЫБЫ',subtitle:'Продажа улова',supplies:false},
-    tackle:{name:'tackle-trader',title:'РЫБОЛОВНЫЕ СНАСТИ',subtitle:'Магазин',supplies:true},
-    map:{name:'map-trader',title:'КАРТЫ КЛЁВА',subtitle:'Трофейная зона',supplies:false},
+    fish:{name:'fish-trader',panel:2,supplies:false},
+    tackle:{name:'tackle-trader',panel:3,supplies:true},
+    map:{name:'map-trader',panel:4,supplies:false},
   };
   const d=descriptions[kind], y=height(x,z)+.065;
   const root=new THREE.Group();root.name='market-stall-'+kind;root.position.set(x,y,z);
   const backup=emergencyStall();root.add(backup);replaceWhenReady(root,backup,'christmas-stall');
-  root.add(sign(d.title,d.subtitle));
+  const sign=panel(d.panel,2.77);
+  sign.position.set(0,2.32,1.49);
+  root.add(sign);
   // Warm interior and counter illumination; no expensive shadow-casting lights.
   const lantern=new THREE.PointLight(0xffd5a4,2.7,4,2);lantern.position.set(0,1.94,1.65);root.add(lantern);
   const glimmer=stringLights(2.8,.11,11);glimmer.position.set(0,1.98,1.54);root.add(glimmer);

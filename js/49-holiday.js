@@ -82,8 +82,12 @@ function receiver(scene,tree,world) {
   const dial=block(0x8befcc,0,1.14,.2,.17,.09,.015);
   const sign=document.createElement('canvas');sign.width=512;sign.height=128;
   const ctx=sign.getContext('2d');
-  ctx.fillStyle='#153e37';ctx.fillRect(0,0,512,128);
-  ctx.fillStyle='#ffecc7';ctx.font='bold 59px Georgia';ctx.textAlign='center';ctx.fillText('РАДИО  •  31.12',256,83);
+  ctx.fillStyle='#13343c';ctx.fillRect(0,0,512,128);
+  ctx.strokeStyle='#92a79a';ctx.lineWidth=2;ctx.strokeRect(8,8,496,112);
+  ctx.fillStyle='#fff5db';ctx.font='bold 60px Bahnschrift, Arial, sans-serif';ctx.textAlign='center';
+  ctx.fillText('РАДИО',288,85);
+  ctx.fillStyle='#ffc05a';
+  [24,42,66,34,50].forEach((h,i)=>ctx.fillRect(73+i*12,64-h/2,7,h));
   const map=new T.CanvasTexture(sign);map.colorSpace=T.SRGBColorSpace;
   const label=new T.Mesh(new T.PlaneGeometry(1.03,.26),new T.MeshBasicMaterial({map,toneMapped:false}));
   label.position.set(0,.46,.32);root.add(label);

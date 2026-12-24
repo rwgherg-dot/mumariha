@@ -1,5 +1,5 @@
-import { addFestival } from './32-festival.js?v=vendors1';
-import { createHolidayStall } from './45-holiday-market.js?v=vendors1';
+import { addFestival } from './32-festival.js?v=lot1';
+import { createHolidayStall } from './45-holiday-market.js?v=lot1';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite
@@ -257,14 +257,16 @@ function addRoads(scene, height, roads) {
     for (let i = 0; i <= count; i++) {
       const point = curve.getPointAt(i / count);
       const tangent = curve.getTangentAt(i / count);
+      // Blend the road into the compacted apron over the first few metres.
+      const apron = road===0 ? 1-THREE.MathUtils.smoothstep(i,0,3) : 0;
       const base = positions.length / 3;
       verge.push({ x: point.x, z: point.z, width: half });
       const brightness = .96 + .05 * Math.sin(point.x * .29 + point.z * .17);
       for (const [j, band] of bands.entries()) {
-        const x = point.x + tangent.z * half * band;
-        const z = point.z - tangent.x * half * band;
+        const x = point.x + tangent.z * half * band - tangent.x*apron*(2.45-band*band);
+        const z = point.z - tangent.x * half * band - tangent.z*apron*(2.45-band*band);
         positions.push(x, height(x, z) + .034 + road * .005, z);
-        const color = tones[j];
+        const color = apron ? tones[j].clone().lerp(new THREE.Color(0xd0dce4),apron) : tones[j];
         colors.push(color.r * brightness, color.g * brightness, color.b * brightness);
         if (i < count && j + 1 < bands.length) {
           const k = base + j;
@@ -298,7 +300,12 @@ function addParkingSurface(scene, height) {
       const [x, z] = worldPoint(u, v);
       const edge = Math.min(col, columns-col, row, rows-row);
       const packed = Math.min(1, edge / 3);
-      const variation = Math.sin(x * .33 + z * .21) * .025;
+      // Packed walking routes meet at the kiosks and continue through the gate.
+      const aisle = Math.exp(-((v-227.7)**2)*.7) * THREE.MathUtils.smoothstep(u,521,524);
+      const kiosk = Math.exp(-((v-227.1)**2)*2) * Math.max(0,Math.cos((u-527.5)*2.327))
+        * (1-THREE.MathUtils.smoothstep(Math.abs(u-527.5),3.1,4.4));
+      const variation = .022*Math.sin(x*.33+z*.21) + .018*Math.cos(x*3.37-z*2.18)
+        + .017*Math.sin(x*5.09+z*2.43) - .087*aisle - .09*kiosk;
       color.setHex(0xd4dfe5).lerp(new THREE.Color(0xaebbc2), packed * .60);
       positions.push(x, height(x, z) + .055, z);
       colors.push(color.r + variation, color.g + variation, color.b + variation);

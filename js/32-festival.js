@@ -1,5 +1,6 @@
+import { addParkingDetails } from './59-parking.js?v=lot1';
 import * as THREE from 'three';
-import { addHolidayTree } from './45-holiday-market.js?v=vendors1';
+import { addHolidayTree } from './45-holiday-market.js?v=lot1';
 
 // Static decorations are batched by shape, including bulbs and the tree ornaments.
 export function addFestival(scene, worldPoint, terrainHeight, collisions) {
@@ -12,9 +13,33 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
   const cube=new THREE.BoxGeometry(), ball=new THREE.SphereGeometry(1,10,7);
   const cone=new THREE.ConeGeometry(1,1,14), rod=new THREE.CylinderGeometry(1,1,1,8);
   const bulb=new THREE.SphereGeometry(1,7,5), windowPane=new THREE.BoxGeometry();
+  // One timber batch. Keep grain parallel to the long axis of each beam.
+  const timber=cube.clone();
+  const boards=document.createElement('canvas');boards.width=512;boards.height=256;
+  const brush=boards.getContext('2d');
+  brush.fillStyle='#fffbf3';brush.fillRect(0,0,512,256);
+  for(let i=0;i<320;i++){
+    brush.beginPath();
+    for(let x=0;x<=512;x+=8){
+      const warp=Math.cos(x*Math.PI/128+i*.031)*1.8;
+      const knot=Math.exp(-((x-135)**2)/1100-((i-113)**2)/294);
+      brush.lineTo(x,i*.8+warp+(i-113)*knot*.9);
+    }
+    brush.lineWidth=.55+.47*Math.cos(i*37);
+    brush.strokeStyle='rgba(56,26,10,'+(.18+.15*Math.sin(i*7))+')';
+    brush.stroke();
+  }
+  const grain=new THREE.CanvasTexture(boards);
+  grain.colorSpace=THREE.SRGBColorSpace;grain.anisotropy=4;
+  const woodFinish=new THREE.MeshStandardMaterial({map:grain,roughness:.88});
+  const timberColors=new Set([wood,0x875338,0x603721,0x866043,0x775138,0x906949]);
   const batches=new Map(), transform=new THREE.Object3D();
   const halos=[],shine=[];
   function add(shape,color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(shape===cube && timberColors.has(color)){
+      shape=timber;
+      if(h>w && !rx && !rz){[w,h]=[h,w];rz=Math.PI/2;}
+    }
     transform.position.set(x,y,z);
     transform.rotation.set(rx,ry,rz);
     transform.scale.set(w,h,d);
@@ -41,32 +66,9 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
     if(!batches.has(rod)) batches.set(rod,[]);
     batches.get(rod).push([transform.matrix.clone(),new THREE.Color(color)]);
   }
-  function sign(title,x,y,z,w,h,angle=0) {
-    const canvas=document.createElement('canvas');
-    canvas.width=1024;canvas.height=192;
-    const c=canvas.getContext('2d');
-    c.fillStyle='#133e39';c.fillRect(0,0,1024,192);
-    c.strokeStyle='#eac280';c.lineWidth=7;c.strokeRect(9,9,1006,174);
-    c.fillStyle='#fff4d8';c.font='bold 92px Georgia, serif';c.textAlign='center';c.textBaseline='middle';
-    c.fillText(title,512,100,946);
-    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-    const face=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map,toneMapped:false}));
-    face.position.set(x,y,z);face.rotation.y=angle;
-    park.add(face);
-  }
-  // Lit entrance on the spawn side, with a clear lane between striped posts.
-  const [gx,gy,gz]=place(538.1,226.25);
-  for(const side of [-1,1]){
-    const z=gz+side*3.2;
-    collisions.add(gx,z,.21,.21,0);
-    add(rod,red,gx,gy+1.65,z,.155,4.7,.155);
-    for(let i=0;i<7;i++) add(rod,snow,gx,gy+.22+i*.55,z,.16,.23,.16);
-    light(gx,gy+4.18,z,0xffd48c,.22);
-  }
-  add(cube,wood,gx,gy+3.68,gz,.34,.84,6.8);
-  add(cube,snow,gx,gy+4.14,gz,.42,.12,6.88);
-  for(const side of [-1,1]) sign('ЗИМНЯЯ РЫБАЛКА',gx+.18*side,gy+3.68,gz,6.15,.82,side*Math.PI/2);
-  for(let i=-9;i<=9;i++)light(gx,gy+3.17,gz+i*.33,i%2?gold:snow,.075);
+  const [gx,gy,gz]=addParkingDetails({
+    park,worldPoint,height:terrainHeight,collisions,add,cube,rod,ball,windowPane,light
+  });
 
   // Perimeter lights and a clear exit to the lake.
   function row(coords) {
@@ -75,7 +77,7 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
       const [x,y,z]=place(u,v,.13,.13);
       add(rod,wood,x,y+1.7,z,.095,3.8,.095);
       add(cone,pine,x,y+3.75,z,.24,.41,.24);
-      light(x,y+3.98,z,0xffdf83,.10);
+      light(x,y+3.98,z,0xffdf83,.07);
       const top=new THREE.Vector3(x,y+3.53,z);
       if(last) {
         const length=top.distanceTo(last), steps=Math.ceil(length/.56);
@@ -85,7 +87,7 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
           const p=last.clone().lerp(top,t);
           p.y-=2.35*t*(1-t);
           beam(previous,p,dark,.012);
-          light(p.x,p.y-.045,p.z,[0xffd481,0xff6a4d,0xffedcc,0x68dfdc][i%4],.069);
+          light(p.x,p.y-.045,p.z,i%3===0?0xffc674:0xffe6b3,.047);
           previous=p;
         }
       }
@@ -113,7 +115,7 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
     const [x,y,z]=place(u,228.8,.14,.14);
     add(rod,wood,x,y+2,z,.105,4.35,.105);
     add(cone,pine,x,y+4.24,z,.25,.38,.25);
-    light(x,y+4.48,z,gold,.12);
+    light(x,y+4.48,z,gold,.09);
     ends.push(new THREE.Vector3(x,y+4,z));
   }
   festoon(ends[0],ends[1],.68,.46);
@@ -122,7 +124,10 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
     festoon(new THREE.Vector3(x,y+3.53,z),end,.42,.49);
   }
   for(const side of [-1,1]){
-    festoon(new THREE.Vector3(gx,gy+3.91,gz+side*3.2),ends[1],.62,.45);
+    const anchor=gz+side*3.26;
+    add(rod,dark,gx,gy+4.31,anchor,.041,.29,.041);
+    add(ball,gold,gx,gy+4.46,anchor,.072,.072,.072);
+    festoon(new THREE.Vector3(gx,gy+4.4,anchor),ends[1],.35,.45);
   }
 
   const [tx,ty,tz]=place(527.5,232.4,1.7,1.7);
@@ -151,12 +156,17 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
     const [x,y,z]=place(u,231,1.19,.4);
     for(const side of [-1,1])add(cube,dark,x+side*.88,y+.2,z,.16,.65,.56);
     for(let i=-1;i<=1;i++)add(cube,wood,x,y+.53,z+i*.2,2.38,.09,.19);
-    add(cube,wood,x,y+.84,z+.32,2.38,.5,.1);
+    for(let j=0;j<3;j++)add(cube,wood,x,y+.7+j*.164,z+.32,2.38,.146,.094);
+    for(const side of [-1,1]){
+      add(cube,dark,x+side*.88,y+.81,z+.389,.083,.61,.087);
+      add(cube,dark,x+side*1.11,y+.67,z,.064,.29,.069);
+      add(cube,wood,x+side*1.11,y+.83,z,.104,.052,.56);
+    }
     add(cube,snow,x,y+1.12,z+.32,2.4,.08,.14);
   }
   for(const [geo,items] of batches){
     const glowing=geo===bulb||geo===windowPane;
-    const mesh=new THREE.InstancedMesh(geo,glowing?lit:solids,items.length);
+    const mesh=new THREE.InstancedMesh(geo,geo===timber ? woodFinish : glowing ? lit : solids,items.length);
     items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
     mesh.receiveShadow=mesh.castShadow=!glowing;
     park.add(mesh);
@@ -169,6 +179,6 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
   g.addColorStop(0,'#fff');g.addColorStop(.24,'#ffffff60');g.addColorStop(1,'#ffffff00');
   ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
   park.add(new THREE.Points(geo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(map),
-    size:.72,transparent:true,opacity:.66,vertexColors:true,depthWrite:false,blending:THREE.AdditiveBlending})));
+    size:.52,transparent:true,opacity:.52,vertexColors:true,depthWrite:false,blending:THREE.AdditiveBlending})));
 }
 
