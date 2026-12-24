@@ -1,6 +1,7 @@
 import { species, publicIdentity, holidayState } from './api.js';
 import { listenTree } from './holiday.js';
 import { sampleWeather, MAX_WIND } from './weather.js';
+import { reclaimCandidate } from './hole-lifecycle.js';
 listenTree(tree => broadcast(tree));
 const MAX_PLAYERS = 24;
 const MAX_HOLES = 180;
@@ -8,6 +9,7 @@ const PHASES = new Set(['idle', 'drilling', 'seated', 'waiting', 'bite', 'reelin
 const TOW_MODES = new Set(['none', 'hand', 'vehicle']);
 const clients = new Map();
 const holes = [];
+const holeTouched=new WeakMap();
 const worldStartedAt = Date.now();
 const worldElapsed = () => (Date.now() - worldStartedAt) / 1000;
 
@@ -217,7 +219,7 @@ function pose(value, client = null) {
     catchCount: Number.isInteger(value.catchCount) ? Math.max(0, Math.min(99999, value.catchCount)) : 0,
     sled: sled && { ...sled, tow: TOW_MODES.has(value.sled.tow) ? value.sled.tow : 'none',
       pitch: number(value.sled.pitch, .8), roll: number(value.sled.roll, .8), speed: number(value.sled.speed, 30),
-      inventory: Object.fromEntries(['drill', 'chair', 'rod', 'bucket'].map(key => [key, value.sled.inventory?.[key] === true])) },
+      inventory: {...Object.fromEntries(['drill','chair','rod'].map(key=>[key,value.sled.inventory?.[key]===true])),bag:value.sled.inventory?.bag===true||value.sled.inventory?.bucket===true,bucket:value.sled.inventory?.bag===true||value.sled.inventory?.bucket===true} },
     vehicle: vehicle && { ...vehicle, steer: number(value.vehicle.steer, 1),
       speed: number(value.vehicle.speed, client?.identity?.helicopter ? 200/3.6 : 75/3.6),
       headlight: value.vehicle.headlight !== false,
@@ -245,6 +247,7 @@ function cleanAction(value, player) {
     tipUps: Array.isArray(value.tipUps) ? value.tipUps.slice(0, 3).filter(t =>
       t && [t.x, t.y, t.z, t.yaw].every(Number.isFinite) && Math.abs(t.x) < 5000 && Math.abs(t.z) < 5000 && Math.abs(t.y) < 250
     ).map(t => ({ x: t.x, y: t.y, z: t.z, yaw: number(t.yaw, Math.PI),
+      gearId:['base-tipup','round-tipup','tipup-fold','tipup-insulated','tipup-bright'].includes(t.gearId)?t.gearId:undefined,
       round: t.round === true, ready: t.ready === true,
       snow: Number.isFinite(t.snow) ? Math.max(0, Math.min(1, t.snow)) : undefined })) : [],
   };
@@ -266,11 +269,12 @@ function players() {
   return [...clients.values()].map(({ id, name, pose, riding, lastPoseAt, identity }) => ({ id, name: identity?.name || name, ...pose, admin: identity?.helicopter === true, registered: Boolean(identity), riding, poseTime: lastPoseAt }));
 }
 
-function broadcast(data, except = null) {
-  for (const ws of clients.keys()) if (ws !== except) send(ws, data);
+function broadcast(data,except=null){
+  if(!clients.size)return;const payload=JSON.stringify(data);
+  for(const ws of clients.keys())if(ws!==except&&ws.readyState===WebSocket.OPEN&&!(data.type==='players'&&ws.bufferedAmount>16*1024))ws.send(payload);
 }
 
-let lastSnowAt = Date.now();
+let lastSnowAt = Date.now(),lastHolesSentAt=0;
 function updatePlayers() {
   const now = Date.now(), dt = Math.min(1, (now - lastSnowAt) / 1000);
   lastSnowAt = now;
@@ -282,6 +286,7 @@ function updatePlayers() {
     const fishing = nearby.some(c => ['waiting','bite','reeling'].includes(c.pose.phase));
     const sheltered = fishing || active.some(c => c.pose.action?.tipUps?.some(t => Math.hypot(t.x-hole.x,t.z-hole.z)<.1));
     const clearing = nearby.find(c => c.pose.phase === 'clearing');
+    if(nearby.length||sheltered)holeTouched.set(hole,now);
     if (clearing) {
       hole.clearStart ??= hole.snow;
       const p = clearing.pose.action.progress;
@@ -291,7 +296,11 @@ function updatePlayers() {
       if (hole.snow < (fishing ? .62 : 1)) hole.snow = Math.min(fishing ? .62 : 1, hole.snow + drift * (sheltered ? .1 : 1));
     }
   }
-  if (clients.size) broadcast({ type: 'players', players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift, weatherOverride });
+  if(clients.size){
+    const includeHoles=now-lastHolesSentAt>=500;
+    if(includeHoles)lastHolesSentAt=now;
+    broadcast({type:'players',players:players(),...(includeHoles?{holes}:{}),sentAt:performance.now(),serverNow:now,worldElapsed:worldElapsed(),clockShift,weatherOverride});
+  }
 }
 
 setInterval(updatePlayers, 100).unref?.();
@@ -311,6 +320,7 @@ export async function publicMessage(ws, message) {
     try { identity = await publicIdentity(packet.token); } catch {}
     ws.data.authenticating = false;
     if (ws.readyState !== WebSocket.OPEN) return;
+    if(clients.size>=MAX_PLAYERS){send(ws,{type:'error',message:'Общий сервер заполнен. Повторяем подключение…'});ws.close();return;}
     const restricted = restrictionFor(identity);
     if (restricted) {
       const remaining = Math.max(1, restricted.until - Date.now());
@@ -321,7 +331,7 @@ export async function publicMessage(ws, message) {
     const initialPose = pose(packet.pose);
     if (!initialPose) return;
     client = { id: 'mumarikha-player-' + crypto.randomUUID().replaceAll('-', '').slice(0, 20),
-      name: String(packet.name || 'Рыбак').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 22) || 'Рыбак',
+      name: String(identity?.name || packet.name || 'Рыбак').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 22) || 'Рыбак',
       identity, pose: initialPose, riding: null, lastPoseAt: performance.now() };
     if (isAdmin(client)) client.adminToken = packet.token;
     clients.set(ws, client);
@@ -339,21 +349,25 @@ export async function publicMessage(ws, message) {
     if (next) { client.pose = next; client.lastPoseAt = now; }
   } else if (packet.type === 'hole') {
     const next = hole(packet.hole);
-    const reason = !next ? 'invalid' : holes.length >= MAX_HOLES ? 'full' :
-      Math.hypot(next.x - client.pose.x, next.z - client.pose.z) > 5 ? 'distance' :
-      holes.some(old => Math.hypot(old.x - next.x, old.z - next.z) < 3) ? 'spacing' : null;
-    if (reason) {
-      send(ws, { type: 'rejected-hole', hole: next, reason });
-      return;
+    let reason=!next?'invalid':Math.hypot(next.x-client.pose.x,next.z-client.pose.z)>5?'distance':
+      holes.some(old=>Math.hypot(old.x-next.x,old.z-next.z)<3)?'spacing':null;
+    if(!reason&&holes.length>=MAX_HOLES){
+      const index=reclaimCandidate(holes,[...clients.values()],holeTouched,Date.now());
+      if(index<0)reason='full';
+      else{
+        const [old]=holes.splice(index,1);
+        broadcast({type:'hole-removed',hole:{x:old.x,z:old.z}});
+      }
     }
-    holes.push(next);
+    if(reason){send(ws,{type:'rejected-hole',hole:next,reason});return;}
+    holes.push(next);holeTouched.set(next,Date.now());
     broadcast({ type: 'hole', hole: next }, ws);
   } else if (packet.type === 'snow-clear') {
     const target = packet.hole;
     if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return;
     const old = holes.find(item => Math.hypot(item.x - target.x, item.z - target.z) < .5);
     if (!old || Math.hypot(old.x - client.pose.x, old.z - client.pose.z) > 5) return;
-    old.snow = 0;
+    old.snow = 0;holeTouched.set(old,Date.now());
     broadcast({ type: 'snow-clear', hole: { x: old.x, z: old.z } }, ws);
   } else if (packet.type === 'ride') {
     if (packet.owner === null) client.riding = null;

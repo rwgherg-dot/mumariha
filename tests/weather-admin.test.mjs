@@ -10,7 +10,8 @@ test('admin weather authorization, validation, broadcast, late join and automati
   const holiday=data('export function listenTree(){}');
   const source=(await readFile(new URL('../public-room.js',import.meta.url),'utf8'))
     .replace("'./api.js'","'"+api+"'").replace("'./holiday.js'","'"+holiday+"'")
-    .replace("'./weather.js'","'"+new URL('../weather.js',import.meta.url).href+"'");
+    .replace("'./weather.js'","'"+new URL('../weather.js',import.meta.url).href+"'")
+    .replace("'./hole-lifecycle.js'","'"+new URL('../hole-lifecycle.js',import.meta.url).href+"'");
   const {publicMessage}=await import(data(source));
   const now=Date.now;let time=now();Date.now=()=>time;
   const prevWS=globalThis.WebSocket;globalThis.WebSocket={OPEN:1};
@@ -21,8 +22,9 @@ test('admin weather authorization, validation, broadcast, late join and automati
   const last=(ws,type)=>ws.messages.findLast(p=>p.type===type);
   try{
     await send(guest,{type:'hello',name:'Guest',pose});
-    await send(admin,{type:'hello',token:'admin',pose});
+    await send(admin,{type:'hello',token:'admin',name:'Fake admin display',pose});
     assert.deepEqual(last(admin,'admin-state').weatherOverride,{snow:null,wind:null});
+    assert.ok(last(admin,'welcome').players.some(p=>p.name==='Admin'));
     await send(guest,{type:'admin',action:'weather',field:'wind',value:25,request:1});
     assert.equal(last(guest,'admin-result'),undefined);
     let req=0;
@@ -41,7 +43,7 @@ test('admin weather authorization, validation, broadcast, late join and automati
     time+=1000;
     await new Promise(resolve=>setTimeout(resolve,150));
     assert.deepEqual(last(guest,'players').weatherOverride,{snow:100,wind:0});
-    assert.ok(last(guest,'players').holes[0].snow>0,'client-reported zero snowfall cannot stop server accumulation');
+    assert.ok(guest.messages.findLast(p=>p.type==='players'&&Array.isArray(p.holes)).holes[0].snow>0,'client-reported zero snowfall cannot stop server accumulation');
     await command('wind',25,true);
     await command('snow',null,true);
     await command('wind',null,true);
