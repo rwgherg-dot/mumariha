@@ -349,7 +349,12 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   const stored = Object.fromEntries(EQUIPMENT.map(({id})=>[id,{position:items[id].position.clone(),rotation:items[id].rotation.clone()}]));
   const openChair=makeOpenChair(scene), ray=new THREE.Raycaster(), point=new THREE.Vector3();
   const catchModels=new THREE.Group();root.add(catchModels);
-  let held=null, aimed=null, boxOpen=false, fishCount=0;
+  let aimed=null, boxOpen=false, fishCount=0;
+  // A single location is the source of truth for each item, not a single hand slot.
+  const heldIds=()=>EQUIPMENT.filter(({id})=>locations[id]==='hand').map(({id})=>id);
+  const carries=id=>locations[id]==='hand';
+  const hasHeld=()=>EQUIPMENT.some(({id})=>carries(id));
+  const canUse=(id=null)=>tow!=='hand'&&EQUIPMENT.every(item=>carries(item.id)===(item.id===id));
   const height = world.surfaceHeight;
   let tow = 'none';
   let anchorReady = false;
@@ -396,7 +401,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     velocity.set(0, 0);
     angularSpeed = lean = 0;
     for (const { id } of EQUIPMENT) storeItem(id);
-    held=null; aimed=null;closeBox();openChair.visible=false;
+    aimed=null;closeBox();openChair.visible=false;
     catchModels.clear();fishCount=0;
     ground();
     syncItems();
@@ -408,7 +413,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   }
 
   function toggle(position) {
-    if(tow==='none' && held)return {ok:false,attached:false,reason:'hands'};
+    if(tow==='none' && hasHeld())return {ok:false,attached:false,reason:'hands'};
     if (tow === 'vehicle') return { ok: false, attached: true, reason: 'vehicle' };
     if (tow === 'none' && !canAccess(position)) return { ok: false, attached: false, reason: 'distance' };
     setTow(tow === 'hand' ? 'none' : 'hand');
@@ -430,13 +435,13 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     locations[id]='sled';items[id].visible=true;
     if(id==='chair')openChair.visible=false;
     if(id==='box')closeBox();
-    if(held===id)held=null;
   }
 
   function pickup(id) {
-    if(!Object.hasOwn(locations,id)||held||tow==='hand')return {ok:false,reason:'hands'};
+    if(!Object.hasOwn(locations,id)||carries(id))return {ok:false,reason:'item'};
+    if(tow==='hand')return {ok:false,reason:'hands'};
     if(id==='box')closeBox();
-    held=id;locations[id]='hand';
+    locations[id]='hand';
     if(id==='chair')openChair.visible=false;
     scene.add(items[id]);items[id].visible=false;
     return {ok:true,item:id,equipped:true};
@@ -444,30 +449,52 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
 
   function interact(id,position) {
     if(!canAccess(position))return {ok:false,reason:'distance'};
-    if(held===id){storeItem(id);return {ok:true,item:id,equipped:false};}
+    if(carries(id)){storeItem(id);return {ok:true,item:id,equipped:false};}
     if(locations[id]!=='sled')return {ok:false,reason:'ground'};
     return pickup(id);
   }
 
-  function place(position,forward,atFeet=false) {
-    if(!held)return false;
-    const id=held, item=items[id];
-    const distance=atFeet?0:id==='chair'?.65:.7;
-    const side=id==='rod'?.55:id==='box'?.42:0;
-    let x=position.x+forward.x*distance+forward.z*side,z=position.z+forward.z*distance-forward.x*side;
-    if(!world.canWalkPath(position.x,position.z,x,z)){x=position.x;z=position.z;}
+  function takeAll(position) {
+    if(!canAccess(position))return {ok:false,reason:'distance'};
+    if(tow==='hand')return {ok:false,reason:'hands'};
+    const taken=EQUIPMENT.filter(({id})=>locations[id]==='sled').map(({id})=>id);
+    for(const id of taken)pickup(id);
+    return {ok:true,taken};
+  }
+  function returnAll(position) {
+    if(!canAccess(position))return false;
+    for(const id of heldIds())storeItem(id);
+    return true;
+  }
+  function place(id,position,forward) {
+    if(!carries(id))return false;
+    const item=items[id];
+    // Distinct positions around the fisherman: no stack of four items on one spot.
+    const offsets={chair:[0,0],drill:[-.78,1.05],rod:[-.95,-.15],box:[.80,.55]};
+    const [side,distance]=offsets[id];
+    let x=position.x,z=position.z;
+    const candidates=[[side,distance],[side*1.5,distance+.35],[-side,distance+.45],[side,distance-1.0],[0,0]];
+    const spaced=(px,pz)=>EQUIPMENT.every(({id:other})=>other===id||locations[other]!=='ground'||Math.hypot(items[other].position.x-px,items[other].position.z-pz)>.58);
+    for(const [across,ahead] of candidates){
+      const px=position.x+forward.x*ahead+forward.z*across,pz=position.z+forward.z*ahead-forward.x*across;
+      if(world.canWalkPath(position.x,position.z,px,pz)&&spaced(px,pz)){x=px;z=pz;break;}
+    }
     scene.add(item);item.position.set(x,height(x,z)+(id==='rod'?.06:id==='drill'?.095:.012),z);
     item.rotation.set(0,Math.atan2(forward.x,forward.z),0);
-    item.visible=id!=='chair';locations[id]='ground';held=null;
+    item.visible=id!=='chair';locations[id]='ground';
     if(id==='chair'){
       openChair.position.set(x,height(x,z),z);openChair.rotation.y=item.rotation.y;openChair.visible=true;
     }
+    if(id==='box')closeBox();
     return id;
+  }
+  function placeAll(position,forward) {
+    return heldIds().map(id=>place(id,position,forward)).filter(Boolean);
   }
 
   function closeBox() { boxOpen=false;items.box.userData.setOpen(false); }
   function openBox() {
-    if(locations.box==='hand'||!aimed||aimed!=='box')return false;
+    if(locations.box==='hand'||aimed!=='box'||(!canUse()&&!canUse('rod')))return false;
     boxOpen=true;items.box.userData.setOpen(true);return true;
   }
   function boxNearby(position) {
@@ -495,14 +522,19 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     return aimed;
   }
   function updateVisuals(dt,camera,phase,seated=false) {
-    if(held){
-      const item=items[held];
+    const held=heldIds(),multiple=held.length>1;
+    for(const id of held){
+      const item=items[id];
       if(item.parent!==camera)camera.add(item);
-      const active=phase==='drilling'||phase==='holding'||(held==='rod'&&phase!=='idle');
+      const active=phase==='drilling'||phase==='holding'||(id==='rod'&&phase!=='idle');
       item.visible=!active;
-      const offset=held==='box'?[.24,-.39,-.71]:held==='chair'?[.25,-.35,-.72]:held==='drill'?[.22,-.38,-.69]:[.22,-.35,-.68];
-      item.position.set(...offset);
-      item.rotation.set(held==='drill'?.30:0,held==='drill'?-.78:held==='rod'?-1.15:0,held==='chair'?.16:0);
+      // Bundle the long tools to the right, with the chair and box to the left.
+      // Keep the middle of the view usable, including narrow phone screens.
+      const offsets=multiple?{box:[-.26,-.43,-.78],chair:[-.35,-.28,-.85],drill:[.28,-.38,-.79],rod:[.40,-.46,-.91]}:
+        {box:[.24,-.39,-.71],chair:[.25,-.35,-.72],drill:[.22,-.38,-.69],rod:[.22,-.35,-.68]};
+      const [x,y,z]=offsets[id],width=THREE.MathUtils.clamp(camera.aspect??1,.5,1.0);
+      item.position.set(x*width,y,z);
+      item.rotation.set(id==='drill'?.30:id==='chair'&&multiple?.95:0,id==='drill'?-.78:id==='rod'?-1.15:0,id==='chair'?.16:0);
     }
     openChair.visible=locations.chair==='ground'&&(!seated||phase==='drilling');
     const open=items.box.userData.tick(dt);
@@ -628,13 +660,14 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     toggle,
     toggleVehicle,
     detachVehicle() { if (tow === 'vehicle') setTow('none'); },
-    interact, pickup, place, aim, updateVisuals, nearChair, openBox, closeBox, boxNearby, storeFish, tagFish, syncFish,
+    interact, pickup, place, takeAll, returnAll, placeAll, carries, canUse, aim, updateVisuals, nearChair, openBox, closeBox, boxNearby, storeFish, tagFish, syncFish,
     chairPosition:()=>openChair.position,
-    get held(){return held;},
+    get held(){return heldIds();},
+    get hasHeld(){return hasHeld();},
     get aimed(){return aimed;},
     get boxOpen(){return boxOpen;},
     get state() {
-      return { ...sledPose(root), speed: velocity.length(), tow, attached: tow !== 'none', inventory: {...Object.fromEntries(EQUIPMENT.map(({id})=>[id,locations[id]!=='sled'])),bucket:locations.box!=='sled'}, locations:{...locations}, held, fishCount };
+      return { ...sledPose(root), speed: velocity.length(), tow, attached: tow !== 'none', inventory: {...Object.fromEntries(EQUIPMENT.map(({id})=>[id,locations[id]!=='sled'])),bucket:locations.box!=='sled'}, locations:{...locations}, held:heldIds(), fishCount };
     },
     getSeatPosition(out = new THREE.Vector3()) { return seatPosition(root, out); },
     update(dt, position, forward, hitch = null, passenger = false) {

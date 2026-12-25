@@ -170,7 +170,7 @@ export function createUI(document) {
       label=context.gearTarget.code==='KeyQ'?'Q':context.gearTarget.code==='KeyR'?'R':'E';
       headline=context.gearTarget.label;
       hint=context.gearTarget.secondary?.label||'';
-    } else if (phase === 'idle' && fishing.nearIceFish && !context.heldGear) {
+    } else if (phase === 'idle' && fishing.nearIceFish && !context.heldGear.length) {
       label='E';headline=fishing.nearIceFish.name;hint='Подними и отнеси в корыто';
       amount=weight(fishing.nearIceFish.massKg);
 
@@ -204,9 +204,9 @@ export function createUI(document) {
       hint = 'Дождись, пока поднимется флажок';
     } else if (nearHole || phase === 'seated') {
       label = 'F';
-      headline = context.heldGear==='rod'?'Забросить удочку':'Возьми удочку';
-      hint = context.heldGear==='rod'?(isTouch?'Забрось снасть':'F · Забросить  R · Встать'):'R · Встать и взять удочку';
-    } else if (context.heldGear!=='drill') {
+      headline = context.heldGear.length===1&&context.heldGear.includes('rod')?'Забросить удочку':'Возьми удочку';
+      hint = context.heldGear.length===1&&context.heldGear.includes('rod')?(isTouch?'Забрось снасть':'F · Забросить  R · Встать'):'R · Встать и взять удочку';
+    } else if (!context.heldGear.includes('drill')) {
       label = 'Q';
       headline = 'Возьми ледобур';
       hint = 'Он лежит в корыте';
@@ -218,7 +218,7 @@ export function createUI(document) {
 
     // Show an explicit bite cue as well as the animated nod.
     const lineDown = phase === 'waiting' || phase === 'bite';
-    action.hidden = (!isTouch && phase === 'idle' && context.heldGear!=='drill' && headline === 'Возьми ледобур');
+    action.hidden = (!isTouch && phase === 'idle' && !context.heldGear.includes('drill') && headline === 'Возьми ледобур');
     touchStrike.hidden = !isTouch || !lineDown;
     touchDepth.hidden = !isTouch || !lineDown;
     touchDepthDown.hidden = !isTouch || !lineDown;
@@ -264,17 +264,24 @@ export function createUI(document) {
   }
 
   function updateGear(equipment, near, busy) {
-    const held=equipment.held;
+    const held=equipment.held,any=held.length>0;
+    text(find('gear-title'),near?'Корыто':'Снаряжение');
     text(find('gear-detail'), busy?'Закончи действие, прежде чем брать снасти.':
-      !near?'Подойди к корыту.':held?'В руках: '+ITEMS[held]+'. Положи предмет обратно, чтобы взять другой.':'Выбери один предмет. Остальные останутся в корыте.');
+      'В руках: '+held.length+'/4. '+(near?'Бери несколько предметов или возвращай их в корыто.':'Нажми на предмет, чтобы положить его на снег.'));
     for(const button of gearButtons){
       const id=button.dataset.item,location=equipment.locations[id];
-      button.disabled=!near||busy||location==='ground'||(!!held&&held!==id)||equipment.tow==='hand'&&!held;
+      button.disabled=busy||location==='ground'||location==='sled'&&(!near||equipment.tow==='hand');
       const state=document.createElement('small');
-      state.textContent=location==='hand'?'В руках · вернуть':location==='ground'?'На снегу':'В корыте · взять';
+      state.textContent=location==='hand'?(near?'В руках · вернуть':'В руках · на снег'):location==='ground'?'На снегу':'В корыте · взять';
       button.replaceChildren(document.createTextNode(ITEMS[id]),state);
+      const drop=find('gear-drop-'+id);
+      drop.hidden=!near||location!=='hand';drop.disabled=busy;
     }
-    find('rope').disabled=busy||(!near&&!equipment.attached)||!!held;
+    const takeAll=find('gear-take-all'),returnAll=find('gear-return-all'),placeAll=find('gear-place-all');
+    takeAll.hidden=!near;takeAll.disabled=busy||equipment.tow==='hand'||!Object.values(equipment.locations).includes('sled');
+    returnAll.hidden=!near||!any;returnAll.disabled=busy||!any;
+    placeAll.hidden=!any;placeAll.disabled=busy||!any;
+    find('rope').disabled=busy||(!near&&!equipment.attached)||any;
     text(find('rope'),equipment.attached?'Отпустить верёвку':'Взять верёвку');
   }
 

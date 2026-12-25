@@ -142,6 +142,9 @@ kbd { font: 650 .75rem/1.15 var(--sans); display: inline-flex; align-items: cent
 .result-list li span { color: #dddddd; text-align: right; }
 .gear-items { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .gear-items .button { justify-content: center; flex-direction: column; font-size: .84rem; text-align: center; }
+.gear-slot { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.gear-slot .gear-drop { min-height: 34px; padding: 5px 8px; font-size: .73rem; }
+.gear-slot [hidden] { display: none; }
 .gear-items small { font-size: .68rem; color: #dadada; }
 #touch-controls { display: none; }
 .joystick {

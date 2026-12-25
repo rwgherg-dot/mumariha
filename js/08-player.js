@@ -683,7 +683,7 @@ const touchMove = new THREE.Vector2();
   let jigNod = 0;
   let seatedPose = false;
   let hasDrill = false;
-  let hasCarry=false,hasRod=false;
+  let hasCarry=false,hasRod=false,carryCount=0;
   let gripReady = false;
   let drillAngle = 0;
   let drillDepth = 0;
@@ -824,7 +824,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     firstPersonRod.visible = gripHand.visible = fishing;
     sleeve.visible = cuff.visible = fishing || holding || carryingGear;
     glove.visible = holding || carryingGear;
-    fishHand.visible = holding;
+    fishHand.visible = holding || carryingGear && carryCount>1;
     const raise = holding ? THREE.MathUtils.smoothstep(poseTime, 0, .28) : 0;
     const fishSway = Math.sin(phase) * stride * .010;
     const reach = Math.max(.72, .46 / camera.aspect);
@@ -876,7 +876,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       gripReady = false;
       const sway = Math.sin(phase) * stride;
       const swayY = Math.abs(Math.cos(phase)) * stride * 0.014;
-      glove.position.set(0.24, -0.215 - swayY, -0.52 + sway * .02);
+      glove.position.set(.24*Math.min(1,camera.aspect), -.27 - swayY, -.63 + sway * .02);
+      if(carryCount>1)fishHand.position.set(-.25*Math.min(1,camera.aspect),-.27-swayY,-.66-sway*.02);
       wrist.copy(glove.position);
       wrist.y -= 0.048;
       wrist.z += 0.055;
@@ -995,8 +996,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
         aim.set(s * (reeling ? 0.18 : 0.226),
           0.846 + (reeling ? 0.145 : 0) + (s > 0 ? castMotion * 0.20 + .085 * jigLift : 0),
           0.395 + (s > 0 ? -0.09 * castMotion : 0));
-      } else if (hasCarry && s > 0) {
-        aim.set(0.28, 0.88, 0.22);
+      } else if (hasCarry && (s > 0 || carryCount>1)) {
+        aim.set(s*0.28, 0.88, 0.22);
       } else {
         const armSwing = -s * swing * stride * .27;
         aim.set(s * 0.365, 0.862, 0.071);
@@ -1110,7 +1111,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     },
     setEquipment(inventory, collectedCount = 0) {
       hasDrill = Boolean(inventory.drill);
-      hasCarry=!!inventory.carry;hasRod=inventory.carry==='rod';
+      const carried=Array.isArray(inventory.carry)?inventory.carry:inventory.carry?[inventory.carry]:[];
+      carryCount=carried.length;hasCarry=carryCount>0;hasRod=carried.includes('rod');
     },
     getForward(out = new THREE.Vector3()) {
       return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));

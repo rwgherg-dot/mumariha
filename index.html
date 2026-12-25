@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=bw1">
+  <link rel="stylesheet" href="./02-style.css?v=carry2">
   <link rel="stylesheet" href="./winter.css?v=bitefix1">
   <link rel="stylesheet" href="./catch.css?v=festival1">
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
@@ -29,7 +29,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=kit1"></script>
+  <script type="module" src="./03-game.js?v=carry2"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -527,11 +527,14 @@
         <h2 id="gear-title">Корыто</h2>
         <p id="gear-detail"></p>
         <div id="gear-items" class="gear-items">
-          <button class="button button-ghost" type="button" data-item="drill">Ледобур</button>
-          <button class="button button-ghost" type="button" data-item="chair">Стул</button>
-          <button class="button button-ghost" type="button" data-item="rod">Удочка</button>
-         <button class="button button-ghost" type="button" data-item="box">Ящик с приманками</button>
+          <div class="gear-slot"><button class="button button-ghost" type="button" data-item="drill">Ледобур</button><button class="button button-ghost gear-drop" type="button" id="gear-drop-drill" data-drop-item="drill" hidden>На снег</button></div>
+          <div class="gear-slot"><button class="button button-ghost" type="button" data-item="chair">Стул</button><button class="button button-ghost gear-drop" type="button" id="gear-drop-chair" data-drop-item="chair" hidden>На снег</button></div>
+          <div class="gear-slot"><button class="button button-ghost" type="button" data-item="rod">Удочка</button><button class="button button-ghost gear-drop" type="button" id="gear-drop-rod" data-drop-item="rod" hidden>На снег</button></div>
+          <div class="gear-slot"><button class="button button-ghost" type="button" data-item="box">Ящик с приманками</button><button class="button button-ghost gear-drop" type="button" id="gear-drop-box" data-drop-item="box" hidden>На снег</button></div>
         </div>
+        <button id="gear-take-all" class="button button-ghost" type="button">Взять всё из корыта</button>
+        <button id="gear-return-all" class="button button-ghost" type="button" hidden>Вернуть всё в корыто</button>
+        <button id="gear-place-all" class="button button-ghost" type="button" hidden>Положить всё на снег</button>
         <button id="rope" class="button button-ghost" type="button">Взять верёвку</button>
         <button class="button button-ghost" type="button" data-resume>Закрыть</button>
       </section>
@@ -548,7 +551,7 @@
         <h2 id="actions-title">На льду</h2>
         <button class="button button-ghost" type="button" data-game-action="KeyY">Включить / выключить свет <kbd>Y</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyU">Поставить / забрать свет <kbd>U</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто / положить снасть <kbd>Q</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyQ">Снаряжение / корыто <kbd>Q</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>

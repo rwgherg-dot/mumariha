@@ -5,24 +5,30 @@ import {readFileSync} from 'node:fs';
 import {createEquipment} from '../js/10-equipment.js';
 
 const world={surfaceHeight:()=>0,parkingYaw:0,canWalkPath:()=>true,canStretchRope:()=>true,advanceFootprint:()=>1};
-test('equipment exists in one physical location, and a second load cannot be carried',()=>{
+test('all four items can be carried while hands-on actions require the right load',()=>{
   const scene=new THREE.Scene(),kit=createEquipment(scene,world,[0,0]),p=new THREE.Vector3(kit.state.x,0,kit.state.z);
   const forward=new THREE.Vector3(0,0,1);
   assert.deepEqual(kit.state.locations,{drill:'sled',chair:'sled',rod:'sled',box:'sled'});
   assert.equal(kit.interact('drill',p).ok,true);
-  assert.equal(kit.interact('rod',p).ok,false);
+  assert.equal(kit.interact('rod',p).ok,true);
+  assert.equal(kit.takeAll(p).ok,true);
+  assert.equal(kit.held.length,4);
+  assert.equal(kit.canUse('drill'),false);
+  assert.equal(kit.canUse('rod'),false);
   assert.equal(kit.toggle(p).reason,'hands');
-  assert.equal(kit.place(p,forward),'drill');
+  for(const id of ['rod','chair','box'])assert.equal(kit.place(id,p,forward),id);
+  assert.equal(kit.canUse('drill'),true);
+  assert.equal(kit.place('drill',p,forward),'drill');
+  assert.equal(kit.canUse(),true);
   assert.equal(kit.state.locations.drill,'ground');
   assert.equal(kit.interact('drill',p).ok,false);
   assert.equal(kit.pickup('drill').ok,true);assert.equal(kit.interact('drill',p).ok,true);
   assert.equal(kit.state.locations.drill,'sled');
-  assert.equal(kit.interact('chair',p).ok,true);kit.place(p,forward,true);
   assert.equal(kit.nearChair(p),true);
-  assert.equal(kit.interact('rod',p).ok,true);
-  assert.equal(kit.state.locations.chair,'ground');
+  assert.equal(kit.pickup('rod').ok,true);
+  assert.equal(kit.canUse('rod'),true);
   kit.reset([0,0]);
-  assert.equal(kit.held,null);assert.equal(kit.nearChair(p),false);
+  assert.deepEqual(kit.held,[]);assert.equal(kit.nearChair(p),false);
   assert.ok(Object.values(kit.state.locations).every(v=>v==='sled'));
 });
 
@@ -34,7 +40,7 @@ test('the original model supplies a lid hinge with the expected closed rotation'
   assert.ok(gltf.nodes.some(n=>n.extras?.license==='CC0-1.0'));
   const scene=new THREE.Scene(),kit=createEquipment(scene,world,[0,0]),p=new THREE.Vector3(kit.state.x,0,kit.state.z);
   const f=new THREE.Vector3(0,0,1),camera=new THREE.PerspectiveCamera(60,1,.05,30);scene.add(camera);
-  kit.interact('box',p);kit.place(p,f);
+  kit.interact('box',p);kit.place('box',p,f);
   const box=scene.children.find(o=>o.userData.setOpen);
   camera.position.copy(p).add(new THREE.Vector3(0,1.4,0));
   camera.lookAt(box.position.clone().add(new THREE.Vector3(0,.08,0)));scene.updateMatrixWorld(true);
