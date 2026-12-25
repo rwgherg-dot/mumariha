@@ -113,6 +113,9 @@ const vertexShader = `
       gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
     }
     flakeLight = vec3(.85,.92,1.)*(.038+1.23*light);
+    // Unlit flakes should not glow at night; actual spotlights still light
+    // individual particles inside the beam.
+    flakeLight = mix(flakeLight,vec3(.014,.015,.017),(1.-light)*(1.-light));
     // Only the nearest real spotlights contribute: flakes light up in the
     // headlamp/vehicle beam, not everywhere in front of the camera.
     if(depth>0. && dist<44.) {

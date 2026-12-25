@@ -1,4 +1,4 @@
-import { polarUniforms, polarSnow } from './55-cinematic-winter.js?v=overcast1';
+import { polarUniforms, polarSnow } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
 import { treeDrawCount } from './53-render-optimise.js?v=perf1';
 

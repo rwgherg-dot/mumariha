@@ -1,6 +1,7 @@
-import { createFilmCamera } from './55-cinematic-winter.js?v=overcast1';
-import { SNOW_QUALITY } from './52-snowfall.js?v=snowstorm1';
-import { createWinterPost } from './47-winter-post.js?v=arctic1';
+import { Vector3, MathUtils } from 'three';
+import { createFilmCamera } from './55-cinematic-winter.js?v=night1';
+import { SNOW_QUALITY } from './52-snowfall.js?v=night1';
+import { createWinterPost } from './47-winter-post.js?v=night1';
 
 const storageKey = 'mumariha.graphics.v1';
 const mobile = matchMedia('(pointer: coarse), (hover: none)').matches ||
@@ -87,6 +88,35 @@ export function createGraphics(onChange) {
   if (saved?.extreme === 1 && saved.shaders === undefined) settings.shaders = presets.extreme.shaders;
   if (saved && saved.snowQuality === undefined) settings.snowQuality = saved.extreme === 1 ? 3 : 0;
   let post = null, postKey = '';
+  let eyeLight=0, exposureAt=0;
+  const eyeDirection=new Vector3(), beamDelta=new Vector3();
+  function nightExposure(game,view,now) {
+    const night=1-game.world.postLight.day;
+    const transport=game.transport;
+    let target=0;
+    if(night>.001&&transport?.headlight){
+      if(transport.mode()==='driver'){
+        target=1;
+      }else{
+        // Adapt while looking at the illuminated snow near the parked sled.
+        const p=transport.vehiclePosition,yaw=transport.vehicleYaw;
+        if(p){
+          beamDelta.set(p.x+Math.sin(yaw)*8,p.y+.10,p.z+Math.cos(yaw)*8).sub(view.position);
+          const d=beamDelta.length();
+          if(d>.1&&d<24){
+            view.getWorldDirection(eyeDirection);
+            const facing=MathUtils.smoothstep(beamDelta.multiplyScalar(1/d).dot(eyeDirection),.2,.72);
+            target=.85*facing*(1-MathUtils.smoothstep(d,6,24));
+          }
+        }
+      }
+    }
+    const dt=exposureAt?Math.min(.25,Math.max(0,(now-exposureAt)/1000)):1/60;
+    exposureAt=now;
+    // Rapid constriction; gradual dark adaptation, measured in actual seconds.
+    eyeLight=MathUtils.damp(eyeLight,target,target>eyeLight?5.5:1.35,dt);
+    return 1-.68*eyeLight*night*night;
+  }
 
   for (const [title, rows] of groups) {
     const group = document.createElement('fieldset');
@@ -238,6 +268,9 @@ export function createGraphics(onChange) {
       const now = performance.now();
       const view = filmCamera(game, filming ? settings.film : 0, now);
       const visible = camera.visible;
+      const exposure=renderer.toneMappingExposure;
+      const adapt=nightExposure(game,view,now);
+      renderer.toneMappingExposure=settings.brightness/100*adapt;
       try {
         if (view !== camera) camera.visible = false;
         if (settings.cinematic) world.captureLake(renderer, view, now);
@@ -247,8 +280,17 @@ export function createGraphics(onChange) {
           post = null;
           refresh();
         }
-        renderer.render(scene, view);
+        // In the direct render path fog blends after tone mapping.
+        // Match night exposure there; HDR post already grades the fog.
+        const fog=scene.fog?.color;
+        if(fog&&adapt<.999){
+          const r=fog.r,g=fog.g,b=fog.b;
+          fog.multiplyScalar(adapt);
+          try{renderer.render(scene,view);}
+          finally{fog.setRGB(r,g,b);}
+        }else renderer.render(scene, view);
       } finally {
+        renderer.toneMappingExposure=exposure;
         camera.visible = visible;
       }
     },

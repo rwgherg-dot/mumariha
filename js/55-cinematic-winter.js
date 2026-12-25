@@ -40,7 +40,7 @@ export const polarSky = `
     atmosphereColor=mix(atmosphereColor,rose*(.43+.75*facing),sunset*exp(-elevation*2.7));
     vec3 lightColor=mix(vec3(1.,.945,.84),vec3(1.,.44,.115),winterWarm);
     atmosphereColor+=lightColor*mie*(.46+.38*winterWarm);
-    vec3 nightBase=mix(vec3(.012,.036,.083),vec3(.001,.0035,.017),smoothstep(.01,.56,elevation));
+    vec3 nightBase=mix(horizon,zenith,smoothstep(.02,.75,elevation));
     vec3 clearColor=mix(nightBase,atmosphereColor,winterDay);
     float r=length(ray-winterSun);
     float disk=1.-smoothstep(.006,.009+fwidth(r)*.65,r);
@@ -152,7 +152,7 @@ export const polarSnow = `
   if(polarDrift>.001) {
     vec2 air=world*vec2(.04,.32)-winterWind*vec2(28.,49.);
     float drift=smoothstep(.56,.85,texture2D(winterField,air).r);
-    lit+=vec3(.22,.27,.34)*drift*polarDrift*(.11+.89*winterDay)*(1.-abs(viewDir.y));
+    lit+=vec3(.22,.27,.34)*drift*polarDrift*(.11+.89*winterDay)*mix(.25,1.,winterDay)*(1.-abs(viewDir.y));
   }
 #endif
 `;
@@ -212,8 +212,7 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
     uniforms.polarDrift.value=T.MathUtils.smoothstep(weather.gustWind,5,21)*(.25+.75*weather.snowfall);
     ambient.groundColor.lerp(iceSky,.23*light).lerp(violet,warm*.55*light);
     const darkness=1-light;
-    ambient.intensity+=.19*darkness;
-    daylight.intensity+=.115*darkness*clear;
+    // Night illumination is calibrated in createWorld for every preset.
     glazing.emissiveIntensity=1.38*darkness+.32*warm;
     ambient.color.g+=.14*strength;
     ambient.color.b+=.045*strength;

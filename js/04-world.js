@@ -1,13 +1,13 @@
 import { createMappedForest } from './58-mapped-forest.js?v=forest1';
-import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=overcast1';
+import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=rightlane1';
 import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=rightlane1';
 import { createSnowImprints } from './61-snow-imprints.js?v=fix2';
-import { createSnowfall } from './52-snowfall.js?v=perf1';
+import { createSnowfall } from './52-snowfall.js?v=night1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=forest1';
+import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=night1';
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
@@ -375,8 +375,8 @@ function addLake(scene, texture, snowTexture, winter) {
         vec3 moonRay=normalize(mat3(viewMatrix)*vec3(-46.,26.,-36.));
         float lunar=max(0.,dot(reflect(-iceView,iceUp),moonRay));
         float grazing=pow(1.0-clamp(dot(iceView,iceUp),0.,1.),4.);
-        outgoingLight+=vec3(.41,.64,1.)*iceSky.x*iceSky.y*
-          (pow(lunar,48.)*(.012+.075*glaze)*(.3+sweep)+grazing*.008);
+        outgoingLight+=vec3(.70,.76,.86)*iceSky.x*iceSky.y*
+          (pow(lunar,48.)*(.007+.041*glaze)*(.3+sweep)+grazing*.0012);
         ${iceLight}
         ${polarLight}
         #include <opaque_fragment>
@@ -683,8 +683,8 @@ function addSky(scene) {
         float moonDistance = length(ray - moonDirection);
         float clearSky = (1.0 - coverage) * (1.0 - weather);
         float moonDisc = 1.0 - smoothstep(.0080, .0093, moonDistance);
-        float halo = exp(-moonDistance * 31.0) * .042 + exp(-moonDistance * 7.0) * .006;
-        halo += .006 * exp(-abs(moonDistance-.098)*140.0);
+        float halo = exp(-moonDistance * 38.0) * .016 + exp(-moonDistance * 11.0) * .002;
+        halo += .002 * exp(-abs(moonDistance-.098)*140.0);
         moonDisc *= .62 + .38 * noise(ray.xz * 420.);
         // Thin moving curtains low in the northern sky, obscured by clouds.
         float north = smoothstep(.05,.75,ray.z);
@@ -912,10 +912,16 @@ export function createWorld(scene) {
   const stormDay = new THREE.Color(0xcbdbeb);
   const twilight = new THREE.Color(0xc0a3a6);
   const sunsetLight = new THREE.Color(0xffbb81);
-  const nightSky = new THREE.Color(0x050b18);
-  const nightHaze = new THREE.Color(0x172638);
-  const nightStorm = new THREE.Color(0x101c2a);
-  const nightLight = new THREE.Color(0x9bb6df);
+  // Neutral, dark-adapted winter sky, not a blue daytime exposure.
+  const nightSky = new THREE.Color(0x12161d);
+  const nightHaze = new THREE.Color(0x1b2025);
+  const nightStorm = new THREE.Color(0x171819);
+  const nightLight = new THREE.Color(0xc5cbd6);
+  const nightCloudLight = new THREE.Color(0xc3c1be);
+  const nightAmbient = new THREE.Color(0xb0b6bf);
+  const nightCloudAmbient = new THREE.Color(0xb3b2ae);
+  const nightGround = new THREE.Color(0x777b80);
+  const nightCloudGround = new THREE.Color(0x737371);
   const dayAmbient = new THREE.Color(0xe5efff);
   const dayGround = new THREE.Color(0x91acbc);
   let elapsed = 0;
@@ -971,10 +977,11 @@ export function createWorld(scene) {
     const sunset = THREE.MathUtils.smoothstep(time, NIGHTFALL - 30, NIGHTFALL + 30);
     light = sunrise * (1 - sunset);
     const darkness = 1 - light;
-    snowCover.skyLight.set(darkness * darkness, 1 - storm);
+    const deepNight = darkness * darkness;
+    snowCover.skyLight.set(deepNight, (1 - storm) * (1 - skyOvercast));
     const dusk = 4 * (sunrise * (1 - sunrise) + sunset * (1 - sunset)) * (1 - storm);
     const uniforms = sky.material.uniforms;
-    scene.fog.color.copy(clearFog).lerp(nightHaze, darkness).lerp(stormFog, storm * light).lerp(nightStorm, storm * darkness);
+    scene.fog.color.copy(clearFog).lerp(nightHaze, darkness).lerp(stormFog, storm * light).lerp(nightStorm, Math.max(storm,skyOvercast) * darkness);
     uniforms.horizon.value.copy(morning).lerp(day, light).lerp(nightHaze, darkness).lerp(twilight, dusk * 0.44).lerp(scene.fog.color, storm);
     uniforms.zenith.value.copy(zenith).lerp(highSky, light).lerp(snowSky, storm).lerp(nightSky, darkness);
     uniforms.skyOvercast.value = skyOvercast;
@@ -988,15 +995,20 @@ export function createWorld(scene) {
     // of snow suspended in the air; graphics quality never clears the storm.
     scene.fog.density = Math.max(minFog,optics.density);
     visibility = snowOptics(snowfall,conditions.wind,darkness).visibility;
-    daylight.color.copy(warmDay).lerp(stormDay, storm).lerp(nightLight, darkness);
+    daylight.color.copy(warmDay).lerp(stormDay, storm).lerp(nightLight, darkness).lerp(nightCloudLight, skyOvercast * deepNight);
     daylight.color.lerp(sunsetLight, dusk * .58);
-    daylight.intensity = (0.19 + 1.82 * light) * (1 - .77 * storm);
+    // Keep daylight unchanged. A cloud deck removes almost all directional
+    // moonlight, but faint diffuse sky illumination remains on the snow.
+    daylight.intensity = THREE.MathUtils.lerp((0.19 + 1.82 * light) * (1 - .77 * storm),
+      THREE.MathUtils.lerp(.075,.006,skyOvercast),deepNight);
     daylight.shadow.intensity = (0.42 + 0.18 * light) * (1 - .78 * storm);
-    ambient.intensity = (.19 + 1.8 * light) * (1 - .25 * storm);
-    ambient.color.setHex(0x779aca).lerp(dayAmbient, light);
-    ambient.groundColor.setHex(0x25364e).lerp(dayGround, light);
-    // The daylight HDR never becomes a bright daytime sky at night; weather/clock still control power.
-    scene.environmentIntensity = (.002 + .23 * light) * (1 - .62 * storm);
+    ambient.intensity = THREE.MathUtils.lerp((.19 + 1.8 * light) * (1 - .25 * storm),
+      THREE.MathUtils.lerp(.145,.097,skyOvercast),deepNight);
+    ambient.color.copy(nightAmbient).lerp(nightCloudAmbient,skyOvercast).lerp(dayAmbient,light);
+    ambient.groundColor.copy(nightGround).lerp(nightCloudGround,skyOvercast).lerp(dayGround,light);
+    // The daytime HDR must not illuminate bare ice at night.
+    scene.environmentIntensity = THREE.MathUtils.lerp((.002 + .23 * light) * (1 - .62 * storm),
+      THREE.MathUtils.lerp(.0007,.0002,skyOvercast),deepNight);
     const x = Math.round(camera.position.x * 2) / 2;
     const z = Math.round(camera.position.z * 2) / 2;
     daylight.target.position.set(x, 0, z);

@@ -151,11 +151,12 @@ const compose = common + `
       vec3 detail=texture2D(frameColor,coord).rgb-nearby;
       rgb+=clamp(detail,-.11,.11)*cinema.w*(1.-blur);
       float fog=air*(1.-exp(-.009*min(z,250.)))*(1.-smoothstep(325.,1050.,z));
-      vec3 mist=mix(vec3(.021,.051,.098),mix(vec3(.44,.62,.86),vec3(.87,.375,.235),warmth),day);
+      vec3 nightMist=mix(vec3(.009,.0105,.012),vec3(.008,.008,.008),wet);
+      vec3 mist=mix(nightMist,mix(vec3(.44,.62,.86),vec3(.87,.375,.235),warmth),day);
       rgb=mix(rgb,mist,fog*(.175+.12*wet));
       float luma=luminance(rgb);
       vec3 cool=mix(vec3(.91,.985,1.08),vec3(.88,.81,1.13),warmth);
-      rgb*=mix(cool,vec3(1.05,1.,.945),smoothstep(.06,.92,luma));
+      rgb*=mix(vec3(1.),mix(cool,vec3(1.05,1.,.945),smoothstep(.06,.92,luma)),.20+.80*day);
       rgb=mix(rgb,vec3(luma),.13*wet);
       vec2 streak=(coord-.5)+(sun-.5)*.51;
       streak.x*=pixel.y/pixel.x;
@@ -245,7 +246,8 @@ export function createWinterPost(renderer, quality, antialias) {
     if(fx?.enabled){
       uniforms.cinema.value.set(1,fx.bloom,fx.shafts,fx.sharp);
       uniforms.atmosphereGrade.value.set(sky.warm*sky.day*sky.clear,fx.haze,1-sky.clear,fx.aurora);
-      const target=1.36-.45*sky.day+.07*(1-sky.clear);
+      // The shared renderer exposure is responsible for headlight adaptation.
+      const target=THREE.MathUtils.lerp(1.36-.45*sky.day+.07*(1-sky.clear),1,(1-sky.day)**2);
       uniforms.eyeAdapt.value=lastDraw?THREE.MathUtils.damp(uniforms.eyeAdapt.value,target,1.65,(now-lastDraw)*.001):target;
       lastDraw=now;
     } else {
