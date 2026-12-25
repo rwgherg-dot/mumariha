@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=arrival1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=sled3';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=snowcontact1';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -101,7 +101,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
           objects.vehicle.root.rotation.y = data.vehicle.yaw;
         }
          const model = objects.vehicle;
-        alignSnowmobileToGround(model.root,world,data.vehicle.x,data.vehicle.z,data.vehicle.yaw,dt);
+        alignSnowmobileToGround(model.root,world,data.vehicle.x,data.vehicle.z,data.vehicle.yaw,dt,data.vehicle.steer);
         model.setSkins(data.skins);
         model.setSteer(data.vehicle.steer);
 
@@ -160,6 +160,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     getVehicleThrottle(){return vehicle.throttle;},
     get vehiclePosition() { return vehicle.position; },
     get vehicleYaw() { return vehicle.yaw; },
+    get vehicleSteer() { return vehicle.steer; },
     canHitchAimed(camera) {
       if (!vehicle.riding || Math.abs(vehicle.speed) > HITCH_SPEED_LIMIT || equipment.state.tow !== 'none') return false;
       equipment.getSeatPosition(sledAim).sub(camera.position).normalize();

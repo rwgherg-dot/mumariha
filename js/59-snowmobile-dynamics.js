@@ -3,7 +3,7 @@ export const MAX_SPEED = 75 / 3.6;
 export const MAX_REVERSE = 4.1;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const approach = (x, y, d) => x + clamp(y - x, -d, d);
-export const createDriveState = () => ({ speed: 0, power: 0, brake: false, hold: 0 });
+export const createDriveState = () => ({ speed: 0, power: 0, brake: false, hold: 0, brakePressure: 0 });
 
 export function stepDrive(state, dt, input, surface = {}) {
   const { ice = false, factor = 1, admin = false, towing = false } = surface;
@@ -19,10 +19,12 @@ export function stepDrive(state, dt, input, surface = {}) {
   const hold = Math.max(0, state.hold - dt);
   state.hold = hold;
   state.brake = explicit || opposing || hold > 0;
+  state.brakePressure = (state.brakePressure || 0) + ((state.brake ? 1 : 0) - (state.brakePressure || 0)) * (1 - Math.exp(-dt * 9));
   state.power += ((state.brake ? 0 : desired) - state.power) * (1 - Math.exp(-dt * 10));
   if (state.brake) {
-    // Weak track braking on ice, additional resistance in loose snow.
-    const brakingForce = (ice ? 1.15 : 2.15 + .35 * snow) + (towing ? -.12 : 0);
+    // Moderate track braking builds over a fraction of a second. Less grip
+    // on ice, more resistance on packed and loose snow.
+    const brakingForce = ((ice ? 2.25 : 3.05 + .20 * snow) - (towing ? .12 : 0)) * state.brakePressure;
     state.speed = approach(old, 0, (drag + brakingForce) * dt);
     if (Math.abs(state.speed) < .055) {
       state.speed = 0;

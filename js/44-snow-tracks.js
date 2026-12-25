@@ -2,12 +2,12 @@ import * as THREE from 'three';
 
 // Reusable decal batches; remote traces use the rendered roster poses.
 // The vehicle scan is a local asset and the terrain underneath is compacted.
-function texture(kind) {
+function footTexture() {
   const canvas=document.createElement('canvas');
   canvas.width=128;canvas.height=256;
   const c=canvas.getContext('2d');
   c.clearRect(0,0,128,256);
-  if(kind==='foot'){
+  {
     c.save();
     c.beginPath();c.moveTo(64,8);c.bezierCurveTo(89,8,105,24,105,70);
     c.bezierCurveTo(104,102,91,125,89,145);c.lineTo(91,204);
@@ -25,10 +25,6 @@ function texture(kind) {
       c.beginPath();c.moveTo(64-width/2,y+5);c.lineTo(64,y+13);c.lineTo(64+width/2,y+5);c.stroke();
     }
     c.restore();
-  }else if(kind==='sled'){
-    c.fillStyle='rgba(93,117,138,.42)';c.fillRect(40,0,48,256);
-    c.fillStyle='rgba(98,126,150,.30)';c.fillRect(10,0,11,256);c.fillRect(107,0,11,256);
-    c.fillStyle='rgba(56,76,95,.36)';for(let y=0;y<256;y+=18)c.fillRect(42,y,44,6);
   }
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
@@ -36,16 +32,20 @@ function texture(kind) {
 }
 
 function batch(scene,world,kind,capacity,clock) {
-  const vehicle=kind==='sled',COLS=vehicle?9:3,ROWS=3,VERTICES=COLS*ROWS,TRIS=(COLS-1)*(ROWS-1)*2;
+  const vehicle=kind==='sled';
+  // Extra cross-track vertices at the ski and tread edges keep the original
+  // scan conforming to a real rut instead of bridging across the depression.
+  const cross=vehicle?[-.775,-.60,-.51,-.45,-.36,-.30,-.235,-.12,0,.12,.235,.30,.36,.45,.51,.60,.775]:[-.075,0,.075];
+  const COLS=cross.length,ROWS=3,VERTICES=COLS*ROWS,TRIS=(COLS-1)*(ROWS-1)*2;
   const position=new Float32Array(capacity*VERTICES*3);
   const uv=new Float32Array(capacity*VERTICES*2);
   const birth=new Float32Array(capacity*VERTICES);
   const opacity=new Float32Array(capacity*VERTICES),along=new Float32Array(capacity*VERTICES);
-  const index=new Uint16Array(capacity*TRIS*3);
+  const index=new (vehicle?Uint32Array:Uint16Array)(capacity*TRIS*3);
   for(let i=0;i<capacity;i++){
     const v=i*VERTICES;let k=i*TRIS*3;
     for(let j=0;j<ROWS;j++)for(let x=0;x<COLS;x++){
-      const n=v+j*COLS+x;uv[n*2]=x/(COLS-1);uv[n*2+1]=along[n]=j/(ROWS-1);
+      const n=v+j*COLS+x;uv[n*2]=cross[x]/(vehicle?1.55:.15)+.5;uv[n*2+1]=along[n]=j/(ROWS-1);
       if(j<ROWS-1&&x<COLS-1){index.set([n,n+COLS,n+1,n+1,n+COLS,n+COLS+1],k);k+=6;}
     }
   }
@@ -57,21 +57,11 @@ function batch(scene,world,kind,capacity,clock) {
   geometry.setAttribute('trailBirth',new THREE.BufferAttribute(birth,1).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('trailOpacity',new THREE.BufferAttribute(opacity,1).setUsage(THREE.DynamicDrawUsage));
   geometry.setIndex(new THREE.BufferAttribute(index,1));geometry.setDrawRange(0,0);
-  let scan=texture(kind),bump=null;
-  if(vehicle)scan.wrapT=THREE.RepeatWrapping;
-  const material=new THREE.MeshStandardMaterial({map:scan,bumpScale:vehicle?.026:0,roughness:1,metalness:0,transparent:true,
+  // The downloaded colour and bump scans are the only vehicle texture.
+  // Never silently substitute the old hand-painted bars if loading fails.
+  let scanReady=!vehicle;
+  const material=new THREE.MeshStandardMaterial({map:vehicle?null:footTexture(),bumpScale:vehicle?.026:0,roughness:1,metalness:0,transparent:true,
     depthWrite:false,alphaTest:.008,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  if(vehicle&&typeof document.createElementNS==='function'){
-    const loader=new THREE.TextureLoader();
-    loader.load('./assets/graphics/snowmobile/track-color.webp',loaded=>{
-      loaded.colorSpace=THREE.SRGBColorSpace;loaded.wrapT=THREE.RepeatWrapping;loaded.anisotropy=4;
-      scan.dispose();scan=loaded;material.map=loaded;material.needsUpdate=true;
-    },undefined,()=>{});
-    loader.load('./assets/graphics/snowmobile/track-bump.webp',loaded=>{
-      loaded.wrapT=THREE.RepeatWrapping;loaded.anisotropy=4;
-      bump=loaded;material.bumpMap=bump;material.needsUpdate=true;
-    },undefined,()=>{});
-  }
   const life=kind==='foot'?500:620;
   material.onBeforeCompile=shader=>{
     shader.uniforms.trailClock=clock;
@@ -90,11 +80,25 @@ function batch(scene,world,kind,capacity,clock) {
   mesh.name=kind==='foot'?'Следы ботинок':'Следы гусениц и лыж';
   mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;mesh.renderOrder=3;scene.add(mesh);
   let next=0,oldest=0,count=0,dirty=false,rangeDirty=false;
+  if(vehicle&&typeof document.createElementNS==='function'){
+    const loader=new THREE.TextureLoader();
+
+    const failed=error=>console.warn('Не загрузился оригинальный скан следа снегохода:',error);
+    const load=(file,onLoad)=>loader.load(new URL('../assets/graphics/snowmobile/'+file+'?v=scanrestore1',import.meta.url).href,onLoad,undefined,failed);
+    load('track-color.webp',scan=>{
+      scan.colorSpace=THREE.SRGBColorSpace;scan.wrapT=THREE.RepeatWrapping;scan.anisotropy=4;
+      material.map=scan;scanReady=true;material.needsUpdate=true;rangeDirty=true;
+    });
+    load('track-bump.webp',bump=>{
+      bump.wrapT=THREE.RepeatWrapping;bump.anisotropy=4;
+      material.bumpMap=bump;material.needsUpdate=true;
+    });
+  }
   const dates=new Float32Array(capacity);
   const materials=[material,material];
   const stride=TRIS*3;
   function updateRange(){
-    mesh.visible=count>0;
+    mesh.visible=count>0&&scanReady;
     geometry.clearGroups();
     // Preserve the original physical index order, even after the ring wraps.
     // Only fully transparent, expired stamps are omitted.
@@ -109,22 +113,35 @@ function batch(scene,world,kind,capacity,clock) {
     }
     rangeDirty=false;
   }
-  function stamp(x,z,yaw,side=0,distance=0) {
-    if(world.isIce(x,z))return false;
-    const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
-    const width=vehicle?1.14:.15,length=vehicle?.69:.30;
-    const cx=x+rx*side,cz=z+rz*side;
-    if(world.isIce(cx,cz))return false;
-    if(vehicle)world.deformSnow?.(cx,cz,yaw);
-    const strength=world.isCleared(cx,cz) ? (vehicle?.55:.69) : (vehicle?.86:1);
-    const start=next*VERTICES;
-    for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
-      const r=(i/(COLS-1)-.5)*width,f=(j/(ROWS-1)-.5)*length;
-      const px=cx+rx*r+fx*f,pz=cz+rz*r+fz*f,n=start+j*COLS+i;
-      const y=world.trackHeight(px,pz);
-      position.set([px,y,pz],n*3);
-      if(vehicle)uv[n*2+1]=(distance+f)/6.2;
-      birth[n]=clock.value;opacity[n]=world.isIce(px,pz)?0:strength;
+  const buckets=new Map(),slotKeys=new Array(capacity),centers=new Float32Array(capacity*2),reproject=new Set(),BUCKET=4;
+  const key=(x,z)=>Math.floor(x/BUCKET)+':'+Math.floor(z/BUCKET);
+  function forget(slot){
+    const k=slotKeys[slot],b=buckets.get(k);
+    if(b){b.delete(slot);if(!b.size)buckets.delete(k);}
+    slotKeys[slot]=undefined;reproject.delete(slot);
+  }
+  function remember(slot,x,z){
+    forget(slot);
+    const k=key(x,z);let b=buckets.get(k);if(!b)buckets.set(k,b=new Set());
+    b.add(slot);slotKeys[slot]=k;centers[slot*2]=x;centers[slot*2+1]=z;
+  }
+  function changed(bounds){
+    if(!bounds?.length)return;
+    const margin=vehicle?.9:.2;
+    for(const {minX,maxX,minZ,maxZ} of bounds)
+      for(let j=Math.floor((minZ-margin)/BUCKET);j<=Math.floor((maxZ+margin)/BUCKET);j++)
+        for(let i=Math.floor((minX-margin)/BUCKET);i<=Math.floor((maxX+margin)/BUCKET);i++){
+          const b=buckets.get(i+':'+j);
+          if(b)for(const slot of b){
+            const x=centers[slot*2],z=centers[slot*2+1];
+            if(x>=minX-margin&&x<=maxX+margin&&z>=minZ-margin&&z<=maxZ+margin)reproject.add(slot);
+          }
+        }
+  }
+  function project(slot){
+    const start=slot*VERTICES;
+    for(let i=0;i<VERTICES;i++){
+      const n=(start+i)*3;position[n+1]=world.trackHeight(position[n],position[n+2]);
     }
     if(vehicle){
       const normals=geometry.getAttribute('normal');
@@ -137,7 +154,29 @@ function batch(scene,world,kind,capacity,clock) {
         normals.setXYZ(start+j*COLS+i,nx*k,ny*k,nz*k);
       }
     }
-    for(const [name,size] of [['position',3],['trailBirth',1],['trailOpacity',1],...(vehicle?[['uv',2],['normal',3]]:[])]){
+    for(const name of vehicle?['position','normal']:['position']){
+      const attr=geometry.getAttribute(name);attr.addUpdateRange(start*3,VERTICES*3);
+    }
+    dirty=true;
+  }
+  function stamp(x,z,yaw,side=0,distance=0) {
+    if(world.isIce(x,z))return false;
+    const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
+    const length=vehicle?.69:.30;
+    const cx=x+rx*side,cz=z+rz*side;
+    if(world.isIce(cx,cz))return false;
+    const strength=world.isCleared(cx,cz) ? (vehicle?.55:.69) : (vehicle?.86:1);
+    const start=next*VERTICES;
+    remember(next,cx,cz);
+    for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
+      const r=cross[i],f=(j/(ROWS-1)-.5)*length;
+      const px=cx+rx*r+fx*f,pz=cz+rz*r+fz*f,n=start+j*COLS+i;
+      position[n*3]=px;position[n*3+2]=pz;
+      if(vehicle)uv[n*2+1]=(distance+f)/6.2;
+      birth[n]=clock.value;opacity[n]=world.isIce(px,pz)?0:strength;
+    }
+    project(next);reproject.delete(next);
+    for(const [name,size] of [['trailBirth',1],['trailOpacity',1],...(vehicle?[['uv',2]]:[])]){
       const attr=geometry.getAttribute(name);attr.addUpdateRange(start*size,VERTICES*size);
     }
     dates[next]=clock.value;
@@ -147,20 +186,22 @@ function batch(scene,world,kind,capacity,clock) {
     return true;
   }
   return {
-    stamp,
+    stamp,changed,
     flush(){
       // Shader clock and birth attributes are float32. Leave a small rounding
       // margin after the exact zero-alpha threshold rather than fading early.
       while(count && Math.fround(clock.value)-dates[oldest]>=life+.01){
-        oldest=(oldest+1)%capacity;count--;rangeDirty=true;
+        forget(oldest);oldest=(oldest+1)%capacity;count--;rangeDirty=true;
       }
+      for(const slot of reproject)project(slot);
+      reproject.clear();
       if(dirty){
         for(const name of ['position','trailBirth','trailOpacity',...(vehicle?['uv','normal']:[])])geometry.getAttribute(name).needsUpdate=true;
         dirty=false;
       }
       if(rangeDirty)updateRange();
     },
-    reset(){next=oldest=count=0;rangeDirty=true;updateRange();dirty=false;},
+    reset(){buckets.clear();slotKeys.fill(undefined);reproject.clear();next=oldest=count=0;rangeDirty=true;updateRange();dirty=false;},
     get count(){return count;},
   };
 }
@@ -168,15 +209,16 @@ function batch(scene,world,kind,capacity,clock) {
 export function createSnowTracks(scene,world) {
   const clock={value:0},foot=batch(scene,world,'foot',3500,clock),sled=batch(scene,world,'sled',2400,clock);
   const samples=new Map();
+  const changed=bounds=>{foot.changed(bounds);sled.changed(bounds);};
   function follow(key,pose,kind,active,seen) {
     if(!active||!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z)){samples.delete(key);return;}
     seen.add(key);
     const x=pose.x,z=pose.z,previous=samples.get(key);
-    if(!previous){samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw});return;}
+    if(!previous){samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw,steer:pose.steer});return;}
     const dx=x-previous.x,dz=z-previous.z,dist=Math.hypot(dx,dz);
     // Never connect a teleport, resync, or respawn with an artificial trail.
-    if(dist>7){samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw});return;}
-    if(dist<.0005)return;
+    if(dist>7){samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw,steer:pose.steer});return;}
+    if(dist<.0005){previous.yaw=pose.yaw;previous.steer=pose.steer;return;}
     const step=kind==='foot' ? .51 : .58;
     const heading=Math.atan2(dx,dz);
     let progress=step-previous.carry;
@@ -188,11 +230,16 @@ export function createSnowTracks(scene,world) {
       }else {
         const a=Number.isFinite(previous.yaw)?previous.yaw:heading,b=Number.isFinite(pose.yaw)?pose.yaw:a;
         const yaw=a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
-        sled.stamp(px,pz,yaw,0,previous.distance+progress);
+        const steer0=Number(previous.steer)||0,steer1=Number(pose.steer)||0;
+        changed(world.deformSnow?.(px,pz,yaw,steer0+(steer1-steer0)*t));
+        // Use the travel direction for the scan strip (continuous on a curve),
+        // but the actual interpolated body and ski angles for compaction.
+        const scanYaw=Math.cos(heading-yaw)<0?heading+Math.PI:heading;
+        sled.stamp(px,pz,scanYaw,0,previous.distance+progress);
       }
       progress+=step;
     }
-    previous.distance+=dist;previous.carry=(previous.carry+dist)%step;previous.x=x;previous.z=z;previous.yaw=pose.yaw;
+    previous.distance+=dist;previous.carry=(previous.carry+dist)%step;previous.x=x;previous.z=z;previous.yaw=pose.yaw;previous.steer=pose.steer;
   }
   return {
     update(dt,weather,local,roster=[]){
@@ -200,7 +247,7 @@ export function createSnowTracks(scene,world) {
       // Accumulation clock: light snowfall gradually erases traces, strong
       // snowstorms fill them much faster. Fixed ring capacity limits memory.
       clock.value+=dt*(.72+3.1*(weather?.snowfall||0)**2+5.3*(weather?.storm||0));
-      world.updateSnowDeformation?.(clock.value);
+      changed(world.updateSnowDeformation?.(clock.value));
       const seen=new Set();
       follow('local-foot',local?.position,'foot',Boolean(local?.walking),seen);
       follow('local-bike',local?.vehicle,'sled',Boolean(local?.driving),seen);

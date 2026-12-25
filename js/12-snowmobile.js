@@ -1,6 +1,7 @@
 import { fitArms } from './54-fisherman.js';
 import { sledStyle } from './48-skins.js?v=sled3';
-import { MAX_SPEED, createDriveState, stepDrive, steeringGrip } from './59-snowmobile-dynamics.js?v=sled3';
+import { SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=snowcontact1';
+import { MAX_SPEED, createDriveState, stepDrive, steeringGrip } from './59-snowmobile-dynamics.js?v=snowcontact1';
 import * as THREE from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 
@@ -572,7 +573,7 @@ export function createSnowmobileModel(scene, options = {}) {
   chassis.add(new THREE.Mesh(rim.build(),matBody));
 
   const trackFrame=new THREE.Group();root.add(trackFrame);
-  const BELT_W = 0.47;
+  const BELT_W = TRACK_WIDTH;
   const BELT_T = 0.03;
   const track = buildTrackPath();
   const beltMesh = new THREE.Mesh(buildBeltGeometry(track, BELT_W, BELT_T), matBelt);
@@ -640,10 +641,10 @@ export function createSnowmobileModel(scene, options = {}) {
 
   const skiL = new THREE.Group();
   skiL.name = 'skiLeft';
-  skiL.position.set(0.45, 0, 0.95);
+  skiL.position.set(SKI_X, 0, SKI_Z);
   const skiR = new THREE.Group();
   skiR.name = 'skiRight';
-  skiR.position.set(-0.45, 0, 0.95);
+  skiR.position.set(-SKI_X, 0, SKI_Z);
   const skiMeshL = new THREE.Mesh(skiGeo, matBody);
   const skiMeshR = new THREE.Mesh(skiGeo, matBody);
   skiMeshL.castShadow = true;
@@ -877,8 +878,8 @@ export function createSnowmobileModel(scene, options = {}) {
       lastSteer=value;
       bars.rotation.y=-value*.48;
       if(riderArms.visible)updateRiderArms();
-      skiL.rotation.y=-value*.50*(value>0?.87:1.10);
-      skiR.rotation.y=-value*.50*(value>0?1.10:.87);
+      skiL.rotation.y=skiYaw(value,1);
+      skiR.rotation.y=skiYaw(value,-1);
       updateLinks();
     },
     setSuspension(lean,pitch,lift=0) {
@@ -949,18 +950,12 @@ export function snowmobileTurn(steer, speed, lift = 0, grip = 1) {
 
 // Follow the supporting ground plane instead of driving level through snow hills.
 // Used by both local and remote models; the relay protocol does not change.
-export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0) {
-  const h=world.vehicleSurfaceHeight??world.surfaceHeight,fx=Math.sin(yaw),fz=Math.cos(yaw);
-  const at=(side,along)=>h(x+fz*side+fx*along,z-fx*side+fz*along);
-  const fl=(at(.45,.82)+at(.45,1.35))*.5,fr=(at(-.45,.82)+at(-.45,1.35))*.5;
-  const front=(fl+fr)*.5,rear=(at(.19,-1.13)+at(-.19,-1.13)+at(0,-.55))/3;
-  const targetY=(front+rear)*.48+h(x,z)*.04;
-  const targetPitch=THREE.MathUtils.clamp(-Math.atan2(front-rear,1.95),-.37,.37);
-  const targetRoll=THREE.MathUtils.clamp(Math.atan2(fl-fr,.90),-.24,.24);
+export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0, steer=0) {
+  const support=sampleSnowmobileSupport(world.vehicleSurfaceHeight??world.surfaceHeight,x,z,yaw,steer);
   const blend=dt>0&&root.userData.snowSuspensionReady;
-  const y=blend?THREE.MathUtils.damp(root.position.y,targetY,10,dt):targetY;
-  const pitch=blend?THREE.MathUtils.damp(root.rotation.x,targetPitch,6.2,dt):targetPitch;
-  const roll=blend?THREE.MathUtils.damp(root.rotation.z,targetRoll,5.7,dt):targetRoll;
+  const y=blend?THREE.MathUtils.damp(root.position.y,support.y,10,dt):support.y;
+  const pitch=blend?THREE.MathUtils.damp(root.rotation.x,support.pitch,6.2,dt):support.pitch;
+  const roll=blend?THREE.MathUtils.damp(root.rotation.z,support.roll,4.8,dt):support.roll;
   root.position.set(x,y,z);
   root.rotation.set(pitch,yaw,roll,'YXZ');
   root.userData.snowSuspensionReady=true;
@@ -985,7 +980,7 @@ export function createSnowmobile(scene, world, spawn) {
   let admin = false, wheelieHeld = false, wheelieAngle = 0;
   
   function updatePose(dt=0) {
-    alignSnowmobileToGround(model.root,world,position.x,position.z,yaw,dt);
+    alignSnowmobileToGround(model.root,world,position.x,position.z,yaw,dt,steering);
     model.getHitch(hitch);
     model.setSteer(steering);
     model.setSuspension(lean, pitch-wheelieAngle, wheelieAngle);
@@ -1118,8 +1113,9 @@ export function createSnowmobile(scene, world, spawn) {
     },
     get yaw() { return yaw; },
     get speed() { return speed; },
+    get steer() { return steering; },
     get throttle() {return drive.brake?0:drive.power;},
-    get eyeRoll(){return (model.root.rotation.z+lean)*.45;},
+    get eyeRoll(){return THREE.MathUtils.clamp((model.root.rotation.z+lean)*.55,-.13,.13);},
     getDriverPosition: model.getDriverPosition,
     getDriverEyePosition: model.getDriverEyePosition,
     setSkins:model.setSkins,

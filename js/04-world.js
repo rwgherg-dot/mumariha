@@ -1,7 +1,7 @@
 import { createMappedForest } from './58-mapped-forest.js?v=forest1';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=overcast1';
 import * as THREE from 'three';
-import { createSnowDeformation } from './56-snow-deformation.js?v=tracks2';
+import { createSnowDeformation } from './56-snow-deformation.js?v=snowcontact1';
 import { createSnowfall } from './52-snowfall.js?v=perf1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
@@ -463,7 +463,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     const dz=(heights[b*nx+i]-heights[t*nx+i])/(gz[b]-gz[t]);
     n.set(-dx,1,-dz).normalize().toArray(normals,(j*nx+i)*3);
   }
-  const deformation=createSnowDeformation(scene,material,gx,gz,heights,looseDepth,bankWeights,normals,vertexColors,(x,z)=>!clearance.isCleared(x,z));
+  const deformation=createSnowDeformation(scene,material,gx,gz,heights,looseDepth,bankWeights,normals,vertexColors,(x,z)=>shoreDistance(x,z)>0&&!clearance.isCleared(x,z));
   const tileSize=32;
   let tileNumber=0;
   for(let row=0;row<nz-1;row+=tileSize)for(let col=0;col<nx-1;col+=tileSize){
@@ -520,11 +520,14 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
   };
   const heightAt=(x,z)=>sampleGrid(heights,x,z)-deformation.offsetAt(x,z);
   const surfaceHeight=(x,z)=>shoreDistance(x,z)<=0?0:Math.max(0,heightAt(x,z)+.04);
-  const vehicleSurfaceHeight=(x,z)=>{
+  const vehicleSurfaceHeight=(x,z,contact="track")=>{
     if(shoreDistance(x,z)<=0)return 0;
     // The chassis is supported by compacted snow, not by its fluffy top.
     const soft=clearance.isCleared(x,z)?0:sampleGrid(looseDepth,x,z);
-    return Math.max(0,sampleGrid(heights,x,z)+.04-Math.max(soft*.78,deformation.offsetAt(x,z)));
+    // Small spatial variations in powder firmness are stable in world space:
+    // each ski can sink a little differently, while road/ice stay steady.
+    const firmness=soft>0&&contact==="ski"?(noise(x*.76+19,z*.76-4)-.5)*.16:0;
+    return Math.max(0,sampleGrid(heights,x,z)+.04-Math.max(soft*(contact==="ski"?.53+firmness:.88),deformation.offsetAt(x,z)));
   };
   return {terrainHeight:heightAt,surfaceHeight,vehicleSurfaceHeight,deformation,ground:material};
 }
@@ -1062,8 +1065,8 @@ export function createWorld(scene) {
       return shoreDistance(x, z) < -0.65;
     },
     surfaceHeight,vehicleSurfaceHeight,
-    deformSnow(x,z,yaw){if(shoreDistance(x,z)>0)deformation.stamp(x,z,yaw);},
-    updateSnowDeformation(clock){deformation.tick(clock);},
+    deformSnow(x,z,yaw,steer){return shoreDistance(x,z)>-2?deformation.stamp(x,z,yaw,steer):[];},
+    updateSnowDeformation(clock){return deformation.tick(clock);},
     resetSnowDeformation(){deformation.reset();},
     isIce(x,z){return shoreDistance(x,z)<=0;},
     isCleared(x,z){return clearance.isCleared(x,z);},

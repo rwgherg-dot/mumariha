@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { makeContactPressure, contactBounds } from './60-snowmobile-contact.js?v=snowcontact1';
 
 // Only replace coarse ground cells that have actually been driven over.
 // The rest of the terrain keeps its original geometry and draw calls.
-const DIV=8, SIDE=DIV+1, V=SIDE*SIDE, I=DIV*DIV*6, CAP=640;
+// Finer vertices are needed to distinguish narrow skis from the central track.
+const DIV=20, SIDE=DIV+1, V=SIDE*SIDE, I=DIV*DIV*6, CAP=320;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 function interval(axis,x){
@@ -18,7 +20,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   const geom=new THREE.BufferGeometry();
   const attr=(name,size)=>{const a=new THREE.BufferAttribute(new Float32Array(CAP*V*size),size).setUsage(THREE.DynamicDrawUsage);geom.setAttribute(name,a);return a;};
   const pos=attr('position',3),normal=attr('normal',3),uv=attr('uv',2),color=attr('color',3),bank=attr('snowBank',1);
-  const indices=new Uint16Array(CAP*I);
+  const indices=new Uint32Array(CAP*I);
   for(let slot=0;slot<CAP;slot++){
     free.push(CAP-1-slot);
     let at=slot*I;
@@ -33,6 +35,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   scene.add(mesh);
   let clock=0,lastRecovery=0,highest=-1,dirty=false;
   const changedTiles=new Set(),vec=new THREE.Vector3();
+  const boundsFor=cell=>({minX:gx[cell.i],maxX:gx[cell.i+1],minZ:gz[cell.j],maxZ:gz[cell.j+1]});
   const sample=(array,k,u,v,stride=1,channel=0)=>tri(array[k*stride+channel],array[(k+1)*stride+channel],array[(k+nx)*stride+channel],array[(k+nx+1)*stride+channel],u,v);
   const effective=(cell,n)=>cell.depth[n]*(1-smooth(620*.32,620,clock-cell.born[n]));
   function registerTile(geometry,col,row,endX,endZ,coast){
@@ -53,13 +56,13 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   }
   function makeCell(k){
     if(!free.length || tileIds[k]<0)return null;
-    const slot=free.pop(),i=k%nx,j=Math.floor(k/nx),cell={k,slot,i,j,depth:new Float32Array(V),born:new Float32Array(V),base:new Float32Array(V),loose:new Float32Array(V)};
+    const slot=free.pop(),i=k%nx,j=Math.floor(k/nx),cell={k,slot,i,j,depth:new Float32Array(V),born:new Float32Array(V),base:new Float32Array(V),lastTouched:clock};
     highest=Math.max(highest,slot);slots[slot]=cell;active.set(k,cell);hideCell(k,true);
     const start=slot*V;
     for(let y=0;y<SIDE;y++)for(let x=0;x<SIDE;x++){
       const u=x/DIV,v=y/DIV,n=y*SIDE+x,m=start+n;
       const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v);
-      cell.base[n]=sample(heights,k,u,v);cell.loose[n]=sample(depths,k,u,v);
+      cell.base[n]=sample(heights,k,u,v);
       pos.setXYZ(m,px,cell.base[n],pz);uv.setXY(m,px/27,pz/27);
       bank.setX(m,sample(bankWeights,k,u,v));
       color.setXYZ(m,...[0,1,2].map(c=>sample(colors,k,u,v,3,c)));
@@ -95,35 +98,58 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     changedTiles.clear();
     if(dirty){mesh.visible=active.size>0;geom.setDrawRange(0,(highest+1)*I);dirty=false;}
   }
-  function stamp(x,z,yaw){
-    // Wide, softer channel in powder, with two shallow ski depressions.
-    // The finer tread is carried by the photogrammetric decal.
-    const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
-    const bounds=1.05,il=interval(gx,x-bounds),ir=interval(gx,x+bounds),jl=interval(gz,z-bounds),jr=interval(gz,z+bounds);
-    if(free.length<(ir-il+1)*(jr-jl+1))return;
-    if(x<gx[0]||x>gx[nx-1]||z<gz[0]||z>gz[nz-1])return;
+  function stamp(x,z,yaw,steer=0){
+    const pressureAt=makeContactPressure(x,z,yaw,steer);
+    const {minX,maxX,minZ,maxZ}=contactBounds(x,z,yaw);
+    const changed=[];
+    if(maxX<gx[0]||minX>gx[nx-1]||maxZ<gz[0]||minZ>gz[nz-1])return changed;
+    const il=interval(gx,minX),ir=interval(gx,maxX),jl=interval(gz,minZ),jr=interval(gz,maxZ);
+    // Keep current contacts live even after the bounded fine-geometry pool is full.
+    // Reclaim the oldest patch outside this footprint instead of permanently
+    // refusing new stamps until it starts snowing.
+    const protectedCell=cell=>cell.i>=il&&cell.i<=ir&&cell.j>=jl&&cell.j<=jr;
+    function reclaim(){
+      let oldest;
+      for(const cell of active.values())if(!protectedCell(cell)&&(!oldest||cell.lastTouched<oldest.lastTouched))oldest=cell;
+      if(oldest){
+        // The restored coarse cell has zero indentation at its edge. Restore
+        // matching shared vertices in its fine neighbours too, avoiding cracks.
+        for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+          if((!dx&&!dz)||oldest.i+dx<0||oldest.i+dx>=nx-1||oldest.j+dz<0||oldest.j+dz>=nz-1)continue;
+          const neighbor=active.get((oldest.j+dz)*nx+oldest.i+dx);
+          if(!neighbor)continue;
+          const minU=dx<0?DIV:0,maxU=dx>0?0:DIV,minV=dz<0?DIV:0,maxV=dz>0?0:DIV;
+          let modified=false;
+          for(let v=minV;v<=maxV;v++)for(let u=minU;u<=maxU;u++){
+            const n=v*SIDE+u;if(neighbor.depth[n]>0){neighbor.depth[n]=0;modified=true;}
+          }
+          if(modified){updateCell(neighbor);changed.push(boundsFor(neighbor));}
+        }
+        changed.push(boundsFor(oldest));remove(oldest);
+      }
+    }
     for(let j=jl;j<=jr;j++)for(let i=il;i<=ir;i++){
       const k=j*nx+i;
       if(tileIds[k]<0 || Math.max(depths[k],depths[k+1],depths[k+nx],depths[k+nx+1])<.015)continue;
       let cell=active.get(k),modified=false;
       for(let v=0;v<SIDE;v++)for(let u=0;u<SIDE;u++){
         const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u/DIV),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v/DIV);
-        const across=Math.abs((px-x)*rx+(pz-z)*rz),along=Math.abs((px-x)*fx+(pz-z)*fz);
-        const central=1-smooth(.20,.42,across);
-        const ski=(1-smooth(.06,.19,Math.abs(across-.45)))*.57;
-        const pressure=Math.max(central,ski)*(1-smooth(.32,.68,along));
+        const pressure=pressureAt(px,pz);
         if(pressure<.002)continue;
         const n=v*SIDE+u,amount=sample(depths,k,u/DIV,v/DIV)*pressure;
         if(amount<.003 || !canCompress(px,pz))continue;
-        cell??=makeCell(k);if(!cell)continue;
+        if(!cell){if(!free.length)reclaim();cell=makeCell(k);}
+        if(!cell)continue;
         cell.depth[n]=Math.max(effective(cell,n),amount);
         cell.born[n]=clock;modified=true;
       }
-      if(modified)updateCell(cell);
+      if(modified){cell.lastTouched=clock;updateCell(cell);changed.push(boundsFor(cell));}
     }
     flush();
+    return changed;
   }
   function offsetAt(x,z){
+    if(x<gx[0]||x>gx[nx-1]||z<gz[0]||z>gz[nz-1])return 0;
     const i=interval(gx,x),j=interval(gz,z),cell=active.get(j*nx+i);
     if(!cell)return 0;
     const u=clamp((x-gx[i])/(gx[i+1]-gx[i])*DIV,0,DIV),v=clamp((z-gz[j])/(gz[j+1]-gz[j])*DIV,0,DIV);
@@ -134,8 +160,9 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   }
   function tick(value){
     clock=value;
-    if(clock-lastRecovery<2)return;
+    if(clock-lastRecovery<2)return [];
     lastRecovery=clock;
+    const changed=[];
     for(const cell of active.values()){
       let alive=false,fading=false;
       for(let n=0;n<V;n++)if(cell.depth[n]>0){
@@ -143,9 +170,11 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
         if(age<620)alive=true;
         if(age>=620*.32)fading=true;
       }
-      if(!alive)remove(cell);else if(fading)updateCell(cell);
+      if(!alive){changed.push(boundsFor(cell));remove(cell);}
+      else if(fading){updateCell(cell);changed.push(boundsFor(cell));}
     }
     flush();
+    return changed;
   }
   function reset(){
     for(const cell of active.values())remove(cell);
