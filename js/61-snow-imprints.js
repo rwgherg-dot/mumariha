@@ -1,0 +1,252 @@
+import * as THREE from 'three';
+import { contactBounds, skiYaw } from './60-snowmobile-contact.js?v=ride3';
+
+// World-space imprint lookup. Each occupied 8m tile has 64 one-metre cells,
+// each holding only a handful of nearby contact records. The shader samples
+// the original 2K scans directly on the terrain, including the actual rut
+// floor and the road surface. No overlaid white strip or additional geometry.
+const TILE=8, SIDE=8, REFS=8, INDEX_WIDTH=SIDE*SIDE*REFS/4;
+const TILE_LIMIT=192, RECORD_LIMIT=4096, RECORD_WIDTH=256, RECORD_TEXELS=4;
+const RECORD_ROWS=RECORD_LIMIT*RECORD_TEXELS/RECORD_WIDTH;
+export const TREAD_PITCH=.078, SCAN_REPEAT=TREAD_PITCH*100;
+export const IMPRINT_LIFE=620;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const wrap=(v,m)=>((v%m)+m)%m;
+function dataTexture(array,w,h,type){
+  const t=new THREE.DataTexture(array,w,h,THREE.RGBAFormat,type);
+  t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;
+  t.needsUpdate=true;return t;
+}
+function neutral(rgba){
+  const t=dataTexture(new Uint8Array(rgba),1,1,THREE.UnsignedByteType);
+  t.wrapT=THREE.RepeatWrapping;return t;
+}
+
+export function createSnowImprints(area,{loadScans=true}={}){
+  const ox=Math.floor(area.west/TILE)*TILE,oz=Math.floor(area.north/TILE)*TILE;
+  const w=Math.ceil((area.east-ox)/TILE)+1,h=Math.ceil((area.south-oz)/TILE)+1;
+  const lookupData=new Uint8Array(w*h*4),indexData=new Float32Array(INDEX_WIDTH*TILE_LIMIT*4);
+  const recordData=new Float32Array(RECORD_WIDTH*RECORD_ROWS*4);
+  const lookup=dataTexture(lookupData,w,h,THREE.UnsignedByteType);
+  const indices=dataTexture(indexData,INDEX_WIDTH,TILE_LIMIT,THREE.FloatType);
+  const records=dataTexture(recordData,RECORD_WIDTH,RECORD_ROWS,THREE.FloatType);
+  const scanColor=neutral([244,244,244,255]),scanBump=neutral([128,128,128,255]);
+  scanColor.colorSpace=THREE.SRGBColorSpace;
+  const uniforms={
+    imprintLookup:{value:lookup},imprintIndices:{value:indices},imprintRecords:{value:records},
+    imprintGrid:{value:new THREE.Vector4(ox,oz,w,h)},imprintClock:{value:0},
+    imprintColor:{value:scanColor},imprintBump:{value:scanBump},
+    imprintReady:{value:0},
+  };
+  if(loadScans&&typeof document!=='undefined'&&typeof document.createElementNS==='function'){
+    const loader=new THREE.TextureLoader();
+    const load=(file,onLoad)=>loader.load(new URL('../assets/graphics/snowmobile/'+file+'?v=scanrestore1',import.meta.url).href,onLoad,undefined,
+      error=>console.warn('Не загрузился оригинальный скан следа:',file,error));
+    load('track-color.webp',tex=>{
+      tex.colorSpace=THREE.SRGBColorSpace;tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;
+      uniforms.imprintColor.value=tex;uniforms.imprintReady.value=1;scanColor.dispose();
+    });
+    load('track-bump.webp',tex=>{
+      tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;
+      uniforms.imprintBump.value=tex;scanBump.dispose();
+    });
+  }
+  const tiles=new Map(),free=[],liveRecords=new Array(RECORD_LIMIT);
+  for(let i=0;i<TILE_LIMIT;i++)free.push(TILE_LIMIT-1-i);
+  const dirtyLookup=new Set(),dirtyIndices=new Set(),dirtyRecords=new Set();
+  let next=0,serial=0,count=0,lastSweep=0;
+  const tileKey=(x,z)=>z*w+x;
+  function retireTile(tile){
+    if(!tile.active)return;
+    tile.active=false;tiles.delete(tile.key);
+    lookupData[tile.key*4]=0;dirtyLookup.add(tile.z);
+    const start=tile.slot*INDEX_WIDTH*4;
+    indexData.fill(0,start,start+INDEX_WIDTH*4);dirtyIndices.add(tile.slot);
+    free.push(tile.slot);
+  }
+  function tileAt(tx,tz){
+    const key=tileKey(tx,tz);
+    let tile=tiles.get(key);
+    if(tile){tile.touched=serial;return tile;}
+    if(!free.length){
+      let oldest;
+      for(const candidate of tiles.values())if(!oldest||candidate.touched<oldest.touched)oldest=candidate;
+      if(oldest)retireTile(oldest);
+    }
+    const slot=free.pop();
+    tile={key,x:tx,z:tz,slot,active:true,refs:0,touched:serial};
+    tiles.set(key,tile);lookupData[key*4]=slot+1;dirtyLookup.add(tz);
+    return tile;
+  }
+  function removeRecord(slot){
+    const record=liveRecords[slot];if(!record)return;
+    liveRecords[slot]=null;count--;
+    for(const entry of record.cells){
+      const {tile,cell}=entry;if(!tile.active)continue;
+      const start=tile.slot*INDEX_WIDTH*4+cell*REFS;
+      for(let j=0;j<REFS;j++)if(indexData[start+j]===slot+1){
+        // Keep the list contiguous so the shader can terminate at the first 0.
+        for(let k=j;k<REFS-1;k++)indexData[start+k]=indexData[start+k+1];
+        indexData[start+REFS-1]=0;tile.refs--;dirtyIndices.add(tile.slot);break;
+      }
+      if(tile.refs===0)retireTile(tile);
+    }
+  }
+  function addToCell(tile,cell,record,slot){
+    const start=tile.slot*INDEX_WIDTH*4+cell*REFS;
+    let j=0;while(j<REFS&&indexData[start+j]>0)j++;
+    if(j===REFS){
+      // A frequently driven junction needs only the most recent contacts.
+      // Their shadows are combined by max, never stacked into a black stain.
+      for(let k=0;k<REFS-1;k++)indexData[start+k]=indexData[start+k+1];
+      j=REFS-1;
+    }else tile.refs++;
+    indexData[start+j]=slot+1;dirtyIndices.add(tile.slot);
+    record.cells.push({tile,cell});
+  }
+  function stamp(x,z,yaw,steer=0,distance=0,kind='vehicle',loaded=false){
+    if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(yaw))return;
+    const sled=kind==='sled';
+    const bounds=contactBounds(x,z,yaw,sled?'sled':'vehicle');
+    const minX=clamp(Math.floor(bounds.minX-ox),0,w*TILE-1),maxX=clamp(Math.floor(bounds.maxX-ox),0,w*TILE-1);
+    const minZ=clamp(Math.floor(bounds.minZ-oz),0,h*TILE-1),maxZ=clamp(Math.floor(bounds.maxZ-oz),0,h*TILE-1);
+    if(bounds.maxX<ox||bounds.minX>=ox+w*TILE||bounds.maxZ<oz||bounds.minZ>=oz+h*TILE)return;
+    const slot=next;next=(next+1)%RECORD_LIMIT;removeRecord(slot);
+    serial++;
+    const record={born:uniforms.imprintClock.value,cells:[]};
+    liveRecords[slot]=record;count++;
+    const start=slot*RECORD_TEXELS*4;
+    const a=skiYaw(steer,1),b=skiYaw(steer,-1);
+    recordData.set([x,z,Math.sin(yaw),Math.cos(yaw),
+      wrap(distance,SCAN_REPEAT),record.born,sled?2:1,loaded?1:0,
+      Math.sin(a),Math.cos(a),Math.sin(b),Math.cos(b),0,0,0,0],start);
+    dirtyRecords.add(Math.floor(slot*RECORD_TEXELS/RECORD_WIDTH));
+    for(let j=minZ;j<=maxZ;j++)for(let i=minX;i<=maxX;i++){
+      const tx=Math.floor(i/TILE),tz=Math.floor(j/TILE);
+      addToCell(tileAt(tx,tz),(j%TILE)*SIDE+i%TILE,record,slot);
+    }
+  }
+  function advance(value){
+    uniforms.imprintClock.value=value;
+    if(value-lastSweep<2)return;lastSweep=value;
+    for(let i=0;i<RECORD_LIMIT;i++)if(liveRecords[i]&&value-liveRecords[i].born>=IMPRINT_LIFE+.01)removeRecord(i);
+  }
+  function upload(tex,rows,stride){
+    if(!rows.size)return;
+    // Three r180 supports partial DataTexture row updates. Several stamps in
+    // the same frame are coalesced, and no bytes are uploaded while idle.
+    for(const row of rows)tex.addUpdateRange(row*stride,stride);
+    rows.clear();tex.needsUpdate=true;
+  }
+  function flush(){
+    upload(lookup,dirtyLookup,w*4);upload(indices,dirtyIndices,INDEX_WIDTH*4);upload(records,dirtyRecords,RECORD_WIDTH*4);
+  }
+  function reset(){
+    for(const tile of [...tiles.values()])retireTile(tile);
+    liveRecords.fill(null);count=next=serial=lastSweep=0;uniforms.imprintClock.value=0;
+    recordData.fill(0);for(let i=0;i<RECORD_ROWS;i++)dirtyRecords.add(i);
+    flush();
+  }
+  return {uniforms,stamp,advance,flush,reset,get count(){return count;},get activeTiles(){return tiles.size;}};
+}
+
+// Keep these masks consistent with the physical contact footprints. The scan
+// contributes its real colour/height structure at its native resolution;
+// the V-shaped lug grooves add contrast only in the track's actual width.
+export const snowImprintGLSL=`
+uniform sampler2D imprintLookup;
+uniform sampler2D imprintIndices;
+uniform sampler2D imprintRecords;
+uniform sampler2D imprintColor;
+uniform sampler2D imprintBump;
+uniform vec4 imprintGrid;
+uniform float imprintClock;
+uniform float imprintReady;
+
+float imprintRect(float x,float z,float w,float back,float front,float edge,float endEdge){
+  return (1.-smoothstep(w-edge*.4,w+edge,abs(x)))*
+    smoothstep(back-endEdge,back+endEdge,z)*(1.-smoothstep(front-endEdge,front+endEdge,z));
+}
+vec4 imprintRecord(float ref,float column){
+  float n=(ref-1.)*4.+column;
+  return texture2D(imprintRecords,vec2((mod(n,256.)+.5)/256.,(floor(n/256.)+.5)/64.));
+}
+// The scans are almost white in RGB and centred on .5 in the height map.
+// Use their local contrast as a material change, not their white background.
+float imprintScan(vec2 uv,float pixel){
+  // Explicit gradients: neighbours can belong to different contact records,
+  // so implicit derivatives would select a wildly overblurred mip level.
+  vec2 du=vec2(max(.00001,pixel/1.55),0.),dv=vec2(0.,max(.00001,pixel/7.8));
+  vec4 c=textureGrad(imprintColor,uv,du,dv);
+  float grey=dot(c.rgb,vec3(.2126,.7152,.0722));
+  float relief=textureGrad(imprintBump,uv,du,dv).r;
+  return c.a*clamp((.925-grey)*2.65+(.52-relief)*1.25,0.,.48);
+}
+float imprintTread(float r,float f,float phase,float pixel){
+  // The actual model has two angled outer lugs and a smaller centre lug,
+  // with 7.8 cm pitch. Subpixel ribs fade rather than flicker in the distance.
+  float v=fract((phase+f+abs(r)*.22+(.025*(1.-smoothstep(.025,.045,abs(r)))))/.078);
+  float softness=clamp(pixel/.078*.43,.045,.30);
+  float groove=1.-smoothstep(.16-softness,.16+softness,abs(v-.5));
+  return groove*(1.-smoothstep(.045,.13,pixel));
+}
+vec3 snowImprintShade(vec2 sw,float packedSurface){
+  float pixel=max(length(dFdx(sw)),length(dFdy(sw)));
+  vec2 grid=(sw-imprintGrid.xy)/8.;
+  vec2 tile=floor(grid);
+  if(any(lessThan(tile,vec2(0.)))||any(greaterThanEqual(tile,imprintGrid.zw)))return vec3(1.);
+  float slot=floor(texture2D(imprintLookup,(tile+.5)/imprintGrid.zw).r*255.+.5)-1.;
+  if(slot<0.)return vec3(1.);
+  vec2 cell=floor(fract(grid)*8.);
+  float cellIndex=cell.y*8.+cell.x;
+  vec4 first=texture2D(imprintIndices,vec2((cellIndex*2.+.5)/128.,(slot+.5)/192.));
+  if(first.x<.5)return vec3(1.);
+  vec4 second=first.w>.5?texture2D(imprintIndices,vec2((cellIndex*2.+1.5)/128.,(slot+.5)/192.)):vec4(0.);
+  float shade=0.;
+  for(int n=0;n<8;n++){
+    float ref=n<4?first[n]:second[n-4];
+    if(ref<.5)break;
+    vec4 pose=imprintRecord(ref,0.);
+    vec2 d=sw-pose.xy;
+    float r=d.x*pose.w-d.y*pose.z, f=d.x*pose.z+d.y*pose.w;
+    if(abs(r)>1.05||f< -1.32||f>1.8)continue;
+    vec4 data=imprintRecord(ref,1.);
+    float fade=1.-smoothstep(198.4,620.,max(0.,imprintClock-data.y));
+    if(fade<.005)continue;
+    float value=0.;
+    if(data.z<1.5&&imprintReady>.5){
+      float treadMask=imprintRect(r,f,.235,-1.13,.37,.075,.105);
+      if(treadMask>.001){
+        float scan=imprintScan(vec2(.5+r/1.55,(data.x+f)/7.8),pixel);
+        float lug=imprintTread(r,f,data.x,pixel);
+        value=treadMask*(mix(.068,.095,packedSurface)+scan*.67+lug*mix(.20,.26,packedSurface));
+      }
+      if(f>.48&&f<1.8){
+        vec4 angles=imprintRecord(ref,2.);
+        for(int s=0;s<2;s++){
+          float side=s==0?1.:-1.;
+          vec2 a=s==0?angles.xy:angles.zw;
+          float sx=r-side*.45,sz=f-.95;
+          float sr=sx*a.y-sz*a.x,sf=sx*a.x+sz*a.y;
+          float m=imprintRect(sr,sf,.09,-.36,.62,.06,.105);
+          if(m>.001){
+            float scan=imprintScan(vec2(.5+(side*.45+sr)/1.55,(data.x+.95+sf)/7.8),pixel);
+            float runner=1.-smoothstep(.018,.056,abs(sr));
+            value=max(value,m*(.057+scan*.52+runner*.074));
+          }
+        }
+      }
+    }else if(data.z>1.5){
+      // Wide shallow hull print with two continuous runner grooves, not tread.
+      float base=imprintRect(r,f,.42,-.75,.58,.085,.13);
+      float runners=max(imprintRect(r-.30,f,.029,-.70,.57,.047,.09),imprintRect(r+.30,f,.029,-.70,.57,.047,.09));
+      float scrape=imprintReady>.5?imprintScan(vec2(.79+clamp((abs(r)-.30)/1.55,-.026,.026),(data.x+f)/7.8),pixel):.04;
+      value=(base*.043+runners*(.088+scrape*.26))*(.90+data.w*.27);
+    }
+    shade=max(shade,value*fade);
+  }
+  // No opaque layer, no white paint: the snow's own colour, lighting, fog
+  // and geometry remain visible through each compressed material change.
+  return vec3(1.)-clamp(shade,0.,.54)*vec3(1.0,.95,.88);
+}
+`;

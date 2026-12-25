@@ -320,16 +320,17 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   let angularSpeed = 0;
   let lean = 0;
 
-  function ground() {
+  function ground(passenger=false) {
+    const support=world.vehicleSurfaceHeight?(x,z)=>world.vehicleSurfaceHeight(x,z,"sled",passenger):height;
     const frontX = Math.sin(yaw) * 0.84;
     const frontZ = Math.cos(yaw) * 0.84;
     const sideX = Math.cos(yaw) * 0.43;
     const sideZ = -Math.sin(yaw) * 0.43;
-    const front = height(sx + frontX, sz + frontZ);
-    const rear = height(sx - frontX, sz - frontZ);
-    const right = height(sx + sideX, sz + sideZ);
-    const left = height(sx - sideX, sz - sideZ);
-    root.position.set(sx, Math.max(height(sx, sz), (front + rear) / 2, (right + left) / 2) + 0.009 + Math.abs(lean) * 0.29, sz);
+    const front = support(sx + frontX, sz + frontZ);
+    const rear = support(sx - frontX, sz - frontZ);
+    const right = support(sx + sideX, sz + sideZ);
+    const left = support(sx - sideX, sz - sideZ);
+    root.position.set(sx, Math.max(support(sx, sz), (front + rear) / 2, (right + left) / 2) + 0.009 + Math.abs(lean) * 0.20, sz);
     root.rotation.set(-Math.atan2(front - rear, 1.68), yaw, Math.atan2(right - left, 0.86) + lean);
     root.updateMatrixWorld();
   }
@@ -520,7 +521,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
       if (ropeLength) keepClear(position, tow === 'vehicle' ? 2.0 : 1.12, time);
       lastAnchor.copy(ropeBack);
       anchorReady = ropeLength > 0;
-      ground();
+      ground(passenger);
       if (ropeLength) {
         towEye(root, ropeFront);
         if (world.canStretchRope(ropeFront.x, ropeFront.z, ropeBack.x, ropeBack.z)) {

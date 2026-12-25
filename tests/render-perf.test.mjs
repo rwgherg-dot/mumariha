@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {partitionInstances,treeDrawCount,refreshInstanceBounds} from '../js/53-render-optimise.js';
 import {createPublicMultiplayer} from '../js/26-public-network.js?v=polish1';
-import {createSnowTracks} from '../js/44-snow-tracks.js?v=snowcontact1';
+import {createSnowTracks} from '../js/44-snow-tracks.js?v=ride3';
 
 test('spatial batches preserve instance colour, transforms, density prefix and bounds',()=>{
   const geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshBasicMaterial();

@@ -71,7 +71,7 @@ export function addParkingDetails({park,worldPoint,height,collisions,add,cube,ro
   const a=-Math.atan2(3/1.38,6/1.40),c=Math.cos(a),s=Math.sin(a);
   const bay=(right,forward)=>[sx+right*c-forward*s,sz-right*s-forward*c];
   for (const side of [-1,1]) {
-    const [x,z]=bay(side*4.25,7.36);
+    const [x,z]=side<0?bay(side*4.25,7.36):worldPoint(543.3,221.35);
     const yaw=a-side*.27;
     const {sign,at,box}=frame(x,z,yaw);
     const h=side<0 ? 2.35 : 1.99;
@@ -84,27 +84,19 @@ export function addParkingDetails({park,worldPoint,height,collisions,add,cube,ro
     if(side<0){sign(6,1.97,1.91);sign(7,1.31,1.91);}
     else sign(5,1.61,1.91);
     shade(x,z,2.85,1.18,yaw);
-    // Outer plough banks follow the verge and stay outside all three sled lanes.
-    for(let i=0;i<18;i++){
-      const ahead=7.65+i*.72, offset=side*(4.52-.046*i)-.047*i;
-      const [px,pz]=bay(offset+.21*Math.sin(i*2.7),ahead);
-      const h=.29+.13*Math.cos(i*.83+side)+.095*Math.sin(i*3.29);
-      add(ball,i%3===0?0xd4e1ed:0xe4edf4,px,surface(px,pz)-.095,pz,.74,h+.18,1.14,0,a);
-      add(ball,frost,px+.23*side,surface(px,pz)+h*.27,pz+.06,.57,h*.77,.8,0,a);
-    }
+    // Roadside plough banks are part of the actual terrain mesh. Decorative
+    // ball mounds here used to be invisible to the vehicle's height sampling.
     for(let i=0;i<7;i++){
       const [px,,pz]=at(i*.37-1.11,0,-.38-.12*Math.sin(i));
       add(ball,frost,px,surface(px,pz)-.055,pz,.52,.24+.11*Math.cos(i*2),.53);
     }
   }
-  // Compressed snow and paired ski channels, following the terrain.
-  for(const slot of [-1,0,1]){
-    const [x,z]=bay(slot*2.15,2.38);
-    marks.push({x,z,w:1.75,d:4.7,yaw:a,track:true});
-  }
+  // The three parking bays start with clean snow. Actual departures stamp
+  // the same material-bound tracks as every other part of the map.
   for(const side of [-1,1]){
     for(const distance of [11,16,21]){
-      const [x,z]=bay(side*(3.68-.038*(distance-11))-.08*(distance-11),distance);
+      const outside=[[543.2,220.1],[544.5,218.8],[547.5,218.2]];
+      const [x,z]=side<0?bay(side*(3.68-.038*(distance-11))-.08*(distance-11),distance):worldPoint(...outside[[11,16,21].indexOf(distance)]);
       const y=surface(x,z);
       collisions.add(x,z,.055,.055,0);
       add(rod,steel,x,y+.48,z,.044,1.28,.044);
@@ -205,7 +197,7 @@ export function addParkingDetails({park,worldPoint,height,collisions,add,cube,ro
   return [gx,gy,gz];
 }
 
-// All contact shading and track impressions share one alpha texture and draw call.
+// Keep only object contact shading; vehicles create their own physical marks.
 function addSnowMarks(park,marks,surface){
   const sheet=document.createElement('canvas');sheet.width=512;sheet.height=512;
   const ctx=sheet.getContext('2d');
@@ -213,28 +205,17 @@ function addSnowMarks(park,marks,surface){
   const radial=ctx.createRadialGradient(0,0,0,0,0,126);
   radial.addColorStop(0,'#14213199');radial.addColorStop(.63,'#22364e69');radial.addColorStop(1,'#21355000');
   ctx.fillStyle=radial;ctx.fillRect(-128,-128,256,256);ctx.restore();
-  for(let y=10;y<505;y+=10){
-    const t=Math.sin(y*.017)*2;
-    for(const side of [-1,1]){
-      const x=384+side*73+t;
-      ctx.fillStyle='#46566652';ctx.fillRect(x-7,y,12,10);
-      ctx.fillStyle='#ffffff86';ctx.fillRect(x-9,y,3,10);
-      ctx.fillStyle='#33415845';ctx.fillRect(x,y,2,10);
-    }
-    ctx.fillStyle='#48576638';ctx.fillRect(356+t,y,56,4);
-    ctx.fillStyle='#39485838';ctx.fillRect(369+t,y+4,30,3);
-  }
   ctx.globalCompositeOperation='destination-in';
   const fade=ctx.createLinearGradient(0,0,0,512);
   for(const [t,col] of [[0,'transparent'],[.18,'black'],[.83,'black'],[1,'transparent']])fade.addColorStop(t,col);
   ctx.fillStyle=fade;ctx.fillRect(0,0,512,512);
   const pos=[],uv=[],indices=[];
-  for(const {x,z,w,d,yaw,track} of marks){
+  for(const {x,z,w,d,yaw} of marks){
     const cols=Math.ceil(w*2),rows=Math.ceil(d*2),c=Math.cos(yaw),s=Math.sin(yaw);
     for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
       const u=i/cols,v=j/rows,dx=(u-.5)*w,dz=(v-.5)*d;
       const px=x+c*dx+s*dz,pz=z-s*dx+c*dz,k=pos.length/3;
-      pos.push(px,surface(px,pz)+.012,pz);uv.push((track ? .505 : .005)+.49*u,v);
+      pos.push(px,surface(px,pz)+.012,pz);uv.push(.005+.49*u,v);
       if(j<rows&&i<cols)indices.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2);
     }
   }
@@ -243,5 +224,5 @@ function addSnowMarks(park,marks,surface){
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   const map=new THREE.CanvasTexture(sheet);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
-  mesh.name='Следы на стоянке';park.add(mesh);
+  mesh.name='Контактные тени украшений стоянки';park.add(mesh);
 }

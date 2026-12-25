@@ -19,12 +19,12 @@ export function stepDrive(state, dt, input, surface = {}) {
   const hold = Math.max(0, state.hold - dt);
   state.hold = hold;
   state.brake = explicit || opposing || hold > 0;
-  state.brakePressure = (state.brakePressure || 0) + ((state.brake ? 1 : 0) - (state.brakePressure || 0)) * (1 - Math.exp(-dt * 9));
+  state.brakePressure = (state.brakePressure || 0) + ((state.brake ? 1 : 0) - (state.brakePressure || 0)) * (1 - Math.exp(-dt * 14));
   state.power += ((state.brake ? 0 : desired) - state.power) * (1 - Math.exp(-dt * 10));
   if (state.brake) {
     // Moderate track braking builds over a fraction of a second. Less grip
     // on ice, more resistance on packed and loose snow.
-    const brakingForce = ((ice ? 2.25 : 3.05 + .20 * snow) - (towing ? .12 : 0)) * state.brakePressure;
+    const brakingForce = ((ice ? 3.65 : 4.65 + .22 * snow) - (towing ? .12 : 0)) * state.brakePressure;
     state.speed = approach(old, 0, (drag + brakingForce) * dt);
     if (Math.abs(state.speed) < .055) {
       state.speed = 0;
@@ -48,5 +48,19 @@ export function stepDrive(state, dt, input, surface = {}) {
   return state;
 }
 export function steeringGrip(ice, factor) {
-  return ice ? .60 : .96 - .15 * clamp((1 - factor) / .3, 0, 1);
+  return ice ? .73 : .98 - .13 * clamp((1 - factor) / .3, 0, 1);
+}
+
+// More authority at parking and touring speeds, still progressive at high speed.
+export function steeringRate(steer,speed,lift=0,grip=1){
+  return steer*speed*Math.cos(lift)*grip/(2.2+.073*speed*speed);
+}
+const angleDelta=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+export function driverViewYaw(viewYaw,previousHeading,heading,speed,dt,manuallyLooking){
+  if(Number.isFinite(previousHeading))viewYaw+=angleDelta(previousHeading,heading);
+  // The head follows the chassis turn immediately, retaining any deliberate
+  // look angle. Only the relative offset relaxes once the player stops looking.
+  if(!manuallyLooking&&Math.abs(speed)>1.2)
+    viewYaw+=angleDelta(viewYaw,heading+Math.PI)*(1-Math.exp(-dt*2.7));
+  return viewYaw;
 }

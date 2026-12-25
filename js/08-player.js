@@ -1,3 +1,4 @@
+import { driverViewYaw } from './59-snowmobile-dynamics.js?v=ride3';
 import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
@@ -724,6 +725,7 @@ const touchMove = new THREE.Vector2();
   let cameraRoll = 0;
   let cameraReady = false;
   let driverView = false;
+  let previousDriverHeading=null;
   let tension = 0, rodSide=0, fishSide=0;
   let reelProgress = 0;
   let reelHeld = false, spoolSpeed = 0;
@@ -808,9 +810,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
   function followCamera(dt, { eyeHeight, eyeRoll = 0, driverCamera, anchor, cameraAnchor } = {}) {
     const driving = Boolean(driverCamera);
     const blend = cameraReady && driverView === driving ? 1 - Math.exp(-12 * dt) : 1;
-    if (driving && Math.abs(driverCamera.speed) > 2.5 && !controls.recentlyLooked()) {
-      view.yaw = approachAngle(view.yaw, driverCamera.yaw + Math.PI, 1 - Math.exp(-3.6 * dt));
-    }
+    if(driving){
+      const heading=driverCamera.yaw;
+      view.yaw=driverViewYaw(view.yaw,driverView?previousDriverHeading:null,heading,driverCamera.speed,dt,controls.recentlyLooked());
+      previousDriverHeading=heading;
+    }else previousDriverHeading=null;
  const sitting = isSitting();
     let targetYaw = view.yaw;
     if (sitting && hasTarget) {
@@ -820,7 +824,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       targetYaw = lookAtHole + Math.max(-1.48, Math.min(1.48, diff));
       view.yaw = targetYaw;
     }
-    cameraYaw = approachAngle(cameraYaw, targetYaw, blend);
+    cameraYaw = driving?targetYaw:approachAngle(cameraYaw, targetYaw, blend);
     const targetPitch = pose === 'drilling' ? Math.max(view.pitch, .53) : view.pitch;
     cameraPitch = THREE.MathUtils.lerp(cameraPitch, targetPitch, blend);
     center.set(position.x, position.y + (eyeHeight ?? (sitting ? 1.08 : 1.62)), position.z);

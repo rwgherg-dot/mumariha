@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { makeContactPressure, contactBounds } from './60-snowmobile-contact.js?v=snowcontact1';
+import { makeContactPressure, contactBounds, snowSink } from './60-snowmobile-contact.js?v=ride3';
 
 // Only replace coarse ground cells that have actually been driven over.
 // The rest of the terrain keeps its original geometry and draw calls.
 // Finer vertices are needed to distinguish narrow skis from the central track.
-const DIV=20, SIDE=DIV+1, V=SIDE*SIDE, I=DIV*DIV*6, CAP=320;
+const DIV=24, SIDE=DIV+1, V=SIDE*SIDE, I=DIV*DIV*6, CAP=320;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 function interval(axis,x){
@@ -56,13 +56,13 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   }
   function makeCell(k){
     if(!free.length || tileIds[k]<0)return null;
-    const slot=free.pop(),i=k%nx,j=Math.floor(k/nx),cell={k,slot,i,j,depth:new Float32Array(V),born:new Float32Array(V),base:new Float32Array(V),lastTouched:clock};
+    const slot=free.pop(),i=k%nx,j=Math.floor(k/nx),cell={k,slot,i,j,depth:new Float32Array(V),born:new Float32Array(V),base:new Float32Array(V),loose:new Float32Array(V),rendered:new Float32Array(V),compressible:new Uint8Array(V),lastTouched:clock};
     highest=Math.max(highest,slot);slots[slot]=cell;active.set(k,cell);hideCell(k,true);
     const start=slot*V;
     for(let y=0;y<SIDE;y++)for(let x=0;x<SIDE;x++){
       const u=x/DIV,v=y/DIV,n=y*SIDE+x,m=start+n;
       const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v);
-      cell.base[n]=sample(heights,k,u,v);
+      cell.base[n]=sample(heights,k,u,v);cell.loose[n]=sample(depths,k,u,v);
       pos.setXYZ(m,px,cell.base[n],pz);uv.setXY(m,px/27,pz/27);
       bank.setX(m,sample(bankWeights,k,u,v));
       color.setXYZ(m,...[0,1,2].map(c=>sample(colors,k,u,v,3,c)));
@@ -72,13 +72,13 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   }
   function updateCell(cell){
     const start=cell.slot*V;
-    for(let n=0;n<V;n++)pos.setY(start+n,cell.base[n]-effective(cell,n));
+    for(let n=0;n<V;n++){cell.rendered[n]=effective(cell,n);pos.setY(start+n,cell.base[n]-cell.rendered[n]);}
     // Base terrain normals stay continuous; only the indentation adds slope.
     const dx=(gx[cell.i+1]-gx[cell.i])/DIV,dz=(gz[cell.j+1]-gz[cell.j])/DIV;
     for(let j=0;j<SIDE;j++)for(let i=0;i<SIDE;i++){
       const n=j*SIDE+i,l=Math.max(0,i-1),r=Math.min(DIV,i+1),t=Math.max(0,j-1),b=Math.min(DIV,j+1);
-      const sx=(effective(cell,j*SIDE+r)-effective(cell,j*SIDE+l))/((r-l)*dx);
-      const sz=(effective(cell,b*SIDE+i)-effective(cell,t*SIDE+i))/((b-t)*dz);
+      const sx=(cell.rendered[j*SIDE+r]-cell.rendered[j*SIDE+l])/((r-l)*dx);
+      const sz=(cell.rendered[b*SIDE+i]-cell.rendered[t*SIDE+i])/((b-t)*dz);
       const k=cell.k,u=i/DIV,v=j/DIV;
       vec.set(sample(normals,k,u,v,3,0)+sx,sample(normals,k,u,v,3,1),sample(normals,k,u,v,3,2)+sz).normalize();
       normal.setXYZ(start+n,vec.x,vec.y,vec.z);
@@ -98,9 +98,9 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     changedTiles.clear();
     if(dirty){mesh.visible=active.size>0;geom.setDrawRange(0,(highest+1)*I);dirty=false;}
   }
-  function stamp(x,z,yaw,steer=0){
-    const pressureAt=makeContactPressure(x,z,yaw,steer);
-    const {minX,maxX,minZ,maxZ}=contactBounds(x,z,yaw);
+  function stamp(x,z,yaw,steer=0,kind="vehicle",loaded=false){
+    const pressureAt=makeContactPressure(x,z,yaw,steer,kind,loaded);
+    const {minX,maxX,minZ,maxZ}=contactBounds(x,z,yaw,kind);
     const changed=[];
     if(maxX<gx[0]||minX>gx[nx-1]||maxZ<gz[0]||minZ>gz[nz-1])return changed;
     const il=interval(gx,minX),ir=interval(gx,maxX),jl=interval(gz,minZ),jr=interval(gz,maxZ);
@@ -136,10 +136,18 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
         const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u/DIV),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v/DIV);
         const pressure=pressureAt(px,pz);
         if(pressure<.002)continue;
-        const n=v*SIDE+u,amount=sample(depths,k,u/DIV,v/DIV)*pressure;
-        if(amount<.003 || !canCompress(px,pz))continue;
-        if(!cell){if(!free.length)reclaim();cell=makeCell(k);}
-        if(!cell)continue;
+        const n=v*SIDE+u,amount=snowSink(cell?cell.loose[n]:sample(depths,k,u/DIV,v/DIV),pressure);
+        if(amount<.002)continue;
+        if(!cell){
+          if(!canCompress(px,pz))continue;
+          if(!free.length)reclaim();cell=makeCell(k);
+          if(!cell)continue;
+          cell.compressible[n]=2;
+        }
+        // Clearance and shoreline do not change; remember the result for
+        // subsequent passes instead of repeating a polygon/road search.
+        if(!cell.compressible[n])cell.compressible[n]=canCompress(px,pz)?2:1;
+        if(cell.compressible[n]!==2)continue;
         cell.depth[n]=Math.max(effective(cell,n),amount);
         cell.born[n]=clock;modified=true;
       }

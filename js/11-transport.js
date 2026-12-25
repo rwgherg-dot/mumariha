@@ -1,7 +1,8 @@
+import { steeringGrip } from './59-snowmobile-dynamics.js?v=ride3';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
-import { createRemoteSled } from './10-equipment.js?v=arrival1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=snowcontact1';
+import { createRemoteSled } from './10-equipment.js?v=ride3';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=ride3';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -117,7 +118,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         const lift=data.admin?Math.max(0,-(data.vehicle.pitch||0)):0;
         const ice=world.isIce?.(data.vehicle.x,data.vehicle.z)??false;
         const factor=world.travelFactor?.(data.vehicle.x,data.vehicle.z,true)??1;
-        const turn=snowmobileTurn(data.vehicle.steer||0,speed,lift,ice?.60:factor<.9?.81:.96);
+        const turn=snowmobileTurn(data.vehicle.steer||0,speed,lift,steeringGrip(ice,factor));
         objects.lean=THREE.MathUtils.damp(objects.lean||0,THREE.MathUtils.clamp(turn*speed*.022,-.15,.15),5.4,dt);
         const magnitude=Math.abs(speed),delta=(objects.lastSpeed??magnitude)-magnitude;
         const deceleration=dt>0?THREE.MathUtils.clamp(delta/dt,-8,8):0;
@@ -156,6 +157,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   return {
     mode,
     getRenderRoster() { return renderRoster; },
+    get sledOccupied(){return Boolean(localId&&renderRoster.some(data=>data.riding===localId));},
     getVehicleSpeed() { return vehicle.speed; },
     getVehicleThrottle(){return vehicle.throttle;},
     get vehiclePosition() { return vehicle.position; },

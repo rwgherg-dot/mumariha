@@ -1,4 +1,4 @@
-import { addFestival } from './32-festival.js?v=lot1';
+import { addFestival } from './32-festival.js?v=ride3';
 import { createHolidayStall } from './45-holiday-market.js?v=lot1';
 import * as THREE from 'three';
 
@@ -48,6 +48,8 @@ const buildings = [
 const routes = [
   // Cleared exit from the trading square through the former cabin to the ice.
   [4.9, [[538,222],[541,216],[548,214.5],[552,215],[556,216],[562,219],[566,221],[570,222]]],
+  // Connect the actual gateway to the existing road west of the helipad.
+  [2.65, [[535.4,226.25],[538.1,226.25],[540.0,226.15],[540.8,225.45],[541.0,223.8],[541.0,221.1],[541.0,218.7]]],
   [4.8, [[511, 200], [511, 210], [513, 218], [517, 222], [518, 226]]],
   [6.2, [[157, 474], [213, 455], [260, 436], [300, 423], [333, 410], [368, 401], [396, 393], [416, 405], [455, 444], [478, 477]]],
   [5.3, [[464, 451], [478, 428], [490, 391], [486, 366], [483, 340], [484, 307], [474, 281], [468, 250], [464, 225], [470, 212], [488, 200], [511, 200], [532, 200], [552, 213]]],
@@ -250,7 +252,7 @@ function addRoads(scene, height, roads) {
   const indices = [];
   const verge = [];
   const bands = [-1, -.68, -.47, -.29, 0, .29, .47, .68, 1];
-  const tones = [0xd8e2e8, 0xc6d1d9, 0xa9b5bf, 0xc4cfd8, 0xd2dce4, 0xc5d0d9, 0xabb7c1, 0xc6d1d9, 0xd8e2e8].map(hex => new THREE.Color(hex));
+  const tones = [0xd8e2e8, 0xd0dae1, 0xcdd7de, 0xcdd7de, 0xced8df, 0xcdd7de, 0xcdd7de, 0xd0dae1, 0xd8e2e8].map(hex => new THREE.Color(hex));
   roads.forEach(({ width, curve }, road) => {
     const count = Math.ceil(curve.getLength() / 2);
     const half = width / 2;
@@ -265,7 +267,7 @@ function addRoads(scene, height, roads) {
       for (const [j, band] of bands.entries()) {
         const x = point.x + tangent.z * half * band - tangent.x*apron*(2.45-band*band);
         const z = point.z - tangent.x * half * band - tangent.z*apron*(2.45-band*band);
-        positions.push(x, height(x, z) + .034 + road * .005, z);
+        positions.push(x, height(x, z) + .034 + road * .0004, z);
         const color = apron ? tones[j].clone().lerp(new THREE.Color(0xd0dce4),apron) : tones[j];
         colors.push(color.r * brightness, color.g * brightness, color.b * brightness);
         if (i < count && j + 1 < bands.length) {

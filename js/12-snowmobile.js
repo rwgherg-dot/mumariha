@@ -1,7 +1,7 @@
 import { fitArms } from './54-fisherman.js';
 import { sledStyle } from './48-skins.js?v=sled3';
-import { SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=snowcontact1';
-import { MAX_SPEED, createDriveState, stepDrive, steeringGrip } from './59-snowmobile-dynamics.js?v=snowcontact1';
+import { SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=ride3';
+import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate } from './59-snowmobile-dynamics.js?v=ride3';
 import * as THREE from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 
@@ -945,7 +945,7 @@ export function createSnowmobileModel(scene, options = {}) {
 }
 
 export function snowmobileTurn(steer, speed, lift = 0, grip = 1) {
-  return steer * speed * Math.cos(lift) * grip / (3.0 + .093 * speed * speed);
+  return steeringRate(steer,speed,lift,grip);
 }
 
 // Follow the supporting ground plane instead of driving level through snow hills.
@@ -953,8 +953,8 @@ export function snowmobileTurn(steer, speed, lift = 0, grip = 1) {
 export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0, steer=0) {
   const support=sampleSnowmobileSupport(world.vehicleSurfaceHeight??world.surfaceHeight,x,z,yaw,steer);
   const blend=dt>0&&root.userData.snowSuspensionReady;
-  const y=blend?THREE.MathUtils.damp(root.position.y,support.y,10,dt):support.y;
-  const pitch=blend?THREE.MathUtils.damp(root.rotation.x,support.pitch,6.2,dt):support.pitch;
+  const y=blend?THREE.MathUtils.damp(root.position.y,support.y,support.y>root.position.y?15:9,dt):support.y;
+  const pitch=blend?THREE.MathUtils.damp(root.rotation.x,support.pitch,8,dt):support.pitch;
   const roll=blend?THREE.MathUtils.damp(root.rotation.z,support.roll,4.8,dt):support.roll;
   root.position.set(x,y,z);
   root.rotation.set(pitch,yaw,roll,'YXZ');
@@ -968,6 +968,7 @@ export function createSnowmobile(scene, world, spawn) {
   const forward = new THREE.Vector3(0, 0, 1);
   const velocity = new THREE.Vector3();
   const hitch = new THREE.Vector3();
+  const seatCamera = new THREE.Vector3();
   const position = model.root.position;
   let riding = false;
   let yaw = 0;
@@ -981,9 +982,9 @@ export function createSnowmobile(scene, world, spawn) {
   
   function updatePose(dt=0) {
     alignSnowmobileToGround(model.root,world,position.x,position.z,yaw,dt,steering);
-    model.getHitch(hitch);
     model.setSteer(steering);
     model.setSuspension(lean, pitch-wheelieAngle, wheelieAngle);
+    model.getHitch(hitch);
   }
 
   function reset() {
@@ -1053,7 +1054,7 @@ export function createSnowmobile(scene, world, spawn) {
       factor=world.travelFactor?.(position.x,position.z,true)??1;
       ice=world.isIce?.(position.x,position.z)??false;
       const grip=steeringGrip(ice,factor);
-      steering=THREE.MathUtils.damp(steering,steer,6.5,sub);
+      steering=THREE.MathUtils.damp(steering,steer,8.5,sub);
       stepDrive(drive,sub,{throttle,brake},{ice,factor,admin,towing});
       speed=drive.speed;
       turn=snowmobileTurn(steering,speed,wheelieAngle,grip);
@@ -1062,7 +1063,7 @@ export function createSnowmobile(scene, world, spawn) {
       forward.set(Math.sin(nextYaw),0,Math.cos(nextYaw));
       const along=velocity.dot(forward);
       // Limited lateral grip means the sled drifts a little on ice rather than snapping sideways.
-      velocity.addScaledVector(forward,-along).multiplyScalar(Math.exp(-(ice?2.1:5.8)*sub));
+      velocity.addScaledVector(forward,-along).multiplyScalar(Math.exp(-(ice?3.5:7.2)*sub));
       velocity.addScaledVector(forward,speed);
       if(Math.abs(speed)<.025)velocity.multiplyScalar(Math.exp(-8*sub));
       if(velocity.lengthSq()<.0006)velocity.set(0,0,0);
@@ -1115,9 +1116,17 @@ export function createSnowmobile(scene, world, spawn) {
     get speed() { return speed; },
     get steer() { return steering; },
     get throttle() {return drive.brake?0:drive.power;},
-    get eyeRoll(){return THREE.MathUtils.clamp((model.root.rotation.z+lean)*.55,-.13,.13);},
+    get eyeRoll(){return THREE.MathUtils.clamp((model.root.rotation.z+lean)*.36,-.085,.085);},
     getDriverPosition: model.getDriverPosition,
-    getDriverEyePosition: model.getDriverEyePosition,
+    getDriverEyePosition(out) {
+      model.getDriverEyePosition(out);
+      if(wheelieAngle<.1){
+        model.getDriverPosition(seatCamera);
+        out.x=THREE.MathUtils.lerp(seatCamera.x,out.x,.40);
+        out.z=THREE.MathUtils.lerp(seatCamera.z,out.z,.40);
+      }
+      return out;
+    },
     setSkins:model.setSkins,
     getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight, brake: riding&&drive.brake, pitch: -wheelieAngle }; },
   };

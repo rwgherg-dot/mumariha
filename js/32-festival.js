@@ -1,4 +1,4 @@
-import { addParkingDetails } from './59-parking.js?v=lot1';
+import { addParkingDetails } from './59-parking.js?v=ride3';
 import * as THREE from 'three';
 import { addHolidayTree } from './45-holiday-market.js?v=lot1';
 
@@ -94,7 +94,7 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
       last=top;
     }
   }
-  row([[518,222.7],[521.8,222.7],[525,222.7],[530,222.7],[534,222.7],[540.9,222.7]]);
+  row([[518,222.7],[521.8,222.7],[525,222.7],[530,222.7],[534,222.7]]);
   row([[517.7,229],[517.7,232],[517.7,235.4],[522,235.4],[526,235.4],[530,235.4],[534,235.4],[538,235.4],[538,232.3],[538,229.3]]);
 
   // Strings fan out from the festival entrance over the shopping lane.

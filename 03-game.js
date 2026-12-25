@@ -1,16 +1,16 @@
 import { reflectGoggles } from './js/54-fisherman.js';
 import { createHoliday } from './js/49-holiday.js?v=lot1';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=snowcontact1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=ride3';
 import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=polish1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=snowcontact1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=polish1';
+import { createWorld } from './js/04-world.js?v=ride3';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ride3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=polish1';
-import { createTransport } from './js/11-transport.js?v=snowcontact1';
+import { createTransport } from './js/11-transport.js?v=ride3';
 import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=polish1';
-import { createEquipment } from './js/10-equipment.js?v=arrival1';
+import { createEquipment } from './js/10-equipment.js?v=ride3';
 import { createNPCs } from './js/09-fishermen.js?v=polish1';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
 import { createStorage } from './js/17-storage.js?v=polish1';
@@ -957,6 +957,7 @@ function frame(now) {
     if(simulationActive)game.snowTracks.update(dt,weather,{
       position:player.position,walking:playing&&!mode&&!game.helicopter.active&&Boolean(walk?.moving),
       vehicle:{x:transport.vehiclePosition.x,z:transport.vehiclePosition.z,yaw:transport.vehicleYaw,steer:transport.vehicleSteer},
+      sled:{...equipment.state,loaded:transport.sledOccupied},
       driving:mode==='driver'&&!game.helicopter.active,
     },transport.getRenderRoster());
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
