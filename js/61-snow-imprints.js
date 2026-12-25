@@ -4,7 +4,8 @@ import { contactBounds, skiYaw } from './60-snowmobile-contact.js?v=ride3';
 // World-space imprint lookup. Each occupied 8m tile has 64 one-metre cells,
 // each holding only a handful of nearby contact records. The shader samples
 // the original 2K scans directly on the terrain, including the actual rut
-// floor and the road surface. No overlaid white strip or additional geometry.
+// floor and the road surface. A separate multiply pass shares surface geometry.
+// The downloaded PBR snow never depends on this pass compiling.
 const TILE=8, SIDE=8, REFS=8, INDEX_WIDTH=SIDE*SIDE*REFS/4;
 const TILE_LIMIT=192, RECORD_LIMIT=4096, RECORD_WIDTH=256, RECORD_TEXELS=4;
 const RECORD_ROWS=RECORD_LIMIT*RECORD_TEXELS/RECORD_WIDTH;
@@ -54,6 +55,7 @@ export function createSnowImprints(area,{loadScans=true}={}){
   const tiles=new Map(),free=[],liveRecords=new Array(RECORD_LIMIT);
   for(let i=0;i<TILE_LIMIT;i++)free.push(TILE_LIMIT-1-i);
   const dirtyLookup=new Set(),dirtyIndices=new Set(),dirtyRecords=new Set();
+  const surfaces=[],materials=new Map();
   let next=0,serial=0,count=0,lastSweep=0;
   const tileKey=(x,z)=>z*w+x;
   function retireTile(tile){
@@ -138,7 +140,61 @@ export function createSnowImprints(area,{loadScans=true}={}){
     for(const row of rows)tex.addUpdateRange(row*stride,stride);
     rows.clear();tex.needsUpdate=true;
   }
+  function intersects(bounds){
+    if(!bounds)return tiles.size>0;
+    for(const tile of tiles.values()){
+      const x=ox+tile.x*TILE,z=oz+tile.z*TILE;
+      if(x+TILE>=bounds.min.x&&x<=bounds.max.x&&z+TILE>=bounds.min.z&&z<=bounds.max.z)return true;
+    }
+    return false;
+  }
+  function bindSurface(source,packed=false){
+    const base=source.material;
+    const key=[packed,!!base.polygonOffset,base.polygonOffsetFactor,base.polygonOffsetUnits,base.side].join(':');
+    let mat=materials.get(key);
+    if(!mat){
+      mat=new THREE.ShaderMaterial({
+        uniforms:{...uniforms, imprintFogDensity:{value:0}},
+        vertexShader:snowImprintVertexGLSL,
+        fragmentShader:snowImprintOverlayGLSL(packed),
+        transparent:true,depthWrite:false,depthTest:true,depthFunc:THREE.EqualDepth,
+        // Multiplication changes only the already rendered snow colour;
+        // it cannot replace the original map, normal map or roughness.
+        blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,
+        blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,
+        blendEquationAlpha:THREE.AddEquation,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
+        polygonOffset:!!base.polygonOffset,polygonOffsetFactor:base.polygonOffsetFactor,
+        polygonOffsetUnits:base.polygonOffsetUnits,side:base.side,toneMapped:false,
+      });
+      materials.set(key,mat);
+    }
+    const overlay=new THREE.Mesh(source.geometry,mat);
+    overlay.name='Отметки гусениц и корыта — отдельный слой';
+    overlay.renderOrder=-5;
+    overlay.frustumCulled=source.frustumCulled;
+    overlay.layers.mask=source.layers.mask;
+    // The deformation batch changes its drawRange and vertices in place;
+    // the child sees those changes at once, with precisely the same depth.
+    overlay.castShadow=overlay.receiveShadow=false;
+    overlay.onBeforeRender=(renderer,scene)=>{
+      mat.uniforms.imprintFogDensity.value=scene.fog?.density??0;
+    };
+    let bounds=null;
+    if(source.frustumCulled){
+      source.geometry.computeBoundingBox();
+      bounds=source.geometry.boundingBox;
+    }
+    overlay.visible=intersects(bounds);
+    source.add(overlay);
+    surfaces.push({overlay,bounds});
+    return overlay;
+  }
+  function syncSurfaces(){
+    for(const {overlay,bounds} of surfaces)overlay.visible=intersects(bounds);
+  }
   function flush(){
+    // Visibility changes only when occupied tiles are created or retired.
+    if(dirtyLookup.size)syncSurfaces();
     upload(lookup,dirtyLookup,w*4);upload(indices,dirtyIndices,INDEX_WIDTH*4);upload(records,dirtyRecords,RECORD_WIDTH*4);
   }
   function reset(){
@@ -147,7 +203,7 @@ export function createSnowImprints(area,{loadScans=true}={}){
     recordData.fill(0);for(let i=0;i<RECORD_ROWS;i++)dirtyRecords.add(i);
     flush();
   }
-  return {uniforms,stamp,advance,flush,reset,get count(){return count;},get activeTiles(){return tiles.size;}};
+  return {uniforms,stamp,advance,flush,reset,bindSurface,get count(){return count;},get activeTiles(){return tiles.size;}};
 }
 
 // Keep these masks consistent with the physical contact footprints. The scan
@@ -248,5 +304,36 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
   // No opaque layer, no white paint: the snow's own colour, lighting, fog
   // and geometry remain visible through each compressed material change.
   return vec3(1.)-clamp(shade,0.,.54)*vec3(1.0,.95,.88);
+}
+`;
+
+// The base terrain uses the Three standard projection. Use the same chunk,
+// same vertices, same polygon offset and EqualDepth: only the visible surface
+// (not covered objects, ice, nor buried terrain under a road) receives marks.
+export const snowImprintVertexGLSL=`
+varying vec2 imprintWorld;
+varying float imprintViewDepth;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main(){
+  imprintWorld=position.xz;
+  #include <begin_vertex>
+  #include <project_vertex>
+  imprintViewDepth=-mvPosition.z;
+  #include <logdepthbuf_vertex>
+}
+`;
+export const snowImprintOverlayGLSL=packed=>`
+varying vec2 imprintWorld;
+varying float imprintViewDepth;
+uniform float imprintFogDensity;
+#include <logdepthbuf_pars_fragment>
+${snowImprintGLSL}
+void main(){
+  #include <logdepthbuf_fragment>
+  vec3 factor=snowImprintShade(imprintWorld,${packed?"1.":"0."});
+  if(min(factor.r,min(factor.g,factor.b))>.998)discard;
+  float visible=exp(-imprintFogDensity*imprintFogDensity*imprintViewDepth*imprintViewDepth);
+  gl_FragColor=vec4(mix(vec3(1.),factor,visible),1.);
 }
 `;

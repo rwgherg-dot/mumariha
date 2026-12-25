@@ -172,3 +172,18 @@ test('stronger game brakes and steering are progressive and frame-rate independe
   assert.ok(s.speed>9.9&&s.brake);
   console.log('36 km/h game braking:',{ice,road,powder});
 });
+
+test('scan impressions use a separate depth-matched multiply layer, preserving downloaded snow materials',()=>{
+  const f=field();
+  const map=new THREE.Texture(),normalMap=new THREE.Texture();
+  const material=new THREE.MeshStandardMaterial({map,normalMap});
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(10,10).rotateX(-Math.PI/2),material);
+  const far=new THREE.Mesh(new THREE.PlaneGeometry(10,10).rotateX(-Math.PI/2).translate(100,0,100),material);
+  const layer=f.bindSurface(ground),farLayer=f.bindSurface(far);
+  assert.equal(ground.material,material);assert.equal(material.map,map);assert.equal(material.normalMap,normalMap);
+  assert.equal(layer.geometry,ground.geometry);assert.equal(layer.material.depthFunc,THREE.EqualDepth);
+  assert.equal(layer.material.blendSrc,THREE.ZeroFactor);assert.equal(layer.material.blendDst,THREE.SrcColorFactor);
+  assert.equal(layer.material.depthWrite,false);assert.equal(layer.visible,false);
+  f.stamp(0,0,0);f.flush();assert.equal(layer.visible,true);assert.equal(farLayer.visible,false);
+  f.reset();assert.equal(layer.visible,false);
+});

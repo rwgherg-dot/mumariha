@@ -3,7 +3,7 @@ import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, p
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=ride3';
 import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=ride3';
-import { createSnowImprints, snowImprintGLSL } from './61-snow-imprints.js?v=ride3';
+import { createSnowImprints } from './61-snow-imprints.js?v=snowhot1';
 import { createSnowfall } from './52-snowfall.js?v=perf1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
@@ -214,10 +214,10 @@ const snowAlbedoGLSL = `
 `;
 // World-space, multi-frequency material blend. Distinct non-commensurate
 // scales and warped coordinates break repeating motifs without giant textures.
-function makeMatteSnow(material,layers,winter,packed=false,imprints=null) {
+function makeMatteSnow(material,layers,winter,packed=false) {
   material.metalness=0;material.roughness=.98;
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,winter,imprints?.uniforms);
+    Object.assign(shader.uniforms,winter);
     shader.uniforms.snowAltColor=packed?layers.freshColor:layers.packedColor;
     shader.uniforms.snowAltNormal=packed?layers.freshNormal:layers.packedNormal;
     shader.uniforms.snowBankColor=layers.bankColor;
@@ -230,7 +230,6 @@ function makeMatteSnow(material,layers,winter,packed=false,imprints=null) {
     `);
     shader.fragmentShader=`
       ${surfaceLight}
-      ${imprints?snowImprintGLSL:""}
       uniform sampler2D forestShade;
       varying vec2 snowWorld;
       varying float snowEdge;
@@ -269,7 +268,6 @@ function makeMatteSnow(material,layers,winter,packed=false,imprints=null) {
           float snowBroad=.97+.06*snowNoise(sw*.046+vec2(12.,-8.));
           diffuseColor.rgb*=snowMixColor*snowBroad;
         #endif
-        ${imprints?`diffuseColor.rgb*=snowImprintShade(sw,${packed?"1.":"0."});`:""}
       `)
       .replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
@@ -304,7 +302,7 @@ function makeMatteSnow(material,layers,winter,packed=false,imprints=null) {
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>packed?'snow-multiscale-packed-imprints-v2':'snow-multiscale-ground-imprints-v2';
+  material.customProgramCacheKey=()=>packed?'snow-multiscale-packed-v1':'snow-multiscale-ground-v1';
   return material;
 }
 
@@ -433,7 +431,7 @@ function terrainAxis(min,max,nearMin,nearMax) {
   }
   return axis;
 }
-function addTerrain(scene, texture, clearance, snowLayers, winter, imprints) {
+function addTerrain(scene, texture, clearance, snowLayers, winter) {
   const gx=terrainAxis(area.west,area.east,-225,15);
   const gz=terrainAxis(area.north,area.south,-125,145);
   const nx=gx.length,nz=gz.length;
@@ -445,7 +443,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter, imprints) {
   const packedSnow = new THREE.Color(0xe9eff5),freshSnow = new THREE.Color(0xffffff),tint=new THREE.Color();
   const material=makeMatteSnow(new THREE.MeshStandardMaterial({
     vertexColors:true,map:texture,roughness:.98,bumpMap:texture,bumpScale:.004,
-  }),snowLayers,winter,false,imprints);
+  }),snowLayers,winter);
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const x=gx[i],z=gz[j],index=j*nx+i,distance=shoreDistance(x,z);
     coast[index]=distance;
@@ -765,7 +763,7 @@ export function createWorld(scene) {
   const imprints=createSnowImprints(area);
   const snowLayers={freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null}};
-  const { terrainHeight, surfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter, imprints);
+  const { terrainHeight, surfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
   const village = createVillage(scene, surfaceHeight, terrainHeight);
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
@@ -774,7 +772,7 @@ export function createWorld(scene) {
     for(let i=0;i<points.count;i++){uv[i*2]=points.getX(i)/2.5;uv[i*2+1]=points.getZ(i)/2.5;}
     mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     mesh.geometry.setAttribute('snowBank',new THREE.BufferAttribute(new Float32Array(points.count),1));
-    // Keep packed snow light; the terrain shader now adds only the actual moving contact marks.
+    // Keep packed snow light; contact impressions are a separate multiply pass.
     const colors=mesh.geometry.attributes.color;
     for(let i=0;colors&&i<colors.count;i++){
       colors.setXYZ(i,
@@ -783,8 +781,15 @@ export function createWorld(scene) {
         THREE.MathUtils.lerp(colors.getZ(i),1,.25));
     }
     if(colors)colors.needsUpdate=true;
-    makeMatteSnow(mesh.material,snowLayers,winter,true,imprints);
+    makeMatteSnow(mesh.material,snowLayers,winter,true);
   }
+  // Compile tread marks independently from the original PBR snow. Even if
+  // a device cannot run the extra scan samplers, its downloaded snow and
+  // all terrain geometry continue rendering normally.
+  for(const mesh of [...scene.children]){
+    if(mesh.userData.snowTerrain||mesh.name==='Уплотнённый снег — деформируемые участки')imprints.bindSurface(mesh,false);
+  }
+  for(const mesh of packedSurfaces)imprints.bindSurface(mesh,true);
   const materialState = new Map([
     [ice,{fallback:frostTexture,maps:null,scale:.42}],
     [ground,{fallback:snowTexture,maps:null,scale:.25}],
