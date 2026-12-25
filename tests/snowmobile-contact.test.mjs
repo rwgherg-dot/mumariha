@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { makeContactPressure, skiYaw, sampleSnowmobileSupport, snowSink, supportPressure } from '../js/60-snowmobile-contact.js?v=ride3';
-import { createSnowDeformation } from '../js/56-snow-deformation.js?v=ride3';
-import { createSnowTracks } from '../js/44-snow-tracks.js?v=ride3';
-import { createSnowImprints, SCAN_REPEAT } from '../js/61-snow-imprints.js?v=ride3';
+import { makeContactPressure, contactCenter, skiYaw, sampleSnowmobileSupport, snowSink, supportPressure } from '../js/60-snowmobile-contact.js?v=rightlane1';
+import { createSnowDeformation } from '../js/56-snow-deformation.js?v=rightlane1';
+import { createSnowTracks } from '../js/44-snow-tracks.js?v=rightlane1';
+import { createSnowImprints, SCAN_REPEAT } from '../js/61-snow-imprints.js?v=rightlane1';
 import { createDriveState, stepDrive, steeringRate, steeringGrip, driverViewYaw } from '../js/59-snowmobile-dynamics.js?v=ride3';
-import { createTerrainClearance } from '../js/19-village.js?v=ride3';
+import { createTerrainClearance } from '../js/19-village.js?v=rightlane1';
 
 function fixture(spacing=1.8,half=4,canCompress=()=>true){
   const axis=Array.from({length:half*2+1},(_,i)=>(i-half)*spacing),n=axis.length,N=n*n;
@@ -186,4 +186,33 @@ test('scan impressions use a separate depth-matched multiply layer, preserving d
   assert.equal(layer.material.depthWrite,false);assert.equal(layer.visible,false);
   f.stamp(0,0,0);f.flush();assert.equal(layer.visible,true);assert.equal(farLayer.visible,false);
   f.reset();assert.equal(layer.visible,false);
+});
+
+test('ski and tub pressure join consecutive contact centres through turns',()=>{
+  const from={x:0,z:0,yaw:0},to={x:.15,z:.45,yaw:.55};
+  const pressure=makeContactPressure(to.x,to.z,to.yaw,-.45,'vehicle',false,from);
+  for(const side of [-1,1]){
+    const a=contactCenter(from.x,from.z,from.yaw,side*.45,.95),b=contactCenter(to.x,to.z,to.yaw,side*.45,.95);
+    for(let i=0;i<=10;i++)assert.ok(pressure(a[0]+(b[0]-a[0])*i/10,a[1]+(b[1]-a[1])*i/10)>.55);
+  }
+  const tub=makeContactPressure(.2,.6,.35,0,'sled',false,from);
+  assert.ok(tub(.1,.3)>.26);
+  const f=field();
+  f.stamp(to.x,to.z,to.yaw,-.45,0,'vehicle',false,from);
+  const record=f.uniforms.imprintRecords.value.image.data;
+  assert.deepEqual(Array.from(record.subarray(12,16)),[0,0,0,1]);
+  f.stamp(50,50,1,0,0,'vehicle',false,from);
+  assert.equal(record[28],50);assert.equal(record[29],50);
+});
+test('wide right-hand vehicle approach continues all the way to the lake road',()=>{
+  const clearance=createTerrainClearance(),points=[[535.6,223.8],[537.7,223.5],[540,223.6],[543.4,223.3],[546.5,222.4],[549.1,220.1],[549.6,218],[550,215]];
+  for(let i=1;i<points.length;i++){
+    const [u,v]=points[i-1],[u1,v1]=points[i];
+    for(let t=0;t<=1;t+=.05){
+      const x=(u+(u1-u)*t-590.64)*3/1.38,z=(v+(v1-v)*t-223.2)*3/1.4;
+      for(const lateral of [-1.25,0,1.25]){
+        assert.ok(clearance.isCleared(x+lateral,z));assert.equal(clearance.bankWeight(x+lateral,z),0);
+      }
+    }
+  }
 });

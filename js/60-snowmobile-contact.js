@@ -21,22 +21,49 @@ function contact(x,z,halfWidth,back,front,edge,endEdge=edge){
   return (1-smooth(halfWidth-edge*.4,halfWidth+edge,Math.abs(x)))*
     smooth(back-endEdge,back+endEdge,z)*(1-smooth(front-endEdge,front+endEdge,z));
 }
-export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false){
+// A footprint swept between consecutive path samples. Never connect different
+// vehicles, teleports, or separated pieces of trail.
+export function previousContact(x,z,previous){
+  return previous&&Number.isFinite(previous.x)&&Number.isFinite(previous.z)&&Number.isFinite(previous.yaw)
+    &&Math.hypot(previous.x-x,previous.z-z)<=1.6?previous:null;
+}
+export function contactCenter(x,z,yaw,r,f){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  return [x+c*r+s*f,z-s*r+c*f];
+}
+export function strokeDistance(px,pz,a,b){
+  const dx=b[0]-a[0],dz=b[1]-a[1];
+  const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/Math.max(dx*dx+dz*dz,1e-8),0,1);
+  return Math.hypot(px-a[0]-t*dx,pz-a[1]-t*dz);
+}
+function contactStroke(a,b,halfWidth,edge){
+  return (px,pz)=>1-smooth(halfWidth-edge*.4,halfWidth+edge,strokeDistance(px,pz,a,b));
+}
+export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false,previous=null){
   const fx=Math.sin(yaw),fz=Math.cos(yaw);
   const sled=kind==='sled';
   const skis=sled?[]:[-1,1].map(side=>{
     const a=skiYaw(steer,side);
     return {x:side*SKI_X,c:Math.cos(a),s:Math.sin(a)};
   });
+  previous=previousContact(x,z,previous);
+  const sweep=(r,f,w,edge)=>previous?contactStroke(
+    contactCenter(previous.x,previous.z,previous.yaw,r,f),contactCenter(x,z,yaw,r,f),w,edge):null;
+  const skiSweeps=skis.map(ski=>sweep(ski.x,SKI_Z,.09,.06));
+  const hullSweep=sled?sweep(0,0,.42,.085):null;
+  const runnerSweeps=sled?[-.30,.30].map(r=>sweep(r,0,.029,.047)):[];
   return (px,pz)=>{
     const dx=px-x,dz=pz-z,side=dx*fz-dz*fx,along=dx*fx+dz*fz;
     if(sled){
-      const base=(loaded?.38:.27)*contact(side,along,.42,-.75,.58,.085,.13);
-      const runner=(loaded?.54:.41)*Math.max(contact(side-.30,along,.029,-.70,.57,.047,.09),contact(side+.30,along,.029,-.70,.57,.047,.09));
+      const base=(loaded?.38:.27)*(hullSweep?hullSweep(px,pz):contact(side,along,.42,-.75,.58,.085,.13));
+      const runner=(loaded?.54:.41)*(hullSweep?Math.max(runnerSweeps[0](px,pz),runnerSweeps[1](px,pz)):
+        Math.max(contact(side-.30,along,.029,-.70,.57,.047,.09),contact(side+.30,along,.029,-.70,.57,.047,.09)));
       return Math.max(base,runner);
     }
     let pressure=.93*contact(side,along,TRACK_WIDTH/2,-1.13,.37,.075,.105);
-    for(const ski of skis){
+    for(let i=0;i<skis.length;i++){
+      const ski=skis[i];
+      if(skiSweeps[i]){pressure=Math.max(pressure,.57*skiSweeps[i](px,pz));continue;}
       const sx=side-ski.x,sz=along-SKI_Z;
       const r=sx*ski.c-sz*ski.s,f=sx*ski.s+sz*ski.c;
       pressure=Math.max(pressure,.57*contact(r,f,.09,-.36,.62,.06,.105));
@@ -44,12 +71,19 @@ export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false)
     return pressure;
   };
 }
-export function contactBounds(x,z,yaw,kind='vehicle'){
+export function contactBounds(x,z,yaw,kind='vehicle',previous=null){
   const c=Math.cos(yaw),s=Math.sin(yaw),sled=kind==='sled';
   const w=sled?.52:1.04,back=sled?-.89:-1.24,front=sled?.72:1.78;
   const points=[[-w,back],[-w,front],[w,back],[w,front]];
   const xs=points.map(([r,f])=>x+c*r+s*f),zs=points.map(([r,f])=>z-s*r+c*f);
-  return {minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
+  const bounds={minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
+  previous=previousContact(x,z,previous);
+  if(previous){
+    const from=contactBounds(previous.x,previous.z,previous.yaw,kind);
+    bounds.minX=Math.min(bounds.minX,from.minX);bounds.maxX=Math.max(bounds.maxX,from.maxX);
+    bounds.minZ=Math.min(bounds.minZ,from.minZ);bounds.maxZ=Math.max(bounds.maxZ,from.maxZ);
+  }
+  return bounds;
 }
 // Support the load at actual ski/belt contacts. A crest under one section of
 // the track lifts it a little instead of disappearing into a mean height.

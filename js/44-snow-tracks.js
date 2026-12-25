@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createSnowImprints } from './61-snow-imprints.js?v=snowhot1';
+import { createSnowImprints } from './61-snow-imprints.js?v=rightlane1';
 
 // Boots retain their small existing decals. Vehicle and hull marks now live
 // on the terrain itself (shared by roads and the deformable snow surface).
@@ -141,7 +141,8 @@ export function createSnowTracks(scene,world){
     if(!active||!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z)){samples.delete(key);return;}
     seen.add(key);
     const x=pose.x,z=pose.z,previous=samples.get(key);
-    const start=()=>samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw,steer:pose.steer});
+    const start=()=>samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw,steer:pose.steer,
+      mark:(kind!=='foot'&&(world.canImprint?.(x,z)??!world.isIce(x,z)))?{x,z,yaw:pose.yaw}:null});
     if(!previous){start();return;}
     const dx=x-previous.x,dz=z-previous.z,dist=Math.hypot(dx,dz);
     // Respawns and network resyncs never draw a long phantom mark through the square.
@@ -161,9 +162,10 @@ export function createSnowTracks(scene,world){
         const yaw=a+dyaw*t;
         const steer0=Number(previous.steer)||0,steer1=Number(pose.steer)||0,steer=steer0+(steer1-steer0)*t;
         const loaded=Boolean(pose.loaded);
-        foot.changed(world.deformSnow?.(px,pz,yaw,steer,kind,loaded));
-        imprints.stamp(px,pz,yaw,steer,previous.distance+direction*progress,kind,loaded);
-      }
+        foot.changed(world.deformSnow?.(px,pz,yaw,steer,kind,loaded,previous.mark));
+        imprints.stamp(px,pz,yaw,steer,previous.distance+direction*progress,kind,loaded,previous.mark);
+        previous.mark={x:px,z:pz,yaw};
+      }else previous.mark=null;
       progress+=step;
     }
     previous.distance+=direction*dist;previous.carry=(previous.carry+dist)%step;

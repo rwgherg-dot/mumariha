@@ -1,11 +1,11 @@
 import { reflectGoggles } from './js/54-fisherman.js';
 import { createHoliday } from './js/49-holiday.js?v=lot1';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=snowhot1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=rightlane1';
 import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=polish1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=snowhot1';
+import { createWorld } from './js/04-world.js?v=rightlane1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ride3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=polish1';
 import { createTransport } from './js/11-transport.js?v=ride3';

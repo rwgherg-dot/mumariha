@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { contactBounds, skiYaw } from './60-snowmobile-contact.js?v=ride3';
+import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=rightlane1';
 
 // World-space imprint lookup. Each occupied 8m tile has 64 one-metre cells,
 // each holding only a handful of nearby contact records. The shader samples
@@ -106,10 +106,11 @@ export function createSnowImprints(area,{loadScans=true}={}){
     indexData[start+j]=slot+1;dirtyIndices.add(tile.slot);
     record.cells.push({tile,cell});
   }
-  function stamp(x,z,yaw,steer=0,distance=0,kind='vehicle',loaded=false){
+  function stamp(x,z,yaw,steer=0,distance=0,kind='vehicle',loaded=false,previous=null){
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(yaw))return;
     const sled=kind==='sled';
-    const bounds=contactBounds(x,z,yaw,sled?'sled':'vehicle');
+    previous=previousContact(x,z,previous);
+    const bounds=contactBounds(x,z,yaw,sled?'sled':'vehicle',previous);
     const minX=clamp(Math.floor(bounds.minX-ox),0,w*TILE-1),maxX=clamp(Math.floor(bounds.maxX-ox),0,w*TILE-1);
     const minZ=clamp(Math.floor(bounds.minZ-oz),0,h*TILE-1),maxZ=clamp(Math.floor(bounds.maxZ-oz),0,h*TILE-1);
     if(bounds.maxX<ox||bounds.minX>=ox+w*TILE||bounds.maxZ<oz||bounds.minZ>=oz+h*TILE)return;
@@ -121,7 +122,8 @@ export function createSnowImprints(area,{loadScans=true}={}){
     const a=skiYaw(steer,1),b=skiYaw(steer,-1);
     recordData.set([x,z,Math.sin(yaw),Math.cos(yaw),
       wrap(distance,SCAN_REPEAT),record.born,sled?2:1,loaded?1:0,
-      Math.sin(a),Math.cos(a),Math.sin(b),Math.cos(b),0,0,0,0],start);
+      Math.sin(a),Math.cos(a),Math.sin(b),Math.cos(b),
+      previous?.x??x,previous?.z??z,Math.sin(previous?.yaw??yaw),Math.cos(previous?.yaw??yaw)],start);
     dirtyRecords.add(Math.floor(slot*RECORD_TEXELS/RECORD_WIDTH));
     for(let j=minZ;j<=maxZ;j++)for(let i=minX;i<=maxX;i++){
       const tx=Math.floor(i/TILE),tz=Math.floor(j/TILE);
@@ -246,6 +248,57 @@ float imprintTread(float r,float f,float phase,float pixel){
   float groove=1.-smoothstep(.16-softness,.16+softness,abs(v-.5));
   return groove*(1.-smoothstep(.045,.13,pixel));
 }
+// A ski slides; it does not print individual copies of its sole. Join the
+// two consecutive real ski centres, with rounded ends and no tread pattern.
+// The roughness is fixed in world coordinates, so it never jumps per sample.
+vec2 imprintCentre(vec4 pose,float r,float f){
+  return pose.xy+vec2(pose.w,-pose.z)*r+pose.zw*f;
+}
+float imprintStrokeDistance(vec2 p,vec2 a,vec2 b){
+  vec2 ab=b-a;
+  return length(p-a-ab*clamp(dot(p-a,ab)/max(dot(ab,ab),.00000001),0.,1.));
+}
+float imprintHash(vec2 v){
+  vec3 p=fract(vec3(v.xyx)*.1031);
+  p+=dot(p,p.yzx+33.33);
+  return fract((p.x+p.y)*p.z);
+}
+float imprintGrain(vec2 sw){
+  vec2 p=sw*18.,i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(imprintHash(i),imprintHash(i+vec2(1.,0.)),f.x),
+    mix(imprintHash(i+vec2(0.,1.)),imprintHash(i+vec2(1.,1.)),f.x),f.y);
+}
+float imprintSki(vec2 p,vec4 pose,vec4 previous,vec2 angle,float side,float packedSurface,float pixel,float grain){
+  vec2 a=imprintCentre(previous,side*.45,.95),b=imprintCentre(pose,side*.45,.95);
+  if(length(b-a)<.001){
+    vec2 direction=vec2(pose.z*angle.y+pose.w*angle.x,pose.w*angle.y-pose.z*angle.x);
+    a-=direction*.34;b+=direction*.56;
+  }
+  float d=imprintStrokeDistance(p,a,b)+(grain-.5)*.014;
+  float aa=clamp(pixel*.4,.005,.042);
+  float body=1.-smoothstep(.067-aa,.102+aa,d);
+  float keel=1.-smoothstep(.012-aa*.35,.044+aa*.35,d);
+  float edge=1.-smoothstep(.008,.04,abs(d-.072));
+  return body*(mix(.066,.075,packedSurface)+keel*.095+edge*.033+grain*.018);
+}
+float imprintHull(vec2 p,vec4 pose,vec4 previous,float loaded,float pixel,float grain){
+  vec2 a=previous.xy,b=pose.xy;
+  bool first=length(b-a)<.001;
+  if(first){a-=pose.zw*.70;b+=pose.zw*.56;}
+  float d=imprintStrokeDistance(p,a,b)+(grain-.5)*.025;
+  float aa=clamp(pixel*.4,.006,.05);
+  float base=1.-smoothstep(.34-aa,.45+aa,d);
+  float runners=0.;
+  for(int s=0;s<2;s++){
+    float r=s==0?.30:-.30;
+    vec2 c=imprintCentre(previous,r,0.),e=imprintCentre(pose,r,0.);
+    if(first){c-=pose.zw*.70;e+=pose.zw*.56;}
+    float runner=imprintStrokeDistance(p,c,e);
+    runners=max(runners,1.-smoothstep(.019-aa*.3,.056+aa*.3,runner));
+  }
+  // Plastic tub: one continuous flattened strip, with shallower skid grooves.
+  return (base*(.058+grain*.028)+runners*.079)*(.95+loaded*.26);
+}
 vec3 snowImprintShade(vec2 sw,float packedSurface){
   float pixel=max(length(dFdx(sw)),length(dFdy(sw)));
   vec2 grid=(sw-imprintGrid.xy)/8.;
@@ -258,46 +311,32 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
   vec4 first=texture2D(imprintIndices,vec2((cellIndex*2.+.5)/128.,(slot+.5)/192.));
   if(first.x<.5)return vec3(1.);
   vec4 second=first.w>.5?texture2D(imprintIndices,vec2((cellIndex*2.+1.5)/128.,(slot+.5)/192.)):vec4(0.);
-  float shade=0.;
+  float shade=0.,grain=imprintGrain(sw);
+  grain=mix(grain,.5,smoothstep(.02,.1,pixel));
   for(int n=0;n<8;n++){
     float ref=n<4?first[n]:second[n-4];
     if(ref<.5)break;
     vec4 pose=imprintRecord(ref,0.);
     vec2 d=sw-pose.xy;
     float r=d.x*pose.w-d.y*pose.z, f=d.x*pose.z+d.y*pose.w;
-    if(abs(r)>1.05||f< -1.32||f>1.8)continue;
+    if(dot(d,d)>10.0)continue;
     vec4 data=imprintRecord(ref,1.);
     float fade=1.-smoothstep(198.4,620.,max(0.,imprintClock-data.y));
     if(fade<.005)continue;
     float value=0.;
-    if(data.z<1.5&&imprintReady>.5){
+    vec4 previous=imprintRecord(ref,3.);
+    if(data.z<1.5){
       float treadMask=imprintRect(r,f,.235,-1.13,.37,.075,.105);
       if(treadMask>.001){
-        float scan=imprintScan(vec2(.5+r/1.55,(data.x+f)/7.8),pixel);
+        float scan=imprintReady>.5?imprintScan(vec2(.5+r/1.55,(data.x+f)/7.8),pixel):0.;
         float lug=imprintTread(r,f,data.x,pixel);
         value=treadMask*(mix(.068,.095,packedSurface)+scan*.67+lug*mix(.20,.26,packedSurface));
       }
-      if(f>.48&&f<1.8){
-        vec4 angles=imprintRecord(ref,2.);
-        for(int s=0;s<2;s++){
-          float side=s==0?1.:-1.;
-          vec2 a=s==0?angles.xy:angles.zw;
-          float sx=r-side*.45,sz=f-.95;
-          float sr=sx*a.y-sz*a.x,sf=sx*a.x+sz*a.y;
-          float m=imprintRect(sr,sf,.09,-.36,.62,.06,.105);
-          if(m>.001){
-            float scan=imprintScan(vec2(.5+(side*.45+sr)/1.55,(data.x+.95+sf)/7.8),pixel);
-            float runner=1.-smoothstep(.018,.056,abs(sr));
-            value=max(value,m*(.057+scan*.52+runner*.074));
-          }
-        }
-      }
-    }else if(data.z>1.5){
-      // Wide shallow hull print with two continuous runner grooves, not tread.
-      float base=imprintRect(r,f,.42,-.75,.58,.085,.13);
-      float runners=max(imprintRect(r-.30,f,.029,-.70,.57,.047,.09),imprintRect(r+.30,f,.029,-.70,.57,.047,.09));
-      float scrape=imprintReady>.5?imprintScan(vec2(.79+clamp((abs(r)-.30)/1.55,-.026,.026),(data.x+f)/7.8),pixel):.04;
-      value=(base*.043+runners*(.088+scrape*.26))*(.90+data.w*.27);
+      vec4 angles=imprintRecord(ref,2.);
+      value=max(value,imprintSki(sw,pose,previous,angles.xy,1.,packedSurface,pixel,grain));
+      value=max(value,imprintSki(sw,pose,previous,angles.zw,-1.,packedSurface,pixel,grain));
+    }else{
+      value=imprintHull(sw,pose,previous,data.w,pixel,grain);
     }
     shade=max(shade,value*fade);
   }

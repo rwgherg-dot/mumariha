@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeContactPressure, contactBounds, snowSink } from './60-snowmobile-contact.js?v=ride3';
+import { makeContactPressure, contactBounds, snowSink } from './60-snowmobile-contact.js?v=rightlane1';
 
 // Only replace coarse ground cells that have actually been driven over.
 // The rest of the terrain keeps its original geometry and draw calls.
@@ -98,9 +98,9 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     changedTiles.clear();
     if(dirty){mesh.visible=active.size>0;geom.setDrawRange(0,(highest+1)*I);dirty=false;}
   }
-  function stamp(x,z,yaw,steer=0,kind="vehicle",loaded=false){
-    const pressureAt=makeContactPressure(x,z,yaw,steer,kind,loaded);
-    const {minX,maxX,minZ,maxZ}=contactBounds(x,z,yaw,kind);
+  function stamp(x,z,yaw,steer=0,kind="vehicle",loaded=false,previous=null){
+    const pressureAt=makeContactPressure(x,z,yaw,steer,kind,loaded,previous);
+    const {minX,maxX,minZ,maxZ}=contactBounds(x,z,yaw,kind,previous);
     const changed=[];
     if(maxX<gx[0]||minX>gx[nx-1]||maxZ<gz[0]||minZ>gz[nz-1])return changed;
     const il=interval(gx,minX),ir=interval(gx,maxX),jl=interval(gz,minZ),jr=interval(gz,maxZ);
