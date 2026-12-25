@@ -1,4 +1,4 @@
-import { addParkingDetails } from './59-parking.js?v=ride3';
+import { addParkingDetails } from './59-parking.js?v=kit1';
 import * as THREE from 'three';
 import { addHolidayTree } from './45-holiday-market.js?v=lot1';
 
@@ -66,7 +66,7 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
     if(!batches.has(rod)) batches.set(rod,[]);
     batches.get(rod).push([transform.matrix.clone(),new THREE.Color(color)]);
   }
-  const [gx,gy,gz]=addParkingDetails({
+  const [gx,gy,gz,gateYaw,gateHalf]=addParkingDetails({
     park,worldPoint,height:terrainHeight,collisions,add,cube,rod,ball,windowPane,light
   });
 
@@ -124,10 +124,10 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
     festoon(new THREE.Vector3(x,y+3.53,z),end,.42,.49);
   }
   for(const side of [-1,1]){
-    const anchor=gz+side*3.26;
-    add(rod,dark,gx,gy+4.31,anchor,.041,.29,.041);
-    add(ball,gold,gx,gy+4.46,anchor,.072,.072,.072);
-    festoon(new THREE.Vector3(gx,gy+4.4,anchor),ends[1],.35,.45);
+    const x=gx+Math.sin(gateYaw)*side*gateHalf,z=gz+Math.cos(gateYaw)*side*gateHalf;
+    add(rod,dark,x,gy+4.31,z,.041,.29,.041);
+    add(ball,gold,x,gy+4.46,z,.072,.072,.072);
+    festoon(new THREE.Vector3(x,gy+4.4,z),ends[1],.35,.45);
   }
 
   const [tx,ty,tz]=place(527.5,232.4,1.7,1.7);

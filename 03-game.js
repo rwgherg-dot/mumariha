@@ -5,18 +5,18 @@ import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=polish1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=rightlane1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ride3';
+import { createWorld } from './js/04-world.js?v=kit1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=kit1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=polish1';
 import { createTransport } from './js/11-transport.js?v=ride3';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=polish1';
-import { createEquipment } from './js/10-equipment.js?v=ride3';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=kit1';
+import { createEquipment } from './js/10-equipment.js?v=kit1';
 import { createNPCs } from './js/09-fishermen.js?v=polish1';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
 import { createStorage } from './js/17-storage.js?v=polish1';
 import { createAccount } from './js/24-account.js?v=polish1';
-import { createUI, bindTouch } from './js/15-ui.js?v=polish1';
-import { createMarketUI } from './js/23-market-ui.js?v=polish1';
+import { createUI, bindTouch } from './js/15-ui.js?v=kit1';
+import { createMarketUI } from './js/23-market-ui.js?v=kit1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=polish1';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -81,9 +81,9 @@ let roomsReturn = 'start';
 const tutorialKey = 'mumarikha.tutorial.complete';
 const tutorialSteps = [
   'Двигайся джойстиком, а для обзора проводи пальцем по экрану. На компьютере используй WASD и мышь. Кнопка действия меняется, когда ты смотришь на предмет.',
-  'Подойди к корыту и открой снасти. Возьми бур, стул и удочку. Пробури лунку, забрось удочку, коротко качни приманку и выдержи паузу. Кивок резко согнулся или поднялся — подсекай пробелом или кнопкой «Подсечь». У лунки можно поставить жерлицу или прикормить рыбу.',
-  'После вываживания брось рыбу на лёд, возьми пакет из корыта и подбери рыбу. Продать улов можно у приёмщика в ларьке «Приём рыбы» на берегу. Посмотри на него и нажми кнопку действия или E. Выбери рыбу или продай весь улов — деньги попадут на баланс.',
-  'За снастями подойди к продавцу в ларьке «Рыболовные снасти». Открой магазин кнопкой действия или E, выбери категорию и товар, затем нажми «Купить». Купленные снасти можно выбрать в оснастке корыта. Дополнительные действия находятся в меню паузы.',
+  'Подойди к корыту и открой снасти. Возьми бур, пробури лунку, положи бур на снег (Q). Поставь стул и ящик, возьми удочку и сядь (R). Забрось удочку (F), коротко качни приманку и выдержи паузу. Кивок резко согнулся или поднялся — подсекай пробелом или кнопкой «Подсечь». У лунки можно поставить жерлицу или прикормить рыбу.',
+  'После вываживания встань (R), дойди до корыта с рыбой в руках и положи её внутрь (E). Продать улов можно у приёмщика в ларьке «Приём рыбы» на берегу. Посмотри на него и нажми кнопку действия или E. Выбери рыбу или продай весь улов — деньги попадут на баланс.',
+  'За снастями подойди к продавцу в ларьке «Рыболовные снасти». Открой магазин кнопкой действия или E, выбери категорию и товар, затем нажми «Купить». Купленные снасти можно выбрать, посмотрев на ящик с приманками и открыв его (E). Дополнительные действия находятся в меню паузы.',
 ];
 let tutorialIndex = 0;
 let tutorialReturn = 'playing';
@@ -135,7 +135,8 @@ function changeScreen(next) {
   if (next === 'admin' && !game?.admin.allowed) return;
   if (screen === 'admin' && next !== 'admin') desk.hide();
   updateMenuBalance();
-  if (screen === 'market' && next !== 'market') marketUI.hide();
+  if (screen === 'market' && next !== 'market') {marketUI.hide();game?.equipment.closeBox();game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);}
+  if(next!=='playing'&&next!=='market')game?.equipment.closeBox();
   if (screen === 'playing' && next !== 'playing') stopControls();
   const menuBackground = next === 'pause' || next === 'settings' || next === 'graphics' || next === 'catch'
     || (next === 'records' && recordsReturn === 'pause')
@@ -234,13 +235,15 @@ function buildGame() {
       if (event.type === 'hole') game?.network.shareHole(event.hole);
       if (event.type === 'hole-cleared') game?.network.shareSnowClear(event.hole);
       if (event.type === 'landed' && event.fish) {
+        // Landing a fish frees the rod hand; the rod stays by the fishing spot.
+        if(equipment.held==='rod')equipment.place(player.position,player.getForward(new THREE.Vector3()));
         catchView.show(event.fish,world.state.time,storage.state.species[event.fish.id]);
         changeScreen('specimen');
         account.record(event.fish);
       }
       if (event.type === 'catch' && event.fish) {
         const saved = storage.addCatch(event.fish);
-        if (saved) session.catches.push(saved);
+        if (saved) {session.catches.push(saved);equipment.tagFish(storage.state.fishCount);}
       }
       if (event.message) ui.toast(event.message, event.type === 'catch' ? 4700 : 3000);
     },
@@ -364,6 +367,7 @@ function newSession(reset) {
     game.session.warmth = .85;
     game.session.servings = 5;
   }
+  game.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);
   game.sessionStarted=true;
   game.network.connect(account.playerName());
   let seenTutorial = false;
@@ -372,12 +376,69 @@ function newSession(reset) {
   else showTutorial('playing');
 }
 
-function hasBagInHands() {
-  return Boolean(game?.equipment.state.inventory.bag);
-}
-
+const GEAR_LABELS={drill:'Ледобур',chair:'Стул',rod:'Удочка',box:'Ящик с приманками'};
 function updateGear() {
-  ui.updateGear(game.equipment.state, game.equipment.canAccess(game.player.position), game.fishing.state.phase !== 'idle');
+  ui.updateGear(game.equipment.state,game.equipment.canAccess(game.player.position),game.fishing.state.phase!=='idle');
+}
+function handsFree() {return !game.equipment.held&&game.fishing.state.phase!=='holding'&&game.equipment.state.tow!=='hand';}
+function needFreeHands() {ui.toast('Освободи руки: положи снасть на снег (Q) или отпусти верёвку (G)');}
+function gearTarget(state) {
+  const {equipment,player}=game;
+  if(!['idle','seated'].includes(state.phase))return null;
+  const item=equipment.aimed;
+  if(item==='box')return {code:'KeyE',label:'Открыть ящик с приманками',secondary:state.phase==='idle'&&equipment.state.locations.box==='ground'&&!equipment.held?{code:'KeyQ',label:'Поднять ящик'}:null};
+  if(item&&(state.phase==='idle'||item==='rod'&&state.phase==='seated')&&!equipment.held)return {code:'KeyE',label:'Поднять · '+GEAR_LABELS[item]};
+  if(state.phase==='idle'&&equipment.held==='chair')return {code:'KeyE',label:'Поставить стул'};
+  if(state.phase==='idle'&&equipment.held==='box')return {code:'KeyE',label:'Поставить ящик'};
+  if(state.phase==='idle'&&equipment.held==='rod'&&equipment.nearChair(player.position)&&state.nearHole)
+    return {code:'KeyR',label:'Сесть',secondary:{code:'KeyQ',label:'Положить удочку'}};
+  if(state.phase==='idle'&&equipment.held==='rod')return {code:'KeyQ',label:'Положить удочку'};
+  return null;
+}
+function placeHeld() {
+  const {equipment,player,forward}=game;
+  const phase=game.fishing.state.phase;
+  if(phase!=='idle'&&phase!=='seated')return ui.toast('Сначала подними снасть или закончи действие');
+  const id=equipment.place(player.position,player.getForward(forward),equipment.held==='chair');
+  if(id)ui.toast(GEAR_LABELS[id]+' на снегу');
+}
+function useBox() {
+  const {equipment,fishing,player,camera}=game;
+  const phase=fishing.state.phase;
+  if(!['idle','seated'].includes(phase))return ui.toast('Сначала подними снасть');
+  if(equipment.aim(camera,player.position,phase)!=='box')return ui.toast('Посмотри на ящик с приманками');
+  if(!equipment.boxNearby(player.position))return ui.toast('Подойди к ящику ближе');
+  if(equipment.held&&equipment.held!=='rod'||equipment.state.tow==='hand')return needFreeHands();
+  equipment.openBox();
+}
+function sit() {
+  const {equipment,fishing,player,forward,world}=game;
+  const state=fishing.state;
+  if(state.phase==='holding'||state.phase!=='idle'){fishing.toggleSeat(player.position);return;}
+  if(equipment.held==='chair'){
+    placeHeld();return;
+  }
+  if(equipment.held&&equipment.held!=='rod'||equipment.state.tow==='hand')return needFreeHands();
+  if(!equipment.nearChair(player.position))return ui.toast('Поставь стул рядом с лункой');
+  const loc=equipment.chairPosition();
+  // Check the actual chair position, not any distant item marked as owned.
+  if(!state.nearHole||Math.hypot(loc.x-state.nearHole.position.x,loc.z-state.nearHole.position.z)>2.0)return ui.toast('Поставь стул ближе к лунке');
+  player.relocate(loc.x,world.surfaceHeight(loc.x,loc.z),loc.z);
+  fishing.toggleSeat(player.position);
+}
+function gearMenuOrPlace() {
+  const {equipment,player,fishing,camera}=game;
+  const phase=fishing.state.phase;
+  if(phase==='holding')return ui.toast('Рыба в руках — отнеси её в корыто');
+  if(phase!=='idle'&&phase!=='seated')return ui.toast('Сначала закончи действие');
+  if(phase==='idle'&&equipment.aim(camera,player.position,phase)==='box'&&equipment.state.locations.box==='ground'&&!equipment.held){
+    if(!handsFree())return needFreeHands();
+    if(equipment.pickup('box').ok)ui.toast('Ящик в руках · E или Q — поставить');
+    return;
+  }
+  if(phase==='idle'&&equipment.canAccess(player.position)){changeScreen('gear');return;}
+  if(equipment.held)return placeHeld();
+  ui.toast('Подойди к корыту или наведи прицел на снасть на снегу');
 }
 
 function updateThermos() {
@@ -387,20 +448,12 @@ function updateThermos() {
 function toggleRope() {
   if (game.transport.useRope()) return;
   const result = game.equipment.toggle(game.player.position);
-  if (!result.ok) ui.toast('Подойди ближе к корыту');
+  if (!result.ok) ui.toast(result.reason==='hands'?'Сначала освободи руки':'Подойди ближе к корыту');
   if (screen === 'gear') {
     updateGear();
     if (result.ok) changeScreen('playing');
   }
   if (result.ok) ui.toast(result.attached ? 'Верёвка в руке' : 'Корыто оставлено на льду');
-}
-
-function withGear(item, message, action) {
-  if (!game.equipment.state.inventory[item]) {
-    ui.toast(message);
-    return;
-  }
-  action();
 }
 
 function offerOrDrink(offer) {
@@ -418,7 +471,7 @@ function offerOrDrink(offer) {
 }
 
 function aimedTrader(phase = game.fishing.state.phase) {
-  if (game.transport.mode() || phase !== 'idle') return '';
+  if (game.transport.mode() || phase !== 'idle' || game.equipment.aimed) return '';
   const { x,z } = game.player.position;
   const direction = game.player.getForward(game.forward);
   let closest = 4.1;
@@ -435,7 +488,7 @@ function aimedTrader(phase = game.fishing.state.phase) {
   return kind;
 }
 
-function closeMarket() { changeScreen(marketReturn); }
+function closeMarket() { game?.equipment.closeBox();changeScreen(marketReturn); }
 
 function openMarket(kind, from) {
   marketReturn = from;
@@ -464,12 +517,12 @@ function touchAction(state, trader) {
     return { code: 'Space', label: 'Тормоз', secondary: stopped ? {code:'KeyM',label:'Слезть'} : null };
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
-  if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
+
   if (trader==='tree' || trader==='radio') return {code:'KeyE',label:game.holiday.label(trader)};
   if (trader==='map') return {code:'KeyE', label:game.fishingMap.actionLabel()};
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   
-  if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : 'На лёд' };
+  if (phase === 'holding') return { code: state.seated ? 'KeyR' : 'KeyE', label: state.seated ? 'Встать' : equipment.canAccess(player.position)?'Положить в корыто':'Отнести в корыто' };
   if (phase === 'drilling') {
     return { code: 'DrillTurn', label: 'Бурить', secondary: { code: 'CancelDrill', label: 'Отменить' } };
   }
@@ -482,11 +535,12 @@ function touchAction(state, trader) {
       feed: state.canFeed ? { code: 'Feed', label: 'Прикормить' } : null,
     };
   }
-  if (equipment.state.inventory.bag) return state.nearIceFish
-    ? { code: 'KeyE', label: 'В пакет' }
-    : { code: 'KeyQ', label: 'Убрать пакет' };
-  if (phase === 'idle' && state.nearIceFish) return { code: 'KeyE', label: 'Взять рыбу' };
-  if (phase === 'seated') return touchHoleAction(state);
+  const gear=gearTarget(state);
+  if(gear)return gear;
+  if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
+  if (phase === 'idle' && state.nearIceFish && !equipment.held) return { code: 'KeyE', label: 'Взять рыбу' };
+  if (phase === 'seated') return equipment.held==='rod'?touchHoleAction(state):{code:'KeyR',label:'Встать'};
+  if(equipment.held==='drill')return {code:'KeyE',label:state.snowBlocked?'Расчистить':'Бурить',secondary:{code:'KeyQ',label:'Положить бур'}};
 
   const position = player.position;
   const forward = player.getForward(game.forward);
@@ -501,54 +555,53 @@ function touchAction(state, trader) {
   }
   const transportTarget = transport.touchTarget(forward);
   if (transportTarget) targets.push(transportTarget);
-  if (state.nearHole) add(state.nearHole.position, touchHoleAction(state));
+  if (state.nearHole) add(state.nearHole.position, state.snowBlocked||state.nearTipUp?touchHoleAction(state):{code:'KeyT',label:'Поставить жерлицу',feed:state.canFeed?{code:'Feed',label:'Прикормить'}:null});
   if (equipment.canAccess(position)) add(equipment.state, { code: 'KeyQ', label: 'Снасти' });
   targets.sort((a, b) => a.distance - b.distance);
-  return targets[0] || { code: 'KeyE', label: 'Бурить' };
+  return targets[0] || null;
 }
 
 function interact() {
-  const { fishing, player, forward } = game;
-  const trader = aimedTrader();
-  if (trader==='tree') {openHoliday(true);return;}
-  if (trader==='radio') {game.holiday.toggleRadio();return;}
-  if (trader==='map') { game.fishingMap.buy(); updateMenuBalance(); return; }
-  if (trader) { openMarket(trader,'playing'); return; }
-  const tipUpState = fishing.state;
-  if ((tipUpState.phase === 'idle' || tipUpState.phase === 'seated') && tipUpState.nearTipUp) {
-    fishing.toggleTipUp(player.position);
+  const {fishing,player,forward,equipment,camera}=game;
+  const state=fishing.state;
+  if(state.phase==='holding'){
+    if(state.seated)return ui.toast('Сначала встань со стула · R');
+    if(!equipment.canAccess(player.position))return ui.toast('Подойди к своему корыту с рыбой в руках');
+    fishing.depositCatch(equipment.storeFish);return;
+  }
+  if(state.phase==='drilling'){fishing.cancelDrill();return;}
+  if(!['idle','seated'].includes(state.phase))return;
+  const aimed=equipment.aim(camera,player.position,state.phase);
+  if(aimed==='box'){useBox();return;}
+  if(aimed&&(state.phase==='idle'||aimed==='rod'&&state.phase==='seated')&&!equipment.held){
+    if(!handsFree())return needFreeHands();
+    if(equipment.pickup(aimed).ok)ui.toast(GEAR_LABELS[aimed]+' в руках');
     return;
   }
-  if (hasBagInHands()) {
-    fishing.collectFish(player.position);
-    return;
+  const trader=aimedTrader();
+  if(trader==='tree'){openHoliday(true);return;}
+  if(trader==='radio'){game.holiday.toggleRadio();return;}
+  if(trader==='map'){game.fishingMap.buy();updateMenuBalance();return;}
+  if(trader){openMarket(trader,'playing');return;}
+  if(state.phase==='idle'&&['chair','box','rod'].includes(equipment.held)){placeHeld();return;}
+  if(state.nearTipUp){
+    if(!handsFree())return needFreeHands();
+    fishing.toggleTipUp(player.position);return;
   }
-  const state = fishing.state;
-  if (state.phase === 'holding') {
-    if (state.seated) {
-      ui.toast('Сначала встань со стула · R');
-      return;
-    }
-    player.getForward(forward);
-    fishing.dropCatch(player.position, forward, game.world.surfaceHeight);
-    return;
-  }
-  if (fishing.pickUpFish(player.position) || fishing.clearSnow(player.position)) return;
-  withGear('drill', 'Возьми ледобур из корыта · Q', () => fishing.drill(player.position, player.getForward(forward)));
+  if(handsFree()&&fishing.pickUpFish(player.position))return;
+  if((handsFree()||equipment.held==='drill')&&fishing.clearSnow(player.position))return;
+  if(state.phase==='seated')return;
+  if(equipment.held!=='drill')return ui.toast('Возьми ледобур из корыта · Q');
+  fishing.drill(player.position,player.getForward(forward));
 }
 
 function cast() {
-  const fishing = game.fishing;
-  if (fishing.state.phase === 'waiting' || fishing.state.phase === 'bite') {
-    fishing.cast(game.player.position);
-    return;
-  }
-  const inventory = game.equipment.state.inventory;
-  if (!inventory.rod || !inventory.chair) {
-    ui.toast('Для рыбалки возьми стул и удочку · Q');
-    return;
-  }
-  fishing.cast(game.player.position);
+  const {fishing,equipment,player}=game;
+  if(['waiting','bite'].includes(fishing.state.phase)){fishing.cast(player.position);return;}
+  if(!['idle','seated'].includes(fishing.state.phase))return;
+  if(equipment.held!=='rod')return ui.toast('Возьми удочку в руки');
+  if(fishing.state.phase==='idle'){sit();if(fishing.state.phase!=='seated')return;}
+  fishing.cast(player.position);
 }
 
 function say() {
@@ -564,14 +617,8 @@ const actions = {
   KeyZ: () => game.fishing.adjustDepth(),
   ArrowUp: () => game.fishing.adjustDepth(1),
   ArrowDown: () => game.fishing.adjustDepth(-1),
-  KeyR: () => {
-    if (game.fishing.state.phase === 'holding') {
-      game.fishing.toggleSeat(game.player.position);
-      return;
-    }
-    withGear('chair', 'Возьми стул из корыта · Q', () => game.fishing.toggleSeat(game.player.position));
-  },
-  KeyT: () => game.fishing.toggleTipUp(game.player.position),
+  KeyR: sit,
+  KeyT: () => {if(!handsFree())return needFreeHands();game.fishing.toggleTipUp(game.player.position);},
   Feed: () => game.fishing.feed(game.player.position),
   CancelDrill: () => game.fishing.cancelDrill(),
   KeyC: () => {
@@ -581,9 +628,7 @@ const actions = {
   },
   KeyV: () => {
     if (game.transport.mode()==='driver') {game.admin.setWheelie(true);return;}
-    game.fishing.cycleBait();
-    const bait = game.fishing.state.bait;
-    ui.toast(bait.name + (bait.remaining === null ? '' : ' · осталось ' + bait.remaining));
+    useBox();
   },
   KeyH: () => {
     if (game.helicopter.active || (game.admin.allowed && game.helicopter.canBoardHere() && !game.transport.mode() && game.fishing.state.phase==='idle')) {
@@ -592,10 +637,7 @@ const actions = {
   },
   Thermos: () => changeScreen('drink'),
   KeyB: say,
-  KeyQ: () => {
-    if (game.equipment.putAwayBag()) ui.toast('Пакет убран');
-    else changeScreen('gear');
-  },
+  KeyQ: gearMenuOrPlace,
   KeyG: () => { if (game.fishing.state.phase === 'idle') toggleRope(); },
   KeyP: () => game.admin.toggleDance(),
   KeyL: () => {
@@ -608,12 +650,12 @@ const actions = {
     if (game.transport.canHitchAimed(game.camera)) game.transport.useRope();
   },
   KeyM: () => {
-    if (game.fishing.state.phase === 'idle') game.transport.useVehicle();
-    else ui.toast('Сначала закончи рыбалку и встань');
+    if (game.fishing.state.phase === 'idle'&&!game.equipment.held) game.transport.useVehicle();
+    else ui.toast(game.equipment.held?'Сначала положи снасть':'Сначала закончи рыбалку и встань');
   },
   KeyX: () => {
-    if (game.fishing.state.phase === 'idle') game.transport.useSeat(game.network);
-    else ui.toast('Сначала закончи рыбалку и встань');
+    if (game.fishing.state.phase === 'idle'&&!game.equipment.held) game.transport.useSeat(game.network);
+    else ui.toast(game.equipment.held?'Сначала положи снасть':'Сначала закончи рыбалку и встань');
   },
   KeyN: () => {if(!game.fishingMap.switchTarget())ui.toast('Нужны обе карты: трофейная и глубинная');},
   KeyJ: () => openJournal('playing'),
@@ -632,10 +674,6 @@ function press(code) {
   if (game.helicopter.active && !['KeyH', 'Space', 'Tab'].includes(code)) return;
   const mode = game.transport.mode();
 if (mode && code !== 'KeyN' && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'KeyL' || code === 'KeyV' || code === 'HitchSled' || code === 'Space'))) return;
-  if (hasBagInHands() && code !== 'KeyE' && code !== 'KeyQ' && code !== 'Tab' && code !== 'KeyN') {
-    game.equipment.putAwayBag();
-    ui.toast('Пакет убран');
-  }
   game.audio.unlock();
   actions[code]();
 }
@@ -746,38 +784,20 @@ find('catch-journal').addEventListener('click', () => openJournal('catch'));
 find('journal-back').addEventListener('click', () => changeScreen(journalReturn));
 find('fish-back').addEventListener('click', () => changeScreen(fishReturn));
 find('finish').addEventListener('click', () => {
-  if (game.fishing.state.phase === 'holding') {
-    game.player.getForward(game.forward);
-    if (game.fishing.dropCatch) game.fishing.dropCatch(game.player.position, game.forward, game.world.surfaceHeight);
-    else game.fishing.stowCatch?.();
+  if(game.fishing.state.phase==='holding'){
+    changeScreen('playing');ui.toast('Сначала положи рыбу в корыто');return;
   }
   changeScreen('catch');
 });
-for (const button of document.querySelectorAll('[data-rig-menu]')) {
-  button.addEventListener('click', () => openMarket('rig', button.dataset.rigMenu));
-}
-find('rig-open').addEventListener('click', () => {
-  if (game.fishing.state.phase !== 'idle') return;
-  openMarket('rig','gear');
-});
-find('rope').addEventListener('click', toggleRope);
-find('drink').addEventListener('click', () => offerOrDrink(false));
-find('offer').addEventListener('click', () => offerOrDrink(true));
-find('take-all').addEventListener('click', () => {
-  const result = game.equipment.interact('all', game.player.position);
-  if (!result.ok) return;
-  if (game.equipment.state.inventory.bag) game.equipment.interact('bag', game.player.position);
+for(const button of document.querySelectorAll('[data-rig-menu]'))button.addEventListener('click',()=>openMarket('rig',button.dataset.rigMenu));
+find('rope').addEventListener('click',toggleRope);
+find('drink').addEventListener('click',()=>offerOrDrink(false));
+find('offer').addEventListener('click',()=>offerOrDrink(true));
+for(const button of document.querySelectorAll('[data-item]'))button.addEventListener('click',()=>{
+  const item=button.dataset.item,result=game.equipment.interact(item,game.player.position);
+  if(!result.ok){if(result.reason==='hands')needFreeHands();return;}
   changeScreen('playing');
-  ui.toast('Снасти при тебе');
-});
-for (const button of document.querySelectorAll('[data-item]')) button.addEventListener('click', () => {
-  const item = button.dataset.item;
-  game.equipment.interact(item, game.player.position);
-  updateGear();
-  if (item === 'bag' && game.equipment.state.inventory.bag) {
-    changeScreen('playing');
-    ui.toast('Пакет в руках · подойди к рыбе и нажми E');
-  }
+  ui.toast(GEAR_LABELS[item]+(result.equipped?' в руках · Q — положить':' в корыте'));
 });
 for (const button of document.querySelectorAll('[data-pause]')) button.addEventListener('click', () => changeScreen('pause'));
 for (const button of document.querySelectorAll('[data-resume]')) button.addEventListener('click', () => changeScreen('playing'));
@@ -877,7 +897,7 @@ function frame(now) {
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? transport.getVehicleThrottle() : 0);
     player.setPilotHidden(game.helicopter.active);
-    player.setEquipment(equipment.state.inventory, state.catchCount || 0);
+    player.setEquipment({...equipment.state.inventory,carry:equipment.held}, state.catchCount || 0);
     const rig = state.castRig ?? storage.getRig();
     player.setTackle(rig.rod,rig.nod);
     player.setPose(phase, state.activeHole?.position, state);
@@ -916,10 +936,12 @@ function frame(now) {
       if(playing)session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
       game.fishingMap.update(player);
       if(playing){
+      equipment.aim(camera,player.position,mode?'vehicle':currentFishing.phase);
       const trader = aimedTrader(currentFishing.phase);
       const target = touchAction(currentFishing, trader);
       ui.draw(currentFishing, session.warmth, weather, {
         inventory: equipment.state.inventory,
+        heldGear:equipment.held, gearTarget:gearTarget(currentFishing), nearSled:equipment.canAccess(player.position),
         nearNpc: npc.nearby(player.position),
         trader,
         holidayHint:trader==='tree'||trader==='radio'?game.holiday.hint(trader):'',
@@ -946,6 +968,11 @@ function frame(now) {
     } else {
       audio.setMovementSound(null);
       world.update(0, camera);
+    }
+    const boxReady=equipment.updateVisuals(dt,camera,currentFishing.phase,currentFishing.seated);
+    if(playing&&boxReady){
+      if(equipment.boxNearby(player.position)&&['idle','seated'].includes(currentFishing.phase))openMarket('rig','playing');
+      else equipment.closeBox();
     }
     if(screen==='fish' && now-forecastUpdatedAt>=1000)refreshForecast(now);
     const networkPhase = mode === 'driver' ? 'vehicle' : currentFishing.phase === 'bite' ? 'waiting' : ['drilling', 'seated', 'waiting', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';

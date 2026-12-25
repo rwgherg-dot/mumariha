@@ -1,11 +1,12 @@
 import { drillStyle } from './48-skins.js?v=gift1';
 import * as THREE from 'three';
+import { GLTFLoader } from '../assets/vendor/market-three-addons/loaders/GLTFLoader.js';
 
 export const EQUIPMENT = Object.freeze([
   { id: 'drill', label: 'Ледобур' },
   { id: 'chair', label: 'Складной стул' },
   { id: 'rod', label: 'Удочки' },
-  { id: 'bag', label: 'Большой пакет' },
+  { id: 'box', label: 'Ящик с приманками' },
 ]);
 
 const CONTACT_DISTANCE = 2.95;
@@ -182,38 +183,72 @@ function makeRod(parent) {
   return rods;
 }
 
-function makeBag(parent) {
-  const bag = new THREE.Group();
-  bag.position.set(0.14, 0.15, 0.36);
-  bag.rotation.y = -0.25;
-  const sack = new THREE.MeshStandardMaterial({ color: 0xdfe9ee, roughness: 0.52, metalness: 0.04 });
-  const stripe = new THREE.MeshStandardMaterial({ color: 0x2d6b8e, roughness: 0.55 });
-  const handle = new THREE.MeshStandardMaterial({ color: 0x245674, roughness: 0.6 });
-
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 12), sack);
-  body.scale.set(1.05, 0.85, 1.25);
-  body.position.y = 0.11;
-  body.castShadow = true;
-  bag.add(body);
-
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.168, 0.06, 16), stripe);
-  band.scale.set(1.05, 1, 1.24);
-  band.position.y = 0.12;
-  bag.add(band);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.125, 0.065, 14), sack);
-  neck.position.y = 0.23;
-  bag.add(neck);
-
-  for (const side of [-1, 1]) {
-    tube(bag, [
-      [side * 0.055, 0.24, -0.04],
-      [side * 0.085, 0.32, 0],
-      [side * 0.055, 0.24, 0.04],
-    ], 0.011, handle, 10);
+// The supplied CC0 GLB has a separate lid with its origin on the hinge.
+const BOX_CLOSED = THREE.MathUtils.degToRad(105);
+let boxAsset;
+function loadBox() {
+  if (!boxAsset) boxAsset = new GLTFLoader().loadAsync(new URL('../assets/models/tackle-box.glb', import.meta.url).href);
+  return boxAsset;
+}
+const outlineMaterial = new THREE.ShaderMaterial({
+  uniforms: { tint: {value:new THREE.Color(0xffe6a0)} },
+  vertexShader: `void main(){vec4 p=modelViewMatrix*vec4(position,1.);p.xyz+=normalize(normalMatrix*normal)*.009;gl_Position=projectionMatrix*p;}`,
+  fragmentShader: `uniform vec3 tint;void main(){gl_FragColor=vec4(tint,1.);}`,
+  side:THREE.BackSide, depthWrite:false,
+});
+function addOutline(root, outlines) {
+  const meshes=[];
+  root.traverse(o=>{if(o.isMesh && o.geometry.attributes.normal)meshes.push(o);});
+  for(const mesh of meshes) {
+    const contour=new THREE.Mesh(mesh.geometry,outlineMaterial);
+    contour.visible=false; contour.raycast=()=>{}; contour.userData.boxShared=true;
+    mesh.add(contour); outlines.push(contour);
   }
-  parent.add(bag);
-  return bag;
+}
+function makeBox(parent) {
+  const box=new THREE.Group(), fallback=new THREE.Group(), outlines=[];
+  box.position.set(.13,.14,-.43);
+  parent.add(box);box.add(fallback);
+  const green=new THREE.MeshStandardMaterial({color:0x485a49,roughness:.72});
+  block(fallback,.408,.13,.245,green,0,.065,.045);
+  const placeholderLid=new THREE.Group();placeholderLid.position.set(0,.13,-.077);
+  // Identical hinge convention to the supplied model.
+  const panel=new THREE.Group();panel.rotation.x=-BOX_CLOSED;
+  block(panel,.408,.035,.245,green,0,.018,.122);placeholderLid.add(panel);fallback.add(placeholderLid);
+  addOutline(fallback,outlines);
+  let lid=placeholderLid, openAmount=0, target=0, highlighted=false;
+  lid.rotation.x=BOX_CLOSED;
+  if (typeof document!=='undefined') loadBox().then(gltf=>{
+    const mesh=gltf.scene.clone(true); mesh.traverse(o=>{o.userData.boxShared=true;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    const hinge=mesh.getObjectByName('tackle-box_lid');
+    if(!hinge)return;
+    for(const o of outlines)o.visible=false;
+    outlines.length=0; fallback.visible=false; box.add(mesh);lid=hinge;
+    lid.rotation.x=BOX_CLOSED*(1-openAmount);addOutline(mesh,outlines);
+    for(const o of outlines)o.visible=highlighted;
+  }).catch(err=>console.warn('Tackle box asset unavailable',err));
+  box.userData.setOpen=value=>{target=value?1:0;};
+  box.userData.tick=dt=>{
+    openAmount=THREE.MathUtils.damp(openAmount,target,13,Math.max(0,dt));
+    if(Math.abs(openAmount-target)<.015)openAmount=target;
+    lid.rotation.x=BOX_CLOSED*(1-openAmount);
+    return openAmount===1;
+  };
+  box.userData.highlight=value=>{
+    if(highlighted===value)return;highlighted=value;for(const o of outlines)o.visible=value;
+  };
+  return box;
+}
+
+function makeOpenChair(parent) {
+  const chair=new THREE.Group();parent.add(chair);
+  const canvas=new THREE.MeshStandardMaterial({color:0x788054,roughness:1});
+  block(chair,.45,.055,.35,canvas,0,.474,0,.012);
+  for(const side of [-1,1]){
+    bar(chair,[side*.19,.035,-.155],[side*.17,.46,.135],.016,STEEL);
+    bar(chair,[side*.19,.035,.155],[side*.17,.46,-.135],.016,STEEL);
+  }
+  chair.visible=false;return chair;
 }
 
 function createRig(scene) {
@@ -245,7 +280,7 @@ function createRig(scene) {
   const coil = tube(root, coilPath, 0.009, CORD, 44);
   tube(root, [[-0.28, 0.36, 0.92], [-0.16, 0.36, 1.04], [0, 0.35, TOW_EYE],
     [0.16, 0.36, 1.04], [0.28, 0.36, 0.92]], 0.016, CORD);
-  const items = { drill: makeDrill(root), chair: makeChair(root), rod: makeRod(root), bag: makeBag(root) };
+  const items = { drill: makeDrill(root), chair: makeChair(root), rod: makeRod(root), box: makeBox(root) };
   items.chair.position.set(-0.14, 0.14, 0.29);
   items.rod.position.set(-0.36, 0.16, 0.35);
   items.drill.position.set(0.34, 0.195, 0.28);
@@ -310,7 +345,11 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   const lastAnchor = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   const anchorSpeed = new THREE.Vector3();
-  const inventory = { drill: false, chair: false, rod: false, bag: false };
+  const locations = Object.fromEntries(EQUIPMENT.map(({id})=>[id,'sled']));
+  const stored = Object.fromEntries(EQUIPMENT.map(({id})=>[id,{position:items[id].position.clone(),rotation:items[id].rotation.clone()}]));
+  const openChair=makeOpenChair(scene), ray=new THREE.Raycaster(), point=new THREE.Vector3();
+  const catchModels=new THREE.Group();root.add(catchModels);
+  let held=null, aimed=null, boxOpen=false, fishCount=0;
   const height = world.surfaceHeight;
   let tow = 'none';
   let anchorReady = false;
@@ -336,7 +375,6 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   }
 
   function syncItems() {
-    for (const { id } of EQUIPMENT) items[id].visible = !inventory[id];
     coil.visible = tow === 'none';
     rope.mesh.visible = false;
   }
@@ -357,7 +395,9 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     setTow('none');
     velocity.set(0, 0);
     angularSpeed = lean = 0;
-    for (const { id } of EQUIPMENT) inventory[id] = false;
+    for (const { id } of EQUIPMENT) storeItem(id);
+    held=null; aimed=null;closeBox();openChair.visible=false;
+    catchModels.clear();fishCount=0;
     ground();
     syncItems();
   }
@@ -368,6 +408,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   }
 
   function toggle(position) {
+    if(tow==='none' && held)return {ok:false,attached:false,reason:'hands'};
     if (tow === 'vehicle') return { ok: false, attached: true, reason: 'vehicle' };
     if (tow === 'none' && !canAccess(position)) return { ok: false, attached: false, reason: 'distance' };
     setTow(tow === 'hand' ? 'none' : 'hand');
@@ -384,28 +425,130 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     return { ok: true, attached: true };
   }
 
-  function putAwayBag() {
-    if (!inventory.bag) return false;
-    inventory.bag = false;
-    items.bag.visible = true;
-    return true;
+  function storeItem(id) {
+    root.add(items[id]); items[id].position.copy(stored[id].position);items[id].rotation.copy(stored[id].rotation);
+    locations[id]='sled';items[id].visible=true;
+    if(id==='chair')openChair.visible=false;
+    if(id==='box')closeBox();
+    if(held===id)held=null;
   }
 
-  function interact(item, position) {
-    if (!canAccess(position)) return { ok: false, item, reason: 'distance' };
-    if (item === 'all') {
-      if (inventory.bag) return { ok: false, item, reason: 'bag' };
-      inventory.drill = true;
-      inventory.chair = true;
-      inventory.rod = true;
-    } else if (Object.hasOwn(inventory, item)) {
-      if (item !== 'bag' && inventory.bag) return { ok: false, item, reason: 'bag' };
-      inventory[item] = !inventory[item];
-    } else {
-      return { ok: false, item, reason: 'item' };
+  function pickup(id) {
+    if(!Object.hasOwn(locations,id)||held||tow==='hand')return {ok:false,reason:'hands'};
+    if(id==='box')closeBox();
+    held=id;locations[id]='hand';
+    if(id==='chair')openChair.visible=false;
+    scene.add(items[id]);items[id].visible=false;
+    return {ok:true,item:id,equipped:true};
+  }
+
+  function interact(id,position) {
+    if(!canAccess(position))return {ok:false,reason:'distance'};
+    if(held===id){storeItem(id);return {ok:true,item:id,equipped:false};}
+    if(locations[id]!=='sled')return {ok:false,reason:'ground'};
+    return pickup(id);
+  }
+
+  function place(position,forward,atFeet=false) {
+    if(!held)return false;
+    const id=held, item=items[id];
+    const distance=atFeet?0:id==='chair'?.65:.7;
+    const side=id==='rod'?.55:id==='box'?.42:0;
+    let x=position.x+forward.x*distance+forward.z*side,z=position.z+forward.z*distance-forward.x*side;
+    if(!world.canWalkPath(position.x,position.z,x,z)){x=position.x;z=position.z;}
+    scene.add(item);item.position.set(x,height(x,z)+(id==='rod'?.06:id==='drill'?.095:.012),z);
+    item.rotation.set(0,Math.atan2(forward.x,forward.z),0);
+    item.visible=id!=='chair';locations[id]='ground';held=null;
+    if(id==='chair'){
+      openChair.position.set(x,height(x,z),z);openChair.rotation.y=item.rotation.y;openChair.visible=true;
     }
-    for (const { id } of EQUIPMENT) items[id].visible = !inventory[id];
-    return { ok: true, item, equipped: item === 'all' || inventory[item] };
+    return id;
+  }
+
+  function closeBox() { boxOpen=false;items.box.userData.setOpen(false); }
+  function openBox() {
+    if(locations.box==='hand'||!aimed||aimed!=='box')return false;
+    boxOpen=true;items.box.userData.setOpen(true);return true;
+  }
+  function boxNearby(position) {
+    if(locations.box==='hand')return false;
+    items.box.getWorldPosition(point);
+    return Math.hypot(point.x-position.x,point.z-position.z)<2.95;
+  }
+  function aim(camera,position,phase) {
+    const available=['idle','seated'].includes(phase);
+    aimed=null;
+    if(available){
+      ray.setFromCamera({x:0,y:0},camera);ray.far=3.35;
+      const candidates=EQUIPMENT.filter(({id})=>locations[id]==='ground'&&(id!=='chair'||phase==='idle')||id==='box'&&locations[id]==='sled')
+        .map(({id})=>id==='chair'?openChair:items[id]);
+      const hits=ray.intersectObjects(candidates,true);
+      for(const hit of hits){
+        let o=hit.object,visible=true;while(o&&!candidates.includes(o)){visible=visible&&o.visible;o=o.parent;}
+        if(!visible||!o||!o.visible)continue;
+        o.getWorldPosition(point);
+        if(Math.hypot(point.x-position.x,point.z-position.z)>3)continue;
+        aimed=o===openChair?'chair':EQUIPMENT.find(({id})=>items[id]===o)?.id;break;
+      }
+    }
+    items.box.userData.highlight(aimed==='box');
+    return aimed;
+  }
+  function updateVisuals(dt,camera,phase,seated=false) {
+    if(held){
+      const item=items[held];
+      if(item.parent!==camera)camera.add(item);
+      const active=phase==='drilling'||phase==='holding'||(held==='rod'&&phase!=='idle');
+      item.visible=!active;
+      const offset=held==='box'?[.24,-.39,-.71]:held==='chair'?[.25,-.35,-.72]:held==='drill'?[.22,-.38,-.69]:[.22,-.35,-.68];
+      item.position.set(...offset);
+      item.rotation.set(held==='drill'?.30:0,held==='drill'?-.78:held==='rod'?-1.15:0,held==='chair'?.16:0);
+    }
+    openChair.visible=locations.chair==='ground'&&(!seated||phase==='drilling');
+    const open=items.box.userData.tick(dt);
+    return boxOpen&&open;
+  }
+  function nearChair(position) {
+    return locations.chair==='ground'&&Math.hypot(position.x-openChair.position.x,position.z-openChair.position.z)<1.25;
+  }
+  function storeFish(item) {
+    // Keep an actual caught specimen in the sled, with bounded render cost.
+    const model=item.model; model.removeFromParent();catchModels.add(model);
+    const size=item.bounds.getSize(new THREE.Vector3());
+    const renderScale=Math.min(1,.86/Math.max(.01,size.x,size.z),.33/Math.max(.01,size.y));
+    model.scale.multiplyScalar(renderScale);
+    model.rotation.set(0,Math.PI/2+(fishCount%3-1)*.18,0);
+    const row=fishCount%3, layer=Math.min(3,Math.floor(fishCount/3));
+    model.position.set((row-1)*.24,.23+layer*.045,-.02+(fishCount%2)*.13);
+    // Lay the fish on its flank, not standing on its belly.
+    model.rotateX(Math.PI/2);
+    model.userData.saleId=item.saleId??null;
+    fishCount++;
+    while(catchModels.children.length>12)catchModels.remove(catchModels.children[0]);
+  }
+
+  function tagFish(saleId) {
+    const model=catchModels.children.at(-1);
+    if(model)model.userData.saleId=saleId;
+  }
+  function syncFish(unsold,createModel) {
+    const latest=unsold.slice(-12),ids=new Set(latest.map(f=>f.saleId));
+    for(const model of [...catchModels.children])if(!ids.has(model.userData.saleId))catchModels.remove(model);
+    for(const fish of latest){
+      if(catchModels.children.some(model=>model.userData.saleId===fish.saleId))continue;
+      const model=createModel(fish);
+      const bounds=new THREE.Box3().setFromObject(model,true);
+      // Restore saved fish at the registered length (discard only presentation overflow).
+      const size=bounds.getSize(new THREE.Vector3()),scale=(fish.lengthCm||35)/100/Math.max(.001,size.x,size.z);
+      model.scale.multiplyScalar(scale);model.updateMatrixWorld(true);
+      storeFish({model,bounds:new THREE.Box3().setFromObject(model,true),saleId:fish.saleId});
+    }
+    // Arrange remaining fish again after each sale. Keep a low, visible stack.
+    for(let i=0;i<catchModels.children.length;i++){
+      const model=catchModels.children[i];
+      model.position.set((i%3-1)*.24,.23+Math.floor(i/3)*.045,-.02+(i%2)*.13);
+    }
+    fishCount=unsold.length;
   }
 
   function step(dt, ropeLength, passenger) {
@@ -485,10 +628,13 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     toggle,
     toggleVehicle,
     detachVehicle() { if (tow === 'vehicle') setTow('none'); },
-    putAwayBag,
-    interact,
+    interact, pickup, place, aim, updateVisuals, nearChair, openBox, closeBox, boxNearby, storeFish, tagFish, syncFish,
+    chairPosition:()=>openChair.position,
+    get held(){return held;},
+    get aimed(){return aimed;},
+    get boxOpen(){return boxOpen;},
     get state() {
-      return { ...sledPose(root), speed: velocity.length(), tow, attached: tow !== 'none', inventory: { ...inventory } };
+      return { ...sledPose(root), speed: velocity.length(), tow, attached: tow !== 'none', inventory: {...Object.fromEntries(EQUIPMENT.map(({id})=>[id,locations[id]!=='sled'])),bucket:locations.box!=='sled'}, locations:{...locations}, held, fishCount };
     },
     getSeatPosition(out = new THREE.Vector3()) { return seatPosition(root, out); },
     update(dt, position, forward, hitch = null, passenger = false) {
@@ -580,7 +726,7 @@ export function createRemoteSled(scene, world) {
       root.updateMatrixWorld();
       const mode = pose.tow ?? 'none';
       coil.visible = mode === 'none';
-      for (const { id } of EQUIPMENT) items[id].visible = pose.inventory ? !pose.inventory[id] : false;
+      for (const { id } of EQUIPMENT) items[id].visible = pose.inventory ? !(id==='box'?(pose.inventory.box??pose.inventory.bucket):pose.inventory[id]) : false;
       towEye(root, ropeFront);
       rope.mesh.visible = mode !== 'none' && !!hitch && world.canStretchRope(ropeFront.x, ropeFront.z, hitch.x, hitch.z);
       if (rope.mesh.visible) rope.draw(ropeFront, hitch, world.surfaceHeight, mode === 'vehicle' ? VEHICLE_ROPE : HAND_ROPE);
@@ -590,6 +736,7 @@ export function createRemoteSled(scene, world) {
       rope.mesh.geometry.dispose();
       const shared = new Set([PAINT, STEEL, IRON, CORD, PLASTIC, RIM, LINER, SEAT]);
       root.traverse(object => {
+        if(object.userData.boxShared)return;
         object.geometry?.dispose();
         for (const surface of Array.isArray(object.material) ? object.material : [object.material]) {
           if (surface && !shared.has(surface)) surface.dispose();

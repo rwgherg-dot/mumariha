@@ -3,7 +3,7 @@ import { FISH_STOCK, fishDiet } from './20-tackle.js?v=market3';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
-const ITEMS = { drill: 'Ледобур', chair: 'Стул', rod: 'Удочка', bag: 'Большой пакет' };
+const ITEMS = { drill: 'Ледобур', chair: 'Стул', rod: 'Удочка', box: 'Ящик с приманками' };
 
 function text(element, value) {
   if (element.textContent !== value) element.textContent = value;
@@ -108,7 +108,7 @@ export function createUI(document) {
       const n=Math.round(fishing.gearLoads[id]*100);text(value,n+'%');meter.value=Math.min(100,n);row.dataset.over=String(n>=100);
     }
     const seated = Boolean(fishing.seated);
-    const hasBag = Boolean(context.inventory.bag);
+
     const isTouch = hud.classList.contains('is-touch');
     touchHeadlight.hidden = !(isTouch && context.travelMode === 'driver');
     touchHeadlight.setAttribute('aria-pressed', String(Boolean(context.headlight)));
@@ -162,32 +162,17 @@ export function createUI(document) {
       hint=fishing.lineReady?'Следи за кивком · C — игра приманкой':'Дождись погружения снасти';
       amount=fishing.lineDepth.toFixed(1).replace('.',',')+' / '+fishing.lineBottom.toFixed(1).replace('.',',')+' м';
     } else if (phase === 'holding') {
-      if (seated) {
-        label = 'R';
-        headline = fishing.heldFish?.name || 'Рыба в руках';
-        hint = 'Встань со стула, чтобы бросить рыбу на лёд';
-      } else {
-        label = 'E';
-        headline = fishing.heldFish?.name || 'Рыба в руках';
-        hint = 'Бросить рыбу на лёд';
-      }
-      amount = weight(fishing.heldFish?.massKg);
-    } else if (hasBag) {
-      if (fishing.nearIceFish) {
-        label = 'E';
-        headline = fishing.nearIceFish.name || 'Рыба на льду';
-        hint = 'Убрать рыбу в пакет';
-        amount = weight(fishing.nearIceFish.massKg);
-      } else {
-        label = 'Q';
-        headline = 'Пакет в руках';
-        hint = 'Подойди к рыбе на льду (E) · Q — убрать пакет в корыто';
-      }
-    } else if (phase === 'idle' && fishing.nearIceFish) {
-      label = 'E';
-      headline = fishing.nearIceFish.name;
-      hint = 'Подними рыбу или возьми пакет из корыта';
-      amount = weight(fishing.nearIceFish.massKg);
+      label=seated?'R':'E';
+      headline=fishing.heldFish?.name||'Рыба в руках';
+      hint=seated?'Встань, чтобы отнести рыбу в корыто':context.nearSled?'Положить рыбу в корыто':'Подойди к своему корыту';
+      amount=weight(fishing.heldFish?.massKg);
+    } else if (context.gearTarget) {
+      label=context.gearTarget.code==='KeyQ'?'Q':context.gearTarget.code==='KeyR'?'R':'E';
+      headline=context.gearTarget.label;
+      hint=context.gearTarget.secondary?.label||'';
+    } else if (phase === 'idle' && fishing.nearIceFish && !context.heldGear) {
+      label='E';headline=fishing.nearIceFish.name;hint='Подними и отнеси в корыто';
+      amount=weight(fishing.nearIceFish.massKg);
 
     } else if (phase === 'reeling') {
       label = fishing.landing ? '' : 'Пробел';
@@ -219,9 +204,9 @@ export function createUI(document) {
       hint = 'Дождись, пока поднимется флажок';
     } else if (nearHole || phase === 'seated') {
       label = 'F';
-      headline = 'Забросить удочку';
-      hint = isTouch ? 'Наведи взгляд на лунку, чтобы выбрать действие' : 'T · Жерлица   C · Прикормить   R · Сесть / встать';
-    } else if (!context.inventory.drill) {
+      headline = context.heldGear==='rod'?'Забросить удочку':'Возьми удочку';
+      hint = context.heldGear==='rod'?(isTouch?'Забрось снасть':'F · Забросить  R · Встать'):'R · Встать и взять удочку';
+    } else if (context.heldGear!=='drill') {
       label = 'Q';
       headline = 'Возьми ледобур';
       hint = 'Он лежит в корыте';
@@ -233,7 +218,7 @@ export function createUI(document) {
 
     // Show an explicit bite cue as well as the animated nod.
     const lineDown = phase === 'waiting' || phase === 'bite';
-    action.hidden = (!isTouch && phase === 'idle' && !context.inventory.drill && headline === 'Возьми ледобур');
+    action.hidden = (!isTouch && phase === 'idle' && context.heldGear!=='drill' && headline === 'Возьми ледобур');
     touchStrike.hidden = !isTouch || !lineDown;
     touchDepth.hidden = !isTouch || !lineDown;
     touchDepthDown.hidden = !isTouch || !lineDown;
@@ -279,20 +264,18 @@ export function createUI(document) {
   }
 
   function updateGear(equipment, near, busy) {
-    text(find('gear-detail'), busy ? 'Закончи рыбалку перед сменой снаряжения.' :
-      near ? 'Нажми на предмет, чтобы взять его или положить обратно.' : 'Подойди к корыту, чтобы взять снасти.');
-    for (const button of gearButtons) {
-      const raw = button.dataset.item;
-      const item = raw === 'bucket' ? 'bag' : raw;
-      button.dataset.item = item;
-      button.disabled = !near || busy;
-      const state = document.createElement('small');
-      state.textContent = equipment.inventory[item] ? 'При себе' : 'В корыте';
-      button.replaceChildren(document.createTextNode(ITEMS[item] || raw), state);
+    const held=equipment.held;
+    text(find('gear-detail'), busy?'Закончи действие, прежде чем брать снасти.':
+      !near?'Подойди к корыту.':held?'В руках: '+ITEMS[held]+'. Положи предмет обратно, чтобы взять другой.':'Выбери один предмет. Остальные останутся в корыте.');
+    for(const button of gearButtons){
+      const id=button.dataset.item,location=equipment.locations[id];
+      button.disabled=!near||busy||location==='ground'||(!!held&&held!==id)||equipment.tow==='hand'&&!held;
+      const state=document.createElement('small');
+      state.textContent=location==='hand'?'В руках · вернуть':location==='ground'?'На снегу':'В корыте · взять';
+      button.replaceChildren(document.createTextNode(ITEMS[id]),state);
     }
-    find('take-all').disabled = !near || busy || Object.values(equipment.inventory).every(Boolean);
-    find('rope').disabled = busy || !near && !equipment.attached;
-    text(find('rope'), equipment.attached ? 'Отпустить верёвку' : 'Взять верёвку');
+    find('rope').disabled=busy||(!near&&!equipment.attached)||!!held;
+    text(find('rope'),equipment.attached?'Отпустить верёвку':'Взять верёвку');
   }
 
   function showFishList(list, entries, journal = false) {

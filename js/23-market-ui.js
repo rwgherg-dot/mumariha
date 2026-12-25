@@ -305,7 +305,7 @@ export function createMarketUI(document, storage, close) {
     const scroll = list.scrollTop;
     screen.dataset.market = kind;
     status.textContent = '';
-    title.textContent = kind === 'fish' ? 'Приём рыбы' : kind === 'rig' ? 'Удилище и оснастка' : 'Рыболовные снасти';
+    title.textContent = kind === 'fish' ? 'Приём рыбы' : kind === 'rig' ? 'Ящик с приманками и оснасткой' : 'Рыболовные снасти';
     rigSetup.hidden = kind !== 'rig';
     if (kind === 'rig') renderRigSetup();
     wallet.textContent = 'Баланс ' + price(market.cash);
@@ -318,7 +318,7 @@ export function createMarketUI(document, storage, close) {
     if (kind === 'fish') {
       listKey='';list.replaceChildren();preview(null);
       if (!market.unsold.length) {
-        node('p', 'Улов на продажу пока пуст. Подбери рыбу со льда в пакет.', list);
+        node('p', 'Улов на продажу пока пуст. Положи пойманную рыбу в своё корыто.', list);
         return;
       }
       const total = market.unsold.reduce((sum, fish) => sum + fishPrice(fish), 0);

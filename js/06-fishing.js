@@ -961,9 +961,9 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (phase === 'holding') {
       if (activeHole) {
         activeHole = null;
-        announce('stood', 'Ты встал · нажми E, чтобы бросить рыбу на лёд');
+        announce('stood', 'Ты встал · отнеси рыбу в корыто и нажми E');
       } else {
-        announce('notice', 'Сначала брось рыбу на лёд · E');
+        announce('notice', 'Отнеси рыбу в корыто · E');
       }
       return;
     }
@@ -1285,23 +1285,22 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
     heldCatch = null;
     changePhase('idle');
-    announce('drop', `${item.species.name} на льду · собери в пакет`);
+    announce('drop', `${item.species.name} на льду · подними и отнеси в корыто`);
     return true;
   }
 
-  function collectFish(position) {
-    if (phase !== 'idle') return false;
-    const target = takeIceFish(position);
-    if (!target) {
-      announce('notice', 'Подойди ближе к рыбе на льду');
-      return false;
-    }
-
-    lastCatch = target.species;
-    catches.push(target.species);
-    totalMassKg = Math.round((totalMassKg + target.species.massKg) * 1000) / 1000;
+  // The fish is credited exactly once, when it reaches the actual sled.
+  function depositCatch(storeInSled) {
+    if (phase !== 'holding' || !heldCatch || activeHole || typeof storeInSled!=='function') return false;
+    const target=heldCatch;
+    storeInSled(target);
+    heldCatch=null;
+    lastCatch=target.species;
+    catches.push(lastCatch);
+    totalMassKg=Math.round((totalMassKg+lastCatch.massKg)*1000)/1000;
+    changePhase('idle');
     sound.play('catch');
-    announce('catch', `В пакете: ${lastCatch.name.toLowerCase()}`, lastCatch);
+    announce('catch', `В корыте: ${lastCatch.name.toLowerCase()}`, lastCatch);
     return true;
   }
 
@@ -1693,7 +1692,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     hook,
     dropCatch,
     pickUpFish,
-    collectFish,
+    depositCatch,
     setReeling,
     setJigging,
     setBait,

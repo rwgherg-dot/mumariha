@@ -29,7 +29,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=rightlane1"></script>
+  <script type="module" src="./03-game.js?v=kit1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -115,7 +115,6 @@
             <section class="menu-section" aria-labelledby="menu-player-title">
               <h3 id="menu-player-title">Рыбак</h3>
               <p>На счету <strong data-menu-balance>—</strong></p>
-              <button class="button button-ghost" type="button" data-rig-menu="pause"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
               <button class="button button-ghost" type="button" data-account><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
               <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
               <button id="journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
@@ -527,14 +526,12 @@
       <section id="gear-screen" class="menu-card" hidden aria-labelledby="gear-title">
         <h2 id="gear-title">Корыто</h2>
         <p id="gear-detail"></p>
-        <button type="button" id="rig-open" class="menu-button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
         <div id="gear-items" class="gear-items">
           <button class="button button-ghost" type="button" data-item="drill">Ледобур</button>
           <button class="button button-ghost" type="button" data-item="chair">Стул</button>
           <button class="button button-ghost" type="button" data-item="rod">Удочка</button>
-         <button class="button button-ghost" type="button" data-item="bag">Большой пакет</button>
+         <button class="button button-ghost" type="button" data-item="box">Ящик с приманками</button>
         </div>
-        <button id="take-all" class="button button-orange" type="button">Взять всё</button>
         <button id="rope" class="button button-ghost" type="button">Взять верёвку</button>
         <button class="button button-ghost" type="button" data-resume>Закрыть</button>
       </section>
@@ -551,11 +548,11 @@
         <h2 id="actions-title">На льду</h2>
         <button class="button button-ghost" type="button" data-game-action="KeyY">Включить / выключить свет <kbd>Y</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyU">Поставить / забрать свет <kbd>U</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто / убрать пакет <kbd>Q</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто / положить снасть <kbd>Q</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyV">Сменить наживку <kbd>V</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyV">Открыть ящик с приманками <kbd>V</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="Feed">Прикормить</button>
         <button class="button button-ghost" type="button" data-game-action="Thermos">Термос <kbd>H</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyJ">Дневник рыбака <kbd>J</kbd></button>

@@ -11,7 +11,7 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=rightlane1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=kit1';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;

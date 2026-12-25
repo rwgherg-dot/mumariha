@@ -69,51 +69,6 @@ function makeMaterials() {
   };
 }
 
-function makeHeldBag(parent) {
-  const bag = new THREE.Group();
-  bag.visible = false;
-  parent.add(bag);
-
-  const poly = new THREE.MeshStandardMaterial({
-    color: 0xd9e6ec,
-    roughness: 0.42,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.92,
-    side: THREE.DoubleSide,
-  });
-  const stripe = new THREE.MeshStandardMaterial({
-    color: 0x2d6d86,
-    roughness: 0.5,
-    side: THREE.DoubleSide,
-  });
-
-  const body = new THREE.Group();
-  bag.add(body);
-
-  const sack = oval(body, poly, 0, -0.17, 0, 0.135, 0.175, 0.095, true);
-  sack.rotation.y = 0.12;
-  oval(body, poly, -0.055, -0.21, 0.02, 0.085, 0.135, 0.075);
-  oval(body, poly, 0.055, -0.20, -0.02, 0.085, 0.14, 0.075);
-
-  const band = oval(body, stripe, 0, -0.165, 0, 0.138, 0.036, 0.098);
-  band.rotation.y = 0.12;
-
-  oval(bag, poly, 0, -0.02, 0, 0.048, 0.032, 0.042);
-  for (const zOff of [-0.022, 0.022]) {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.045, -0.015, zOff),
-      new THREE.Vector3(-0.048, 0.055, zOff * 1.15),
-      new THREE.Vector3(0, 0.078, zOff * 1.2),
-      new THREE.Vector3(0.048, 0.055, zOff * 1.15),
-      new THREE.Vector3(0.045, -0.015, zOff),
-    ]);
-    mesh(bag, new THREE.TubeGeometry(curve, 14, 0.0085, 6, false), stripe);
-  }
-
-  return { bag, body };
-}
-
 function makeLeg(root, m, side, castShadow = true) {
   const boot = new THREE.Group();
   root.add(boot);
@@ -675,11 +630,6 @@ export function createPlayer(scene, camera, canvas) {
   }));
   const glove = oval(camera, m.mitten, 0.24, -0.35, -0.55, 0.075, 0.085, 0.10);
   const fishHand = oval(camera, m.mitten, 0.05, -0.34, -0.49, 0.075, 0.08, 0.10);
-  const cameraBagRig = makeHeldBag(camera);
-  const cameraBag = cameraBagRig.bag;
-  const thirdPersonBagRig = makeHeldBag(root);
-  const thirdPersonBag = thirdPersonBagRig.bag;
-
   const gripAim = new THREE.Vector3();
   const gripRight = new THREE.Vector3();
   const gripUp = new THREE.Vector3();
@@ -733,8 +683,7 @@ const touchMove = new THREE.Vector2();
   let jigNod = 0;
   let seatedPose = false;
   let hasDrill = false;
-  let hasBag = false;
-  let bagCount = 0;
+  let hasCarry=false,hasRod=false;
   let gripReady = false;
   let drillAngle = 0;
   let drillDepth = 0;
@@ -850,7 +799,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     updateFirstPersonHands(dt, sitting && pose !== 'holding');
     updateDrillHands();
     if(hiddenPilot) {
-      for(const part of [firstPersonRod,gripHand,sleeve,cuff,glove,fishHand,cameraBag,cameraFish]) part.visible=false;
+      for(const part of [firstPersonRod,gripHand,sleeve,cuff,glove,fishHand,cameraFish]) part.visible=false;
       for(const hand of drillHands) hand.sleeve.visible=hand.mitten.visible=false;
     }
     const grips=[];
@@ -870,11 +819,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
 
   function updateFirstPersonHands(dt, fishing) {
     const holding = pose === 'holding';
-    const carryingBag = hasBag && !fishing && !holding && pose !== 'drilling';
+    const carryingGear = hasCarry && !fishing && !holding && pose !== 'drilling';
+    fishing=fishing&&(hasRod||pose==='reeling');
     firstPersonRod.visible = gripHand.visible = fishing;
-    cameraBag.visible = carryingBag;
-    sleeve.visible = cuff.visible = fishing || holding || carryingBag;
-    glove.visible = holding || carryingBag;
+    sleeve.visible = cuff.visible = fishing || holding || carryingGear;
+    glove.visible = holding || carryingGear;
     fishHand.visible = holding;
     const raise = holding ? THREE.MathUtils.smoothstep(poseTime, 0, .28) : 0;
     const fishSway = Math.sin(phase) * stride * .010;
@@ -923,14 +872,10 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       glove.position.copy(cameraFish.position).add(holdingRight);
       fishHand.position.copy(cameraFish.position).add(holdingLeft);
       wrist.copy(glove.position).add(holdingWrist);
-    } else if (carryingBag) {
+    } else if (carryingGear) {
       gripReady = false;
       const sway = Math.sin(phase) * stride;
       const swayY = Math.abs(Math.cos(phase)) * stride * 0.014;
-      const fullness = 1 + Math.min(0.45, bagCount * 0.06);
-      cameraBag.position.set(0.24, -0.255 - swayY, -0.54 + sway * .02);
-      cameraBag.rotation.set(0.08 + sway * .06, -0.34, 0);
-      cameraBagRig.body.scale.set(fullness, 1 + Math.min(0.22, bagCount * 0.03), fullness);
       glove.position.set(0.24, -0.215 - swayY, -0.52 + sway * .02);
       wrist.copy(glove.position);
       wrist.y -= 0.048;
@@ -1050,7 +995,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
         aim.set(s * (reeling ? 0.18 : 0.226),
           0.846 + (reeling ? 0.145 : 0) + (s > 0 ? castMotion * 0.20 + .085 * jigLift : 0),
           0.395 + (s > 0 ? -0.09 * castMotion : 0));
-      } else if (hasBag && s > 0) {
+      } else if (hasCarry && s > 0) {
         aim.set(0.28, 0.88, 0.22);
       } else {
         const armSwing = -s * swing * stride * .27;
@@ -1074,13 +1019,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       heldFish.rotation.z = -0.09 + Math.sin(time * 3.6) * 0.026;
     }
 
-    thirdPersonBag.visible = hasBag && !holding && !sitting && !drilling;
-    if (thirdPersonBag.visible) {
-      thirdPersonBag.position.copy(arms[1].hand);
-      thirdPersonBag.position.y -= 0.02;
-    }
-
-    const rodVisible = sitting && !holding;
+    const rodVisible = sitting && !holding && (hasRod||pose==='reeling');
     rod.visible = rodVisible;
     if (!rodVisible) return;
     rod.position.copy(arms[1].hand);
@@ -1144,7 +1083,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       if (pose === 'dance') animateAdminDance({torso,head,legs,arms,stool,rod,auger},time);
       if (root.visible) {
         avatar.heldFish=heldFish;
-        avatar.bag=thirdPersonBag.visible;
+        avatar.bag=hasCarry;
         avatar.pro.update();
       }
       followCamera(dt, movement);
@@ -1171,8 +1110,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     },
     setEquipment(inventory, collectedCount = 0) {
       hasDrill = Boolean(inventory.drill);
-      hasBag = Boolean(inventory.bag);
-      bagCount = collectedCount;
+      hasCarry=!!inventory.carry;hasRod=inventory.carry==='rod';
     },
     getForward(out = new THREE.Vector3()) {
       return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));

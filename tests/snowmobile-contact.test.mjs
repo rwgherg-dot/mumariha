@@ -137,12 +137,10 @@ test('local and remote moving tubs stamp snow; parked and teleported vehicles do
     traces.reset();assert.equal(imprints.count,0);
   }finally{globalThis.document=doc;}
 });
-test('old gateway is now a contiguous cleared access, not an isolated snowbank',()=>{
-  const clearance=createTerrainClearance();
-  for(const [u,v] of [[535.4,226.25],[538.1,226.25],[540,226.15],[540.8,225.45],[541,223.8],[541,221.1],[541,218.7]]){
-    const x=(u-590.64)*3/1.38,z=(v-223.2)*3/1.40;
-    assert.equal(clearance.isCleared(x,z),true);assert.equal(clearance.bankWeight(x,z),0);
-  }
+test('old gateway spur is gone and the sign sits over the original lake road',()=>{
+  const clearance=createTerrainClearance(),point=(u,v)=>[(u-590.64)*3/1.38,(v-223.2)*3/1.40];
+  assert.ok(clearance.isCleared(...point(541,216)));
+  assert.equal(clearance.isCleared(...point(540.8,225.45)),false);
 });
 test('bank roll remains symmetric and stable; body-relative camera does not lag turning',()=>{
   const flat=sampleSnowmobileSupport(()=>.5,0,0,0);assert.ok(Math.abs(flat.roll)<1e-8&&Math.abs(flat.pitch)<1e-8);
@@ -204,8 +202,8 @@ test('ski and tub pressure join consecutive contact centres through turns',()=>{
   f.stamp(50,50,1,0,0,'vehicle',false,from);
   assert.equal(record[28],50);assert.equal(record[29],50);
 });
-test('wide right-hand vehicle approach continues all the way to the lake road',()=>{
-  const clearance=createTerrainClearance(),points=[[535.6,223.8],[537.7,223.5],[540,223.6],[543.4,223.3],[546.5,222.4],[549.1,220.1],[549.6,218],[550,215]];
+test('original cleared route remains continuous all the way to the ice',()=>{
+  const clearance=createTerrainClearance(),points=[[538,222],[541,216],[548,214.5],[552,215],[556,216],[562,219],[566,221],[570,222]];
   for(let i=1;i<points.length;i++){
     const [u,v]=points[i-1],[u1,v1]=points[i];
     for(let t=0;t<=1;t+=.05){

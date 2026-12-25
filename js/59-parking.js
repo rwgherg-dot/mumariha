@@ -106,37 +106,41 @@ export function addParkingDetails({park,worldPoint,height,collisions,add,cube,ro
     }
   }
 
-  // Portal parallel to the edge of the square. Leave the existing opening clear.
-  const [gx,gz]=worldPoint(538.1,226.25),gy=surface(gx,gz);
+  // The sign goes over the original lake road, rather than a second road
+  // being cut through the old snowbank. Local X follows travel, Z is across it.
+  const [gx,gz]=worldPoint(541,216),gy=surface(gx,gz);
+  const [ax,az]=worldPoint(538,222),[bx,bz]=worldPoint(548,214.5);
+  const gateYaw=Math.atan2(az-bz,bx-ax),gateHalf=5.75;
+  const gate=frame(gx,gz,gateYaw,gy);
   for(const side of [-1,1]){
-    const z=gz+side*3.2;
-    collisions.add(gx,z,.21,.21,0);
-    post(gx,z,4.24,0,.34);
-    const {box}=frame(gx,z);
+    const [x,,z]=gate.at(0,0,side*gateHalf);
+    collisions.add(x,z,.24,.24,gateYaw);
+    post(x,z,4.24,gateYaw,.34);
+    const {box,at}=frame(x,z,gateYaw);
     for(const h of [1.01,2.47,3.02])box(steel,0,h,0,.36,.105,.36);
     const top=gy+3.68;
-    // Small drifts around the steel shoes, kept off the walking line.
     for(const dir of [-1,1]){
-      add(ball,frost,gx+dir*.14,surface(gx,z)-.06,z+side*.22,.38,.19,.33);
+      const [px,,pz]=at(dir*.14,0,side*.22);
+      add(ball,frost,px,surface(px,pz)-.06,pz,.38,.19,.33);
     }
-    add(cube,cedar,gx,top-.87,z-side*.49,.235,1.58,.22,-side*.78);
+    const [px,,pz]=at(0,0,-side*.49);
+    add(cube,cedar,px,top-.87,pz,.235,1.58,.22,-side*.78,gateYaw);
     for(const face of [-1,1]){
-      for(const h of [2.47,3.02,3.68])
-        add(ball,brass,gx+.184*face,gy+h,z,.032,.046,.046);
+      for(const h of [2.47,3.02,3.68])box(brass,.184*face,h,0,.032,.046,.046,ball);
       box(steel,face*.265,2.46,0,.2,.11,.29);
       box(cream,face*.28,2.69,0,.15,.33,.2,windowPane);
       box(steel,face*.27,2.9,0,.25,.1,.31);
-      light(gx+.35*face,surface(gx,z)+2.69,z,cream,.042);
+      light(...at(.35*face,2.69,0),cream,.042);
     }
-    const sign=panel(0,6.01);sign.position.set(gx+.192*side,top,gz);
-    sign.rotation.y=side*Math.PI/2;park.add(sign);
+    const sign=panel(0,6.01);sign.position.set(...gate.at(.192*side,3.68,0));
+    sign.rotation.y=gateYaw+side*Math.PI/2;park.add(sign);
   }
-  add(cube,grain,gx,gy+3.68,gz,.37,.95,6.33);
-  for(const h of [3.25,4.12])add(cube,cedar,gx,gy+h,gz,.47,.105,6.98);
-  add(cube,frost,gx,gy+4.22,gz,.49,.11,7.04);
-  for(let i=-6;i<=6;i++)light(gx,gy+3.13,gz+i*.45,cream,.049);
+  gate.box(grain,0,3.68,0,.37,.95,gateHalf*2+.33);
+  for(const h of [3.25,4.12])gate.box(cedar,0,h,0,.47,.105,gateHalf*2+.64);
+  gate.box(frost,0,4.22,0,.49,.11,gateHalf*2+.7);
+  for(let i=-12;i<=12;i++)light(...gate.at(0,3.13,i*.45),cream,.049);
 
-  // Timber snow fences only along the closed sides, leaving both roads open.
+  // Timber snow fences only along the closed sides, leaving the original road open.
   function fence(u,v,count,yaw,spacing) {
     const [x,z]=worldPoint(u,v);
     const {at}=frame(x,z,yaw);
@@ -194,7 +198,7 @@ export function addParkingDetails({park,worldPoint,height,collisions,add,cube,ro
   shade(...worldPoint(535.9,228.5),1.85,1.85);
   shade(...worldPoint(519.5,230.9),1.85,1.85);
   addSnowMarks(park,marks,surface);
-  return [gx,gy,gz];
+  return [gx,gy,gz,gateYaw,gateHalf];
 }
 
 // Keep only object contact shading; vehicles create their own physical marks.
