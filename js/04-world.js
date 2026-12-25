@@ -3,7 +3,7 @@ import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, p
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=rightlane1';
 import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=rightlane1';
-import { createSnowImprints } from './61-snow-imprints.js?v=rightlane1';
+import { createSnowImprints } from './61-snow-imprints.js?v=fix2';
 import { createSnowfall } from './52-snowfall.js?v=perf1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
@@ -11,7 +11,7 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=kit1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=fix2';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
@@ -765,7 +765,7 @@ export function createWorld(scene) {
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null}};
   const { terrainHeight, surfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
-  const village = createVillage(scene, surfaceHeight, terrainHeight);
+  const village = createVillage(scene, surfaceHeight, terrainHeight,clearance);
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
   for(const mesh of packedSurfaces){
     const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);

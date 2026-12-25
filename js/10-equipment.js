@@ -1,5 +1,6 @@
 import { drillStyle } from './48-skins.js?v=gift1';
 import * as THREE from 'three';
+import { createInteractionOutline } from './62-interaction-outline.js';
 import { GLTFLoader } from '../assets/vendor/market-three-addons/loaders/GLTFLoader.js';
 
 export const EQUIPMENT = Object.freeze([
@@ -128,7 +129,7 @@ function makeDrill(parent) {
   for (let i = 0; i <= turns; i++) {
     const t = i / turns;
     const angle = t * 7.2 * Math.PI;
-    const outer = 0.075 * (0.54 + 0.46 * Math.sin(Math.PI * t) ** 0.25);
+    const outer = 0.121 * (0.54 + 0.46 * Math.sin(Math.PI * t) ** 0.25);
     for (const r of [0.019, outer]) points.push(Math.cos(angle) * r, Math.sin(angle) * r, -0.065 + t * 0.45);
     if (i < turns) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
@@ -140,7 +141,7 @@ function makeDrill(parent) {
   flight.side = THREE.DoubleSide;
   drill.add(new THREE.Mesh(geo, flight));
   drill.userData.paint=drillStyle(drill,flight,true);
-  bar(drill, [0, 0, 0.38], [0, 0, 0.47], 0.061, STEEL, 0.018);
+  bar(drill, [0, 0, 0.38], [0, 0, 0.47], 0.111, STEEL, 0.018);
   tube(drill, [[0, 0, -0.38], [0, 0.025, -0.47], [-0.117, 0.06, -0.53], [-0.12, 0.062, -0.65]], 0.015, PAINT, 14);
   bar(drill, [-0.12, 0.062, -0.56], [-0.12, 0.062, -0.66], 0.023, IRON);
   return drill;
@@ -166,20 +167,24 @@ function makeChair(parent) {
 }
 
 function makeRod(parent) {
-  const rods = new THREE.Group();
-  rods.position.set(-0.285, 0.239, 0.105);
-  rods.rotation.y = -0.11;
-  const cloth = new THREE.MeshStandardMaterial({ color: 0x355b66, roughness: 0.93 });
-  const cork = new THREE.MeshStandardMaterial({ color: 0xbd9063, roughness: 0.78 });
-  block(rods, 0.155, 0.082, 0.78, cloth, 0, 0, 0, 0.021);
-  bar(rods, [0.037, 0.045, -0.37], [0.037, 0.045, 0.37], 0.004, IRON);
-  block(rods, 0.030, 0.017, 0.075, STEEL, 0.037, 0.058, 0.12, 0.005);
-  const rodEnd = new THREE.MeshStandardMaterial({ color: 0xc98852, roughness: 0.52 });
-  for (const x of [-0.03, 0.02]) {
-    bar(rods, [x, 0.028, -0.465], [x, 0.03, -0.298], 0.016, cork);
-    bar(rods, [x, 0.03, 0.29], [x, 0.045, 0.51], 0.0055, rodEnd, 0.0025);
+  // A fully closed, padded winter-rod case rather than rods clipping through a box.
+  const rods=new THREE.Group();parent.add(rods);
+  const textile=new THREE.MeshStandardMaterial({color:0x344c50,roughness:.94});
+  const edging=new THREE.MeshStandardMaterial({color:0x222d31,roughness:.84});
+  const webbing=new THREE.MeshStandardMaterial({color:0x545e5d,roughness:.98});
+  const zip=new THREE.MeshStandardMaterial({color:0x89969a,roughness:.52,metalness:.38});
+  block(rods,.186,.102,.755,edging,0,0,0,.026);
+  block(rods,.174,.064,.735,textile,0,.039,0,.023);
+  block(rods,.174,.044,.735,textile,0,-.038,0,.020);
+  const outline=[[-.071,.009,-.34],[.071,.009,-.34],[.087,.009,-.30],[.087,.009,.30],[.071,.009,.34],[-.071,.009,.34],[-.087,.009,.30],[-.087,.009,-.30],[-.071,.009,-.34]];
+  tube(rods,outline,.004,zip,38);
+  block(rods,.024,.014,.047,zip,.083,.012,.20,.004);
+  block(rods,.016,.009,.031,edging,.087,.028,.22,.003);
+  for(const z of [-.21,.21]){
+    block(rods,.181,.009,.035,webbing,0,.073,z,.003);
+    for(const side of [-1,1])block(rods,.008,.075,.035,webbing,side*.088,.015,z,.003);
   }
-  parent.add(rods);
+  tube(rods,[[-.055,.071,-.105],[-.064,.108,-.065],[-.064,.111,.065],[-.055,.071,.105]],.009,webbing,15);
   return rods;
 }
 
@@ -189,21 +194,6 @@ let boxAsset;
 function loadBox() {
   if (!boxAsset) boxAsset = new GLTFLoader().loadAsync(new URL('../assets/models/tackle-box.glb', import.meta.url).href);
   return boxAsset;
-}
-const outlineMaterial = new THREE.ShaderMaterial({
-  uniforms: { tint: {value:new THREE.Color(0xffe6a0)} },
-  vertexShader: `void main(){vec4 p=modelViewMatrix*vec4(position,1.);p.xyz+=normalize(normalMatrix*normal)*.009;gl_Position=projectionMatrix*p;}`,
-  fragmentShader: `uniform vec3 tint;void main(){gl_FragColor=vec4(tint,1.);}`,
-  side:THREE.BackSide, depthWrite:false,
-});
-function addOutline(root, outlines) {
-  const meshes=[];
-  root.traverse(o=>{if(o.isMesh && o.geometry.attributes.normal)meshes.push(o);});
-  for(const mesh of meshes) {
-    const contour=new THREE.Mesh(mesh.geometry,outlineMaterial);
-    contour.visible=false; contour.raycast=()=>{}; contour.userData.boxShared=true;
-    mesh.add(contour); outlines.push(contour);
-  }
 }
 function makeBox(parent) {
   const box=new THREE.Group(), fallback=new THREE.Group(), outlines=[];
@@ -215,17 +205,17 @@ function makeBox(parent) {
   // Identical hinge convention to the supplied model.
   const panel=new THREE.Group();panel.rotation.x=-BOX_CLOSED;
   block(panel,.408,.035,.245,green,0,.018,.122);placeholderLid.add(panel);fallback.add(placeholderLid);
-  addOutline(fallback,outlines);
+  outlines.push(createInteractionOutline(fallback));
   let lid=placeholderLid, openAmount=0, target=0, highlighted=false;
   lid.rotation.x=BOX_CLOSED;
   if (typeof document!=='undefined') loadBox().then(gltf=>{
     const mesh=gltf.scene.clone(true); mesh.traverse(o=>{o.userData.boxShared=true;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
     const hinge=mesh.getObjectByName('tackle-box_lid');
     if(!hinge)return;
-    for(const o of outlines)o.visible=false;
+    for(const show of outlines)show(false);
     outlines.length=0; fallback.visible=false; box.add(mesh);lid=hinge;
-    lid.rotation.x=BOX_CLOSED*(1-openAmount);addOutline(mesh,outlines);
-    for(const o of outlines)o.visible=highlighted;
+    lid.rotation.x=BOX_CLOSED*(1-openAmount);outlines.push(createInteractionOutline(mesh));
+    for(const show of outlines)show(highlighted);
   }).catch(err=>console.warn('Tackle box asset unavailable',err));
   box.userData.setOpen=value=>{target=value?1:0;};
   box.userData.tick=dt=>{
@@ -235,7 +225,7 @@ function makeBox(parent) {
     return openAmount===1;
   };
   box.userData.highlight=value=>{
-    if(highlighted===value)return;highlighted=value;for(const o of outlines)o.visible=value;
+    if(highlighted===value)return;highlighted=value;for(const show of outlines)show(value);
   };
   return box;
 }
@@ -267,10 +257,10 @@ function createRig(scene) {
     tube(root, [[side * 0.548, 0.435, -0.60], [side * 0.581, 0.465, -0.54],
       [side * 0.581, 0.465, -0.39], [side * 0.548, 0.435, -0.34]], 0.023, RIM, 10);
   }
-  block(root, 0.76, 0.12, 0.29, PLASTIC, 0, 0.151, -0.30, 0.026);
-  block(root, 0.72, 0.052, 0.27, SEAT, 0, 0.218, -0.30, 0.022);
+  block(root, 0.76, 0.12, 0.29, PLASTIC, 0, 0.151, -0.62, 0.026);
+  block(root, 0.72, 0.052, 0.27, SEAT, 0, 0.218, -0.62, 0.022);
   for (const x of [-0.25, 0.25]) {
-    bar(root, [x, 0.231, -0.44], [x, 0.231, -0.16], 0.008, RIM);
+    bar(root, [x, 0.231, -0.75], [x, 0.231, -0.49], 0.008, RIM);
   }
   const coilPath = [];
   for (let j = 0; j < 51; j++) {
@@ -281,9 +271,11 @@ function createRig(scene) {
   tube(root, [[-0.28, 0.36, 0.92], [-0.16, 0.36, 1.04], [0, 0.35, TOW_EYE],
     [0.16, 0.36, 1.04], [0.28, 0.36, 0.92]], 0.016, CORD);
   const items = { drill: makeDrill(root), chair: makeChair(root), rod: makeRod(root), box: makeBox(root) };
-  items.chair.position.set(-0.14, 0.14, 0.29);
-  items.rod.position.set(-0.36, 0.16, 0.35);
-  items.drill.position.set(0.34, 0.195, 0.28);
+  items.chair.position.set(0, .145, .19);
+  items.rod.position.set(-.32, .19, .20);
+  items.drill.position.set(.335, .225, .195);
+  items.box.position.set(0,.15,-.285);
+  for(const item of Object.values(items))item.rotation.set(0,0,0);
   scene.add(root);
   return { root, items, coil };
 }
@@ -349,7 +341,11 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   const stored = Object.fromEntries(EQUIPMENT.map(({id})=>[id,{position:items[id].position.clone(),rotation:items[id].rotation.clone()}]));
   const openChair=makeOpenChair(scene), ray=new THREE.Raycaster(), point=new THREE.Vector3();
   const catchModels=new THREE.Group();root.add(catchModels);
-  let aimed=null, boxOpen=false, fishCount=0;
+  let aimed=null, aimDistance=Infinity, boxOpen=false, fishCount=0;
+  const highlights=new Map();
+  const setHighlight=(item,value)=>{if(!item)return;if(item===items.box){item.userData.highlight(value);return;}if(value&&!highlights.has(item))highlights.set(item,createInteractionOutline(item));highlights.get(item)?.(value);};
+  let highlighted=null;
+  function clearAim(){setHighlight(highlighted,false);highlighted=null;aimed=null;aimDistance=Infinity;}
   // A single location is the source of truth for each item, not a single hand slot.
   const heldIds=()=>EQUIPMENT.filter(({id})=>locations[id]==='hand').map(({id})=>id);
   const carries=id=>locations[id]==='hand';
@@ -401,7 +397,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     velocity.set(0, 0);
     angularSpeed = lean = 0;
     for (const { id } of EQUIPMENT) storeItem(id);
-    aimed=null;closeBox();openChair.visible=false;
+    clearAim();closeBox();openChair.visible=false;
     catchModels.clear();fishCount=0;
     ground();
     syncItems();
@@ -441,7 +437,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     if(!Object.hasOwn(locations,id)||carries(id))return {ok:false,reason:'item'};
     if(tow==='hand')return {ok:false,reason:'hands'};
     if(id==='box')closeBox();
-    locations[id]='hand';
+    clearAim();locations[id]='hand';
     if(id==='chair')openChair.visible=false;
     scene.add(items[id]);items[id].visible=false;
     return {ok:true,item:id,equipped:true};
@@ -466,21 +462,28 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     for(const id of heldIds())storeItem(id);
     return true;
   }
-  function place(id,position,forward) {
+  function place(id,position,forward,hole=null) {
     if(!carries(id))return false;
     const item=items[id];
-    // Distinct positions around the fisherman: no stack of four items on one spot.
-    const offsets={chair:[0,0],drill:[-.78,1.05],rod:[-.95,-.15],box:[.80,.55]};
-    const [side,distance]=offsets[id];
+    let base=position,fx=forward.x,fz=forward.z;
+    let nearHole=hole&&Math.hypot(hole.x-position.x,hole.z-position.z)<2.25;
+    if(nearHole&&(id==='box'||id==='rod')){
+      if(locations.chair==='ground'&&Math.hypot(openChair.position.x-hole.x,openChair.position.z-hole.z)<2.15)base=openChair.position;
+      const dx=hole.x-base.x,dz=hole.z-base.z,n=Math.hypot(dx,dz);
+      if(n>.15){fx=dx/n;fz=dz/n;}
+    }
+    const offsets={chair:[0,0],drill:[-.82,1.03],rod:[-.95,-.15],box:[.80,.55]};
+    const [side,distance]=nearHole&&id==='rod'?[-.77,.35]:nearHole&&id==='box'?[.77,.37]:offsets[id];
     let x=position.x,z=position.z;
-    const candidates=[[side,distance],[side*1.5,distance+.35],[-side,distance+.45],[side,distance-1.0],[0,0]];
-    const spaced=(px,pz)=>EQUIPMENT.every(({id:other})=>other===id||locations[other]!=='ground'||Math.hypot(items[other].position.x-px,items[other].position.z-pz)>.58);
+    const candidates=[[side,distance],[side*1.35,distance+.15],[side,distance-.45],[-side,distance+.35],[side*1.5,distance-.75],[0,0]];
+    const spaced=(px,pz)=>EQUIPMENT.every(({id:other})=>other===id||locations[other]!=='ground'||Math.hypot(items[other].position.x-px,items[other].position.z-pz)>.60);
     for(const [across,ahead] of candidates){
-      const px=position.x+forward.x*ahead+forward.z*across,pz=position.z+forward.z*ahead-forward.x*across;
+      const px=base.x+fx*ahead+fz*across,pz=base.z+fz*ahead-fx*across;
+      if(nearHole&&id!=='chair'&&Math.hypot(px-hole.x,pz-hole.z)<.43)continue;
       if(world.canWalkPath(position.x,position.z,px,pz)&&spaced(px,pz)){x=px;z=pz;break;}
     }
     scene.add(item);item.position.set(x,height(x,z)+(id==='rod'?.06:id==='drill'?.095:.012),z);
-    item.rotation.set(0,Math.atan2(forward.x,forward.z),0);
+    item.rotation.set(0,Math.atan2(fx,fz),0);
     item.visible=id!=='chair';locations[id]='ground';
     if(id==='chair'){
       openChair.position.set(x,height(x,z),z);openChair.rotation.y=item.rotation.y;openChair.visible=true;
@@ -488,8 +491,8 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     if(id==='box')closeBox();
     return id;
   }
-  function placeAll(position,forward) {
-    return heldIds().map(id=>place(id,position,forward)).filter(Boolean);
+  function placeAll(position,forward,hole=null) {
+    return heldIds().map(id=>place(id,position,forward,hole)).filter(Boolean);
   }
 
   function closeBox() { boxOpen=false;items.box.userData.setOpen(false); }
@@ -504,21 +507,22 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   }
   function aim(camera,position,phase) {
     const available=['idle','seated'].includes(phase);
-    aimed=null;
+    aimed=null;aimDistance=Infinity;let next=null;
     if(available){
       ray.setFromCamera({x:0,y:0},camera);ray.far=3.35;
-      const candidates=EQUIPMENT.filter(({id})=>locations[id]==='ground'&&(id!=='chair'||phase==='idle')||id==='box'&&locations[id]==='sled')
-        .map(({id})=>id==='chair'?openChair:items[id]);
+      const nearSled=phase==='idle'&&canAccess(position);
+      const candidates=EQUIPMENT.filter(({id})=>(locations[id]==='ground'&&(phase==='idle'||id==='box'||id==='rod'))||(nearSled&&locations[id]==='sled'))
+        .map(({id})=>id==='chair'&&locations[id]==='ground'?openChair:items[id]);
       const hits=ray.intersectObjects(candidates,true);
       for(const hit of hits){
         let o=hit.object,visible=true;while(o&&!candidates.includes(o)){visible=visible&&o.visible;o=o.parent;}
         if(!visible||!o||!o.visible)continue;
         o.getWorldPosition(point);
         if(Math.hypot(point.x-position.x,point.z-position.z)>3)continue;
-        aimed=o===openChair?'chair':EQUIPMENT.find(({id})=>items[id]===o)?.id;break;
+        next=o;aimed=o===openChair?'chair':EQUIPMENT.find(({id})=>items[id]===o)?.id;aimDistance=hit.distance;break;
       }
     }
-    items.box.userData.highlight(aimed==='box');
+    if(next!==highlighted){setHighlight(highlighted,false);highlighted=next;setHighlight(next,true);}
     return aimed;
   }
   function updateVisuals(dt,camera,phase,seated=false) {
@@ -660,11 +664,12 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     toggle,
     toggleVehicle,
     detachVehicle() { if (tow === 'vehicle') setTow('none'); },
-    interact, pickup, place, takeAll, returnAll, placeAll, carries, canUse, aim, updateVisuals, nearChair, openBox, closeBox, boxNearby, storeFish, tagFish, syncFish,
+    interact, pickup, place, takeAll, returnAll, placeAll, carries, canUse, aim, clearAim, updateVisuals, nearChair, openBox, closeBox, boxNearby, storeFish, tagFish, syncFish,
     chairPosition:()=>openChair.position,
     get held(){return heldIds();},
     get hasHeld(){return hasHeld();},
     get aimed(){return aimed;},
+    get aimDistance(){return aimDistance;},
     get boxOpen(){return boxOpen;},
     get state() {
       return { ...sledPose(root), speed: velocity.length(), tow, attached: tow !== 'none', inventory: {...Object.fromEntries(EQUIPMENT.map(({id})=>[id,locations[id]!=='sled'])),bucket:locations.box!=='sled'}, locations:{...locations}, held:heldIds(), fishCount };
@@ -721,7 +726,7 @@ function sledPose(root) {
 }
 
 function seatPosition(root, out) {
-  return out.set(0, 0.245, -0.30).applyMatrix4(root.matrixWorld);
+  return out.set(0, 0.245, -0.62).applyMatrix4(root.matrixWorld);
 }
 
 function towEye(root, out) {

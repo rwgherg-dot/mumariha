@@ -1,9 +1,9 @@
-import { addParkingDetails } from './59-parking.js?v=kit1';
+import { addParkingDetails } from './59-parking.js?v=fix2';
 import * as THREE from 'three';
 import { addHolidayTree } from './45-holiday-market.js?v=lot1';
 
 // Static decorations are batched by shape, including bulbs and the tree ornaments.
-export function addFestival(scene, worldPoint, terrainHeight, collisions) {
+export function addFestival(scene, worldPoint, terrainHeight, collisions,roadGap) {
   const park = new THREE.Group();
   park.name = 'Зимняя рыбалка на Мумарихе';
   scene.add(park);
@@ -67,7 +67,7 @@ export function addFestival(scene, worldPoint, terrainHeight, collisions) {
     batches.get(rod).push([transform.matrix.clone(),new THREE.Color(color)]);
   }
   const [gx,gy,gz,gateYaw,gateHalf]=addParkingDetails({
-    park,worldPoint,height:terrainHeight,collisions,add,cube,rod,ball,windowPane,light
+    park,worldPoint,height:terrainHeight,collisions,roadGap,add,cube,rod,ball,windowPane,light
   });
 
   // Perimeter lights and a clear exit to the lake.

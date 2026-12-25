@@ -1,4 +1,4 @@
-import { addFestival } from './32-festival.js?v=kit1';
+import { addFestival } from './32-festival.js?v=fix2';
 import { createHolidayStall } from './45-holiday-market.js?v=lot1';
 import * as THREE from 'three';
 
@@ -491,14 +491,14 @@ function addShoreMarket(scene,height,collisions) {
   }
 }
 
-export function createVillage(scene, surfaceHeight, terrainHeight) {
+export function createVillage(scene, surfaceHeight, terrainHeight,clearance=createTerrainClearance()) {
   const collisions = createCollisionGrid();
   const [padX,padZ]=worldPoint(544,225);
   const verge = addRoads(scene, terrainHeight, roadCurves());
   addParkingSurface(scene, terrainHeight);
   const glazing=addBuildings(scene, surfaceHeight, collisions);
   addShoreMarket(scene, surfaceHeight, collisions);
-  addFestival(scene, worldPoint, terrainHeight, collisions);
+  addFestival(scene, worldPoint, terrainHeight, collisions,clearance.roadGap);
 
   return {
     glazing, blocks: collisions.blocks,

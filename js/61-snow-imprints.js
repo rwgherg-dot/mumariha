@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=rightlane1';
+import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=fix2';
 
 // World-space imprint lookup. Each occupied 8m tile has 64 one-metre cells,
 // each holding only a handful of nearby contact records. The shader samples
@@ -9,7 +9,7 @@ import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.
 const TILE=8, SIDE=8, REFS=8, INDEX_WIDTH=SIDE*SIDE*REFS/4;
 const TILE_LIMIT=192, RECORD_LIMIT=4096, RECORD_WIDTH=256, RECORD_TEXELS=4;
 const RECORD_ROWS=RECORD_LIMIT*RECORD_TEXELS/RECORD_WIDTH;
-export const TREAD_PITCH=.078, SCAN_REPEAT=TREAD_PITCH*100;
+export const TREAD_PITCH=.078, SCAN_REPEAT=TREAD_PITCH*24;
 export const IMPRINT_LIFE=620;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const wrap=(v,m)=>((v%m)+m)%m;
@@ -210,7 +210,7 @@ export function createSnowImprints(area,{loadScans=true}={}){
 
 // Keep these masks consistent with the physical contact footprints. The scan
 // contributes its real colour/height structure at its native resolution;
-// the V-shaped lug grooves add contrast only in the track's actual width.
+// the downloaded straight treads stay distinct from the smooth ski grooves.
 export const snowImprintGLSL=`
 uniform sampler2D imprintLookup;
 uniform sampler2D imprintIndices;
@@ -234,25 +234,48 @@ vec4 imprintRecord(float ref,float column){
 float imprintScan(vec2 uv,float pixel){
   // Explicit gradients: neighbours can belong to different contact records,
   // so implicit derivatives would select a wildly overblurred mip level.
-  vec2 du=vec2(max(.00001,pixel/1.55),0.),dv=vec2(0.,max(.00001,pixel/7.8));
+  vec2 du=vec2(max(.00001,pixel*.52),0.),dv=vec2(0.,max(.00001,pixel/${SCAN_REPEAT.toFixed(5)}));
   vec4 c=textureGrad(imprintColor,uv,du,dv);
   float grey=dot(c.rgb,vec3(.2126,.7152,.0722));
   float relief=textureGrad(imprintBump,uv,du,dv).r;
   return c.a*clamp((.925-grey)*2.65+(.52-relief)*1.25,0.,.48);
 }
-float imprintTread(float r,float f,float phase,float pixel){
-  // The actual model has two angled outer lugs and a smaller centre lug,
-  // with 7.8 cm pitch. Subpixel ribs fade rather than flicker in the distance.
-  float v=fract((phase+f+abs(r)*.22+(.025*(1.-smoothstep(.025,.045,abs(r)))))/.078);
+float imprintTread(float phase,float pixel){
+  // Fallback only: one set of straight transverse ribs, never over the real scan.
+  float v=fract(phase/.078);
   float softness=clamp(pixel/.078*.43,.045,.30);
-  float groove=1.-smoothstep(.16-softness,.16+softness,abs(v-.5));
-  return groove*(1.-smoothstep(.045,.13,pixel));
+  return (1.-smoothstep(.15-softness,.15+softness,abs(v-.5)))*(1.-smoothstep(.045,.13,pixel));
 }
 // A ski slides; it does not print individual copies of its sole. Join the
 // two consecutive real ski centres, with rounded ends and no tread pattern.
 // The roughness is fixed in world coordinates, so it never jumps per sample.
 vec2 imprintCentre(vec4 pose,float r,float f){
   return pose.xy+vec2(pose.w,-pose.z)*r+pose.zw*f;
+}
+// One continuous piece of the centre track between successive rear-contact
+// samples. Select the nearest piece at joints, never overlay several tread
+// phases on top of each other in turns.
+vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float packedSurface){
+  vec2 a=imprintCentre(previous,0.,-.38),b=imprintCentre(pose,0.,-.38);
+  float endPhase=data.x-.38;
+  if(length(b-a)<.001){
+    a=imprintCentre(pose,0.,-1.13);b=imprintCentre(pose,0.,.37);endPhase=data.x+.37;
+  }
+  vec2 axis=b-a;float len=max(.001,length(axis));vec2 direction=axis/len;
+  vec2 delta=p-a;float along=dot(delta,direction);
+  float directionSign=dot(direction,pose.zw)<0.?-1.:1.;
+  float lateral=dot(delta,vec2(direction.y,-direction.x))*directionSign;
+  float aa=clamp(pixel*.4,.005,.045);
+  float mask=(1.-smoothstep(.209-aa,.252+aa,abs(lateral)))*
+    smoothstep(-.12,-.025,along)*(1.-smoothstep(len+.025,len+.12,along));
+  if(mask<.001)return vec4(0.,-100.,0.,0.);
+  float phase=endPhase+(along-len)*directionSign;
+  float scan=imprintReady>.5?imprintScan(vec2(.54+lateral*.52,phase/${SCAN_REPEAT.toFixed(5)}),pixel):0.;
+  float fallback=imprintReady>.5?0.:imprintTread(phase,pixel)*.21;
+  float value=mask*(mix(.072,.10,packedSurface)+scan*.83+fallback);
+  float outside=max(max(-along,along-len),0.);
+  float score=-abs(lateral)-outside*4.;
+  return vec4(value,score,mask,0.);
 }
 float imprintStrokeDistance(vec2 p,vec2 a,vec2 b){
   vec2 ab=b-a;
@@ -311,7 +334,7 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
   vec4 first=texture2D(imprintIndices,vec2((cellIndex*2.+.5)/128.,(slot+.5)/192.));
   if(first.x<.5)return vec3(1.);
   vec4 second=first.w>.5?texture2D(imprintIndices,vec2((cellIndex*2.+1.5)/128.,(slot+.5)/192.)):vec4(0.);
-  float shade=0.,grain=imprintGrain(sw);
+  float shade=0.,trackShade=0.,trackScore=-100.,grain=imprintGrain(sw);
   grain=mix(grain,.5,smoothstep(.02,.1,pixel));
   for(int n=0;n<8;n++){
     float ref=n<4?first[n]:second[n-4];
@@ -326,12 +349,8 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
     float value=0.;
     vec4 previous=imprintRecord(ref,3.);
     if(data.z<1.5){
-      float treadMask=imprintRect(r,f,.235,-1.13,.37,.075,.105);
-      if(treadMask>.001){
-        float scan=imprintReady>.5?imprintScan(vec2(.5+r/1.55,(data.x+f)/7.8),pixel):0.;
-        float lug=imprintTread(r,f,data.x,pixel);
-        value=treadMask*(mix(.068,.095,packedSurface)+scan*.67+lug*mix(.20,.26,packedSurface));
-      }
+      vec4 track=imprintTrack(sw,pose,previous,data,pixel,packedSurface);
+      if(track.z>.001&&track.y>trackScore){trackScore=track.y;trackShade=track.x*fade;}
       vec4 angles=imprintRecord(ref,2.);
       value=max(value,imprintSki(sw,pose,previous,angles.xy,1.,packedSurface,pixel,grain));
       value=max(value,imprintSki(sw,pose,previous,angles.zw,-1.,packedSurface,pixel,grain));
@@ -342,7 +361,7 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
   }
   // No opaque layer, no white paint: the snow's own colour, lighting, fog
   // and geometry remain visible through each compressed material change.
-  return vec3(1.)-clamp(shade,0.,.54)*vec3(1.0,.95,.88);
+  return vec3(1.)-clamp(max(shade,trackShade),0.,.54)*vec3(1.0,.95,.88);
 }
 `;
 

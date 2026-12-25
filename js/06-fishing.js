@@ -4,11 +4,12 @@ import { nodSetup, extension, nodLoadAngle, advanceNod } from './37-nod.js?v=nod
 import { standardRules, contextualCatchShares, fishingWeather, forecastShares, catchGrade } from './35-fishing-rules.js?v=forecast1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
+import { createInteractionOutline } from './62-interaction-outline.js';
 import { createTipUpModel } from './21-tackle-models.js?v=nodphysics1';
 import { createGameAudio } from './16-audio.js';
 import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=market3';
 import { createDrillMinigame } from './07-drilling.js';
-import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=camp2';
+import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=fix2';
 
 const TIER_BITE_INTERVAL = [[24, 44], [22, 40], [20, 36], [18, 33], [16, 30], [14, 27]];
 const TIER_REAL_CHANCE = [0.80, 0.83, 0.86, 0.89, 0.92, 0.95];
@@ -544,7 +545,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let darkness = false, nightBite = false;
   let nearHole = null;
   let activeHole = null;
-  let nearIceFish = null;
+  let nearIceFish = null, aimedIceFish=null, fishAimDistance=Infinity;
+  const fishRay=new THREE.Raycaster(),fishOutlines=new WeakMap();
   let lastCatch = null;
   let totalMassKg = 0;
   let heldCatch = null;
@@ -1237,34 +1239,58 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     announce('landed', '', species);
   }
 
-  function takeIceFish(position) {
-    const target = findNearbyIceFish(position);
-    if (!target) return null;
-    iceFish.splice(iceFish.indexOf(target), 1);
-    target.model.removeFromParent();
-    if (nearIceFish === target) nearIceFish = null;
-    return target;
+  function clearFishAim(){
+    if(aimedIceFish)fishOutlines.get(aimedIceFish.model)?.(false);
+    aimedIceFish=null;fishAimDistance=Infinity;
   }
-
+  function aimIceFish(camera,position,enabled=true){
+    let target=null;fishAimDistance=Infinity;
+    if(enabled&&['idle','seated'].includes(phase)){
+      const candidates=iceFish.filter(item=>Math.hypot(item.model.position.x-position.x,item.model.position.z-position.z)<2.35);
+      fishRay.setFromCamera({x:0,y:0},camera);fishRay.far=3.25;
+      const models=candidates.map(item=>item.model);
+      for(const hit of fishRay.intersectObjects(models,true)){
+        let obj=hit.object,visible=true;
+        while(obj&&!models.includes(obj)){visible=visible&&obj.visible;obj=obj.parent;}
+        if(!obj||!visible||!obj.visible)continue;
+        target=candidates.find(item=>item.model===obj);fishAimDistance=hit.distance;break;
+      }
+    }
+    if(aimedIceFish!==target){
+      if(aimedIceFish)fishOutlines.get(aimedIceFish.model)?.(false);
+      aimedIceFish=target;
+      if(target){if(!fishOutlines.has(target.model))fishOutlines.set(target.model,createInteractionOutline(target.model));fishOutlines.get(target.model)(true);}
+    }
+    return target?.species??null;
+  }
   function pickUpFish(position) {
-    if (phase !== 'idle') return false;
-    const target = takeIceFish(position);
-    if (!target) return false;
+    if(!['idle','seated'].includes(phase)||!aimedIceFish)return false;
+    const target=aimedIceFish;
+    if(Math.hypot(target.model.position.x-position.x,target.model.position.z-position.z)>2.35)return false;
+    const index=iceFish.indexOf(target);
+    if(index<0)return false;
+    iceFish.splice(index,1);clearFishAim();
+    target.model.removeFromParent();
+    if(nearIceFish===target)nearIceFish=null;
     holdCatch(target);
     return true;
   }
 
   function dropCatch(position, forward, surfaceHeight) {
     if (phase !== 'holding' || !heldCatch) return false;
-    if (activeHole) {
-      announce('notice', 'Сначала встань со стула · R');
-      return false;
-    }
+    const wasSeated=Boolean(activeHole);
     const item = heldCatch;
     const dirX = forward?.x ?? 0;
     const dirZ = forward?.z ?? -1;
-    const dropX = position.x + dirX * 1.05;
-    const dropZ = position.z + dirZ * 1.05;
+    // Leave the actual hole/flag clear; a seated fisherman lays a fish to the side.
+    const options=wasSeated?[[.68,.78],[-.68,.78],[.95,.25],[-.95,.25]]:[[0,1.05],[.75,.65],[-.75,.65],[.90,.20]];
+    let dropX=position.x+dirX*1.05,dropZ=position.z+dirZ*1.05;
+    for(const [side,ahead] of options){
+      const x=position.x+dirX*ahead+dirZ*side,z=position.z+dirZ*ahead-dirX*side;
+      if(holes.some(h=>Math.hypot(h.position.x-x,h.position.z-z)<.55))continue;
+      if(iceFish.some(f=>Math.hypot(f.baseX-x,f.baseZ-z)<.42))continue;
+      dropX=x;dropZ=z;break;
+    }
     const groundY = surfaceHeight ? surfaceHeight(dropX, dropZ) : position.y;
     const tossStart = heldFishAnchor
       ? item.model.getWorldPosition(new THREE.Vector3())
@@ -1284,7 +1310,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     iceFish.push(item);
 
     heldCatch = null;
-    changePhase('idle');
+    changePhase(wasSeated?'seated':'idle');
     announce('drop', `${item.species.name} на льду · подними и отнеси в корыто`);
     return true;
   }
@@ -1606,7 +1632,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     sessionTime = 0;
     activeHole = null;
     nearHole = null;
-    nearIceFish = null;
+    nearIceFish = null;clearFishAim();
     fight = null;
     heldCatch = null;
     lastCatch = null;
@@ -1691,7 +1717,9 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     cast,
     hook,
     dropCatch,
-    pickUpFish,
+    pickUpFish, aimIceFish, clearFishAim,
+    get aimedIceFish(){return aimedIceFish?.species??null;},
+    get fishAimDistance(){return fishAimDistance;},
     depositCatch,
     setReeling,
     setJigging,

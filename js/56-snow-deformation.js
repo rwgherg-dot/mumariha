@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeContactPressure, contactBounds, snowSink } from './60-snowmobile-contact.js?v=rightlane1';
+import { makeContactPressure, contactBounds, snowSink } from './60-snowmobile-contact.js?v=fix2';
 
 // Only replace coarse ground cells that have actually been driven over.
 // The rest of the terrain keeps its original geometry and draw calls.

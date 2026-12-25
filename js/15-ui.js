@@ -162,18 +162,14 @@ export function createUI(document) {
       hint=fishing.lineReady?'Следи за кивком · C — игра приманкой':'Дождись погружения снасти';
       amount=fishing.lineDepth.toFixed(1).replace('.',',')+' / '+fishing.lineBottom.toFixed(1).replace('.',',')+' м';
     } else if (phase === 'holding') {
-      label=seated?'R':'E';
+      label='E';
       headline=fishing.heldFish?.name||'Рыба в руках';
-      hint=seated?'Встань, чтобы отнести рыбу в корыто':context.nearSled?'Положить рыбу в корыто':'Подойди к своему корыту';
+      hint=seated?'Положить на лёд · R — встать':context.nearSled?'В корыто · V — на лёд':'Положить на лёд';
       amount=weight(fishing.heldFish?.massKg);
     } else if (context.gearTarget) {
-      label=context.gearTarget.code==='KeyQ'?'Q':context.gearTarget.code==='KeyR'?'R':'E';
+      label=({KeyQ:'Q',KeyR:'R',KeyV:'V',KeyI:'I',KeyT:'T',KeyE:'E'})[context.gearTarget.code]||'';
       headline=context.gearTarget.label;
       hint=context.gearTarget.secondary?.label||'';
-    } else if (phase === 'idle' && fishing.nearIceFish && !context.heldGear.length) {
-      label='E';headline=fishing.nearIceFish.name;hint='Подними и отнеси в корыто';
-      amount=weight(fishing.nearIceFish.massKg);
-
     } else if (phase === 'reeling') {
       label = fishing.landing ? '' : 'Пробел';
       if (fishing.landing) {

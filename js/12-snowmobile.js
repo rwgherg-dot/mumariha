@@ -1,7 +1,7 @@
 import { fitArms } from './54-fisherman.js';
 import { sledStyle } from './48-skins.js?v=sled3';
-import { SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=ride3';
-import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate } from './59-snowmobile-dynamics.js?v=ride3';
+import { SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=fix2';
+import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=fix2';
 import * as THREE from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 
@@ -876,7 +876,7 @@ export function createSnowmobileModel(scene, options = {}) {
       value=THREE.MathUtils.clamp(Number(value)||0,-1,1);
       if(Math.abs(value-lastSteer)<.001)return;
       lastSteer=value;
-      bars.rotation.y=-value*.48;
+      bars.rotation.y=-value*.58;
       if(riderArms.visible)updateRiderArms();
       skiL.rotation.y=skiYaw(value,1);
       skiR.rotation.y=skiYaw(value,-1);
@@ -1054,9 +1054,9 @@ export function createSnowmobile(scene, world, spawn) {
       factor=world.travelFactor?.(position.x,position.z,true)??1;
       ice=world.isIce?.(position.x,position.z)??false;
       const grip=steeringGrip(ice,factor);
-      steering=THREE.MathUtils.damp(steering,steer,8.5,sub);
       stepDrive(drive,sub,{throttle,brake},{ice,factor,admin,towing});
       speed=drive.speed;
+      steering=approachSteering(steering,steer,speed,sub);
       turn=snowmobileTurn(steering,speed,wheelieAngle,grip);
       const headingChange=-turn*sub;
       const nextYaw=yaw+headingChange;

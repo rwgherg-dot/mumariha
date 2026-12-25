@@ -1,5 +1,5 @@
-import { driverViewYaw } from './59-snowmobile-dynamics.js?v=ride3';
-import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js';
+import { driverViewYaw } from './59-snowmobile-dynamics.js?v=fix2';
+import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js?v=fix2';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
@@ -105,7 +105,7 @@ function makeAuger(root, m, castShadow = true) {
     const fraction = step / steps;
     const angle = fraction * Math.PI * 2 * turns;
     const y = 0.045 + fraction * 0.62;
-    const edgeRadius = 0.065;
+    const edgeRadius = 0.121;
     points.push(Math.cos(angle) * 0.014, y + 0.023, Math.sin(angle) * 0.014);
     points.push(Math.cos(angle) * edgeRadius, y, Math.sin(angle) * edgeRadius);
     if (step < steps) {
@@ -119,7 +119,7 @@ function makeAuger(root, m, castShadow = true) {
   helix.computeVertexNormals();
   mesh(rotor, helix, m.blade, castShadow);
   // Narrow cutting head, folding joint and offset crank of a manual ice auger.
-  bar(rotor, m.steel, [-.065, .018, -.012], [.065, .018, .012], .009);
+  bar(rotor, m.steel, [-.119, .018, -.012], [.119, .018, .012], .009);
   bar(rotor, m.rubber, [0, .76, 0], [0, .88, 0], .022);
   oval(rotor, m.steel, 0, .93, 0, .035, .028, .028);
   bar(rotor, m.steel, [0, 1.03, 0], [.24, 1.10, 0], .014);

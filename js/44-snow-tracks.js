@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createSnowImprints } from './61-snow-imprints.js?v=rightlane1';
+import { createSnowImprints } from './61-snow-imprints.js?v=fix2';
 
 // Boots retain their small existing decals. Vehicle and hull marks now live
 // on the terrain itself (shared by roads and the deformable snow surface).

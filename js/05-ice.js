@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const HOLE_RADIUS = 0.26;
+const HOLE_RADIUS = 0.128;
 export const SNOW_BLOCK = 0.68;
 
 function horizontalMesh(geometry, material, y) {
@@ -25,12 +25,12 @@ export function makeHoleTemplate() {
   for (let i = 0; i < vertices.count; i += 1) {
     const angle = Math.atan2(vertices.getY(i), vertices.getX(i));
     const radius = Math.hypot(vertices.getX(i), vertices.getY(i));
-    const noise = radius > 0.3 ? 0.018 : 0.006;
+    const noise = radius > HOLE_RADIUS*1.15 ? 0.009 : 0.003;
     const adjusted = radius + noise * (Math.sin(angle * 7) + 0.35 * Math.cos(angle * 19));
     vertices.setXY(i, Math.cos(angle) * adjusted, Math.sin(angle) * adjusted);
   }
   hole.add(ring);
-  const rim = horizontalMesh(new THREE.TorusGeometry(HOLE_RADIUS * 1.12, 0.037, 8, 64), new THREE.MeshStandardMaterial({
+  const rim = horizontalMesh(new THREE.TorusGeometry(HOLE_RADIUS * 1.12, 0.019, 8, 64), new THREE.MeshStandardMaterial({
     color: 0xe7f3f5, roughness: 0.87,
   }), 0.018);
   const ridge = rim.geometry.attributes.position;
@@ -49,8 +49,8 @@ export function makeHoleTemplate() {
   const transform = new THREE.Object3D();
   for (let i = 0; i < chips.count; i += 1) {
     const angle = i * 2.399963;
-    const radius = 0.285 + 0.32 * (((i * 37) % 71) / 71) ** 2;
-    const size = (0.012 + 0.04 * ((i * 7) % 19) / 19) * (radius > .42 ? .56 : 1);
+    const radius = 0.143 + 0.18 * (((i * 37) % 71) / 71) ** 2;
+    const size = (0.007 + 0.024 * ((i * 7) % 19) / 19) * (radius > .23 ? .56 : 1);
     transform.position.set(Math.cos(angle) * radius, size * 0.22 + 0.015, Math.sin(angle) * radius);
     transform.rotation.set(.3*Math.sin(i),i*.41,.35*Math.cos(i));
     transform.scale.set(size * 1.55, size * 0.58, size);
@@ -81,7 +81,7 @@ export function makeHoleDrift(x, z) {
   material.onBeforeCompile = shader => {
     shader.uniforms.holeSnow = coverage;
     shader.vertexShader = `varying vec2 snowPosition;\n${shader.vertexShader}`.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nsnowPosition = position.xy / 0.424;',
+      '#include <begin_vertex>', '#include <begin_vertex>\nsnowPosition = position.xy / 0.20864;',
     );
     shader.fragmentShader = `uniform float holeSnow;\nvarying vec2 snowPosition;\n${shader.fragmentShader}`.replace(
       '#include <alphatest_fragment>', `

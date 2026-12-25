@@ -26,7 +26,7 @@ export function panel(index, width) {
 }
 
 // Reuse the festival's existing instance batches for all structural parts.
-export function addParkingDetails({park,worldPoint,height,collisions,add,cube,rod,ball,windowPane,light}) {
+export function addParkingDetails({park,worldPoint,height,collisions,roadGap=()=>Infinity,add,cube,rod,ball,windowPane,light}) {
   const cedar=0x875338, grain=0x603721, steel=0x253541, frost=0xeaf2f8;
   const reflector=0xff952f, brass=0xc09557, cream=0xffdf9a;
   const surface=(x,z)=>height(x,z)+.055;
@@ -66,43 +66,45 @@ export function addParkingDetails({park,worldPoint,height,collisions,add,cube,ro
     box(frost,0,h+.43,0,.39,.066,.39);
     light(x,surface(x,z)+h+.19,z,cream,.055);
   }
-  // The posts use the same local axes as the three sled bays.
-  const [sx,sz]=worldPoint(537.45,224.2);
-  const a=-Math.atan2(3/1.38,6/1.40),c=Math.cos(a),s=Math.sin(a);
-  const bay=(right,forward)=>[sx+right*c-forward*s,sz-right*s-forward*c];
-  for (const side of [-1,1]) {
-    const [x,z]=side<0?bay(side*4.25,7.36):worldPoint(543.3,221.35);
-    const yaw=a-side*.27;
-    const {sign,at,box}=frame(x,z,yaw);
-    const h=side<0 ? 2.35 : 1.99;
+  // Roadside furniture follows the actual lake-road corridor, never the
+  // old parking axis or the former gateway's access path.
+  function roadside(u,v,toU,toV,side,margin){
+    const [x,z]=worldPoint(u,v),[tx,tz]=worldPoint(toU,toV);
+    const dx=tx-x,dz=tz-z,n=Math.hypot(dx,dz),fx=dx/n,fz=dz/n;
+    for(let distance=6.4;distance<=13.5;distance+=.45){
+      const px=x+fz*side*distance,pz=z-fx*side*distance;
+      if(roadGap(px,pz)>=margin&&!collisions.blocks(px,pz,margin*.66))return [px,pz,Math.atan2(-fx,-fz)];
+    }
+    return null;
+  }
+  // Signs before the arch, with a generous setback for their feet and banks.
+  for(const side of [-1,1]){
+    const slot=side<0?roadside(538.75,220.5,541,216,side,1.8):roadside(539.5,219,541,216,side,1.8);
+    if(!slot)continue;
+    const [x,z,yaw]=slot,{sign,at,box}=frame(x,z,yaw);
+    const h=side<0?2.35:1.99;
     for(const i of [-1,1]){
       const [px,,pz]=at(i*.73,0,-.165);
-      post(px,pz,h,yaw,.145);
-      box(reflector,i*.73,.75,-.165,.15,.13,.15);
+      post(px,pz,h,yaw,.145);box(reflector,i*.73,.75,-.165,.15,.13,.15);
     }
     collisions.add(x,z,.92,.23,yaw);
     if(side<0){sign(6,1.97,1.91);sign(7,1.31,1.91);}
     else sign(5,1.61,1.91);
     shade(x,z,2.85,1.18,yaw);
-    // Roadside plough banks are part of the actual terrain mesh. Decorative
-    // ball mounds here used to be invisible to the vehicle's height sampling.
-    for(let i=0;i<7;i++){
-      const [px,,pz]=at(i*.37-1.11,0,-.38-.12*Math.sin(i));
-      add(ball,frost,px,surface(px,pz)-.055,pz,.52,.24+.11*Math.cos(i*2),.53);
+    for(let i=0;i<5;i++){
+      const [px,,pz]=at(i*.37-.74,0,-.30);
+      if(roadGap(px,pz)>.65)add(ball,frost,px,surface(px,pz)-.055,pz,.44,.20+.05*Math.cos(i*2),.42);
     }
   }
-  // The three parking bays start with clean snow. Actual departures stamp
-  // the same material-bound tracks as every other part of the map.
   for(const side of [-1,1]){
-    for(const distance of [11,16,21]){
-      const outside=[[543.2,220.1],[544.5,218.8],[547.5,218.2]];
-      const [x,z]=side<0?bay(side*(3.68-.038*(distance-11))-.08*(distance-11),distance):worldPoint(...outside[[11,16,21].indexOf(distance)]);
-      const y=surface(x,z);
+    for(const [u,v,tu,tv] of [[540,218,541,216],[542.6,215.65,548,214.5],[547,214.7,552,215]]){
+      const slot=roadside(u,v,tu,tv,side,.75);if(!slot)continue;
+      const [x,z]=slot,y=surface(x,z);
       collisions.add(x,z,.055,.055,0);
       add(rod,steel,x,y+.48,z,.044,1.28,.044);
       add(rod,reflector,x,y+1,z,.05,.22,.05);
       add(rod,cream,x,y+1.09,z,.051,.056,.051);
-      add(ball,frost,x,y-.06,z,.38,.27,.39);
+      add(ball,frost,x,y-.06,z,.38,.19,.39);
     }
   }
 

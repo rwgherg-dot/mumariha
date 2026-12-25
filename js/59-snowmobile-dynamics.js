@@ -1,3 +1,4 @@
+import { MAX_SKI_ANGLE, skiYaw } from './60-snowmobile-contact.js?v=fix2';
 // Game-tuned track vehicle dynamics. SI units; no instantaneous surface-speed clamp.
 export const MAX_SPEED = 75 / 3.6;
 export const MAX_REVERSE = 4.1;
@@ -51,9 +52,23 @@ export function steeringGrip(ice, factor) {
   return ice ? .73 : .98 - .13 * clamp((1 - factor) / .3, 0, 1);
 }
 
-// More authority at parking and touring speeds, still progressive at high speed.
+// Effective wheelbase from the lower track contact to the ski pivots.
+// The physical heading follows the *same* angle displayed on the ski model.
+const WHEELBASE=1.42;
+export function steeringLimit(speed){
+  const v=Math.abs(speed);
+  // Full lock for parking manoeuvres, decreasing lock as speed rises.
+  const allowed=Math.atan(WHEELBASE*(5.2+.22*v)/Math.max(.05,v*v));
+  return Math.min(1,allowed/MAX_SKI_ANGLE);
+}
+export function approachSteering(current,input,speed,dt){
+  const limit=steeringLimit(speed),target=clamp(input,-1,1)*limit;
+  const rate=Math.abs(target)<Math.abs(current)?2.4:1.75;
+  return clamp(approach(current,target,Math.max(0,dt)*rate),-limit,limit);
+}
 export function steeringRate(steer,speed,lift=0,grip=1){
-  return steer*speed*Math.cos(lift)*grip/(2.2+.073*speed*speed);
+  const angle=-(skiYaw(steer,-1)+skiYaw(steer,1))*.5;
+  return speed*Math.tan(angle)*Math.max(0,Math.cos(lift))*grip/WHEELBASE;
 }
 const angleDelta=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 export function driverViewYaw(viewYaw,previousHeading,heading,speed,dt,manuallyLooking){

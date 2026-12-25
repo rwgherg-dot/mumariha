@@ -20,10 +20,40 @@ function asset(name) {
   return assets.get(name);
 }
 
+// The imported drill uses the same metre-scale vertical axis as the fallback.
+// Widen only the cutting section, retaining the crank/grip positions.
+function widenCutter(template){
+  if(template.userData.wideCutter)return;
+  template.userData.wideCutter=true;template.updateMatrixWorld(true);
+  const parts=[],p=new T.Vector3();let radius=0;
+  template.traverse(o=>{
+    if(!o.isMesh||!o.geometry.attributes.position)return;
+    const attr=o.geometry.attributes.position,matrix=o.matrixWorld.clone();
+    parts.push({o,matrix});
+    for(let i=0;i<attr.count;i++){
+      p.fromBufferAttribute(attr,i).applyMatrix4(matrix);
+      if(p.y>=-.025&&p.y<.69)radius=Math.max(radius,Math.hypot(p.x,p.z));
+    }
+  });
+  const ratio=T.MathUtils.clamp(.120/Math.max(radius,.001),1,2.1);
+  if(ratio<1.005)return;
+  for(const {o,matrix} of parts){
+    const inverse=matrix.clone().invert(),geometry=o.geometry.clone(),attr=geometry.attributes.position;
+    for(let i=0;i<attr.count;i++){
+      p.fromBufferAttribute(attr,i).applyMatrix4(matrix);
+      let weight=1-T.MathUtils.smoothstep(p.y,.67,.77);
+      p.x*=1+(ratio-1)*weight;p.z*=1+(ratio-1)*weight;
+      p.applyMatrix4(inverse);attr.setXYZ(i,p.x,p.y,p.z);
+    }
+    attr.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();o.geometry=geometry;
+  }
+}
+
 export function fitAuger(rotor, blade, castShadow) {
   const fallback = rotor.children.slice();
   return asset('ice_auger').then(template => {
     if (!template) return;
+    widenCutter(template);
     const auger = template.clone();
     auger.traverse(o => {
       if (!o.isMesh) return;

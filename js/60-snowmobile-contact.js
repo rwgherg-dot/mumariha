@@ -1,11 +1,11 @@
 // Game-model contact dimensions in metres. The track's flat lower run is
 // between the rear/front rollers; raised ski tips only lightly touch snow.
-export const SKI_X=.45, SKI_Z=.95, TRACK_WIDTH=.47;
+export const SKI_X=.45, SKI_Z=.95, TRACK_WIDTH=.47, MAX_SKI_ANGLE=.72;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 export function skiYaw(steer,side){
   steer=clamp(Number(steer)||0,-1,1);
-  return -steer*.55*(side>0?(steer>0?.87:1.10):(steer>0?1.10:.87));
+  return -steer*MAX_SKI_ANGLE*(side>0?(steer>0?.87:1.10):(steer>0?1.10:.87));
 }
 // Pack snow rather than excavating it. A thin cover compacts by about half;
 // a tall drift still supports the vehicle instead of collapsing completely.
