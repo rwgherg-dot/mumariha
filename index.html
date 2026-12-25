@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Рыбак на замёрзшем заливе Мумариха">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="./02-style.css?v=carry2">
+  <link rel="stylesheet" href="./02-style.css?v=simple1">
   <link rel="stylesheet" href="./winter.css?v=bitefix1">
   <link rel="stylesheet" href="./catch.css?v=festival1">
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
@@ -29,7 +29,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=fix2"></script>
+  <script type="module" src="./03-game.js?v=simple1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -115,6 +115,7 @@
             <section class="menu-section" aria-labelledby="menu-player-title">
               <h3 id="menu-player-title">Рыбак</h3>
               <p>На счету <strong data-menu-balance>—</strong></p>
+              <button class="button button-ghost" type="button" data-rig-menu="pause"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
               <button class="button button-ghost" type="button" data-account><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
               <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
               <button id="journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
@@ -526,15 +527,13 @@
       <section id="gear-screen" class="menu-card" hidden aria-labelledby="gear-title">
         <h2 id="gear-title">Корыто</h2>
         <p id="gear-detail"></p>
+        <button type="button" id="rig-open" class="menu-button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
         <div id="gear-items" class="gear-items">
-          <div class="gear-slot"><button class="button button-ghost" type="button" data-item="drill">Ледобур</button><button class="button button-ghost gear-drop" type="button" id="gear-drop-drill" data-drop-item="drill" hidden>На снег</button></div>
-          <div class="gear-slot"><button class="button button-ghost" type="button" data-item="chair">Стул</button><button class="button button-ghost gear-drop" type="button" id="gear-drop-chair" data-drop-item="chair" hidden>На снег</button></div>
-          <div class="gear-slot"><button class="button button-ghost" type="button" data-item="rod">Удочка</button><button class="button button-ghost gear-drop" type="button" id="gear-drop-rod" data-drop-item="rod" hidden>На снег</button></div>
-          <div class="gear-slot"><button class="button button-ghost" type="button" data-item="box">Ящик с приманками</button><button class="button button-ghost gear-drop" type="button" id="gear-drop-box" data-drop-item="box" hidden>На снег</button></div>
+          <button class="button button-ghost" type="button" data-item="drill">Ледобур</button>
+          <button class="button button-ghost" type="button" data-item="chair">Стул</button>
+          <button class="button button-ghost" type="button" data-item="rod">Удочка</button>
         </div>
-        <button id="gear-take-all" class="button button-ghost" type="button">Взять всё из корыта</button>
-        <button id="gear-return-all" class="button button-ghost" type="button" hidden>Вернуть всё в корыто</button>
-        <button id="gear-place-all" class="button button-ghost" type="button" hidden>Положить всё на снег</button>
+        <button id="take-all" class="button button-orange" type="button">Взять всё</button>
         <button id="rope" class="button button-ghost" type="button">Взять верёвку</button>
         <button class="button button-ghost" type="button" data-resume>Закрыть</button>
       </section>
@@ -551,12 +550,11 @@
         <h2 id="actions-title">На льду</h2>
         <button class="button button-ghost" type="button" data-game-action="KeyY">Включить / выключить свет <kbd>Y</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyU">Поставить / забрать свет <kbd>U</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyQ">Снаряжение / корыто <kbd>Q</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто <kbd>Q</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyV">Взаимодействовать с предметом <kbd>V</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyI">Поднять ящик <kbd>I</kbd></button>
+        <button class="button button-ghost" type="button" data-game-action="KeyV">Поднять рыбу / сменить наживку <kbd>V</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="Feed">Прикормить</button>
         <button class="button button-ghost" type="button" data-game-action="Thermos">Термос <kbd>H</kbd></button>
         <button class="button button-ghost" type="button" data-game-action="KeyJ">Дневник рыбака <kbd>J</kbd></button>

@@ -1,7 +1,7 @@
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=fix2';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
-import { createRemoteSled } from './10-equipment.js?v=ride3';
+import { createRemoteSled } from './10-equipment.js?v=simple1';
 import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=fix2';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
