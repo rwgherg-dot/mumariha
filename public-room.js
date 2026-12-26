@@ -12,11 +12,19 @@ const holes = [];
 const holeTouched=new WeakMap();
 const worldStartedAt = Date.now();
 const worldElapsed = () => (Date.now() - worldStartedAt) / 1000;
+const GAME_MINUTES_PER_REAL_SECOND=1440/(40*60);
 
 // Moderation belongs to this public room. Never trust a nickname or a role in a packet.
 const restrictions = new Map();
 const history = [];
 let clockShift = 0;
+// New clients use the game-minute shift. Old clients can still display
+// approximately the same clock while their one-second speed is refreshed.
+function worldClockPacket(){
+  const elapsed=worldElapsed();
+  const legacyShift=((clockShift+(GAME_MINUTES_PER_REAL_SECOND-1)*elapsed)%1440+1440)%1440;
+  return {worldElapsed:elapsed,clockShift:legacyShift,gameClockShift:clockShift};
+}
 const weatherOverride = { snow:null, wind:null };
 const isAdmin = client => client?.identity?.helicopter === true;
 function restrictionFor(identity) {
@@ -146,7 +154,7 @@ async function moderate(ws, client, packet) {
     } else {
       if (!Number.isInteger(packet.minute) || packet.minute < 0 || packet.minute > 1439) return fail('Неизвестное время суток.');
       // Match START_TIME in the world clock without rewinding storm timers.
-      clockShift = (packet.minute - 540 - worldElapsed() % 1440 + 2880) % 1440;
+      clockShift = ((packet.minute - 540 - worldElapsed()*GAME_MINUTES_PER_REAL_SECOND)%1440+1440)%1440;
       log = 'Время на водоёме · ' + [Math.floor(packet.minute / 60), packet.minute % 60].map(n => String(n).padStart(2, '0')).join(':');
     }
     broadcast(notify('time', log));
@@ -299,7 +307,7 @@ function updatePlayers() {
   if(clients.size){
     const includeHoles=now-lastHolesSentAt>=500;
     if(includeHoles)lastHolesSentAt=now;
-    broadcast({type:'players',players:players(),...(includeHoles?{holes}:{}),sentAt:performance.now(),serverNow:now,worldElapsed:worldElapsed(),clockShift,weatherOverride});
+    broadcast({type:'players',players:players(),...(includeHoles?{holes}:{}),sentAt:performance.now(),serverNow:now,...worldClockPacket(),weatherOverride});
   }
 }
 
@@ -335,7 +343,7 @@ export async function publicMessage(ws, message) {
       identity, pose: initialPose, riding: null, lastPoseAt: performance.now() };
     if (isAdmin(client)) client.adminToken = packet.token;
     clients.set(ws, client);
-    send(ws, { type: 'welcome', id: client.id, fishingRules:effectiveRules(client.id), helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), worldElapsed: worldElapsed(), clockShift, weatherOverride });
+    send(ws, { type: 'welcome', id: client.id, fishingRules:effectiveRules(client.id), helicopterAllowed: client.identity?.helicopter === true, players: players(), holes, sentAt: performance.now(), serverNow: Date.now(), ...worldClockPacket(), weatherOverride });
     void holidayState().then(tree => send(ws,tree)).catch(()=>{});
     if (isAdmin(client)) send(ws, adminState());
     updatePlayers();
