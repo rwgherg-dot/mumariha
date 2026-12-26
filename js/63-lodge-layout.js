@@ -32,7 +32,23 @@ export const lodgePlan={
     [-18.2,17.1,8.5,'spruceFar'],[-11.3,17.5,6.8,'spruceFar'],
     [-5.0,17.0,5.7,'winter1'],[-20.0,-17.4,8.5,'spruceFar'],
     [-12.5,-17.1,6.9,'winter4'],[-5.0,-17.6,8.7,'spruceFar'],
-    [1.5,-16.9,6.3,'spruceFar'],[8.5,-16.9,8.1,'winter3']],
+    [1.5,-16.9,6.3,'spruceFar'],[8.5,-16.9,8.1,'winter3'],
+    // A staggered woodland backdrop, not a row of equally sized trees.
+    // Tighter near the western/northern boundary and progressively taller
+    // behind it. The east side remains open for the approach and helipad.
+    [-30.3,-13.1,10.4,'spruceFar'],[-31.1,-7.0,7.8,'winter3'],
+    [-31.9,-1.7,10.8,'spruceFar'],[-30.5,4.0,6.8,'spruceFar'],
+    [-32.3,9.3,9.9,'spruceFar'],[-29.8,15.2,9.4,'winter2'],
+    [-26.9,21.6,10.0,'spruceFar'],[-20.9,22.0,9.1,'winter5'],
+    [-15.0,21.7,11.3,'spruceFar'],[-8.4,22.1,8.2,'spruceFar'],
+    [-2.3,22.2,10.2,'winter4'],[2.8,18.9,6.4,'spruceFar'],
+    [-27.2,-19.2,8.6,'winter6'],[-22.3,-23.0,10.8,'spruceFar'],
+    [-16.5,-21.7,8.1,'spruceFar'],[-10.6,-23.7,10.6,'winter2'],
+    [-4.6,-23.8,10.0,'spruceFar'],[1.4,-22.3,8.4,'winter1'],
+    [7.6,-23.5,10.7,'spruceFar'],[12.7,-20.3,7.2,'spruceFar'],
+    [-31.0,-24.3,11.6,'spruceFar'],[-24.4,-29.3,11.7,'spruceFar'],
+    [-17.2,-28.3,9.8,'winter8'],[-8.8,-28.9,11.1,'spruceFar'],
+    [-1.0,-28.3,10.4,'spruceFar'],[6.1,-29.1,9.9,'winter4']],
   // Furniture is outside the 6 m-deep service apron and main vehicle area.
   benches:[[-14.3,6.7,Math.PI/2],[-9.8,11.3,Math.PI],[-5.3,6.7,-Math.PI/2]],
   planters:[[-20.0,-2.5,1.05,.72,0],[-16.5,11.0,1.25,.78,.08],[-3.9,11.75,1.2,.78,-.08],[7.6,-4.85,1.05,.70,0]],

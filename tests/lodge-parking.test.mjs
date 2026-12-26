@@ -27,3 +27,49 @@ test('only the higher stable ID yields for simultaneous parked arrivals',()=>{
   assert.equal(mustYieldParking('b',spots[0],[{...peer('a',0),phase:'vehicle'}],true),false);
   assert.equal(mustYieldParking('b',spots[0],[peer('a',1)],true),false);
 });
+
+import * as T from 'three';
+import {createTransport} from '../js/11-transport.js';
+function transportState(active=false){
+  const scene=new T.Scene(),player={position:new T.Vector3(),face(){}};
+  const world={
+    parkingCapacity:spots.length,parkingYaw:spots[0].yaw,getParkingYaw:i=>spots[i].yaw,
+    getParkingSpot:i=>new T.Vector3(spots[i].x,0,spots[i].z),surfaceHeight:()=>0,canWalkPath:()=>true
+  };
+  const equipment={state:{tow:null},updateVisibility(){}};
+  const msgs=[],storage={state:{market:{career:{active:''}}},rentalStatus:()=>({active}),
+    returnSnowmobile(){active=false;return {late:0,debt:0};}};
+  const transport=createTransport(scene,world,world.getParkingSpot(0),player,equipment,{},msg=>msgs.push(msg),storage,()=>{});
+  return {scene,transport,player,storage,msgs,world};
+}
+test('real transport waits with a full garage and restores a model only after a bay opens',()=>{
+  const {scene,transport,world}=transportState(true);
+  const full=spots.map((_,i)=>peer('p'+i,i));
+  transport.setRoster(full,'me',1);
+  assert.equal(transport.parkingSlot,-1);
+  assert.equal(transport.canRentNow(),false);
+  assert.equal(transport.snapshot().vehicle,null);
+  assert.ok(transport.canReturnRental(),'can end an active rental without an inaccessible vehicle');
+  transport.updateVisibility({position:world.getParkingSpot(0)});
+  assert.equal(scene.children.find(o=>o.name.startsWith('Snowmobile ')).visible,false);
+  transport.setRoster(full.slice(0,5),'me',2);
+  assert.equal(transport.parkingSlot,5);
+  assert.ok(transport.canRentNow());
+  assert.ok(transport.snapshot().vehicle);
+  transport.updateVisibility({position:world.getParkingSpot(5)});
+  assert.equal(scene.children.find(o=>o.name.startsWith('Snowmobile ')).visible,true);
+});
+test('a manually mounted and parked vehicle is not repositioned by the roster',()=>{
+  const {transport,player}=transportState(true);
+  transport.setRoster([],'me',1);
+  const slot=transport.parkingSlot;
+  player.position.copy(transport.vehiclePosition);
+  transport.useVehicle();
+  assert.equal(transport.mode(),'driver');
+  transport.useVehicle();
+  assert.equal(transport.mode(),null);
+  const old=transport.vehiclePosition.clone();
+  transport.setRoster([peer('a',slot)],'me',2);
+  assert.equal(transport.parkingSlot,slot);
+  assert.ok(transport.vehiclePosition.equals(old));
+});

@@ -1061,7 +1061,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition) {
   reset();
   return {
     position,
-    updateVisibility(camera) { updateParkedModel(model.root, camera); },
+    updateVisibility(camera,available=true) { if(available)updateParkedModel(model.root,camera);else model.root.visible=false; },
     forward,
     hitch,
     inRange,

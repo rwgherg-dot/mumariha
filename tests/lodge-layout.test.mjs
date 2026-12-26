@@ -114,3 +114,38 @@ test('three overflow spots fit without blocking garage or the northern road',()=
     assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])>=2.7-.00001);
   }
 });
+
+test('only the permanent cleared apron is overlaid, leaving the edge banks deformable',()=>{
+  const clearance=createTerrainClearance(),g=scene.getObjectByName('Расчищенная парковка').geometry;
+  const p=g.attributes.position,used=new Set(g.index.array);
+  assert.ok(used.size<p.count,'some edge snow must remain exposed');
+  assert.ok(used.size>p.count*.7,'most of the base remains an accessible packed apron');
+  for(const i of used)assert.ok(clearance.isCleared(p.getX(i),p.getZ(i)),`fixed overlay above deformable snow ${i}`);
+});
+test('terrace ramp is pedestrian-only; snow contact vehicles cannot clip through it',()=>{
+  for(const [b,front] of [[lodgePlan.main,lodgeServiceFront],[lodgePlan.cafe,lodgeCafeFront]]){
+    const x=b.x,z=front+1.6;
+    assert.ok(walk(x,z));
+    assert.equal(fit(x,z),false);
+  }
+});
+test('only broad lighting remains at medium distances, full fixtures restored near the lodge',()=>{
+  const root=scene.children.find(o=>o.name.includes('Рыболовная база'));
+  const all=root.children.filter(o=>o.isLight),active=()=>all.filter(o=>o.visible);
+  const camera={position:new T.Vector3()};
+  const update=x=>{camera.position.set(...[lodgePoint(x,0)[0],3,lodgePoint(x,0)[1]]);village.updateLighting(0,camera);};
+  update(0);assert.equal(active().length,all.length);
+  update(63);assert.ok(active().length<all.length&&active().length>=3);
+  assert.ok(active().some(o=>o.isSpotLight&&o.distance>=20),'central broad lights remain active');
+  update(130);assert.equal(active().length,0);
+  update(94);assert.ok(active().length>0&&active().length<all.length);
+  update(0);assert.equal(active().length,all.length);
+});
+test('all six parking numbers occupy their own cells in one batched sign atlas',()=>{
+  const root=scene.children.find(o=>o.name.includes('Рыболовная база'));
+  const sign=root.children.find(o=>o.isMesh&&o.material.map?.image?.width===768&&o.material.map.image.height===128);
+  assert.ok(sign);
+  const u=sign.geometry.attributes.uv,seen=new Set();
+  for(let i=0;i<u.count;i++)seen.add(Math.floor(u.getX(i)*6));
+  assert.deepEqual([...seen].sort((a,b)=>a-b),[0,1,2,3,4,5]);
+});

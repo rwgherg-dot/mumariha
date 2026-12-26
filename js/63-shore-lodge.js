@@ -1,10 +1,11 @@
 import { mobile } from './66-mobile.js';
 import * as T from 'three';
+import { loadWinterMaterial } from './43-winter-materials.js?v=plaza2';
 import { festoonParts } from './65-festoon-model.js';
-import { worldSignMaterial,setWorldSignFiltering } from './65-world-signs.js';
+import { worldSignMaterial,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27h';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=mobile1';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, worldPoint } from './63-lodge-layout.js?v=base27g';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, worldPoint } from './63-lodge-layout.js?v=base27h';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -86,11 +87,21 @@ function materials(){
   const snow=standard(0xedf2f5,.99), packedSnow=standard(0xdbe4e9,.99);
   // Reuse the game's licensed snow scan rather than downloading a new one.
   // Normal/roughness remain optional on low detail presets.
-  const snowColor=texture('../materials/Snow004_1K-JPG_Color.jpg',true),
-    snowNormal=texture('../materials/Snow004_1K-JPG_NormalGL.jpg'),
-    snowRoughness=texture('../materials/Snow004_1K-JPG_Roughness.jpg');
-  const roofSnow=standard(0xf4f8fa,1,0,{map:snowColor,normalMap:snowNormal,roughnessMap:snowRoughness,normalScale:new T.Vector2(.19,.19)});
-  scans.push({mat:roofSnow,normal:snowNormal,maps:[snowColor,snowNormal,snowRoughness]});
+  // The bank material is already fetched by the terrain. Independent texture
+  // transforms share the same underlying image without issuing 3 more loads.
+  const roofSnow=standard(0xf4f8fa,1,0,{normalScale:new T.Vector2(.19,.19)});
+  const roofScan={mat:roofSnow,normal:null,maps:[],detail:true,anisotropy:4};
+  scans.push(roofScan);
+  loadWinterMaterial('bank').then(source=>{
+    const clone=t=>{
+      const copy=t.clone();copy.repeat.set(1,1);
+      copy.anisotropy=roofScan.anisotropy;copy.needsUpdate=true;return copy;
+    };
+    const color=clone(source.map),normal=clone(source.normalMap),rough=clone(source.roughnessMap);
+    roofScan.maps=[color,normal,rough];roofScan.normal=normal;
+    roofSnow.map=color;roofSnow.normalMap=roofScan.detail?normal:null;
+    roofSnow.roughnessMap=rough;roofSnow.needsUpdate=true;
+  }).catch(error=>console.warn('Lodge roof snow unavailable; using local fallback',error));
   const dark=standard(0x26373d,.78,.08), iron=standard(0x293138,.55,.42), bronze=standard(0x936a3e,.52,.45);
   const cream=standard(0xcbbba1,.86), inside=standard(0x796451,.89), shelf=standard(0x705543,.8);
   const glass=standard(0xeeb26e,.6,.05,{emissive:0xffae56,emissiveIntensity:.3});
@@ -151,7 +162,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     new T.SphereGeometry(.044,5,4).scale(1,1.14,1).translate(0,-.104,0),
     new T.CylinderGeometry(.019,.024,.062,5,1,true).translate(0,-.031,0)
   ] : festoonParts();
-  const closeDetails=[],deckProfiles=[],landscape=[];
+  const closeDetails=[],deckProfiles=[],deckVehicleBounds=[],landscape=[];
   const ground=(x,z)=>surfaceHeight(...lodgePoint(x,z))+.035;
   const solid=(x,z,w,d,yaw=0)=>collisions.add(...lodgePoint(x,z),w/2,d/2,yaw);
   const cornerHeight=(x,z,w,d,yaw=0)=>{
@@ -366,6 +377,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       return M.lerp(y,Math.max(y,flat),blend);
     };
     deckProfiles.push(profile);
+    deckVehicleBounds.push([...lodgePoint(cx,front+depth/2),w/2,depth/2,0]);
     // Use a linear triangulation in Z and fine metre-scale subdivisions in X.
     const cols=Math.ceil(w/.21),zs=[0,.36,landing,depth],pos=[],uv=[],idx=[];
     for(const v of zs)for(let i=0;i<=cols;i++){
@@ -699,7 +711,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   for(const side of [-1,1]){
     timberBeam([doorX+side*.89,cafeFloor+2.12,cafeFront+.13],[doorX+side*.89,awningY-.085,cafeFront+.79],.105);
   }
-  sign(7,doorX,cafeFloor+2.76,cafeFront+.25,2.30,.42);
+  // Mount the sign on the gable, not behind the snow-covered door canopy.
+  sign(7,doorX,cafeEave+.49,cafeFront+.25,2.30,.42);
   deck(annex.x,cafeFront,annex.w+.10,cafeFloor,1.15,1.92);
   lamp(doorX,awningY+.22,cafeFront+.91,26,12,0xffd19a);
   // An open covered link joins the two buildings while retaining their
@@ -892,6 +905,33 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.bulb,x,bayBase+2.851,z,.427,.036,.158,0,p.yaw);
     haloPositions.push(x,bayBase+2.83,z);new T.Color(0xffd28a).toArray(haloColors,haloColors.length);
   }
+  function parkingPlate(index,x,y,z,yaw){
+    const size=.41;
+    box(m.signFrame,x,y,z,size+.035,size+.035,.045,0,yaw);
+    const geo=new T.PlaneGeometry(size,size),uv=geo.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setX(i,(index+(.025+.95*uv.getX(i)))/6);
+    add(parkingNumberMaterial(),geo,x+Math.sin(yaw)*.026,y,z+Math.cos(yaw)*.026,0,yaw);
+  }
+  for(const [index,u] of p.slots.entries()){
+    const [x,z]=bayAt(u,-deep+.245);
+    parkingPlate(index,x,bayBase+1.93,z,p.yaw);
+  }
+  // Signs identify open overflow spots without painted tire or ski trails.
+  // Their supports are behind the actual parking envelope (facing south).
+  for(const [i,spot] of lodgePlan.overflow.entries()){
+    const z=spot.z-2.27;
+    // The eastern slot lies close to the existing road. Shift its small
+    // plate sideways within the same parking bay, not into the road verge.
+    for(const offset of [0,-.34,.34,-.60,.60]){
+      const x=spot.x+offset,y=ground(x,z);
+      if(roadGap(...lodgePoint(x,z))<.75||collisions.blocks(...lodgePoint(x,z),.26))continue;
+      box(m.wood,x,y+.57,z,.105,1.14,.11);
+      parkingPlate(i+3,x,y+.95,z+.07,0);
+      solid(x,z,.15,.15);
+      break;
+    }
+  }
+
   // The snow remains untouched: no baked tracks or long stripes. Small
   // timber stops at the back identify the bays without entering the driving
   // footprint or suggesting a fake vehicle trail.
@@ -1084,24 +1124,27 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
 
   function applyGraphics(options){
     const anisotropy=options.filtering||1,detail=!!options.detail;
-    for(const {mat,normal,maps} of m.scans){
+    for(const entry of m.scans){
+      const {mat,normal,maps}=entry;entry.detail=detail;entry.anisotropy=anisotropy;
       const next=detail?normal:null;
       if(mat.normalMap!==next){mat.normalMap=next;mat.needsUpdate=true;}
       for(const t of maps)if(t.anisotropy!==anisotropy){t.anisotropy=anisotropy;t.needsUpdate=true;}
     }
     setWorldSignFiltering(anisotropy);
   }
-  let localLightsActive=true;
+  let localLightsActive=true,closeLightsActive=true;
   function updateLighting(day,camera){
     const darkness=1-day;
     if(camera){
       const far=Math.hypot(camera.position.x-lodgeOrigin.x,camera.position.z-lodgeOrigin.z);
       for(const mesh of closeDetails) mesh.visible=far < (mesh.visible ? 48 : 42);
+      if(closeLightsActive&&far>(mobile?43:58))closeLightsActive=false;
+      else if(!closeLightsActive&&far<(mobile?36:48))closeLightsActive=true;
       if(localLightsActive&&far>(mobile?65:115))localLightsActive=false;
       else if(!localLightsActive&&far<(mobile?55:95))localLightsActive=true;
     }
     for(const {light,intensity,dayFloor} of lightFixtures){
-      light.visible=localLightsActive;
+      light.visible=localLightsActive&&(closeLightsActive||intensity>=45||light.distance>=12);
       light.intensity=intensity*(dayFloor+(1-dayFloor)*darkness);
     }
     m.bulb.emissiveIntensity=.48+.72*darkness;
@@ -1111,5 +1154,5 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     haloMat.opacity=.10+.24*darkness;
   }
   updateLighting(1);
-  return {root,applyGraphics,updateLighting,landscape,deckHeight(x,z){const X=x-lodgeOrigin.x,Z=z-lodgeOrigin.z;for(const profile of deckProfiles){const h=profile(X,Z);if(h!==null)return h;}return null;}};
+  return {root,applyGraphics,updateLighting,landscape,deckVehicleBounds,deckHeight(x,z){const X=x-lodgeOrigin.x,Z=z-lodgeOrigin.z;for(const profile of deckProfiles){const h=profile(X,Z);if(h!==null)return h;}return null;}};
 }

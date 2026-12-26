@@ -63,4 +63,27 @@ export function worldSignMaterial(id,aspect){
   if(document.fonts)document.fonts.load('600 64px Oswald',names[id]).then(()=>{draw();map.needsUpdate=true;}).catch(()=>{});
   return mat;
 }
+// A single small atlas for all six real parking positions. Keep the digits
+// legible from a vehicle without adding six separately uploaded textures.
+export function parkingNumberMaterial(){
+  const key='parking-numbers';
+  if(cache.has(key))return cache.get(key);
+  const c=document.createElement('canvas');c.width=768;c.height=128;
+  const g=c.getContext('2d');
+  const draw=()=>{
+    g.fillStyle='#171717';g.fillRect(0,0,c.width,c.height);
+    g.strokeStyle='#888888';g.lineWidth=2;g.fillStyle='#f0f0f0';
+    g.textAlign='center';g.textBaseline='middle';g.font='600 88px Oswald, "Arial Narrow", sans-serif';
+    for(let i=0;i<6;i++){
+      const left=i*128;g.strokeRect(left+6,6,116,116);
+      g.fillText(String(i+1),left+64,64);
+    }
+  };
+  draw();
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const mat=new T.MeshBasicMaterial({map,toneMapped:false});
+  mat.userData.worldSign=true;cache.set(key,mat);
+  if(document.fonts)document.fonts.load('600 88px Oswald','123456').then(()=>{draw();map.needsUpdate=true;}).catch(()=>{});
+  return mat;
+}
 export function setWorldSignFiltering(value){for(const m of cache.values()){if(m.map.anisotropy!==value){m.map.anisotropy=value;m.map.needsUpdate=true;}}}

@@ -2,7 +2,7 @@ import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} fro
 import {career,vehicleById} from './js/68-career.js';
 import {createCareerUI} from './js/70-career-ui.js?v=fleet1';
 import { createCafe, coolDown } from './js/67-cafe.js?v=1';
-import { lodgePoint, lodgePlan, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27g';
+import { lodgePoint, lodgePlan, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27h';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
 import { createHoliday } from './js/49-holiday.js?v=fleet1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fleet1';
@@ -10,10 +10,10 @@ import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=guide1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=base27g';
+import { createWorld } from './js/04-world.js?v=base27h';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fleet1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=base27g';
+import { createTransport } from './js/11-transport.js?v=base27h';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=guide1';
 import { createEquipment } from './js/10-equipment.js?v=mobile1';
 import { createNPCs } from './js/09-fishermen.js?v=fleet1';
@@ -493,17 +493,23 @@ function updateRentalScreen(){
     find('rental-status').textContent=q.overdue?'Просрочено на '+rentalGameClock(q.overdue)+' · штраф '+q.late+' ₽':'Осталось '+rentalGameClock(q.remaining)+' ('+rentalClock(q.remaining)+' реального времени)';
     button.textContent='Вернуть снегоход'+(q.late?' · '+q.late+' ₽':'');
     button.disabled=!game.transport.canReturnRental();
-    find('rental-note').textContent='Верни снегоход на своё место у проката, отцепи корыто, слезь и подтверди возврат здесь. Простая остановка не завершает аренду.';
+    find('rental-note').textContent=game.transport.parkingSlot<0
+      ?'Свободного места пока нет. Можно завершить аренду здесь или дождаться освобождения.'
+      :'Верни снегоход на место '+game.transport.parkingLabel+', отцепи корыто, слезь и подтверди возврат здесь.';
   }else if(q.debt){
     find('rental-status').textContent='Долг за просрочку: '+q.debt+' ₽';
     button.textContent='Погасить долг · '+Math.min(q.debt,wallet)+' ₽';
     button.disabled=wallet<=0;
     find('rental-note').textContent='Новая аренда недоступна, пока долг не погашен. Можно погасить частями.';
+  }else if(!game.transport.canRentNow()){
+    find('rental-status').textContent='Все места на стоянке заняты';
+    button.disabled=true;button.textContent='Ожидаем свободное место';
+    find('rental-note').textContent='Плата не списывается. Аренда станет доступна, когда появится свободное место.';
   }else{
     find('rental-status').textContent='Снегоход готов к выдаче';
     button.textContent=wallet<terms.price?'Не хватает '+(terms.price-wallet)+' ₽':'Арендовать за '+terms.price+' ₽';
     button.disabled=wallet<terms.price;
-    find('rental-note').textContent='После оплаты подойди к снегоходу и нажми M. Пешком к водоёму можно идти бесплатно.';
+    find('rental-note').textContent='Место '+game.transport.parkingLabel+'. После оплаты подойди к снегоходу и нажми M.';
   }
 }
 function openRental(){
@@ -518,7 +524,7 @@ find('rental-confirm').onclick=()=>{
   const q=storage.rentalStatus();
   if(q.active){game.transport.returnRental();updateRentalScreen();}
   else if(q.debt){const paid=storage.payRentalDebt();if(paid)ui.toast('Погашено: '+paid+' ₽');updateMenuBalance();updateRentalScreen();}
-  else if(storage.rentSnowmobile()){updateMenuBalance();changeScreen('playing');ui.toast('Аренда оформлена на 24 игровых часа');}
+  else if(game.transport.prepareRental()&&storage.rentSnowmobile()){updateMenuBalance();changeScreen('playing');ui.toast('Аренда оформлена на 24 игровых часа');}
   else updateRentalScreen();
 };
 

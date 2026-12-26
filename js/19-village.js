@@ -1,6 +1,6 @@
 import { mobile } from './66-mobile.js';
-import { createShoreLodge } from './63-shore-lodge.js?v=base27g';
-import { lodgeLaneDistance,lodgePackingWeight,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27g';
+import { createShoreLodge } from './63-shore-lodge.js?v=base27h';
+import { lodgeLaneDistance,lodgePackingWeight,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27h';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite
@@ -291,8 +291,8 @@ function addRoads(scene, height, roads) {
   return verge;
 }
 
-function addParkingSurface(scene, height) {
-  const positions = [], colors = [], indices = [],bankWeights=[];
+function addParkingSurface(scene, height, clearance) {
+  const positions = [], colors = [], indices = [],bankWeights=[],cleared=[];
   const columns = 44, rows = 28;
   const color = new THREE.Color(),fresh=new THREE.Color(0xe9eff5),packedColor=new THREE.Color(0xc5d1d8);
   for (let row = 0; row <= rows; row++) {
@@ -309,11 +309,16 @@ function addParkingSurface(scene, height) {
       positions.push(x,height(x,z)+.041+.015*packed,z);
       colors.push(color.r+variation,color.g+variation,color.b+variation);
       bankWeights.push(bank);
-      if (row < rows && col < columns) {
-        const a = row * (columns + 1) + col;
-        indices.push(a, a + columns + 1, a + 1, a + 1, a + columns + 1, a + columns + 2);
-      }
+      cleared.push(clearance.isCleared(x,z));
     }
+  }
+  // The permanent packed overlay must not cover the fresh, deformable snow.
+  // Conservative cut at the transition: the original continuous terrain
+  // remains visible wherever any vertex of a triangle belongs to a snowbank.
+  for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+    const a=row*(columns+1)+col,b=a+1,c=a+columns+1,d=c+1;
+    if(cleared[a]&&cleared[b]&&cleared[c])indices.push(a,c,b);
+    if(cleared[b]&&cleared[c]&&cleared[d])indices.push(b,c,d);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -486,12 +491,17 @@ export function createVillage(scene, surfaceHeight, terrainHeight,clearance=crea
   const collisions = createCollisionGrid();
   const [padX,padZ]=worldPoint(544,225);
   const verge = addRoads(scene, terrainHeight, roadCurves());
-  addParkingSurface(scene, terrainHeight);
+  addParkingSurface(scene, terrainHeight, clearance);
   const glazing=addBuildings(scene, surfaceHeight, collisions);
   const lodge=createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,clearance.roadGap);
 
+  const vehicleDecks=createCollisionGrid();
+  for(const bounds of lodge.deckVehicleBounds)vehicleDecks.add(...bounds);
   return {
-    glazing, blocks: collisions.blocks,
+    glazing,
+    // Raised wooden ramps are walkable but cannot be traversed by vehicles
+    // and sled footprints: they retain a separate snow contact height.
+    blocks(x,z,w,d=0,yaw=0){return collisions.blocks(x,z,w,d,yaw)||(d>0&&vehicleDecks.blocks(x,z,w,d,yaw));},
     applyGraphics:lodge.applyGraphics,updateLighting:lodge.updateLighting,deckHeight:lodge.deckHeight,lodgeTrees:lodge.landscape,
     blocksRope: collisions.crosses,
     clearsTree(x, z, radius) {

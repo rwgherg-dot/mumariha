@@ -4,7 +4,7 @@ import { steeringGrip } from './59-snowmobile-dynamics.js?v=fleet1';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=mobile1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27g';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27h';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -14,7 +14,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const vehicle = createSnowmobile(scene, world, spawn,vehicleById(storage.state.market.career.active));
   const garage = vehicle.position.clone();
   const parkingSpots=Array.from({length:world.parkingCapacity||3},(_,i)=>world.getParkingSpot(i));
-  let garageSlot=0,garageYaw=world.parkingYaw;
+  let garageSlot=0,garageYaw=world.parkingYaw,automaticParking=true;
   const models = new Map();
   const anchor = new THREE.Vector3();
   const cameraAnchor = new THREE.Vector3();
@@ -39,16 +39,17 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     if(index<0||!parkingSpots[index])return false;
     const spot=world.getParkingSpot(index);
     garageYaw=world.getParkingYaw?.(index)??world.parkingYaw;
-    vehicle.parkAt(spot,garageYaw);garage.copy(spot);garageSlot=index;
+    vehicle.parkAt(spot,garageYaw);garage.copy(spot);garageSlot=index;automaticParking=true;
     return true;
   }
-  const atGarage=()=>Math.hypot(vehicle.position.x-garage.x,vehicle.position.z-garage.z)<1.9;
-  const canReturn=()=>storage.rentalStatus().active&&!vehicle.riding&&atGarage()&&equipment.state.tow!=='vehicle';
+  const atGarage=()=>garageSlot>=0&&Math.hypot(vehicle.position.x-garage.x,vehicle.position.z-garage.z)<1.9;
+  const canReturn=()=>storage.rentalStatus().active&&!vehicle.riding&&(atGarage()||garageSlot<0)&&equipment.state.tow!=='vehicle';
   let warnedLate=false;
   function returnRental(){
     if(!canReturn())return false;
     const result=storage.returnSnowmobile();if(!result)return false;
-    vehicle.parkAt(garage,garageYaw);refreshMoney();warnedLate=false;
+    if(garageSlot>=0)vehicle.parkAt(garage,garageYaw);
+    automaticParking=true;refreshMoney();warnedLate=false;
     toast(result.debt?'Снегоход возвращён · долг '+result.debt+' ₽':result.late?'Снегоход возвращён · штраф '+result.late+' ₽':'Снегоход возвращён в прокат');
     return true;
   }
@@ -181,12 +182,21 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
 
   return {
     mode,
-    updateVisibility(camera) { vehicle.updateVisibility(camera); equipment.updateVisibility(camera); },
+    updateVisibility(camera) { vehicle.updateVisibility(camera,garageSlot>=0); equipment.updateVisibility(camera); },
     getRenderRoster() { return renderRoster; },
     get sledOccupied(){return Boolean(localId&&renderRoster.some(data=>data.riding===localId));},
     getVehicleSpeed() { return vehicle.speed; },
     getVehicleThrottle(){return vehicle.throttle;},
     get vehiclePosition() { return vehicle.position; },
+    get parkingSlot() { return garageSlot; },
+    get parkingLabel() { return garageSlot<0?'':('№ '+(garageSlot+1)+(garageSlot<3?' под навесом':' у северной ограды')); },
+    canRentNow(){return garageSlot>=0&&chooseLodgeParking(localId,roster,parkingSpots,garageSlot)>=0;},
+    prepareRental(){
+      if(garageSlot<0||!atGarage()||hasVehicle())return false;
+      const slot=chooseLodgeParking(localId,roster,parkingSpots,garageSlot);
+      if(slot<0)return false;
+      return slot===garageSlot||assignGarage(slot);
+    },
     get vehicleEdition() { return vehicle.edition; },
     get vehicleYaw() { return vehicle.yaw; },
     get vehicleSteer() { return vehicle.steer; },
@@ -206,7 +216,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         if (distance > 0.2 && (dx * forward.x + dz * forward.z) / distance < 0.55) return;
         candidates.push({ code, label, distance });
       }
-      if (hasVehicle() && vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
+      if (garageSlot>=0 && hasVehicle() && vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
       const owner = nearestSeat();
       const sled = owner && models.get(owner.id)?.sled;
       if (sled) {
@@ -219,13 +229,15 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     setRoster(values, id, now, clockOffset) {
       const previousId = localId;
       roster = values; motion.push(values, now, clockOffset); localId = id ?? null;
-      if(localId&&!vehicle.riding&&equipment.state.tow!=='vehicle'&&atGarage()){
-        // New ID: allocate a free bay. Concurrent joins are reconciled on the
-        // next stationary roster, but never move a driven or coupled sled.
+      if(localId&&automaticParking&&!vehicle.riding&&equipment.state.tow!=='vehicle'&&(atGarage()||garageSlot<0)){
+        // Resolve only automatic spawns. Never teleport a vehicle that a
+        // player drove back and parked manually. If every place is occupied,
+        // hide the unassigned model and retry on the next real roster.
         const first=localId!==previousId;
-        if(first||mustYieldParking(localId,vehicle.position,values,hasVehicle())){
+        if(first||garageSlot<0||mustYieldParking(localId,vehicle.position,values,hasVehicle())){
           const slot=chooseLodgeParking(localId,values,parkingSpots,first?-1:garageSlot);
-          if(slot>=0&&slot!==garageSlot)assignGarage(slot);
+          if(slot<0)garageSlot=-1;
+          else if(slot!==garageSlot)assignGarage(slot);
         }
       }
     },
@@ -242,7 +254,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       setPassenger(null);
       vehicle.reset();
       const slot=localId?chooseLodgeParking(localId,roster,parkingSpots,garageSlot):0;
-      assignGarage(slot<0?garageSlot:slot);
+      automaticParking=true;
+      if(slot<0)garageSlot=-1;else assignGarage(slot);
       warnedLate=false;
       previousYaw = null;
     },
@@ -251,11 +264,13 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     syncVehicle,
     returnRental,
     useVehicle() {
+      if(garageSlot<0){toast('Все места заняты · подожди освобождения стоянки');return;}
       if (!vehicle.riding&&!hasVehicle()) {toast('Возьми снегоход в прокат или выбери свой в гараже');return;}
       if (passengerOf) { toast('Сначала выйди из корыта'); return; }
       const result = vehicle.toggle(player.position);
       previousYaw = null;
       if (result === 'mounted') {
+        automaticParking=false;
         if (equipment.state.tow === 'hand') equipment.toggle(player.position);
         player.face(vehicle.yaw, .28);
       } else if (result === 'dismounted') {
@@ -356,14 +371,14 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     },
     snapshot() {
       const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;
-      const record = hasVehicle() || tow === 'vehicle' ? vehicle.getSnapshot() : null;
+      const record = garageSlot>=0&&(hasVehicle() || tow === 'vehicle') ? vehicle.getSnapshot() : null;
       return {
         sled: { x, y, z, yaw: wrapYaw(yaw), pitch, roll, tow, inventory, speed },
         vehicle: record && { ...record, yaw: wrapYaw(record.yaw) },
       };
     },
     rentalNearby() {
-      return !mode() && !hasVehicle() && vehicle.inRange(player.position);
+      return garageSlot>=0 && !mode() && !hasVehicle() && vehicle.inRange(player.position);
     },
   };
 }
