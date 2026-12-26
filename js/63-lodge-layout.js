@@ -51,6 +51,11 @@ export const lodgePlan={
     [-1.0,-28.3,10.4,'spruceFar'],[6.1,-29.1,9.9,'winter4']],
   // Furniture is outside the 6 m-deep service apron and main vehicle area.
   benches:[[-14.3,6.7,Math.PI/2],[-9.8,11.3,Math.PI],[-5.3,6.7,-Math.PI/2]],
+  // Cafe seating uses the edge of its own forecourt, out of the three
+  // queues and the shared walk/drive paths. A small woodshed sits by the
+  // western windbreak rather than occupying the central courtyard.
+  picnic:[[-1.85,-3.12,-.06],[6.35,-2.90,.12]],
+  woodRack:{x:-21.45,z:7.85,w:2.40,d:1.28,yaw:Math.PI/2},
   planters:[[-20.0,-2.5,1.05,.72,0],[-16.5,11.0,1.25,.78,.08],[-3.9,11.75,1.2,.78,-.08],[7.6,-4.85,1.05,.70,0]],
   lanterns:[[-19.5,3.8,1.13,true],[-15.7,10.15,1.06,false],[-4.7,7.9,1.06,true],[-4.0,12.5,1.06,false],[21.7,11.7,1.06,false]],
   festoonPoles:[[-21.0,10.0],[-2.65,11.3]],
@@ -58,6 +63,9 @@ export const lodgePlan={
           [[-23.05,-13.7],[15.4,-13.7]],
           [[20.9,13.85],[22.85,13.85],[22.85,8.05]]],
 };
+// Facing west, slightly towards the arriving vehicle. On its printed face
+// +X (right arrow) points roughly south, to the ice; -X north to the village.
+export const lodgeJunctionYaw=-Math.PI/2-.10;
 export const lodgeServiceFront=main.z+main.d/2;
 export const lodgeCafeFront=cafe.z+cafe.d/2;
 export const lodgeRentalFront=rental.z-rental.d/2;

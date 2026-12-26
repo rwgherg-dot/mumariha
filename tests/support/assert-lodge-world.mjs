@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+export function assertLodgeWorld(r){
+  assert.ok(r.curve.every(v=>!v.blocked&&!v.peerBlocked),JSON.stringify(r.curve));
+  assert.ok(r.driver.every(v=>v.done&&v.maxError<.8),JSON.stringify(r.driver));
+  assert.ok(r.pedestrian.reachable>6000);
+  for(const [key,checks] of Object.entries(r.pedestrian))if(key!=='reachable')assert.ok(checks.every(Boolean),key);
+  assert.equal(r.terraces.reduce((n,t)=>n+t.miss,0),0);
+  assert.ok(r.terraces.every(t=>t.maxHeightError<.045));
+  assert.ok(r.lights.slice(0,8).every(l=>l.night>.28&&l.day<l.night),JSON.stringify(r.lights));
+  const apron=r.lights.find(l=>l.p[0]===15.1&&l.p[1]===4);
+  assert.ok(apron.night>.6&&apron.night<4);
+  assert.ok(r.lights.slice(8).every(l=>l.night===0&&l.day===0));
+  assert.deepEqual(r.scene.printed.map(v=>v.id).sort((a,b)=>a-b),[0,1,2,3,4,5,6,7]);
+  assert.ok(r.scene.printed.every(p=>p.vertices>=4));
+  assert.ok(r.scene.left<0&&r.scene.right>0);
+  assert.ok(r.scene.woodRack,'woodshed geometry is present');
+  assert.equal(r.scene.imprints,0);
+  assert.equal(r.scene.treeMeshes,4);assert.ok(r.scene.treeLights>=35&&r.scene.treeTriangles<4500);
+  assert.ok(r.scene.meshes<48);
+  assert.ok(r.scene.triangles<(r.mobile?56000:105000),JSON.stringify(r.scene));
+  assert.ok(r.scene.lights<=(r.mobile?10:17));
+  assert.ok(r.materials.detailNormals>0);
+  if(r.mobile)assert.equal(r.materials.initialNormals,0,'mobile normals must load lazily');
+  assert.ok(r.deformation.packed.cleared);
+  assert.equal(r.deformation.packed.changed,0);
+  assert.equal(r.deformation.packed.sink,0);
+  assert.ok(r.deformation.loose?.sink>.025,JSON.stringify(r.deformation));
+  assert.equal(r.deformation.loose.restored,0);
+  assert.ok(Math.abs(r.deformation.loose.outside)<.005);
+  assert.ok(r.maxGrade<.22, 'road grade '+r.maxGrade);
+}

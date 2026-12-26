@@ -59,12 +59,12 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
   let tab='rent',selection=fleet[0],confirmation=null;
   function renderGarage(){
     const c=state.market.career, a=career(state),q=storage.rentalStatus();
-    const active=vehicleById(c.active);
+    const active=vehicleById(c.active),waiting=getGame().transport.parkingSlot<0;
     const rent=tab==='rent',owned=tab==='owned';
     for(const button of document.querySelectorAll('[data-garage]'))button.setAttribute('aria-pressed',String(button.dataset.garage===tab));
     el('rent-pane').hidden=!rent;
     el('garage-pane').hidden=rent;
-    el('garage-caption').textContent=active?'На стоянке · '+active.name:q.active?'В аренде':'Снегоходы';
+    el('garage-caption').textContent=active?(waiting?'Ожидает места · ':'На стоянке · ')+active.name:q.active?'В аренде':'Снегоходы';
     el('garage-rate').textContent='Ваш гараж  '+c.owned.length+' / '+fleet.length+'   ·   Скидка '+a.discount+'%';
     if(rent)return;
     const list=el('garage-list');
@@ -97,8 +97,8 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
     const button=el('garage-buy');
     button.disabled=Boolean(reason);
     button.textContent=park?'Оставить в гараже':have?'Выбрать снегоход':(confirmation===price?'Подтвердить · ':'Купить · ')+rub(price);
-    el('garage-info').textContent=reason||(park?'Снегоход доступен на стоянке. Аренда не нужна.':
-      have?'Выбранный снегоход заменит текущий на стоянке.':'Разовая покупка навсегда. Снегоход будет доступен на стоянке без аренды.');
+    el('garage-info').textContent=reason||(park?(waiting?'Стоянка заполнена. Снегоход появится, когда освободится место.':'Снегоход доступен на стоянке. Аренда не нужна.'):
+      have?(waiting?'Выбранный снегоход будет ждать свободного места.':'Выбранный снегоход заменит текущий на стоянке.'):(waiting?'Разовая покупка навсегда. Снегоход появится после освобождения места.':'Разовая покупка навсегда. Снегоход будет доступен на стоянке без аренды.'));
   }
   for(const b of document.querySelectorAll('[data-garage]'))b.onclick=()=>{
     tab=b.dataset.garage;confirmation=null;renderGarage();

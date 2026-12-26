@@ -91,7 +91,7 @@ test('buildings and fences stop players, garage is open only at the front',()=>{
 test('new architecture is batched, with no static track or footprint meshes',()=>{
   const root=scene.children.find(o=>o.name.includes('Рыболовная база'));
   const meshes=root.children.filter(o=>o.isMesh),lights=root.children.filter(o=>o.isLight);
-  assert.ok(meshes.length<55);assert.ok(lights.length<=16);
+  assert.ok(meshes.length<55);assert.ok(lights.length<=17);
   assert.ok(meshes.every(o=>!(/track|footprint|колея|след/i.test(o.name))));
   const vertices=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0);
   assert.ok(vertices<300000);

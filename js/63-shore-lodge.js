@@ -2,10 +2,10 @@ import { mobile } from './66-mobile.js';
 import * as T from 'three';
 import { loadWinterMaterial } from './43-winter-materials.js?v=plaza2';
 import { festoonParts } from './65-festoon-model.js';
-import { worldSignMaterial,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27h';
+import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27j';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
-import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=mobile1';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, worldPoint } from './63-lodge-layout.js?v=base27h';
+import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27j';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27j';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -60,17 +60,43 @@ function cafeInteriorTexture(){
   g.fillStyle=glaze;g.fillRect(0,0,512,384);
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
+// Small original end-grain tile for decorative firewood. It can later be
+// replaced with a licensed PBR end-grain scan without changing dimensions.
+function endGrainTexture(){
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const g=c.getContext('2d'),cx=125,cy=137;
+  const base=g.createRadialGradient(cx,cy,1,cx,cy,142);
+  base.addColorStop(0,'#a97a4e');base.addColorStop(.35,'#c7a275');
+  base.addColorStop(.83,'#d7b889');base.addColorStop(1,'#8c633e');
+  g.fillStyle=base;g.fillRect(0,0,256,256);
+  for(let n=0,r=5;r<150;n++,r+=3.8+(n%4)*.68){
+    g.beginPath();
+    for(let i=0;i<=60;i++){
+      const a=i/60*Math.PI*2,k=r*(1+.035*Math.sin(a*3+n*.23)+.023*Math.cos(a*7+n*.2));
+      const x=cx+Math.cos(a)*k,y=cy+Math.sin(a)*k*.96;
+      if(i===0)g.moveTo(x,y);else g.lineTo(x,y);
+    }
+    g.closePath();g.strokeStyle=n%4===0?'#855c3c99':'#8c634b42';g.lineWidth=n%4===0?2.0:.82;g.stroke();
+  }
+  for(const [a,f] of [[.33,.64],[2.12,.73],[3.77,.84],[5.06,.77]]){
+    g.beginPath();g.moveTo(cx+Math.cos(a)*130,cy+Math.sin(a)*130);
+    g.lineTo(cx+Math.cos(a+.024)*108,cy+Math.sin(a+.024)*108);
+    g.lineTo(cx+Math.cos(a-.032)*130*f,cy+Math.sin(a-.032)*130*f);
+    g.strokeStyle='#65472f99';g.lineWidth=1.55;g.stroke();
+  }
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
+}
 function materials(){
   const standard=(color,roughness=.86,metalness=0,extra={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extra});
   // Start with sensible colours even while the scanned textures load.
   const scans=[];
   function scan(id,color,size,scale,metal=false,vertical=false){
     const map=texture(id+'-color.webp',true);
-    const normal=texture(id+'-normal.webp');
+    const normalName=id+'-normal.webp',normal=mobile?null:texture(normalName);
     const rough=texture(id+(metal?'-rough-metal':'-rough')+'.webp');
     const mat=standard(color,1,metal?1:0,{map,normalMap:normal,roughnessMap:rough,
       ...(metal?{metalnessMap:rough}:{}),normalScale:new T.Vector2(scale,scale)});
-    mat.userData.tile=size;mat.userData.vertical=vertical;scans.push({mat,normal,maps:[map,normal,rough]});
+    mat.userData.tile=size;mat.userData.vertical=vertical;scans.push({mat,normal,normalName,maps:[map,rough,...(normal?[normal]:[])]});
     return mat;
   }
   // The old blue-painted boards remain in the project for other buildings.
@@ -113,6 +139,7 @@ function materials(){
     :standard(0xc9d2ce,.27,0,{transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide,envMapIntensity:.30,emissive:0x9d8b63,emissiveIntensity:.02});
   const shade=standard(0x39464a,.78), bulb=standard(0xffe6ad,.37,.03,{emissive:0xffcd74,emissiveIntensity:2});
   const signFrame=standard(0x171717,.8,.2);
+  const logEnd=standard(0xe4c7a3,.95,0,{map:endGrainTexture()});logEnd.userData.logEnd=true;
   const festiveGlass=standard(0xffcf72,.35,.02,{emissive:0xffb646,emissiveIntensity:1.0});
   const festiveSocket=standard(0x222821,.82,.04);
   const lens=new T.MeshBasicMaterial({color:0xffdf9a,toneMapped:false});
@@ -121,7 +148,7 @@ function materials(){
   const gift=[standard(0x9d2936),standard(0x315e4f),standard(0x355d7a),standard(0xd7ae69)];
   const tape=standard(0xddb66c,.7,.04);
   const prop=[standard(0x31474e),standard(0x87523b),standard(0xc9bb9a),standard(0x596c51),standard(0x745464)];
-  return {siding,verticalBoards,wood,stone,roofing,snow,roofSnow,packedSnow,dark,iron,bronze,cream,inside,shelf,glass,cafeGlass,shade,bulb,signFrame,festiveGlass,festiveSocket,lens,mark,trimMark,gift,tape,prop,scans};
+  return {siding,verticalBoards,wood,stone,roofing,snow,roofSnow,packedSnow,dark,iron,bronze,cream,inside,shelf,glass,cafeGlass,shade,bulb,signFrame,festiveGlass,festiveSocket,lens,mark,trimMark,gift,tape,prop,logEnd,scans};
 }
 
 // A UV metre scale rather than stretching one scan across a whole building.
@@ -162,7 +189,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     new T.SphereGeometry(.044,5,4).scale(1,1.14,1).translate(0,-.104,0),
     new T.CylinderGeometry(.019,.024,.062,5,1,true).translate(0,-.031,0)
   ] : festoonParts();
-  const closeDetails=[],deckProfiles=[],deckVehicleBounds=[],landscape=[];
+  const closeDetails=[],deckProfiles=[],deckVehicleBounds=[],landscape=[],signRequests=[];
   const ground=(x,z)=>surfaceHeight(...lodgePoint(x,z))+.035;
   const solid=(x,z,w,d,yaw=0)=>collisions.add(...lodgePoint(x,z),w/2,d/2,yaw);
   const cornerHeight=(x,z,w,d,yaw=0)=>{
@@ -259,16 +286,20 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   // ambient occlusion or expensive displacement maps on a phone.
   function roofSnow(x,z,eave,rise,w,d,side,yaw=0,shed=false,seed=0) {
     const n=mobile?8:16,rows=mobile?7:12,c=Math.cos(yaw),s=Math.sin(yaw);
-    const run=shed?w:w/2,margin=.11;
+    const run=shed?w:w/2,margin=shed?.05:.025;
     const pos=[],uv=[],faces=[];
     const roofY=u=>shed?eave+rise*(.5-u/w):eave+rise*(1-Math.abs(u)/(w/2));
     const world=(u,v,Y)=>[x+c*u+s*v,Y,z-s*u+c*v];
     const point=(i,j,top)=>{
       const t=i/n,f=j/rows;
-      const edge=.05*Math.sin(f*19+seed)+.035*Math.cos(f*43-seed);
+      const edge=.070*Math.sin(f*19+seed)+.047*Math.cos(f*43-seed);
       const u=shed?(-w/2+margin+t*(w-2*margin)):side*(.018+t*(run-margin-edge));
-      const v=-d/2+.065+f*(d-.13)+.03*Math.sin(t*16+seed)*Math.sin(f*Math.PI);
-      const thickness=.105+.082*(.5+.5*Math.sin(t*12+f*10+seed))+.028*Math.sin(f*35+t*6);
+      const lip=.032*Math.sin(t*17+seed)+.021*Math.cos(t*38-seed);
+      const v=-d/2+.032+f*(d-.064)+lip*(f*2-1);
+      // A softly overhanging, uneven edge accumulates more snow than the
+      // middle of the metal roof. Preserve the actual pitch under the cap.
+      const lipWeight=shed?Math.abs(t*2-1)**5:t**5;
+      const thickness=.125+.09*(.5+.5*Math.sin(t*12+f*10+seed))+.028*Math.sin(f*35+t*6)+.046*lipWeight;
       const y=roofY(u)+.092+(top?thickness:.015);
       return world(u,v,y);
     };
@@ -354,8 +385,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   function sign(id,x,y,z,w,h,yaw=0){
     // Thin dark metal backing; keep the printed face ahead of timber trim.
     box(m.signFrame,x,y,z,w+.055,h+.045,.075,0,yaw);
-    add(worldSignMaterial(id,w/h),new T.PlaneGeometry(w,h),
-      x+Math.sin(yaw)*.041,y,z+Math.cos(yaw)*.041,0,yaw);
+    signRequests.push({id,aspect:w/h,w,h,x:x+Math.sin(yaw)*.041,y,z:z+Math.cos(yaw)*.041,yaw});
   }
 
   function foundation(cx,cz,w,d,floor){
@@ -773,6 +803,78 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     piece(m.snow,0,1.105,-.285,2.37,.055,.13);
     solid(x,z,2.47,.78,yaw);
   }
+  function picnicTable(x,z,yaw=0) {
+    const w=1.76,d=1.43,y=cornerHeight(x,z,w,d,yaw).max+.025;
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const part=(material,u,Y,v,W,H,D,rx=0,rz=0)=>{
+      box(material,x+c*u+s*v,y+Y,z-s*u+c*v,W,H,D,rx,yaw,rz);
+    };
+    // Two trestles, an actual diagonally braced tabletop and attached seats.
+    for(const a of [-1,1]){
+      const u=a*.60;
+      for(const b of [-1,1]){
+        part(m.wood,u,.36,b*.28,.14,.67,.14,b*.26);
+        part(m.wood,u,.26,b*.60,.14,.47,.12,-b*.15);
+        part(m.stone,u,.062,b*.60,.20,.14,.19);
+      }
+      part(m.wood,u,.44,0,.15,.13,1.36);
+      part(m.wood,u,.68,0,.15,.12,.64);
+    }
+    part(m.wood,0,.36,0,1.50,.12,.13);
+    for(let k=0;k<4;k++)part(m.wood,0,.79,(k-1.5)*.177,w,.09,.169);
+    for(const b of [-1,1]){
+      for(const u of [-.084,.084])part(m.wood,0,.50,b*.60+u,w,.095,.160);
+      part(m.snow,0,.56,b*.60+b*.08,w*.94,.048,.118);
+    }
+    // Dust snow along the outer edges, leaving the central wood visible.
+    for(const b of [-1,1])part(m.snow,b*.76,.848,0,.20,.035,.68);
+    solid(x,z,w+.08,d+.18,yaw);
+  }
+  function woodRack(spec){
+    const {x,z,w,d,yaw}=spec,base=cornerHeight(x,z,w,d,yaw).max+.025;
+    const c=Math.cos(yaw),s=Math.sin(yaw),front=1.79,back=2.04;
+    const at=(u,v)=>[x+c*u+s*v,z-s*u+c*v];
+    const part=(mat,u,Y,v,W,H,D,rx=0,rz=0)=>{
+      const [X,Z]=at(u,v);box(mat,X,base+Y,Z,W,H,D,rx,yaw,rz);
+    };
+    const positionOk=roadGap(...lodgePoint(x,z))>1.3&&!collisions.blocks(...lodgePoint(x,z),w/2,d/2,yaw);
+    if(!positionOk)return;
+    for(const u of [-w/2+.11,w/2-.11]){
+      for(const v of [-d/2+.09,d/2-.09]){
+        const Y=v<0?back:front;
+        part(m.stone,u,.12,v,.29,.26,.29);
+        part(m.wood,u,(Y+.21)/2,v,.16,Y-.21,.17);
+      }
+      for(const Y of [.37,.76,1.16])part(m.siding,u,Y,0,.11,.14,d-.12);
+    }
+    for(const Y of [.37,.76,1.16])part(m.siding,0,Y,-d/2+.08,w-.22,.14,.105);
+    part(m.wood,0,.19,0,w,.14,d-.09);
+    part(m.wood,0,front-.17,d/2-.07,w,.19,.15);
+    part(m.wood,0,back-.17,-d/2+.07,w,.19,.15);
+    // Stacked lengths of timber, with irregular spacing and real circular ends.
+    for(let row=0;row<4;row++){
+      const count=row===3?4:5,spacing=(w-.42)/5;
+      for(let j=0;j<count;j++){
+        const u=(j-(count-1)/2)*spacing+.024*Math.sin(row*3+j),R=.176+.027*Math.sin(j*4.3+row);
+        const Y=.39+row*.296+.015*Math.cos(j+row*2),length=.94+.09*Math.sin(j*3.4+row);
+        const v=-.055+.045*Math.cos(j*2.7+row);
+        const [X,Z]=at(u,v);const log=new T.CylinderGeometry(R,R*.91,length,mobile?8:12,1);
+        log.rotateX(Math.PI/2);
+        add(m.siding,log,X,base+Y,Z,0,yaw);
+        const [EX,EZ]=at(u,v+length/2+.006);
+        const end=new T.CircleGeometry(R*.95,mobile?8:12);
+        // Rotate the end grain independently so adjacent logs aren't copies.
+        end.rotateZ(Math.sin(j*2.5+row)*Math.PI);
+        add(m.logEnd,end,EX,base+Y,EZ,0,yaw);
+      }
+    }
+    const width=w+.40,depth=d+.42,rise=back-front,angle=Math.atan2(rise,d);
+    part(m.roofing,0,(front+back)/2,0,width,.12,depth,angle);
+    part(m.wood,0,front-.065,depth/2,width,.17,.13);
+    part(m.wood,0,back-.065,-depth/2,width,.17,.13);
+    roofSnow(x,z,base+front-(depth-d)*.5*rise/d,rise*depth/d,depth,width,1,yaw-Math.PI/2,true,46);
+    solid(x,z,w+.12,d+.12,yaw);
+  }
   function planter(x,z,w=1.2,d=.78,yaw=0,seed=0){
     const y=cornerHeight(x,z,w,d,yaw).max,c=Math.cos(yaw),s=Math.sin(yaw);
     box(m.wood,x,y+.23,z,w,.46,d,0,yaw);
@@ -892,14 +994,24 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   const [laX,laZ]=bayAt(-wide+.27,deep-.04),[lbX,lbZ]=bayAt(wide-.27,deep-.04);
   festoon([laX,bayBase+roofFront-.36,laZ],[lbX,bayBase+roofFront-.36,lbZ],.18,.39);
   if(mobile){
-    const [x,z]=bayAt(0,1.2);
-    areaLamp(x,bayBase+2.68,z,x,bayBase+.1,p.z+1.25,76,15,1.04,0xffd49d,.30);
+    const [x,z]=bayAt(0,0);
+    areaLamp(x,bayBase+2.80,z,x,bayBase+.1,p.z+.85,32,15,1.14,0xffd49d,.30);
   }else for(const u of [-2.55,2.55]){
     const [x,z]=bayAt(u,1.05);
     areaLamp(x,bayBase+2.73,z,x,bayBase+.40,p.z+.85,45,13,1.02,0xffdba7,.34);
   }
+  // The sheltered work lights above illuminate parked machines, but they
+  // cannot light the open approach by themselves. One real exterior lamp
+  // is attached to the eastern fascia and aimed down the exit aisle.
+  {
+    const x=p.x+2.91,z=p.z-p.d/2-.29,y=bayBase+roofFront-.24;
+    tube(m.iron,[x,y,z+.25],[x,y,z],.037,8);
+    box(m.iron,x,y,z,.34,.15,.25,-.28);
+    box(m.bulb,x,y-.088,z,.264,.039,.18,-.28);
+    areaLamp(x,y-.10,z,15.8,ground(15.8,2.4),2.4,88,16,1.08,0xffd29a,.11);
+  }
   // Two warm rectangular fixtures actually belong to the roof, not the snow.
-  for(const u of [-2.7,2.7]){
+  for(const u of mobile?[0]:[-2.7,2.7]){
     const [x,z]=bayAt(u,0);
     box(m.iron,x,bayBase+2.90,z,.50,.083,.22,0,p.yaw);
     box(m.bulb,x,bayBase+2.851,z,.427,.036,.158,0,p.yaw);
@@ -989,7 +1101,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   createLodgeTrader(scene,kxw,kf+.025,kzw,'rental',Math.PI);
 
   const tree=lodgePlan.tree,[tx,tz]=lodgePoint(tree.x,tree.z),ty=ground(tree.x,tree.z);
-  addHolidayTree(scene,tx,ty,tz,tree.height);
+  addHolidayTree(scene,tx,ty,tz,tree.height,false);
+  lamp(tree.x,ty+2.6,tree.z-1.6,16,10,0xffc36e,.11);
   solid(tree.x,tree.z,tree.coreWidth,tree.coreWidth);
   // No raised wooden stage. The tree stands in the snow with low snow banks
   // and a handful of presents clustered where branches hang, leaving a broad
@@ -1016,6 +1129,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   // A quiet pedestrian lounge faces the tree; all benches sit outside the
   // central circulation loop. No objects at the doors or in the garage aisle.
   for(const [x,z,yaw] of lodgePlan.benches)bench(x,z,yaw);
+  for(const [x,z,yaw] of lodgePlan.picnic)picnicTable(x,z,yaw);
+  woodRack(lodgePlan.woodRack);
   for(const [x,z,w,d,yaw] of lodgePlan.planters)planter(x,z,w,d,yaw,x);
   for(const [x,z,h,actual] of lodgePlan.lanterns)postLantern(x,z,h,false,0,actual);
 
@@ -1031,18 +1146,21 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       // Preserve the helipad and all other roads at the edge of the lot.
       const [hx,hz]=worldPoint(544,225);
       if(Math.hypot(X-hx,Z-hz)<6.7)continue;
-      postLantern(x,z,1.95,true,Math.atan2(vx,vz),true);
+      postLantern(x,z,1.95,true,Math.atan2(vx,vz),side===-1);
       break;
     }
   }
   // Junction direction board, well beyond the ploughed road edge. The
   // north branch goes to the village, the east branch to the lake.
-  const [jx,jz]=worldPoint(552,215),[ax,az]=worldPoint(548,214.5);
+  const [jx,jz]=worldPoint(552,215);
   for(let off=6.5;off<13;off+=.35){
-    const X=jx-.9,Z=jz+off;
-    if(roadGap(X,Z)<1.4||collisions.blocks(X,Z,1.05))continue;
+    const X=jx-.9,Z=jz+off,yaw=lodgeJunctionYaw;
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    // Check the board itself as well as the post. Its arrows correspond
+    // to the actual left (village) and right (lake) turn for arriving drivers.
+    if(roadGap(X,Z)<1.4||collisions.blocks(X,Z,1.05)||
+       [-1,0,1].some(t=>roadGap(X+c*t*1.42,Z-s*t*1.42)<.55))continue;
     const x=X-lodgeOrigin.x,z=Z-lodgeOrigin.z,y=ground(x,z);
-    const yaw=Math.atan2(ax-X,az-Z);
     box(m.stone,x,y+.16,z,.42,.33,.42,0,yaw);
     box(m.wood,x,y+1.32,z,.18,2.52,.18,0,yaw);
     sign(5,x,y+2.10,z,2.78,.53,yaw);
@@ -1092,6 +1210,10 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   }
   porchFlood(main.x-3.0,eave+.03,front+.75,front+.24,-10.0,2.2,195,22);
   porchFlood(annex.x+2.7,cafeEave+.03,cafeFront+.70,cafeFront+.15,3.3,3.8,220,24);
+  // All shop, garage, cafe and directional boards share one atlas. Physically
+  // distinct signs still keep their true aspect and printed resolution.
+  const signAtlas=lodgeSignAtlas(signRequests);
+  for(const [i,s] of signRequests.entries())add(signAtlas.mat,signAtlas.geometry(i,s.w,s.h),s.x,s.y,s.z,0,s.yaw);
   // Tiny source meshes are merged, so no extra draw call per bulb.
   glassModel.dispose();socketModel.dispose();
   // Geometry helpers all supply position, normal, uv and indices. For the
@@ -1125,11 +1247,15 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   function applyGraphics(options){
     const anisotropy=options.filtering||1,detail=!!options.detail;
     for(const entry of m.scans){
-      const {mat,normal,maps}=entry;entry.detail=detail;entry.anisotropy=anisotropy;
-      const next=detail?normal:null;
+      const {mat,maps}=entry;entry.detail=detail;entry.anisotropy=anisotropy;
+      // Weak phones need not fetch/upload normal maps until the user actually
+      // chooses a detail preset which uses them.
+      if(detail&&!entry.normal&&entry.normalName){entry.normal=texture(entry.normalName);maps.push(entry.normal);}
+      const next=detail?entry.normal:null;
       if(mat.normalMap!==next){mat.normalMap=next;mat.needsUpdate=true;}
       for(const t of maps)if(t.anisotropy!==anisotropy){t.anisotropy=anisotropy;t.needsUpdate=true;}
     }
+    if(m.logEnd.map.anisotropy!==anisotropy){m.logEnd.map.anisotropy=anisotropy;m.logEnd.map.needsUpdate=true;}
     setWorldSignFiltering(anisotropy);
   }
   let localLightsActive=true,closeLightsActive=true;

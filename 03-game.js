@@ -1,8 +1,8 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=guide1';
 import {career,vehicleById} from './js/68-career.js';
-import {createCareerUI} from './js/70-career-ui.js?v=fleet1';
+import {createCareerUI} from './js/70-career-ui.js?v=base27j';
 import { createCafe, coolDown } from './js/67-cafe.js?v=1';
-import { lodgePoint, lodgePlan, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27h';
+import { lodgePoint, lodgePlan, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27j';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
 import { createHoliday } from './js/49-holiday.js?v=fleet1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fleet1';
@@ -10,10 +10,10 @@ import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=guide1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=base27h';
+import { createWorld } from './js/04-world.js?v=base27j';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fleet1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=base27h';
+import { createTransport } from './js/11-transport.js?v=base27j';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=guide1';
 import { createEquipment } from './js/10-equipment.js?v=mobile1';
 import { createNPCs } from './js/09-fishermen.js?v=fleet1';
@@ -487,7 +487,7 @@ function updateRentalScreen(){
   const own=vehicleById(storage.state.market.career.active);
   if(own&&!q.active&&!q.debt){
     find('rental-status').textContent='Личный снегоход · '+own.name;
-    find('rental-note').textContent='Чтобы взять снегоход напрокат, оставь свой в гараже.';
+    find('rental-note').textContent=game.transport.parkingSlot<0?'Твой снегоход ожидает освобождения места. Чтобы взять другой напрокат, оставь личный в гараже.':'Чтобы взять снегоход напрокат, оставь свой в гараже.';
     button.disabled=true;button.textContent='Выбран личный снегоход';
   }else if(q.active){
     find('rental-status').textContent=q.overdue?'Просрочено на '+rentalGameClock(q.overdue)+' · штраф '+q.late+' ₽':'Осталось '+rentalGameClock(q.remaining)+' ('+rentalClock(q.remaining)+' реального времени)';
