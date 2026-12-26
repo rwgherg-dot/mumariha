@@ -2,7 +2,7 @@ import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} fro
 import {career,vehicleById} from './js/68-career.js';
 import {createCareerUI} from './js/70-career-ui.js?v=guide1';
 import { createCafe, coolDown } from './js/67-cafe.js?v=1';
-import { lodgePoint, lodgePlan, lodgeServices } from './js/63-lodge-layout.js?v=base27a';
+import { lodgePoint, lodgePlan, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27d';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
 import { createHoliday } from './js/49-holiday.js?v=guide1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fix2';
@@ -10,10 +10,10 @@ import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=guide1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=base27a';
+import { createWorld } from './js/04-world.js?v=base27d';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=guide1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=guide1';
+import { createTransport } from './js/11-transport.js?v=base27d';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=guide1';
 import { createEquipment } from './js/10-equipment.js?v=mobile1';
 import { createNPCs } from './js/09-fishermen.js?v=guide1';
@@ -458,8 +458,7 @@ function aimedTrader(phase = game.fishing.state.phase) {
     const dx = stand.model.position.x-x;
     const dz = stand.model.position.z-z;
     const distance = Math.hypot(dx,dz);
-    if(stand.kind==='cafe'&&(dz>.2||Math.abs(dx)>2.35||distance>3.25))continue;
-    if(stand.kind==='rental'&&z>=stand.model.position.z-.2)continue;
+    if(!lodgeServiceApproach(stand.kind,x,z))continue;
     if (distance >= closest || direction.x*dx+direction.z*dz < distance*.73) continue;
     closest = distance;
     kind = stand.kind;
@@ -494,7 +493,7 @@ function updateRentalScreen(){
     find('rental-status').textContent=q.overdue?'Просрочено на '+rentalGameClock(q.overdue)+' · штраф '+q.late+' ₽':'Осталось '+rentalGameClock(q.remaining)+' ('+rentalClock(q.remaining)+' реального времени)';
     button.textContent='Вернуть снегоход'+(q.late?' · '+q.late+' ₽':'');
     button.disabled=!game.transport.canReturnRental();
-    find('rental-note').textContent='Верни снегоход на своё место под навесом, отцепи корыто, слезь и подтверди возврат здесь. Простая остановка не завершает аренду.';
+    find('rental-note').textContent='Верни снегоход на своё место у проката, отцепи корыто, слезь и подтверди возврат здесь. Простая остановка не завершает аренду.';
   }else if(q.debt){
     find('rental-status').textContent='Долг за просрочку: '+q.debt+' ₽';
     button.textContent='Погасить долг · '+Math.min(q.debt,wallet)+' ₽';

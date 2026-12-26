@@ -1,6 +1,6 @@
 import { mobile } from './66-mobile.js';
-import { createShoreLodge } from './63-shore-lodge.js?v=base27a';
-import { lodgeLaneDistance } from './63-lodge-layout.js?v=base27a';
+import { createShoreLodge } from './63-shore-lodge.js?v=base27d';
+import { lodgeLaneDistance } from './63-lodge-layout.js?v=base27d';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite
@@ -492,7 +492,7 @@ export function createVillage(scene, surfaceHeight, terrainHeight,clearance=crea
 
   return {
     glazing, blocks: collisions.blocks,
-    applyGraphics:lodge.applyGraphics,updateLighting:lodge.updateLighting,
+    applyGraphics:lodge.applyGraphics,updateLighting:lodge.updateLighting,deckHeight:lodge.deckHeight,lodgeTrees:lodge.landscape,
     blocksRope: collisions.crosses,
     clearsTree(x, z, radius) {
       if (Math.hypot(x-padX,z-padZ)<radius+6) return true;

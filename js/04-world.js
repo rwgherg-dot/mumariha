@@ -1,4 +1,4 @@
-import { createMappedForest } from './58-mapped-forest.js?v=forest1';
+import { createMappedForest } from './58-mapped-forest.js?v=base27d';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=rightlane1';
@@ -11,8 +11,8 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=plaza2';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=base27a';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=base27a';
+import { createVillage, createTerrainClearance } from './19-village.js?v=base27d';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeOuterDistance } from './63-lodge-layout.js?v=base27d';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 
@@ -770,9 +770,10 @@ export function createWorld(scene) {
   const imprints=createSnowImprints(area);
   const snowLayers={freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null}};
-  const { terrainHeight, surfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
+  const { terrainHeight, surfaceHeight:groundSurfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
-  const village = createVillage(scene, surfaceHeight, terrainHeight,clearance);
+  const village = createVillage(scene, groundSurfaceHeight, terrainHeight,clearance);
+  const surfaceHeight=(x,z)=>{const ground=groundSurfaceHeight(x,z);const deck=village.deckHeight(x,z);return deck===null?ground:Math.max(ground,deck);};
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
   for(const mesh of packedSurfaces){
     const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);
@@ -1123,7 +1124,8 @@ export function createWorld(scene) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);
     },
-    parkingYaw,
+    parkingYaw,parkingCapacity:lodgeParkingCount,
+    getParkingYaw(index=0){return lodgeParkingPose(index).yaw;},
     getSpawnPoint() {
       return new THREE.Vector3(spawnX, surfaceHeight(spawnX, spawnZ), spawnZ);
     },

@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import { GLTFLoader } from '../assets/vendor/market-three-addons/loaders/GLTFLoader.js';
+import { createVillage,createTerrainClearance } from '../js/19-village.js';
+import { lodgePlan,lodgePoint,lodgeLocal,lodgeServices,lodgeParkingPoint,lodgeServiceApproach,lodgeServiceFront,lodgeCafeFront } from '../js/63-lodge-layout.js';
+
+const noop=()=>{};
+function setup(){
+  const oldDoc=globalThis.document,oldTexture=T.TextureLoader.prototype.load,oldGltf=GLTFLoader.prototype.loadAsync;
+  // Rendering is not needed to exercise real architecture or the collision grid.
+  // Vendor asset integrity is tested separately by market-vendors.test.mjs.
+  const gradient={addColorStop:noop};
+  const ctx=new Proxy({}, {get:(target,key)=>target[key]||(key==='measureText'?()=>({width:200}):
+    key==='createLinearGradient'||key==='createRadialGradient'?()=>gradient:noop)});
+  globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>ctx})};
+  T.TextureLoader.prototype.load=()=>new T.Texture();
+  GLTFLoader.prototype.loadAsync=()=>new Promise(()=>{});
+  try {
+    const scene=new T.Scene(),height=(x,z)=>2.8-.025*lodgeLocal(x,z)[0];
+    const village=createVillage(scene,height,height,createTerrainClearance());
+    return {scene,village,height,walk:(x,z)=>!village.blocks(...lodgePoint(x,z),.34),
+      fit:(x,z,yaw=Math.PI)=>!village.blocks(...lodgePoint(x,z),.94,1.74,yaw)};
+  }finally{globalThis.document=oldDoc;T.TextureLoader.prototype.load=oldTexture;GLTFLoader.prototype.loadAsync=oldGltf;}
+}
+const {scene,village,height,walk,fit}=setup();
+function pathClear(points,free,step=.10){
+  for(let i=1;i<points.length;i++){
+    const [ax,az]=points[i-1],[bx,bz]=points[i],length=Math.hypot(bx-ax,bz-az),yaw=Math.atan2(bx-ax,bz-az);
+    const n=Math.max(1,Math.ceil(length/step));
+    for(let j=0;j<=n;j++){
+      const t=j/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t;
+      if(!free(x,z,yaw))return {x,z,yaw};
+    }
+  }
+  return null;
+}
+test('real spawn points, multi-player queues and parking stalls remain accessible',()=>{
+  assert.equal(walk(lodgePlan.spawn.x,lodgePlan.spawn.z),true);
+  assert.equal(walk(lodgePlan.sled.x,lodgePlan.sled.z),true);
+  for(const [kind,[x,z]] of Object.entries(lodgeServices)){
+    const dz=kind==='tree'?3.45:kind==='rental'?-2.1:1.75;
+    for(const dx of [-1.25,0,1.25]){
+      const target=[x+dx,z+dz];
+      assert.equal(walk(...target),true,kind+' queue '+dx);
+      assert.equal(lodgeServiceApproach(kind,...lodgePoint(...target)),true,kind+' frontage');
+    }
+  }
+  for(let i=0;i<3;i++){
+    const [x,z]=lodgeLocal(...lodgeParkingPoint(i));
+    assert.equal(fit(x,z),true,'garage stall '+i);
+    assert.equal(pathClear([[x,z],[x,4],[15.8,0],...lodgePlan.lane.slice(3)],fit),null,'exit '+i);
+  }
+});
+test('pedestrian routes connect arrival, cafe, rentals and all three kiosks',()=>{
+  const {spawn}=lodgePlan;
+  const start=[spawn.x,spawn.z];
+  for(const [kind,[x,z]] of Object.entries(lodgeServices)){
+    const target=[x,z+(kind==='tree'?-3.2:kind==='rental'?-2.1:1.9)];
+    const route=kind==='rental'?[start,[6.3,3.8],target]:
+      kind==='tree'?[start,[-4,2.5],target]:[start,[2.8,-1.7],[x,-1.7],target];
+    assert.equal(pathClear(route,walk),null,kind);
+  }
+});
+test('actual timber terraces share the collision world height, taper into snow and are absent off the deck',()=>{
+  for(const [building,front] of [[lodgePlan.main,lodgeServiceFront],[lodgePlan.cafe,lodgeCafeFront]]){
+    const sample=v=>village.deckHeight(...lodgePoint(building.x,front+v));
+    const atLanding=sample(1.05),atRamp=sample(1.70);
+    assert.ok(atLanding>height(...lodgePoint(building.x,front+1.05)));
+    assert.ok(atRamp<atLanding);
+    assert.equal(sample(2.7),null);
+    assert.ok(walk(building.x,front+1.1));
+  }
+  assert.equal(village.deckHeight(...lodgePoint(lodgePlan.spawn.x,lodgePlan.spawn.z)),null);
+});
+test('service cannot be activated from behind a kiosk or across its side wall',()=>{
+  for(const [kind,[x,z]] of Object.entries(lodgeServices)){
+    if(kind==='tree')continue;
+    assert.equal(lodgeServiceApproach(kind,...lodgePoint(x,z+(kind==='rental'?2.5:-2.5))),false,kind+' behind');
+    assert.equal(lodgeServiceApproach(kind,...lodgePoint(x+4,z+(kind==='rental'?-1.5:1.9))),false,kind+' side');
+  }
+});
+test('buildings and fences stop players, garage is open only at the front',()=>{
+  for(const {x,z} of [lodgePlan.main,lodgePlan.cafe,lodgePlan.rental])assert.equal(walk(x,z),false);
+  const p=lodgePlan.parking;
+  assert.equal(walk(p.x,p.z+p.d/2),false,'rear wall');
+  assert.equal(walk(p.x+p.w/2,p.z),false,'side wall');
+  assert.equal(walk(p.x,p.z-p.d/2),true,'front door');
+  for(const tree of village.lodgeTrees)assert.ok(village.blocks(tree.x,tree.z,.34),'landscape trunk');
+});
+test('new architecture is batched, with no static track or footprint meshes',()=>{
+  const root=scene.children.find(o=>o.name.includes('Рыболовная база'));
+  const meshes=root.children.filter(o=>o.isMesh),lights=root.children.filter(o=>o.isLight);
+  assert.ok(meshes.length<55);assert.ok(lights.length<=16);
+  assert.ok(meshes.every(o=>!(/track|footprint|колея|след/i.test(o.name))));
+  const vertices=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0);
+  assert.ok(vertices<300000);
+  for(const m of meshes){
+    assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+    if(m.material.map)assert.ok(m.geometry.attributes.uv?.array.every(Number.isFinite));
+  }
+});
+
+test('three overflow spots fit without blocking garage or the northern road',()=>{
+  for(let i=3;i<6;i++){
+    const [x,z]=lodgeLocal(...lodgeParkingPoint(i));
+    assert.equal(fit(x,z,0),true,'overflow '+i);
+    assert.equal(pathClear([[x,z],[x,-6.2],[17.7,-5.7],[20.7,-8.8],[21.74,-15]],fit),null,'overflow exit '+i);
+  }
+  // With the full parked fleet, any single vehicle can emerge without
+  // brushing other parked models in the row; all slots share adequate pitch.
+  for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){
+    const a=lodgeParkingPoint(i),b=lodgeParkingPoint(j);
+    assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])>=2.7-.00001);
+  }
+});

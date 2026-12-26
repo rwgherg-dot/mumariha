@@ -52,6 +52,18 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     batches.get(key).push(p);
   }
 
+  // Base landscaping uses the same licensed tree assets and instance
+  // machinery. These fixed trunks also have actual village colliders, so
+  // they remain visible when the decorative woodland density is reduced.
+  for(const [i,t] of (village.lodgeTrees||[]).entries()){
+    const {x,z,height:scale,variant:v}=t;
+    const p={x,y:height(x,z)-.06,z,height:scale,width:.88+(i%4)*.08,
+      angle:i*2.399,lean:(i%3-1)*.025,v,tone:.88+(i%3)*.06};
+    points.push(p);
+    const key=v+'/lodge';
+    if(!batches.has(key))batches.set(key,[]);
+    batches.get(key).push(p);
+  }
   function poseAt(p){
     pose.position.set(p.x,p.y,p.z);
     pose.rotation.set(p.lean,p.angle,0);
@@ -112,7 +124,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     restore();
     options={...next};
     for(const mesh of meshes){
-      mesh.count=Math.round(mesh.userData.treeCount*options.trees/100);
+      mesh.count=mesh.userData.lodgeLandscape?mesh.userData.treeCount:Math.round(mesh.userData.treeCount*options.trees/100);
       mesh.visible=mesh.count>0;
       mesh.castShadow=Boolean(options.shadows);
       if(mesh.material.map)mesh.material.map.anisotropy=Math.min(4,options.filtering||1);
@@ -130,6 +142,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
         const type=key.split('/')[0],asset=models.get(type)||models.get('spruceFar');
         const mesh=new THREE.InstancedMesh(asset.geometry,asset.material,trees.length);
         mesh.userData.treeCount=trees.length;
+        mesh.userData.lodgeLandscape=key.endsWith('/lodge');
         mesh.userData.forestShade=true;
         mesh.name='Mapped woodland '+type;
         // Randomize the density prefix independently of the iteration order.

@@ -1,9 +1,10 @@
+import {chooseLodgeParking,mustYieldParking} from './69-lodge-parking.js';
 import {vehicleById} from './68-career.js';
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=guide1';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=mobile1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=guide1';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27d';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -12,6 +13,8 @@ const HITCH_SPEED_LIMIT = 1.2;
 export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast, storage, refreshMoney) {
   const vehicle = createSnowmobile(scene, world, spawn);
   const garage = vehicle.position.clone();
+  const parkingSpots=Array.from({length:world.parkingCapacity||3},(_,i)=>world.getParkingSpot(i));
+  let garageSlot=0,garageYaw=world.parkingYaw;
   const models = new Map();
   const anchor = new THREE.Vector3();
   const cameraAnchor = new THREE.Vector3();
@@ -32,13 +35,20 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const hasVehicle=()=>Boolean(storage.state.market.career.active)||storage.rentalStatus().active;
   const syncVehicle=()=>vehicle.setEdition(vehicleById(storage.state.market.career.active));
   syncVehicle();
+  function assignGarage(index){
+    if(index<0||!parkingSpots[index])return false;
+    const spot=world.getParkingSpot(index);
+    garageYaw=world.getParkingYaw?.(index)??world.parkingYaw;
+    vehicle.parkAt(spot,garageYaw);garage.copy(spot);garageSlot=index;
+    return true;
+  }
   const atGarage=()=>Math.hypot(vehicle.position.x-garage.x,vehicle.position.z-garage.z)<1.9;
   const canReturn=()=>storage.rentalStatus().active&&!vehicle.riding&&atGarage()&&equipment.state.tow!=='vehicle';
   let warnedLate=false;
   function returnRental(){
     if(!canReturn())return false;
     const result=storage.returnSnowmobile();if(!result)return false;
-    vehicle.parkAt(garage);refreshMoney();warnedLate=false;
+    vehicle.parkAt(garage,garageYaw);refreshMoney();warnedLate=false;
     toast(result.debt?'Снегоход возвращён · долг '+result.debt+' ₽':result.late?'Снегоход возвращён · штраф '+result.late+' ₽':'Снегоход возвращён в прокат');
     return true;
   }
@@ -205,11 +215,14 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     setRoster(values, id, now, clockOffset) {
       const previousId = localId;
       roster = values; motion.push(values, now, clockOffset); localId = id ?? null;
-      if (localId && localId !== previousId && !vehicle.riding && (!hasVehicle() || atGarage())) {
-        const slot = [...localId].reduce((a, c) => a + c.charCodeAt(0), 0) % 3;
-        const spot = world.getParkingSpot(slot);
-        vehicle.parkAt(spot);
-        garage.copy(spot);
+      if(localId&&!vehicle.riding&&equipment.state.tow!=='vehicle'&&atGarage()){
+        // New ID: allocate a free bay. Concurrent joins are reconciled on the
+        // next stationary roster, but never move a driven or coupled sled.
+        const first=localId!==previousId;
+        if(first||mustYieldParking(localId,vehicle.position,values,hasVehicle())){
+          const slot=chooseLodgeParking(localId,values,parkingSpots,first?-1:garageSlot);
+          if(slot>=0&&slot!==garageSlot)assignGarage(slot);
+        }
       }
     },
     setPassenger,
@@ -224,10 +237,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     reset() {
       setPassenger(null);
       vehicle.reset();
-      const slot = (localId ? [...localId].reduce((a, c) => a + c.charCodeAt(0), 0) : 0) % 3;
-      const spot = world.getParkingSpot(slot);
-      vehicle.parkAt(spot);
-      garage.copy(spot);
+      const slot=localId?chooseLodgeParking(localId,roster,parkingSpots,garageSlot):0;
+      assignGarage(slot<0?garageSlot:slot);
       warnedLate=false;
       previousYaw = null;
     },

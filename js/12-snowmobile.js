@@ -1109,10 +1109,10 @@ export function createSnowmobile(scene, world, spawn) {
     setHeadlight: model.setHeadlight,
     get headlight() { return headlight; },
     get riding() { return riding; },
-    parkAt(spot) {
+    parkAt(spot,heading=world.parkingYaw) {
       position.copy(spot);
       speed=steering=lean=pitch=wheelieAngle=0;Object.assign(drive,createDriveState());velocity.set(0,0,0);model.clearSpray();
-      yaw = world.parkingYaw;
+      yaw = heading;
       forward.set(Math.sin(yaw), 0, Math.cos(yaw));
       updatePose();
     },
