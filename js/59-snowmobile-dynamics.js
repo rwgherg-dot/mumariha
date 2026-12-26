@@ -16,7 +16,7 @@ export function stepDrive(state, dt, input, surface = {}) {
   const explicit = Boolean(input.brake);
   const rolling = (ice ? .18 : .35 + .47 * snow) + (towing ? .18 : 0);
   const drag = rolling + .035 * v + .0013 * v * v;
-  const target = (desired < 0 ? MAX_REVERSE : admin ? 200 / 3.6 : MAX_SPEED) * factor * (towing ? .91 : 1);
+  const target = (desired < 0 ? MAX_REVERSE : admin ? 200 / 3.6 : surface.model ? surface.model.kmh/3.6 : MAX_SPEED) * factor * (towing ? .91 : 1);
   const hold = Math.max(0, state.hold - dt);
   state.hold = hold;
   state.brake = explicit || opposing || hold > 0;
@@ -36,7 +36,7 @@ export function stepDrive(state, dt, input, surface = {}) {
   } else {
     const sign = Math.sign(desired);
     const ratio = clamp(v / Math.max(.01, target), 0, 1);
-    const motor = (desired < 0 ? 3.8 : admin ? 14 : 7.2) * factor * (towing ? .8 : 1);
+    const motor = (desired < 0 ? 3.8 : admin ? 14 : surface.model?.power ?? 7.2) * factor * (towing ? .8 : 1);
     const acceleration = motor * (1 - .52 * ratio) * Math.abs(state.power);
     if (v >= target && old * sign >= 0) {
       state.speed = approach(old, target * sign, (drag + .75 * snow) * dt);

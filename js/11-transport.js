@@ -1,8 +1,9 @@
-import { steeringGrip } from './59-snowmobile-dynamics.js?v=fix2';
+import {vehicleById} from './68-career.js';
+import { steeringGrip } from './59-snowmobile-dynamics.js?v=career1';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=mobile1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=mobile1';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=career1';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -28,9 +29,11 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const motion = createRosterInterpolator();
   let localId = null;
   let passengerOf = null;
-  const hasLease=()=>storage.rentalStatus().active;
+  const hasVehicle=()=>Boolean(storage.state.market.career.active)||storage.rentalStatus().active;
+  const syncVehicle=()=>vehicle.setEdition(vehicleById(storage.state.market.career.active));
+  syncVehicle();
   const atGarage=()=>Math.hypot(vehicle.position.x-garage.x,vehicle.position.z-garage.z)<1.9;
-  const canReturn=()=>hasLease()&&!vehicle.riding&&atGarage()&&equipment.state.tow!=='vehicle';
+  const canReturn=()=>storage.rentalStatus().active&&!vehicle.riding&&atGarage()&&equipment.state.tow!=='vehicle';
   let warnedLate=false;
   function returnRental(){
     if(!canReturn())return false;
@@ -189,7 +192,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         if (distance > 0.2 && (dx * forward.x + dz * forward.z) / distance < 0.55) return;
         candidates.push({ code, label, distance });
       }
-      if (hasLease() && vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
+      if (hasVehicle() && vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
       const owner = nearestSeat();
       const sled = owner && models.get(owner.id)?.sled;
       if (sled) {
@@ -202,7 +205,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     setRoster(values, id, now, clockOffset) {
       const previousId = localId;
       roster = values; motion.push(values, now, clockOffset); localId = id ?? null;
-      if (localId && localId !== previousId && !vehicle.riding && (!hasLease() || atGarage())) {
+      if (localId && localId !== previousId && !vehicle.riding && (!hasVehicle() || atGarage())) {
         const slot = [...localId].reduce((a, c) => a + c.charCodeAt(0), 0) % 3;
         const spot = world.getParkingSpot(slot);
         vehicle.parkAt(spot);
@@ -229,9 +232,11 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       previousYaw = null;
     },
     canReturnRental:canReturn,
+    canChangeVehicle:()=>!mode()&&atGarage()&&equipment.state.tow!=='vehicle',
+    syncVehicle,
     returnRental,
     useVehicle() {
-      if (!vehicle.riding&&!hasLease()) {toast('Сначала оформи аренду в киоске рядом со стоянкой · E');return;}
+      if (!vehicle.riding&&!hasVehicle()) {toast('Сначала оформи аренду в киоске рядом со стоянкой · E');return;}
       if (passengerOf) { toast('Сначала выйди из корыта · X'); return; }
       const result = vehicle.toggle(player.position);
       previousYaw = null;
@@ -337,20 +342,20 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     },
     snapshot() {
       const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;
-      const record = hasLease() || tow === 'vehicle' ? vehicle.getSnapshot() : null;
+      const record = hasVehicle() || tow === 'vehicle' ? vehicle.getSnapshot() : null;
       return {
         sled: { x, y, z, yaw: wrapYaw(yaw), pitch, roll, tow, inventory, speed },
         vehicle: record && { ...record, yaw: wrapYaw(record.yaw) },
       };
     },
     rentalNearby() {
-      return !mode() && !hasLease() && vehicle.inRange(player.position);
+      return !mode() && !hasVehicle() && vehicle.inRange(player.position);
     },
     hint() {
       if (vehicle.riding) return 'Shift / пробел — тормоз · L — фары · G — верёвка';
       if (passengerOf) return 'Ты в корыте · X — выйти после остановки';
       const nearby = [];
-      if (hasLease() && vehicle.inRange(player.position)) nearby.push('M — сесть на снегоход');
+      if (hasVehicle() && vehicle.inRange(player.position)) nearby.push('M — сесть на снегоход');
       if (nearestSeat()) nearby.push('X — сесть в корыто друга');
       return nearby.join(' · ');
     },

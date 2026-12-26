@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="./holiday.css?v=gift1">
   <link rel="stylesheet" href="./mono.css?v=compactHud1">
   <link rel="stylesheet" href="./cafe.css?v=1">
+  <link rel="stylesheet" href="./career.css?v=1">
   <script type="importmap">
  {
     "imports": {
@@ -31,7 +32,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=cafe1"></script>
+  <script type="module" src="./03-game.js?v=career1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -184,10 +185,29 @@
 
       <section id="records-screen" class="menu-card lake-page records-card" hidden aria-labelledby="records-title">
         <header class="page-heading">
-          <h2 id="records-title">Топ-5 рыбаков</h2>
+          <h2 id="records-title">Рекорды и развитие</h2>
           <button id="records-back" class="button button-ghost page-return" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Назад</button>
         </header>
         <div class="page-body">
+          <aside class="career-summary">
+            <h3 id="career-rank"></h3>
+            <progress id="career-meter" aria-label="Опыт до следующего уровня"></progress>
+            <p id="career-xp"></p>
+            <strong id="career-rep"></strong>
+            <p id="career-summary"></p>
+            <details><summary>Как получить опыт</summary>
+              <p>Улов даёт 15 опыта, новый вид ещё 45, улучшение личного рекорда ещё 30. Каждый полный килограмм лучшей рыбы каждого вида даёт 10 опыта, до 100 за вид.</p>
+              <p>Репутация растёт за новые виды, рекорды, вес и каждые 10 уловов. За 10 очков скидка на снегоходы растёт на 1%, максимум до 10%.</p>
+            </details>
+            <h3>Награда за лидерство</h3>
+            <p>Удерживай первое место по виду рыбы 7 дней. После выплаты 1 000 ₽ забери случайную удочку. Если вся коллекция собрана, получишь ещё 2 500 ₽.</p>
+            <button type="button" id="record-claim" class="career-cta" hidden>Забрать подарок</button>
+            <strong id="record-prize" role="status"></strong>
+          </aside>
+          <section class="record-board">
+            <nav class="career-tabs"><button id="global-records">Топ-5</button><button id="my-records">Мои рекорды</button></nav>
+            <div id="record-personal" hidden><ol id="personal-list"></ol></div>
+            <div id="record-world">
           <div class="record-filters">
             <div class="account-periods">
               <button type="button" data-record-period="day">24 часа</button>
@@ -214,9 +234,11 @@
               <option value="chub">Голавль</option>
               <option value="whitefish">Сиг</option>
             </select>
-            <p>1000 ₽ за первое место по виду рыбы, удержанное 7 дней.</p>
+
           </div>
           <ol id="account-records"></ol>
+            </div>
+          </section>
         </div>
       </section>
 
@@ -655,15 +677,37 @@
           </article>
         </div>
       </section>
-      <section hidden id="rental-screen" class="menu-card" aria-labelledby="rental-title">
-        <h2 id="rental-title">Прокат снегоходов</h2>
-        <p>Баланс: <strong id="rental-money"></strong></p>
-        <p id="rental-terms"></p>
-        <p id="rental-penalty"></p>
-        <strong id="rental-status"></strong>
-        <p id="rental-note"></p>
-        <button type="button" class="primary" id="rental-confirm">Арендовать</button>
-        <button type="button" id="rental-close">Закрыть</button>
+      <section hidden id="rental-screen" class="menu-card lake-page" aria-labelledby="garage-caption">
+        <header class="page-heading">
+          <h2 id="garage-caption">Снегоходы</h2>
+          <strong id="rental-money"></strong>
+          <button type="button" class="button page-return" id="rental-close">Назад</button>
+        </header>
+        <div class="page-body">
+          <nav class="career-tabs" aria-label="Снегоходы">
+            <button type="button" data-garage="rent">Прокат</button>
+            <button type="button" data-garage="shop">Покупка</button>
+            <button type="button" data-garage="owned">Мой гараж</button>
+          </nav>
+          <section id="rent-pane">
+            <h3 id="rental-title">Прокат на сутки</h3>
+            <p id="rental-terms"></p>
+            <strong id="rental-status"></strong>
+            <p id="rental-note"></p>
+            <p id="rental-penalty"></p>
+            <button type="button" class="career-cta" id="rental-confirm">Арендовать</button>
+          </section>
+          <section id="garage-pane" hidden>
+            <div><p id="garage-rate"></p><div id="garage-list"></div></div>
+            <article id="garage-details">
+              <canvas id="garage-preview" width="600" height="420" aria-label="Снегоход. Потяни для вращения"></canvas>
+              <h3 id="garage-model"></h3>
+              <strong id="garage-spec"></strong>
+              <p id="garage-info" role="status"></p>
+              <button type="button" class="career-cta" id="garage-buy"></button>
+            </article>
+          </section>
+        </div>
       </section>
 
       <section hidden id="holiday-screen" class="menu-card" aria-labelledby="holiday-title">

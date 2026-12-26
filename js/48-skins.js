@@ -29,10 +29,10 @@ function variant(slot,id) { return catalog.find(item=>item.slot===slot && item.i
 // Only rebuild attachments when a player changes their outfit.
 function attachment(parent,slot,build) {
   let active=0,group;
-  return raw=>{
-    if(active===(raw||0)) return;
+  return (raw,force=false)=>{
+    if(!force&&active===(raw||0)) return;
     const item=variant(slot,raw);
-    if(active===item.id) return;
+    if(!force&&active===item.id) return;
     active=item.id;
     if(group) {
       group.removeFromParent();
@@ -61,7 +61,7 @@ function attachment(parent,slot,build) {
 
 export function sledStyle(chassis,body,ski,bars,coat,primary,secondary,accent,extra=[]) {
   const sources=[primary,secondary,accent].map(c=>new T.Color(c));
-  let masks;
+  let masks,factory;
   const change=attachment(chassis,0,({id,main,base,accent:trim},{box})=>{
     if(!masks) masks=[body.geometry,ski,...bars.children.map(part=>part.geometry),...extra.map(part=>part.geometry??part)].filter(g=>g?.attributes.color).map(g=>{
       const attr=g.attributes.color;
@@ -73,7 +73,7 @@ export function sledStyle(chassis,body,ski,bars,coat,primary,secondary,accent,ex
       }
       return {attr,indices};
     });
-    const palette=id?[main,base,trim].map(c=>new T.Color(c)):sources;
+    const palette=id?[main,base,trim].map(c=>new T.Color(c)):factory?[new T.Color(factory),sources[1],sources[2]]:sources;
     for(const {attr,indices} of masks) {
       indices.forEach((list,k)=>{const c=palette[k]; for(const i of list) attr.setXYZ(i,c.r,c.g,c.b);});
       attr.needsUpdate=true;
@@ -106,8 +106,10 @@ export function sledStyle(chassis,body,ski,bars,coat,primary,secondary,accent,ex
     if(id===3) box(trim,0,1.425,-1.18,.51,.069,.085,true);
   });
   let lastSuit;
-  return skins=>{
-    change(skins?.[0]);
+  return (skins,color)=>{
+    const repaint=color!==factory;
+    factory=color;
+    change(skins?.[0],repaint&&!skins?.[0]);
     const suit=skins?.[2]||0;
     if(suit!==lastSuit) {coat.color.setHex(suit?variant(2,suit).main:0x263e48);lastSuit=suit;}
   };

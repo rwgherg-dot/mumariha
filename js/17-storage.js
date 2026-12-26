@@ -1,3 +1,4 @@
+import {readCareer,createCareerActions} from './68-career.js';
 import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=econ2';
 import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=market3';
 
@@ -25,7 +26,7 @@ function readCollection(input) {
 
 export function createFreshProfile() {
   return { collection:readCollection(), settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0, rewardCredits: 0,
-    market: { mapUntil: 0, cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
+    market: { career:readCareer(), mapUntil: 0, cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
   };
 }
 
@@ -54,6 +55,7 @@ export function createStorage() {
         const market = state.market;
         if (validBait(oldMarket.bait)) market.bait = oldMarket.bait;
         market.mapUntil = Number.isFinite(oldMarket.mapUntil) && oldMarket.mapUntil>0 ? oldMarket.mapUntil : 0;
+        market.career=readCareer(oldMarket.career);
         market.cash = Math.floor(clamp(oldMarket.cash, 0, 1e12, 0));
         const rental=readRental(oldMarket.rental);if(rental)market.rental=rental;
         const known = new Set();
@@ -101,6 +103,7 @@ export function createStorage() {
     if (!validCatch(specimen)) return null;
     const fish = { id: specimen.id, name: specimen.name.slice(0, 40), massKg: specimen.massKg, lengthCm: specimen.lengthCm, grade: specimen.grade, rarity: specimen.rarity, at: Date.now() };
     const record = state.species[fish.id];
+    if(record && fish.massKg>record.massKg)market.career.bests++;
     state.species[fish.id] = { ...(record && record.massKg >= fish.massKg ? record : fish), count: (record?.count || 0) + 1 };
     state.catches.unshift(fish);
     if (state.catches.length > MAX_HISTORY) state.catches.pop();
@@ -205,6 +208,7 @@ export function createStorage() {
     const defaults=createFreshProfile(), raw=incoming.market;
     const src=migrateSave({...raw,owned:Array.isArray(raw.owned)?raw.owned:[],equipped:raw.equipped&&typeof raw.equipped==='object'&&!Array.isArray(raw.equipped)?{...raw.equipped}:{}});
     const next={...defaults.market,...src};
+    next.career=readCareer(src.career);
     next.cash=Math.floor(clamp(src.cash,0,1e12,0));
     const rental=readRental(src.rental);if(rental)next.rental=rental;else delete next.rental;
     next.owned=[...new Set(src.owned.filter(id=>typeof id==='string'&&Object.hasOwn(ITEMS,id)&&ITEMS[id].price&&ITEMS[id].slot!=='supply'))];
@@ -256,7 +260,7 @@ export function createStorage() {
   }
   function rentSnowmobile(now=Math.floor(rentalClock())){
     const q=rentalStatus(now),terms=SNOWMOBILE_RENTAL;
-    if(writesLocked||q.active||q.debt||market.cash<terms.price)return false;
+    if(writesLocked||market.career.active||q.active||q.debt||market.cash<terms.price)return false;
     market.cash-=terms.price;
     market.rental={until:now+terms.hours*terms.gameHourMs,debt:0};
     save();return true;
@@ -316,7 +320,8 @@ export function createStorage() {
     return gift || {name:'5 000 ₽'};
   }
 
-  return { state, payCafe, setRentalServerTime, rentalStatus, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  const actions=createCareerActions(state,ITEMS,save,()=>writesLocked,rentalStatus);
+  return { ...actions, state, payCafe, setRentalServerTime, rentalStatus, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

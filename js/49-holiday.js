@@ -1,14 +1,13 @@
 import * as T from 'three';
 import { catalog,categories } from './48-skins.js?v=gift1';
-import { createSnowmobileModel } from './12-snowmobile.js?v=mobile1';
-import { previewDrill,createRemotePlayers } from './08-player.js?v=mobile1';
+import { createSnowmobileModel } from './12-snowmobile.js?v=career1';
+import { previewDrill,createRemotePlayers } from './08-player.js?v=career1';
 
 const el=id=>document.getElementById(id);
 const money=n=>n.toLocaleString('ru-RU')+' ₽';
 
 // The preview reuses gameplay models. Render only on selection or drag.
-function showroom() {
-  const canvas=el('style-model');
+export function showroom(canvas=el('style-model')) {
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,10/7,.05,30);
   const sun=new T.DirectionalLight(0xfff1de,2.1);
@@ -26,14 +25,14 @@ function showroom() {
     yaw+=(e.clientX-lastX)*.016;
     lastX=e.clientX;paint();
   };
-  return ({slot,id})=>{
+  return ({slot,id,color})=>{
     if(model) model.visible=false;
     if(slot===0) {
       sled ||= createSnowmobileModel(scene);
-      sled.setSkins([id,0,0]);
+      sled.setSkins([id,0,0],color);
       model=sled.root;
       yaw=-1.05;
-      camera.position.set(0,1.8,5.75); camera.lookAt(0,.71,0);
+      camera.position.set(0,1.8,color?4.7:5.75); camera.lookAt(0,.71,0);
     } else if(slot===1) {
       drill ||= previewDrill(scene);
       drill.set(id);model=drill.root;

@@ -1,22 +1,24 @@
+import {career,vehicleById} from './js/68-career.js';
+import {createCareerUI} from './js/70-career-ui.js';
 import { createCafe, coolDown } from './js/67-cafe.js?v=1';
 import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
-import { createHoliday } from './js/49-holiday.js?v=mobile1';
+import { createHoliday } from './js/49-holiday.js?v=career1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fix2';
 import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=polish1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=mobile1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=mobile1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=career1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=mobile1';
+import { createTransport } from './js/11-transport.js?v=career1';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=fix2';
 import { createEquipment } from './js/10-equipment.js?v=mobile1';
-import { createNPCs } from './js/09-fishermen.js?v=mobile1';
+import { createNPCs } from './js/09-fishermen.js?v=career1';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=cafe1';
-import { createAccount } from './js/24-account.js?v=compact1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=career1';
+import { createAccount } from './js/24-account.js?v=career1';
 import { createUI, bindTouch } from './js/15-ui.js?v=cafe1';
 import { createMarketUI } from './js/23-market-ui.js?v=kit1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
@@ -35,18 +37,25 @@ const storage = createStorage();
 const account = createAccount(document, storage);
 const openCafe=createCafe(storage,updateMenuBalance,()=>changeScreen('playing'));
 const [cafeX,cafeZ]=lodgePoint(lodgePlan.cafe.x,lodgePlan.cafe.z+lodgePlan.cafe.d/2+.3);
+const progression=createCareerUI(storage,account,()=>game,updateMenuBalance);
 const marketUI = createMarketUI(document,storage,closeMarket);
 const menuBalances = document.querySelectorAll('[data-menu-balance]');
 const formatMoney = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 function updateMenuBalance() {
+  const level=career(storage.state).level;
   for (const name of document.querySelectorAll('[data-player-name]')) {
-    name.textContent = account.hasAccount() ? account.playerName() : 'Гость';
+    name.textContent = (account.hasAccount() ? account.playerName() : 'Гость')+' · Ур. '+level;
   }
   const cash = Number(storage.state.market?.cash || 0);
   const label = formatMoney.format(Number.isFinite(cash) ? cash : 0);
   for (const element of menuBalances) element.textContent = label;
 }
-window.addEventListener('account-profile-updated', updateMenuBalance);
+window.addEventListener('account-profile-updated', ()=>{
+  updateMenuBalance();
+  game?.transport.syncVehicle();
+  if(screen==='records')progression.refreshRecords();
+  if(screen==='rental'){updateRentalScreen();progression.openGarage();}
+});
 updateMenuBalance();
 let marketReturn = 'playing';
 let holidayReturn='playing';
@@ -250,10 +259,19 @@ function buildGame() {
         account.record(event.fish);
       }
       if (event.type === 'catch' && event.fish) {
+        const before=career(storage.state);
         const saved = storage.addCatch(event.fish);
-        if (saved) {session.catches.push(saved);equipment.tagFish(storage.state.fishCount);}
+        if(saved){
+          const after=career(storage.state);
+          session.catches.push(saved);
+          equipment.tagFish(storage.state.fishCount);
+          updateMenuBalance();
+          const gain='+'+(after.xp-before.xp)+' опыта';
+          const level=after.level>before.level?' · Уровень '+after.level+' · '+after.title:'';
+          ui.toast([event.message,gain].filter(Boolean).join(' · ')+level,4700);
+        }
       }
-      if (event.message) ui.toast(event.message, event.type === 'catch' ? 4700 : 3000);
+      if (event.message && event.type!=='catch') ui.toast(event.message, event.type === 'catch' ? 4700 : 3000);
     },
   });
 
@@ -467,7 +485,12 @@ function updateRentalScreen(){
   find('rental-money').textContent=formatMoney.format(wallet);
   find('rental-terms').textContent=terms.price+' ₽ · '+terms.hours+' игровых часов ('+Math.round(terms.hours*terms.gameHourMs/60000)+' реальных минут)';
   find('rental-penalty').textContent='Просрочка: '+terms.latePerHour+' ₽ за начатый игровой час ('+Math.floor(terms.gameHourMs/60000)+' мин '+Math.round(terms.gameHourMs/1000%60)+' с), без ограничения. Неоплаченный штраф становится долгом. Срок идёт и после выхода из игры.';
-  if(q.active){
+  const own=vehicleById(storage.state.market.career.active);
+  if(own&&!q.active&&!q.debt){
+    find('rental-status').textContent='Личный снегоход · '+own.name;
+    find('rental-note').textContent='Чтобы взять снегоход напрокат, оставь свой в гараже.';
+    button.disabled=true;button.textContent='Выбран личный снегоход';
+  }else if(q.active){
     find('rental-status').textContent=q.overdue?'Просрочено на '+rentalGameClock(q.overdue)+' · штраф '+q.late+' ₽':'Осталось '+rentalGameClock(q.remaining)+' ('+rentalClock(q.remaining)+' реального времени)';
     button.textContent='Вернуть снегоход'+(q.late?' · '+q.late+' ₽':'');
     button.disabled=!game.transport.canReturnRental();
@@ -486,12 +509,13 @@ function updateRentalScreen(){
 }
 function openRental(){
   changeScreen('rental');
+  progression.openGarage();
   if(document.pointerLockElement===canvas)document.exitPointerLock();
   updateRentalScreen();
 }
 find('rental-close').onclick=()=>changeScreen('playing');
 find('rental-confirm').onclick=()=>{
-  if(screen!=='rental'||!game)return;
+  if(screen!=='rental'||!game||find('rent-pane').hidden)return;
   const q=storage.rentalStatus();
   if(q.active){game.transport.returnRental();updateRentalScreen();}
   else if(q.debt){const paid=storage.payRentalDebt();if(paid)ui.toast('Погашено: '+paid+' ₽');updateMenuBalance();updateRentalScreen();}
@@ -532,7 +556,7 @@ function touchAction(state, trader) {
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
   if (trader==='cafe') return {code:'KeyE',label:'В кафе'};
   if (trader==='tree') return {code:'KeyE',label:game.holiday.label()};
-  if(trader==='rental')return {code:'KeyE',label:'Прокат снегоходов'};
+  if(trader==='rental')return {code:'KeyE',label:'Снегоходы'};
   if (trader==='map') return {code:'KeyE', label:game.fishingMap.actionLabel()};
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   
@@ -762,7 +786,8 @@ find('account-back').addEventListener('click', () => changeScreen(accountReturn)
 for (const button of document.querySelectorAll('[data-records]')) button.addEventListener('click', () => {
   recordsReturn = screen === 'start' ? 'start' : 'pause';
   changeScreen('records');
-  account.showRecords();
+  progression.openRecords();
+  if(account.hasAccount())void account.refreshProfile();
 });
 find('records-back').addEventListener('click', () => changeScreen(recordsReturn));
 find('room-back').addEventListener('click', () => changeScreen(roomsReturn));
@@ -976,8 +1001,8 @@ function frame(now) {
         trader,
         insulated:session.insulated,
         holidayHint:trader==='tree'?game.holiday.hint():'',
-        rentalLabel:storage.rentalStatus().active?'Управление арендой':'Аренда снегохода',
-        rentalInfo:storage.rentalStatus().active?rentalHud():SNOWMOBILE_RENTAL.price+' ₽ / '+SNOWMOBILE_RENTAL.hours+' игровых часов',
+        rentalLabel:storage.rentalStatus().active?'Управление арендой':'Прокат и гараж',
+        rentalInfo:storage.rentalStatus().active?rentalHud():'Покупка и выбор снегохода',
         mapActive:game.fishingMap.active(),
         mapLabel:game.fishingMap.actionLabel(),
         mapHint:game.fishingMap.actionHint(),

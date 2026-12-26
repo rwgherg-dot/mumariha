@@ -1,8 +1,8 @@
 import { updateParkedModel } from './66-mobile.js';
 import { fitArms } from './54-fisherman.js?v=mobile1';
-import { sledStyle } from './48-skins.js?v=sled3';
+import { sledStyle } from './48-skins.js?v=career1';
 import { SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=fix2';
-import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=fix2';
+import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=career1';
 import * as THREE from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 
@@ -847,10 +847,10 @@ export function createSnowmobileModel(scene, options = {}) {
 
   return {
     root,
-    setSkins(skins) {
-      const key=[skins?.[0]||0,skins?.[2]||0].join(':');
+    setSkins(skins,color) {
+      const key=[skins?.[0]||0,skins?.[2]||0,color||0].join(':');
       if(key===lastSkin)return;lastSkin=key;
-      dress(skins);
+      dress(skins,color);
       specialSuit=Boolean(skins?.[2]);
       for(const o of originals) o.visible=true;
       updateRiderArms();
@@ -979,6 +979,7 @@ export function createSnowmobile(scene, world, spawn) {
   let lean = 0;
   let pitch = 0;
   let headlight = true;
+  let edition=null,currentSkins;
   let admin = false, wheelieHeld = false, wheelieAngle = 0;
   
   function updatePose(dt=0) {
@@ -1055,7 +1056,7 @@ export function createSnowmobile(scene, world, spawn) {
       factor=world.travelFactor?.(position.x,position.z,true)??1;
       ice=world.isIce?.(position.x,position.z)??false;
       const grip=steeringGrip(ice,factor);
-      stepDrive(drive,sub,{throttle,brake},{ice,factor,admin,towing});
+      stepDrive(drive,sub,{throttle,brake},{ice,factor,admin,towing,model:edition});
       speed=drive.speed;
       steering=approachSteering(steering,steer,speed,sub);
       turn=snowmobileTurn(steering,speed,wheelieAngle,grip);
@@ -1097,7 +1098,8 @@ export function createSnowmobile(scene, world, spawn) {
     toggle,
     update,
     reset,
-    setAdmin(value) { admin = value === true; if (!admin) {wheelieHeld = false; speed = drive.speed = Math.min(speed, MAX_SPEED_MPS);} },
+    setEdition(value) { edition=value;model.setSkins(currentSkins,edition?.color); },
+    setAdmin(value) { admin = value === true; if (!admin) {wheelieHeld = false; speed = drive.speed = Math.min(speed, edition ? edition.kmh/3.6 : MAX_SPEED_MPS);} },
     setWheelie(value) { wheelieHeld = admin && value === true; },
     toggleHeadlight() {
       headlight = !headlight;
@@ -1129,7 +1131,7 @@ export function createSnowmobile(scene, world, spawn) {
       }
       return out;
     },
-    setSkins:model.setSkins,
+    setSkins(skins){currentSkins=skins;model.setSkins(skins,edition?.color);},
     getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight, brake: riding&&drive.brake, pitch: -wheelieAngle }; },
   };
 }

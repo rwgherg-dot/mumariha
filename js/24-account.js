@@ -1,4 +1,4 @@
-import { createFreshProfile } from './17-storage.js?v=compact1';
+import { createFreshProfile } from './17-storage.js?v=career1';
 const API = 'https://mumariha-rwgherg-7qfs.onreza.app/api/';
 const ACCOUNT_KEY = 'mumarikha.account.v1';
 const GAME_KEY = 'mumarikha.journal.v1';
@@ -226,10 +226,11 @@ export function createAccount(document, storage) {
   async function records() {
     const generation=++recordsGeneration;
     const list = find('account-records');
-    list.replaceChildren();
+    list.textContent='Загружаем рекорды…';
     try {
       const data = await call('records?period=' + period + '&species=' + encodeURIComponent(find('record-species').value));
       if(generation!==recordsGeneration)return;
+      list.replaceChildren();
       if (!data.records?.length) { const li = document.createElement('li'); li.textContent = 'Пока нет рекордов'; list.append(li); }
       for (const item of (data.records||[]).slice(0, 5)) {
         const li = document.createElement('li');
@@ -241,16 +242,19 @@ export function createAccount(document, storage) {
         const details = document.createElement('span');
         details.className = 'record-details';
         const title = document.createElement('strong');
-        title.textContent = item.name;
+        const mine=account && (item.player_id!=null ? String(item.player_id)===String(account.playerId) : item.name===account.name);
+        title.textContent = item.name+(mine?' · Вы':'');
+        if(mine)li.classList.add('own-record');
+        const gap=Math.max(0,Number(data.records[0].weight_kg)-Number(item.weight_kg));
         const catchLine = document.createElement('span');
         catchLine.textContent = `${item.species_name} · ${Number(item.weight_kg).toLocaleString('ru-RU',{maximumFractionDigits:3})} кг`;
         const tackleLine = document.createElement('small');
-        tackleLine.textContent = [item.method, item.tackle, item.bait].filter(Boolean).join(' · ');
+        tackleLine.textContent = [item.method, item.tackle, item.bait, gap>0?'До лидера '+Math.round(gap*1000)+' г':'Лидер'].filter(Boolean).join(' · ');
         details.append(title, catchLine, tackleLine);
         li.append(fish, details);
         list.append(li);
       }
-    } catch { if(generation!==recordsGeneration)return;const li = document.createElement('li'); li.textContent = 'Не удалось загрузить рекорды'; list.append(li); }
+    } catch { if(generation!==recordsGeneration)return;list.replaceChildren();const li = document.createElement('li'); li.textContent = 'Не удалось загрузить рекорды'; list.append(li); }
   }
   for (const button of document.querySelectorAll('[data-record-period]')) button.addEventListener('click', () => { period = button.dataset.recordPeriod;
     for (const tab of document.querySelectorAll('[data-record-period]')) tab.setAttribute('aria-pressed', tab === button);
@@ -306,6 +310,7 @@ export function createAccount(document, storage) {
       void refresh();
     },
     showRecords() { void records(); },
+    refreshProfile:refresh,
     record(fish) {
       if (!account || switching || recovering || !fish.recordDetails) return;
       account.pending ||= [];

@@ -1,0 +1,66 @@
+#game #overlay :is(#records-screen,#rental-screen) .page-body {align-content:start;align-items:start}
+#game #overlay #rental-screen .page-body {display:grid;grid-template-columns:1fr;gap:clamp(15px,3vh,36px)}
+#game #overlay #rental-screen .page-heading h2 {margin-right:auto}
+#game #overlay #rental-money {font:500 clamp(16px,1.8vw,26px) var(--display);white-space:nowrap}
+#game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page .career-tabs {display:flex;gap:clamp(9px,2vw,24px);border-bottom:1px solid #fff3}
+#game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page .career-tabs button {font:500 clamp(17px,1.5vw,25px)/1.3 var(--display);color:#aaa;background:none;padding:0 0 10px;min-height:40px;border:none;border-bottom:3px solid transparent;border-radius:0;text-transform:none}
+#game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page .career-tabs button[aria-pressed=true] {border-color:white;color:white}
+#game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page .career-tabs button:hover {color:white}
+#game #overlay #garage-pane {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:5vw;align-items:center}
+#game #overlay #rental-screen.menu-card #garage-list button {display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:clamp(10px,2vh,28px) 4%;font:500 clamp(17px,1.55vw,26px)/1.5 var(--display);border:0;border-bottom:1px solid #fff3;border-radius:0;color:white;background:none}
+#game #overlay #rental-screen.menu-card #garage-list button:hover {background:#fff1}
+#game #overlay #rental-screen.menu-card #garage-list button[aria-pressed=true] {background:#f3f2ef;color:#141414}
+#garage-list small {display:block;font:500 clamp(11px,1vw,15px)/1.6 var(--sans);opacity:.75}
+#garage-list b {font-weight:500;white-space:nowrap;font-size:.86em}
+#garage-details {text-align:center;display:grid;justify-items:center;gap:10px}
+#garage-preview {width:100%;height:clamp(122px,34vh,410px);object-fit:contain;cursor:grab;touch-action:none}
+#game #overlay #garage-details h3,#game #overlay #rent-pane h3 {font:500 clamp(26px,3vw,48px)/1.1 var(--display);margin:0}
+#game #overlay #rental-screen p {margin:0;color:#ccc;font:400 clamp(14px,1.2vw,18px)/1.55 var(--sans)}
+#game #overlay #garage-info {max-width:45ch;min-height:3em}
+#game #overlay #garage-rate {margin-bottom:10px}
+#game #overlay #rent-pane {max-width:780px;display:grid;gap:clamp(12px,2.4vh,30px)}
+#game #overlay #rent-pane #rental-penalty {font-size:14px;color:#aaa}
+#game #overlay #rental-status {padding-top:2vh;border-top:1px solid #fff3;font:500 22px var(--display)}
+#game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page button.career-cta {background:#f3f2ef;color:#111;min-height:45px;padding:10px 24px;font:500 18px var(--display);border:none;max-width:380px;width:100%;border-radius:2px}
+#game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page button.career-cta:disabled {background:#333;color:#bbb}
+#game #overlay .career-summary {display:grid;gap:12px}
+#game #overlay .career-summary h3 {font:500 clamp(21px,1.9vw,30px)/1.3 var(--display);margin:0;color:white}
+#game #overlay .career-summary h3:nth-of-type(2) {border-top:1px solid #fff3;padding-top:20px;margin-top:8px}
+#game #overlay .career-summary :is(p,strong,details) {margin:0;font:400 clamp(14px,1.1vw,18px)/1.45 var(--sans);color:#c6c6c6}
+#game #overlay .career-summary strong {color:#fff;font-weight:600}
+.career-summary summary {cursor:pointer}
+#game #overlay .career-summary details p {margin-top:8px}
+#career-meter {appearance:none;height:6px;border:none;background:#444;accent-color:white;width:100%}
+#career-meter::-webkit-progress-bar {background:#444}
+#career-meter::-webkit-progress-value {background:#eee}
+#game #overlay #record-world .record-filters {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:18px 0}
+#record-world .record-filters label {position:absolute;clip-path:inset(100%)}
+#game #overlay #record-world select {width:auto;flex:1;min-width:135px}
+#game #overlay #record-world .record-details strong {color:white}
+#game #overlay #account-records li.own-record {border-left:3px solid #fff}
+#personal-list {margin:6px 0;padding:0}
+#personal-list li {display:grid;align-items:center;grid-template-columns:1fr auto;gap:4px;padding:14px 0;border-bottom:1px solid #fff2}
+#personal-list li :is(strong,b) {font:500 20px var(--display)}
+#personal-list small {grid-column:1/-1;color:#ccc}
+@media(max-width:850px){
+  #game #overlay #records-screen .page-body {grid-template-columns:1fr}
+  #game #overlay #rental-screen .page-heading h2 {font-size:19px}
+  #game #overlay #rental-screen.menu-card #garage-list button {padding:8px;font-size:16px}
+  #game #overlay #garage-pane {gap:18px}
+  #garage-details {gap:5px}
+  #game #overlay #rental-screen p {font-size:13px}
+}
+@media(max-width:600px){
+  #game #overlay #garage-pane {grid-template-columns:1fr}
+  #game #overlay #rental-screen .page-heading {flex-wrap:wrap;gap:8px}
+  #game #overlay #garage-preview {height:155px}
+  #game #overlay #garage-details {padding-bottom:12px}
+}
+@media(max-height:500px) and (min-width:601px){
+  #game #overlay #garage-preview {height:105px}
+  #game #overlay #garage-info {min-height:0}
+  #game #overlay #rental-screen .page-body {gap:8px}
+  #game #overlay #garage-details h3 {font-size:20px}
+  #game #overlay #rental-screen.menu-card #garage-list button {padding:5px 9px}
+  #game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page button.career-cta {padding:6px;min-height:38px;font-size:16px}
+}
