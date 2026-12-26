@@ -8,14 +8,14 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=night1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fix2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=polish1';
-import { createTransport } from './js/11-transport.js?v=simple1';
+import { createTransport } from './js/11-transport.js?v=parking2';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=fix2';
 import { createEquipment } from './js/10-equipment.js?v=simple1';
 import { createNPCs } from './js/09-fishermen.js?v=polish1';
 import { createGameAudio } from './js/16-audio.js?v=hook1';
 import { createStorage } from './js/17-storage.js?v=polish1';
 import { createAccount } from './js/24-account.js?v=polish1';
-import { createUI, bindTouch } from './js/15-ui.js?v=hints1';
+import { createUI, bindTouch } from './js/15-ui.js?v=parking2';
 import { createMarketUI } from './js/23-market-ui.js?v=kit1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=polish1';
@@ -59,6 +59,7 @@ find('open-styles').onclick=()=>openHoliday();
 const volume = find('volume');
 const sensitivity = find('sensitivity');
 const travelHint = find('travel-hint');
+const rentalHint = find('rental-hint');
 let game;
 const graphics = createGraphics(() => {
   if (!game) return;
@@ -920,6 +921,7 @@ function frame(now) {
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
       });
+      rentalHint.hidden = !transport.rentalNearby();
       const hint = transport.hint();
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);

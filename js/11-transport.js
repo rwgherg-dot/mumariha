@@ -330,11 +330,14 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         vehicle: record && { ...record, yaw: wrapYaw(record.yaw) },
       };
     },
+    rentalNearby() {
+      return !mode() && !rented && vehicle.inRange(player.position);
+    },
     hint() {
       if (vehicle.riding) return 'Shift / пробел — тормоз · L — фары · G — верёвка';
       if (passengerOf) return 'Ты в корыте · X — выйти после остановки';
       const nearby = [];
-      if (vehicle.inRange(player.position)) nearby.push(rented ? 'M — сесть на снегоход' : 'M — прокат снегохода');
+      if (rented && vehicle.inRange(player.position)) nearby.push('M — сесть на снегоход');
       if (nearestSeat()) nearby.push('X — сесть в корыто друга');
       return nearby.join(' · ');
     },

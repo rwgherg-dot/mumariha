@@ -22,9 +22,10 @@ export function createUI(document) {
     head.textContent=label;meter.max=100;meter.value=0;meter.setAttribute('aria-label',label);
     row.append(head,value,meter);gearLoad.append(row);return {id,row,value,meter};
   });
-  hud.querySelector('.game-bottom').prepend(gearLoad);
+  hud.append(gearLoad);
   const overlay = find('overlay');
   const notice = find('notice');
+  const augerHint = find('auger-hint');
   const action = find('action-title').closest('.interaction');
   const key = find('action-key');
   const title = find('action-title');
@@ -119,8 +120,8 @@ export function createUI(document) {
     const limits = fishing.tensionLimits;
     const strain = phase === 'reeling' && limits
       ? (tension >= limits.high - .05 ? 'high' : tension < limits.low ? 'low' : '') : '';
-    let label, headline, hint = '', amount = '', progress;
-    let showAction = true;
+    let label, headline, hint, amount = '', progress;
+    let needsAuger = false;
 
     if (context.travelMode) {
       label = context.travelMode === 'driver' ? 'M' : 'X';
@@ -143,10 +144,11 @@ export function createUI(document) {
     } else if (context.trader) {
       label = 'E';
       headline = context.trader === 'fish' ? 'Продать рыбу' : 'Купить снасти';
+      hint = context.trader === 'fish' ? 'Ларёк «Приём рыбы»' : 'Ларёк «Рыболовные снасти»';
     } else if (phase === 'drilling') {
       label = isTouch ? '' : 'Пробел';
       headline = 'Бурим лёд';
-      hint = isTouch ? 'Удерживай «Бурить» до конца шкалы' : 'Держи · E — отмена';
+      hint = isTouch ? 'Удерживай «Бурить» до конца шкалы' : 'Удерживай Пробел. E — отмена';
       progress = fishing.progress;
       amount = Math.round(progress * 100) + '%';
     } else if (phase === 'clearing') {
@@ -155,12 +157,12 @@ export function createUI(document) {
       progress = fishing.progress;
       amount = Math.round(progress * 100) + '%';
     } else if (phase === 'bite') {
-      label='Пробел';headline='Клюёт!';hint=isTouch?'Нажми «Подсечь»':'Подсечь';
+      label='Пробел';headline='Клюёт!';hint=isTouch?'Нажми «Подсечь»':'Нажми Пробел для подсечки';
       amount=fishing.biteRemaining.toFixed(1).replace('.',',')+' с';
       progress=fishing.biteRemaining/Math.max(.01,fishing.biteDuration);
     } else if (phase === 'waiting') {
       headline=fishing.lineReady?'Ожидаем поклёвку':'Приманка опускается';
-      hint=fishing.lineReady?'C · Игра приманкой':'Дождись погружения снасти';
+      hint=fishing.lineReady?'Следи за кивком · C — игра приманкой':'Дождись погружения снасти';
       amount=fishing.lineDepth.toFixed(1).replace('.',',')+' / '+fishing.lineBottom.toFixed(1).replace('.',',')+' м';
     } else if (phase === 'holding') {
       label = 'E';
@@ -179,10 +181,10 @@ export function createUI(document) {
         hint = 'Поднимаем рыбу в руки';
       } else if (strain === 'high') {
         headline = 'Леска натянута';
-        hint = 'Отпусти кнопку';
+        hint = 'Отпусти кнопку, чтобы ослабить натяжение';
       } else {
         headline = strain === 'low' ? 'Леска провисла' : 'Вываживание';
-        hint = isTouch ? 'Удерживай «Подматывать»' : 'Держи для подмотки';
+        hint = isTouch ? 'Удерживай «Подматывать»' : 'Удерживай Пробел, чтобы подматывать';
       }
       amount = fishing.landing ? '' : (fishing.fishDepth || 0).toFixed(1).replace('.', ',') + ' м';
       progress = fishing.landing ? undefined : tension;
@@ -205,18 +207,17 @@ export function createUI(document) {
       headline = 'Забросить удочку';
       hint = isTouch ? 'Наведи взгляд на лунку, чтобы выбрать действие' : 'T · Жерлица   C · Прикормить   R · Сесть / встать';
     } else if (!context.inventory.drill) {
-      label = 'Q';
-      headline = 'Взять ледобур из корыта';
-      showAction = context.nearSled || isTouch;
+      needsAuger = true;
     } else {
       label = 'E';
       headline = 'Пробурить лунку';
-      if (context.nearNpc) hint = 'B · Поговорить с рыбаком';
+      hint = context.nearNpc ? 'B · Поговорить с рыбаком' : 'Найди свободное место на льду';
     }
 
     // Show an explicit bite cue as well as the animated nod.
     const lineDown = phase === 'waiting' || phase === 'bite';
-    action.hidden = !showAction;
+    action.hidden = needsAuger;
+    augerHint.hidden = !needsAuger || (!isTouch && phase === 'idle' && !context.nearSled);
     touchStrike.hidden = !isTouch || !lineDown;
     touchDepth.hidden = !isTouch || !lineDown;
     touchDepthDown.hidden = !isTouch || !lineDown;
@@ -247,8 +248,8 @@ export function createUI(document) {
     if (phase === 'drilling') drillProgress.value = progress;
     if (progress !== undefined) {
       fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, progress)) + ')';
+      action.dataset.strain = strain;
     }
-    if (action.dataset.strain !== strain) action.dataset.strain = strain;
     text(fishCount, String(fishing.catchCount || 0));
     text(fishWeight, weight(fishing.totalMassKg));
     heat.value = warmth;
