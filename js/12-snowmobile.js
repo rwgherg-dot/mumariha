@@ -1,4 +1,5 @@
-import { fitArms } from './54-fisherman.js';
+import { updateParkedModel } from './66-mobile.js';
+import { fitArms } from './54-fisherman.js?v=mobile1';
 import { sledStyle } from './48-skins.js?v=sled3';
 import { SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=fix2';
 import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=fix2';
@@ -1089,6 +1090,7 @@ export function createSnowmobile(scene, world, spawn) {
   reset();
   return {
     position,
+    updateVisibility(camera) { updateParkedModel(model.root, camera); },
     forward,
     hitch,
     inRange,

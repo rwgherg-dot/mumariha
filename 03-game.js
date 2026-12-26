@@ -1,17 +1,17 @@
-import { reflectGoggles } from './js/54-fisherman.js';
-import { createHoliday } from './js/49-holiday.js?v=rental2';
+import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
+import { createHoliday } from './js/49-holiday.js?v=mobile1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fix2';
 import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=polish1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=plaza2';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fix2';
+import { createWorld } from './js/04-world.js?v=mobile1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=mobile1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=rental2';
+import { createTransport } from './js/11-transport.js?v=mobile1';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=fix2';
-import { createEquipment } from './js/10-equipment.js?v=lodge1';
-import { createNPCs } from './js/09-fishermen.js?v=polish1';
+import { createEquipment } from './js/10-equipment.js?v=mobile1';
+import { createNPCs } from './js/09-fishermen.js?v=mobile1';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=compact1';
 import { createAccount } from './js/24-account.js?v=compact1';
@@ -21,7 +21,7 @@ import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=lodge1';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=night1';
+import { createGraphics } from './js/33-graphics.js?v=mobile1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 

@@ -61,3 +61,31 @@ test('one skeleton, articulated digits, normalized vertex weights and tiled PBR'
   const lens=g.materials.find(m=>m.name==='Chrome').pbrMetallicRoughness;
   assert.ok(!lens.baseColorTexture && lens.roughnessFactor<.12);
 });
+
+test('mobile assets keep the hand rig, two complete levels and the lid hinge',()=>{
+  const {json:g,bin}=glb('fisherman_pro_mobile');
+  const original=glb('fisherman_pro');
+  assert.ok(bin.length < original.bin.length*.25);
+  const bones=doc=>doc.skins[0].joints.map(i=>doc.nodes[i].name);
+  assert.deepEqual(bones(g),bones(original.json));
+  for(const [level,budget] of [[0,15000],[2,5000]]){
+    const parts=g.nodes.filter(n=>n.name?.startsWith('LOD'+level+'_'));
+    assert.equal(parts.length,11);
+    for(const name of ['GloveL','GloveR','SleeveL','SleeveR','Goggles'])
+      assert.ok(parts.some(p=>p.name==='LOD'+level+'_'+name));
+    let triangles=0;
+    for(const part of parts){
+      assert.equal(part.skin,0);
+      for(const prim of g.meshes[part.mesh].primitives){
+        triangles+=g.accessors[prim.indices].count/3;
+        for(const a of ['NORMAL','POSITION','TEXCOORD_0','COLOR_0','JOINTS_0','WEIGHTS_0'])
+          assert.ok(a in prim.attributes);
+      }
+    }
+    assert.equal(triangles,budget);
+  }
+  const box=glb('tackle-box_mobile'),full=glb('tackle-box');
+  const hinge=doc=>doc.json.nodes.find(n=>n.name==='tackle-box_lid').translation;
+  assert.deepEqual(hinge(box),hinge(full));
+  assert.ok(box.bin.length < full.bin.length*.4);
+});

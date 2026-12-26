@@ -1,3 +1,4 @@
+import { mobile } from './66-mobile.js';
 import { panel } from './59-parking.js?v=lot1';
 import * as THREE from 'three';
 import { GLTFLoader } from '../assets/vendor/market-three-addons/loaders/GLTFLoader.js';
@@ -51,6 +52,15 @@ function replaceWhenReady(root,fallback,name,scale=1,targetHeight=0) {
       imported.position.add(new THREE.Vector3(-(bounds.min.x+bounds.max.x)*.5*gain,-bounds.min.y*gain,-(bounds.min.z+bounds.max.z)*.5*gain));
     } else imported.scale.setScalar(scale);
     root.remove(fallback);
+    // The lightweight tree also serves as a distant silhouette on phones.
+    if(mobile && name==='christmas-tree'){
+      const lod=new THREE.LOD();
+      lod.addLevel(imported,0);
+      lod.addLevel(fallback,65,.12);
+      root.add(lod);
+      root.userData.assetReady=true;
+      return;
+    }
     fallback.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
     root.add(imported);root.userData.assetReady=true;
   }).catch(error=>console.warn('Holiday market: fallback retained for '+name,error));

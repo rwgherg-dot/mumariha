@@ -1,11 +1,10 @@
+import { mobile } from './66-mobile.js';
 import { Vector3, MathUtils } from 'three';
 import { createFilmCamera } from './55-cinematic-winter.js?v=night1';
 import { SNOW_QUALITY } from './52-snowfall.js?v=night1';
 import { createWinterPost } from './47-winter-post.js?v=night1';
 
 const storageKey = 'mumariha.graphics.v1';
-const mobile = matchMedia('(pointer: coarse), (hover: none)').matches ||
-  (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) <= 820);
 
 // A preset changes rendering cost without changing the player's view or FPS preference.
 const presets = {
@@ -15,6 +14,7 @@ const presets = {
   max:    { scale: 100,distance: 2000, shadows: 2048, aa: 1, filtering: 8, detail: 1, reflections: 1, trees: 100, snow: 100, snowQuality: 2 },
 };
 for (const preset of Object.values(presets)) Object.assign(preset, { extreme: 0, adaptive: 0, shaders: 0 });
+if (mobile) Object.assign(presets.fast, { adaptive: 1, distance: 300, trees: 40 });
 presets.extreme = {
   ...presets.max, snowQuality: 3, extreme: 1, adaptive: 1, shaders: mobile ? 1 : 2,
   shadows: mobile ? 1024 : 2048, filtering: mobile ? 4 : 8,
@@ -173,7 +173,7 @@ export function createGraphics(onChange) {
 
   if (!settings.extreme) settings.cinematic = 0;
   const initialAA = settings.aa;
-  let nextDraw = 0, lastScreen, sampleStart = 0, frames = 0;
+  let nextDraw = 0, lastScreen, sampleStart = 0, frames = 0, covered = false;
   let scaleFactor = 1, sampleAt = 0, rendered = 0, stable = 0;
   function refresh() {
     preset.value = Object.keys(presets).find(name =>
@@ -267,6 +267,7 @@ export function createGraphics(onChange) {
       const filming = cleanView && settings.cinematic;
       const now = performance.now();
       const view = filmCamera(game, filming ? settings.film : 0, now);
+      if (mobile) game.transport.updateVisibility(view);
       const visible = camera.visible;
       const exposure=renderer.toneMappingExposure;
       const adapt=nightExposure(game,view,now);
@@ -297,11 +298,15 @@ export function createGraphics(onChange) {
     shouldRender(now, screen) {
       if (lastScreen !== screen) {
         lastScreen = screen;
+        // Only skip opaque pages. Pause and rental still show the live scene.
+        covered = mobile && (['site','loading','start','account','admin','holiday'].includes(screen)
+          || document.getElementById(screen + '-screen')?.classList.contains('lake-page'));
         sampleAt = rendered = stable = 0;
         nextDraw = frames = 0;
         sampleStart = now;
       }
-      const menuLimit=screen==='playing'?0:screen==='specimen'?45:20;
+      if (covered) return false;
+      const menuLimit=screen==='playing'?0:screen==='specimen'?45:mobile?10:20;
       const limit=settings.limit&&menuLimit?Math.min(settings.limit,menuLimit):settings.limit||menuLimit;
       if (limit) {
         const interval = 1000 / limit;

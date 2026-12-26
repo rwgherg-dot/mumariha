@@ -1,4 +1,5 @@
-import { createShoreLodge } from './63-shore-lodge.js?v=plaza2';
+import { mobile } from './66-mobile.js';
+import { createShoreLodge } from './63-shore-lodge.js?v=mobile1';
 import { lodgeLaneDistance } from './63-lodge-layout.js?v=plaza2';
 import * as THREE from 'three';
 
@@ -248,8 +249,10 @@ function addRoads(scene, height, roads) {
   const colors = [];
   const indices = [];
   const verge = [];
-  const bands = [-1, -.68, -.47, -.29, 0, .29, .47, .68, 1];
-  const tones = [0xd8e2e8, 0xd0dae1, 0xcdd7de, 0xcdd7de, 0xced8df, 0xcdd7de, 0xcdd7de, 0xd0dae1, 0xd8e2e8].map(hex => new THREE.Color(hex));
+  // Keep the original curve and edge samples for clearance and collision.
+  const bands = mobile ? [-1, -.47, 0, .47, 1] : [-1, -.68, -.47, -.29, 0, .29, .47, .68, 1];
+  const tones = bands.map(b => new THREE.Color(Math.abs(b) === 1 ? 0xd8e2e8 :
+    Math.abs(b) === .68 ? 0xd0dae1 : b === 0 ? 0xced8df : 0xcdd7de));
   roads.forEach(({ width, curve }, road) => {
     const count = Math.ceil(curve.getLength() / 2);
     const half = width / 2;

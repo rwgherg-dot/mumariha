@@ -1,3 +1,4 @@
+import { mobile, updateParkedModel } from './66-mobile.js';
 import { drillStyle } from './48-skins.js?v=gift1';
 import * as THREE from 'three';
 import { createInteractionOutline } from './62-interaction-outline.js';
@@ -191,7 +192,7 @@ function makeRod(parent) {
 const BOX_CLOSED = THREE.MathUtils.degToRad(105);
 let boxAsset;
 function loadBox() {
-  if (!boxAsset) boxAsset = new GLTFLoader().loadAsync(new URL('../assets/models/tackle-box.glb', import.meta.url).href);
+  if (!boxAsset) boxAsset = new GLTFLoader().loadAsync(new URL(mobile ? '../assets/models/tackle-box_mobile.glb' : '../assets/models/tackle-box.glb', import.meta.url).href);
   return boxAsset;
 }
 function makeBox(parent) {
@@ -540,6 +541,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   reset();
   return {
     setDrill:items.drill.userData.paint,
+    updateVisibility(camera) { updateParkedModel(root, camera); },
     reset,
     canAccess,
     toggle,

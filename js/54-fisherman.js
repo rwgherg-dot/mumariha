@@ -1,3 +1,4 @@
+import { mobile } from './66-mobile.js';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 import * as T from 'three';
 import { GLTFLoader } from '../assets/vendor/three-addons/loaders/GLTFLoader.js';
@@ -10,7 +11,8 @@ const rz = a => new T.Matrix4().makeRotationZ(a);
 const translate = p => new T.Matrix4().makeTranslation(p.x,p.y,p.z);
 function asset(name) {
   if (!assets.has(name)) {
-    const url = new URL('../assets/models/'+name+'.glb', import.meta.url);
+    const file = mobile && name === 'fisherman_pro' ? 'fisherman_pro_mobile' : name;
+    const url = new URL('../assets/models/'+file+'.glb', import.meta.url);
     assets.set(name,loader.loadAsync(url.href).then(g => g.scene).catch(err => {
       console.warn('Using procedural fallback for '+name,err);
       assets.delete(name);
@@ -75,8 +77,11 @@ function sleeveGeometry(mesh,suffix) {
     const indices=geom.attributes.skinIndex;
     const bones=mesh.skeleton.bones;
     const arm=bones.findIndex(b=>b.name==='UpperArm'+suffix);
-    for(let i=0;i<indices.array.length;i++) {
-      if(bones[indices.array[i]].name==='Chest') indices.array[i]=arm;
+    // Mobile GLBs interleave joint indices with the other vertex attributes.
+    for(let i=0;i<indices.count;i++) {
+      for(let j=0;j<indices.itemSize;j++) {
+        if(bones[indices.getComponent(i,j)].name==='Chest') indices.setComponent(i,j,arm);
+      }
     }
     cameraSleeves.set(source,geom);
   }
@@ -138,7 +143,8 @@ function instantiate(src, armsOnly) {
   const levels=[0,1,2].map((i)=>{
     const g=new T.Group();
     g.name='FishermanLOD'+i;
-    lod.addLevel(g,[0,7,19][i],.10);
+    // Mobile uses the medium mesh up close and goes straight to the far mesh.
+    if (!mobile || i !== 1) lod.addLevel(g, mobile && i === 2 ? 13 : [0,7,19][i], .10);
     return g;
   });
   model.add(lod);

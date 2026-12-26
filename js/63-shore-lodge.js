@@ -1,8 +1,9 @@
+import { mobile } from './66-mobile.js';
 import * as T from 'three';
 import { festoonParts } from './65-festoon-model.js';
 import { worldSignMaterial,setWorldSignFiltering } from './65-world-signs.js';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
-import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=rental2';
+import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=mobile1';
 import { lodgeOrigin, lodgePoint, lodgePlan, lodgeBounds, lodgeGap, worldPoint } from './63-lodge-layout.js?v=plaza2';
 
 // All static surfaces are merged by material. This gives the building actual
@@ -85,7 +86,13 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   const batches=new Map(),haloPositions=[],haloColors=[],lightFixtures=[];
   const transform=new T.Matrix4(),rotation=new T.Euler(0,0,0,'YXZ');
   const q=new T.Quaternion(),position=new T.Vector3(),one=new T.Vector3(1,1,1);
-  const [glassModel,socketModel]=festoonParts();
+  // A bulb occupies only a few pixels on a phone. Keep its silhouette,
+  // warm material and halo while using a much simpler batched mesh.
+  const [glassModel,socketModel]=mobile ? [
+    new T.SphereGeometry(.044,5,4).scale(1,1.14,1).translate(0,-.104,0),
+    new T.CylinderGeometry(.019,.024,.062,5,1,true).translate(0,-.031,0)
+  ] : festoonParts();
+  const closeDetails=[];
   const ground=(x,z)=>surfaceHeight(...lodgePoint(x,z))+.035;
   const contact=(x,z)=>terrainHeight(...lodgePoint(x,z))+.063;
   const solid=(x,z,w,d,yaw=0)=>collisions.add(...lodgePoint(x,z),w/2,d/2,yaw);
@@ -169,7 +176,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   function snowMound(x,z,r=.45,h=.19,seed=0){
     // Each small bank sits on the existing terrain, rather than a flat white
     // disk. Uneven low-poly silhouette, smooth shading on rounded surfaces.
-    const y=ground(x,z)-.028,geo=new T.SphereGeometry(1,12,8),p=geo.attributes.position;
+    const y=ground(x,z)-.028,geo=new T.SphereGeometry(1,mobile ? 7 : 12,mobile ? 5 : 8),p=geo.attributes.position;
     for(let i=0;i<p.count;i++){
       const px=p.getX(i),py=p.getY(i),pz=p.getZ(i);
       const noise=1+.07*Math.sin(px*7.7+pz*13.9+seed);
@@ -182,7 +189,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   // Their closed eave edge gives a convincing thickness, even without
   // ambient occlusion or expensive displacement maps on a phone.
   function roofSnow(x,z,eave,rise,w,d,side,yaw=0,shed=false,seed=0) {
-    const n=16,rows=12,c=Math.cos(yaw),s=Math.sin(yaw);
+    const n=mobile?8:16,rows=mobile?7:12,c=Math.cos(yaw),s=Math.sin(yaw);
     const run=shed?w:w/2,margin=.11;
     const pos=[],uv=[],faces=[];
     const roofY=u=>shed?eave+rise*(.5-u/w):eave+rise*(1-Math.abs(u)/(w/2));
@@ -490,7 +497,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.iron,x,base+L+.076,z,r+.12,.075,r+.12,0,yaw);
     box(m.snow,x,base+L+.13,z,r+.12,.077,r+.12,0,yaw);
     glow(x,base+L*.52,z,large?.065:.038);
-    if(actual)lamp(x,base+L*.48,z,large?12:5,large?12:9,0xffd39c);
+    if(actual&&!mobile)lamp(x,base+L*.48,z,large?12:5,large?12:9,0xffd39c);
     solid(x,z,large?1.00:.31,large?1.00:.31,yaw);
     snowMound(x-.29,z+.20,large?.52:.27,large?.19:.11,x);
   }
@@ -799,7 +806,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     const tx=x<-15?-12:-1,tz=3.0;
     cylinder(m.iron,x,y+3.12,z,.13,.06,.10,12);
     cylinder(m.bulb,x,y+3.078,z,.088,.028,.088,12);
-    areaLamp(x,y+3.075,z,tx,ground(tx,tz),tz,225,25,1.10);
+    if(!mobile)areaLamp(x,y+3.075,z,tx,ground(tx,tz),tz,225,25,1.10);
   }
 
   // A pair of wide, sheltered facade lights overlap in the centre of the
@@ -828,6 +835,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       mesh.receiveShadow=mat!==m.bulb&&mat!==m.festiveGlass&&mat!==m.lens&&!mat.userData.worldSign;
       mesh.name='Base — '+(mat===m.siding?'painted timber':mat===m.stone?'stone':mat===m.roofing?'metal roof':mat===m.snow?'roof snow':mat.userData.worldSign?'service signs':'detail');
       root.add(mesh);
+      if(mobile&&(mat===m.festiveGlass||mat===m.festiveSocket))closeDetails.push(mesh);
     }
     for(const g of new Set([...parts,...sources]))g.dispose();
   }
@@ -856,8 +864,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     const darkness=1-day,amount=.09+.91*darkness;
     if(camera){
       const far=Math.hypot(camera.position.x-lodgeOrigin.x,camera.position.z-lodgeOrigin.z);
-      if(localLightsActive&&far>115)localLightsActive=false;
-      else if(!localLightsActive&&far<95)localLightsActive=true;
+      for(const mesh of closeDetails) mesh.visible=far < (mesh.visible ? 48 : 42);
+      if(localLightsActive&&far>(mobile?65:115))localLightsActive=false;
+      else if(!localLightsActive&&far<(mobile?55:95))localLightsActive=true;
     }
     for(const {light,intensity} of lightFixtures){
       light.visible=localLightsActive;

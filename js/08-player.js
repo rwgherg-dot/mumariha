@@ -1,5 +1,5 @@
 import { driverViewYaw } from './59-snowmobile-dynamics.js?v=fix2';
-import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js?v=fix2';
+import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js?v=mobile1';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
