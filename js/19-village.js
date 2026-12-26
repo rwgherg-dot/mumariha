@@ -1,6 +1,6 @@
 import { mobile } from './66-mobile.js';
-import { createShoreLodge } from './63-shore-lodge.js?v=base27d';
-import { lodgeLaneDistance } from './63-lodge-layout.js?v=base27d';
+import { createShoreLodge } from './63-shore-lodge.js?v=base27g';
+import { lodgeLaneDistance,lodgePackingWeight,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27g';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite
@@ -234,7 +234,7 @@ export function createTerrainClearance() {
     return amount;
   }
   const clearance=(x,z)=>Math.min(protectedArea(x,z),THREE.MathUtils.smoothstep(roadGap(x,z),1.0,7.5));
-  clearance.isCleared=(x,z)=>roadGap(x,z)<=0||parkingGap(x,z)<=0;
+  clearance.isCleared=(x,z)=>roadGap(x,z)<=0||(parkingGap(x,z)<=0&&(lodgePackingWeight(x,z)>.16||lodgeEdgeBankWeight(x,z)<.18));
   clearance.roadGap=roadGap;
   clearance.bankWeight=(x,z)=>{
     const g=roadGap(x,z);
@@ -292,24 +292,23 @@ function addRoads(scene, height, roads) {
 }
 
 function addParkingSurface(scene, height) {
-  const positions = [], colors = [], indices = [];
+  const positions = [], colors = [], indices = [],bankWeights=[];
   const columns = 44, rows = 28;
-  const color = new THREE.Color();
+  const color = new THREE.Color(),fresh=new THREE.Color(0xe9eff5),packedColor=new THREE.Color(0xc5d1d8);
   for (let row = 0; row <= rows; row++) {
     const v = 222 + 14 * row / rows;
     for (let col = 0; col <= columns; col++) {
       const u = 517 + 22 * col / columns;
       const [x, z] = worldPoint(u, v);
-      const edge = Math.min(col, columns-col, row, rows-row);
-      const packed = Math.min(1, edge / 3);
-      // The parking apron and main lane are compressed by repeated journeys.
-      // No painted duplicate road or old stall track remains on the square.
-      const aisle=1-THREE.MathUtils.smoothstep(lodgeLaneDistance(x,z),1.8,4.1);
-      const variation=.022*Math.sin(x*.33+z*.21)+.018*Math.cos(x*3.37-z*2.18)
-        +.017*Math.sin(x*5.09+z*2.43)-.048*aisle;
-      color.setHex(0xd4dfe5).lerp(new THREE.Color(0xaebbc2), packed * .60);
-      positions.push(x, height(x, z) + .055, z);
-      colors.push(color.r + variation, color.g + variation, color.b + variation);
+      const packed=lodgePackingWeight(x,z),bank=lodgeEdgeBankWeight(x,z);
+      // A ploughed apron is a broad, softly blended area. The remaining snow
+      // is lighter and less compacted; footprints and tracks are entirely dynamic.
+      const variation=.015*Math.sin(x*.33+z*.21)+.010*Math.cos(x*3.37-z*2.18)
+        +.008*Math.sin(x*5.09+z*2.43);
+      color.copy(fresh).lerp(packedColor,packed*.82);
+      positions.push(x,height(x,z)+.041+.015*packed,z);
+      colors.push(color.r+variation,color.g+variation,color.b+variation);
+      bankWeights.push(bank);
       if (row < rows && col < columns) {
         const a = row * (columns + 1) + col;
         indices.push(a, a + columns + 1, a + 1, a + 1, a + columns + 1, a + columns + 2);
@@ -319,6 +318,7 @@ function addParkingSurface(scene, height) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('snowBank',new THREE.Float32BufferAttribute(bankWeights,1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({

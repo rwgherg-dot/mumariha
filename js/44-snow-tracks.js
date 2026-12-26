@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createSnowImprints } from './61-snow-imprints.js?v=fix2';
+import { createSnowImprints } from './61-snow-imprints.js?v=fleet1';
 
 // Boots retain their small existing decals. Vehicle and hull marks now live
 // on the terrain itself (shared by roads and the deformable snow surface).
@@ -139,11 +139,12 @@ export function createSnowTracks(scene,world){
   const samples=new Map();
   function follow(key,pose,kind,active,seen){
     if(!active||!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z)){samples.delete(key);return;}
+    if(kind==='vehicle'&&pose.edition==='trail')kind='utility';
     seen.add(key);
     const x=pose.x,z=pose.z,previous=samples.get(key);
-    const start=()=>samples.set(key,{x,z,carry:0,side:1,distance:0,yaw:pose.yaw,steer:pose.steer,
+    const start=()=>samples.set(key,{x,z,kind,carry:0,side:1,distance:0,yaw:pose.yaw,steer:pose.steer,
       mark:(kind!=='foot'&&(world.canImprint?.(x,z)??!world.isIce(x,z)))?{x,z,yaw:pose.yaw}:null});
-    if(!previous){start();return;}
+    if(!previous||previous.kind!==kind){start();return;}
     const dx=x-previous.x,dz=z-previous.z,dist=Math.hypot(dx,dz);
     // Respawns and network resyncs never draw a long phantom mark through the square.
     if(dist>7){start();return;}

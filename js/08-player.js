@@ -1,5 +1,5 @@
 import {createRodResponse} from './69-rod-response.js';
-import { driverViewYaw } from './59-snowmobile-dynamics.js?v=guide1';
+import { driverViewYaw } from './59-snowmobile-dynamics.js?v=fleet1';
 import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js?v=mobile1';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';

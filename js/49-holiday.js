@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { catalog,categories } from './48-skins.js?v=gift1';
-import { createSnowmobileModel } from './12-snowmobile.js?v=guide1';
-import { previewDrill,createRemotePlayers } from './08-player.js?v=guide1';
+import { createSnowmobileModel } from './12-snowmobile.js?v=fleet1';
+import { previewDrill,createRemotePlayers } from './08-player.js?v=fleet1';
 
 const el=id=>document.getElementById(id);
 const money=n=>n.toLocaleString('ru-RU')+' ₽';
@@ -13,25 +13,62 @@ export function showroom(canvas=el('style-model')) {
   const sun=new T.DirectionalLight(0xfff1de,2.1);
   sun.position.set(3,5,4);
   scene.add(sun,new T.HemisphereLight(0xf1f8ff,0xd3cdcc,2.2));
-  let sled,person,people,drill,model,yaw=0,lastX;
+  const garage=canvas.id==='garage-preview';
+  let sled,person,people,drill,model,yaw=0,pitch=.2,zoom=1;
+  const pointers=new Map();
+  if(garage){
+    const rim=new T.DirectionalLight(0xd4e7ff,2.5);
+    rim.position.set(-4,3,-3);
+    scene.add(rim);
+    new ResizeObserver(()=>paint()).observe(canvas);
+  }
   function paint() {
     if(!model) return;
+    if(garage){
+      const width=canvas.clientWidth,height=canvas.clientHeight;
+      if(!width||!height)return;
+      const ratio=Math.min(window.devicePixelRatio||1,2,1600/width,1080/height);
+      if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio))
+        renderer.setSize(width*ratio,height*ratio,false);
+      const small=model.userData.edition==='trail',center=small?.615:.735;
+      camera.aspect=width/height;
+      camera.fov=30;
+      camera.updateProjectionMatrix();
+      const distance=(small?.82:1)*Math.max(4.72,7.95/camera.aspect)/zoom;
+      camera.position.set(0,center+distance*Math.sin(pitch),distance*Math.cos(pitch));
+      camera.lookAt(0,center,0);
+    }
     model.rotation.y=yaw;
     renderer.render(scene,camera);
   }
-  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);lastX=e.clientX;};
-  canvas.onpointermove=e=>{
-    if(!canvas.hasPointerCapture(e.pointerId)) return;
-    yaw+=(e.clientX-lastX)*.016;
-    lastX=e.clientX;paint();
+  const span=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y);};
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   };
-  return ({slot,id,color})=>{
+  canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
+  canvas.onpointermove=e=>{
+    const p=pointers.get(e.pointerId);
+    if(!p)return;
+    const pinch=garage&&pointers.size===2;
+    const last=pinch?span():0;
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    p.x=e.clientX;p.y=e.clientY;
+    if(pinch){if(last>4)show.zoom(span()/last);return;}
+    yaw+=dx*.012;
+    if(garage)pitch=T.MathUtils.clamp(pitch+dy*.006,-.12,1.18);
+    paint();
+  };
+  function show({slot,id,color,edition}){
     if(model) model.visible=false;
     if(slot===0) {
-      sled ||= createSnowmobileModel(scene);
+      if(!sled||sled.root.userData.edition!==(edition?.id||'rental')){
+        sled?.dispose();
+        sled=createSnowmobileModel(scene,{edition});
+      }
       sled.setSkins([id,0,0],color);
       model=sled.root;
-      yaw=-1.05;
+      yaw=1.02;pitch=.2;zoom=1;
       camera.position.set(0,1.8,color?4.7:5.75); camera.lookAt(0,.71,0);
     } else if(slot===1) {
       drill ||= previewDrill(scene);
@@ -52,7 +89,14 @@ export function showroom(canvas=el('style-model')) {
     }
     model.visible=true;paint();
     model.userData.ready?.then(paint);
-  };
+  }
+  show.reset=()=>{pitch=.2;yaw=1.02;zoom=1;paint();};
+  show.zoom=factor=>{zoom=T.MathUtils.clamp(zoom*factor,.72,2.25);paint();};
+  if(garage)canvas.addEventListener('wheel',e=>{
+    if(!canvas.closest('dialog[open]'))return;
+    e.preventDefault();show.zoom(e.deltaY<0?1.1:1/1.1);
+  },{passive:false});
+  return show;
 }
 
 // Radial sweeps attach ornaments to the real branches of the imported model.

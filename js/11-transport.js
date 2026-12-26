@@ -1,17 +1,17 @@
 import {chooseLodgeParking,mustYieldParking} from './69-lodge-parking.js';
 import {vehicleById} from './68-career.js';
-import { steeringGrip } from './59-snowmobile-dynamics.js?v=guide1';
+import { steeringGrip } from './59-snowmobile-dynamics.js?v=fleet1';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=mobile1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27d';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27g';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
 const HITCH_SPEED_LIMIT = 1.2;
 
 export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast, storage, refreshMoney) {
-  const vehicle = createSnowmobile(scene, world, spawn);
+  const vehicle = createSnowmobile(scene, world, spawn,vehicleById(storage.state.market.career.active));
   const garage = vehicle.position.clone();
   const parkingSpots=Array.from({length:world.parkingCapacity||3},(_,i)=>world.getParkingSpot(i));
   let garageSlot=0,garageYaw=world.parkingYaw;
@@ -118,14 +118,17 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       let objects = models.get(data.id);
       if (!objects) { objects = {}; models.set(data.id, objects); }
       if (data.vehicle) {
-        if (!objects.vehicle) {
-          objects.vehicle = createSnowmobileModel(scene, { illuminate: true, shadows: false });
+        // Older servers may omit the optional edition field.
+        const edition=vehicleById(data.vehicle.edition);
+        if(!objects.vehicle||objects.vehicle.root.userData.edition!==(edition?.id||'rental')){
+          objects.vehicle?.dispose();
+          objects.vehicle=createSnowmobileModel(scene,{illuminate:true,shadows:false,edition});
           objects.vehicle.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
           objects.vehicle.root.rotation.y = data.vehicle.yaw;
         }
          const model = objects.vehicle;
         alignSnowmobileToGround(model.root,world,data.vehicle.x,data.vehicle.z,data.vehicle.yaw,dt,data.vehicle.steer);
-        model.setSkins(data.skins);
+        model.setSkins(data.skins,edition?.color);
         model.setSteer(data.vehicle.steer);
 
         model.setHeadlight(data.vehicle.headlight !== false);
@@ -184,6 +187,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     getVehicleSpeed() { return vehicle.speed; },
     getVehicleThrottle(){return vehicle.throttle;},
     get vehiclePosition() { return vehicle.position; },
+    get vehicleEdition() { return vehicle.edition; },
     get vehicleYaw() { return vehicle.yaw; },
     get vehicleSteer() { return vehicle.steer; },
     canHitchAimed(camera) {
@@ -253,7 +257,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       previousYaw = null;
       if (result === 'mounted') {
         if (equipment.state.tow === 'hand') equipment.toggle(player.position);
-        player.face(vehicle.yaw, .23);
+        player.face(vehicle.yaw, .28);
       } else if (result === 'dismounted') {
         toast(storage.rentalStatus().active&&atGarage()&&equipment.state.tow!=='vehicle'?'Снегоход на стоянке · заверши аренду в киоске':'Снегоход припаркован');
       } else if (result === 'blocked') {

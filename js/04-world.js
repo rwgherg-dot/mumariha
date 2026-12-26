@@ -1,9 +1,9 @@
-import { createMappedForest } from './58-mapped-forest.js?v=base27d';
+import { createMappedForest } from './58-mapped-forest.js?v=base27g';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
-import { createSnowDeformation } from './56-snow-deformation.js?v=rightlane1';
-import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=rightlane1';
-import { createSnowImprints } from './61-snow-imprints.js?v=fix2';
+import { createSnowDeformation } from './56-snow-deformation.js?v=fleet1';
+import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=fleet1';
+import { createSnowImprints } from './61-snow-imprints.js?v=fleet1';
 import { createSnowfall } from './52-snowfall.js?v=night1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
@@ -11,8 +11,8 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=plaza2';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=base27d';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeOuterDistance } from './63-lodge-layout.js?v=base27d';
+import { createVillage, createTerrainClearance } from './19-village.js?v=base27g';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27g';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 
@@ -454,8 +454,9 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     coast[index]=distance;
     // Keep the entire ice plane at y=0, including the shoreline transition.
     const bank=distance>1?clearance.bankWeight(x,z)*THREE.MathUtils.smoothstep(distance,1,7):0;
-    bankWeights[index]=bank;
-    const bankHeight=bank*(.40+.36*noise(x*.24+3,z*.29-7));
+    const lodgeBank=distance>1?lodgeEdgeBankWeight(x,z):0;
+    bankWeights[index]=Math.max(bank,lodgeBank);
+    const bankHeight=bank*(.40+.36*noise(x*.24+3,z*.29-7))+lodgeBank*(.21+.23*noise(x*.27,z*.31));
     const loose=distance>0 ? THREE.MathUtils.smoothstep(distance,2,12)*clearance(x,z)*(.18+.21*noise(x*.052+5,z*.063)) : 0;
     const grade=distance>0&&Math.abs(x-lodgeOrigin.x)<34&&Math.abs(z-lodgeOrigin.z)<25
       ? 1-THREE.MathUtils.smoothstep(lodgeOuterDistance(x,z),0,8):0;
@@ -779,7 +780,7 @@ export function createWorld(scene) {
     const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);
     for(let i=0;i<points.count;i++){uv[i*2]=points.getX(i)/2.5;uv[i*2+1]=points.getZ(i)/2.5;}
     mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-    mesh.geometry.setAttribute('snowBank',new THREE.BufferAttribute(new Float32Array(points.count),1));
+    if(!mesh.geometry.hasAttribute('snowBank'))mesh.geometry.setAttribute('snowBank',new THREE.BufferAttribute(new Float32Array(points.count),1));
     // Keep packed snow light; contact impressions are a separate multiply pass.
     const colors=mesh.geometry.attributes.color;
     for(let i=0;colors&&i<colors.count;i++){

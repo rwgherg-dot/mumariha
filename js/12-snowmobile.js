@@ -1,13 +1,13 @@
-import { updateParkedModel } from './66-mobile.js';
+import { utilityBody,utilityRunner,modernBody,instruments } from './72-snowmobile-body.js?v=fleet1';
+import { mobile,updateParkedModel } from './66-mobile.js';
 import { fitArms } from './54-fisherman.js?v=mobile1';
 import { sledStyle } from './48-skins.js?v=career1';
-import { SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=fix2';
-import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=guide1';
+import { UTILITY, SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=fleet1';
+import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=fleet1';
 import * as THREE from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _m = new THREE.Matrix4();
@@ -48,7 +48,8 @@ function paint(geo, hex) {
 }
 
 class Builder {
-  constructor() {
+  constructor(lite=false) {
+    this.lite=lite;
     this.parts = [];
   }
 
@@ -66,7 +67,7 @@ class Builder {
   }
 
   cyl(rt, rb, h, seg, color, pos, rot, scl) {
-    return this.add(new THREE.CylinderGeometry(rt, rb, h, seg, 1), color, pos, rot, scl);
+    return this.add(new THREE.CylinderGeometry(rt, rb, h, this.lite?Math.max(5,Math.round(seg*.6)):seg, 1), color, pos, rot, scl);
   }
 
   geo(g, color) {
@@ -79,28 +80,11 @@ class Builder {
     const B = new THREE.Vector3(...b);
     const d = B.clone().sub(A);
     const len = d.length();
-    const g = new THREE.CylinderGeometry(r, r, len, seg, 1);
+    const g = new THREE.CylinderGeometry(r,r,len,this.lite?5:seg,1,true);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
     const mid = A.add(B).multiplyScalar(0.5);
     g.translate(mid.x, mid.y, mid.z);
     this.parts.push(paint(g, color));
-    return this;
-  }
-
-  shock(a, b, bodyColor, springColor) {
-    const A = new THREE.Vector3(...a);
-    const B = new THREE.Vector3(...b);
-    const mid = A.clone().lerp(B, 0.45);
-    this.between(a, mid.toArray(), 0.024, bodyColor, 8);
-    this.between(mid.toArray(), b, 0.011, C.METAL, 6);
-    const q = new THREE.Quaternion().setFromUnitVectors(Z_AXIS, B.clone().sub(A).normalize());
-    for (let i = 0; i < 6; i++) {
-      const p = A.clone().lerp(B, 0.12 + i * 0.15);
-      const g = new THREE.TorusGeometry(0.036, 0.008, 3, 8);
-      g.applyQuaternion(q);
-      g.translate(p.x, p.y, p.z);
-      this.parts.push(paint(g, springColor));
-    }
     return this;
   }
 
@@ -110,30 +94,6 @@ class Builder {
     this.parts.length = 0;
     return g;
   }
-}
-
-function sideExtrude(points, width, { bevel = 0.012, taper = null } = {}) {
-  const s = new THREE.Shape();
-  points.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y)));
-  s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, {
-    depth: width,
-    bevelEnabled: bevel > 0,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 2,
-    curveSegments: 1,
-    steps: 1,
-  });
-  g.translate(0, 0, -width / 2);
-  g.rotateY(-Math.PI / 2);
-  if (taper) {
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * taper(p.getZ(i), p.getY(i)));
-    p.needsUpdate = true;
-    g.computeVertexNormals();
-  }
-  return g;
 }
 
 function roundedBeam(w, h, d, r) {
@@ -154,8 +114,12 @@ function roundedBeam(w, h, d, r) {
   return g;
 }
 
-function buildTrackPath() {
-  const circles = [
+let cachedTrack,longTrack;
+function buildTrackPath(long=false) {
+  const circles = long?[
+    {z:-1.216,y:.18,r:.159},{z:-.88,y:.127,r:.127},{z:.192,y:.12,r:.12},
+    {z:.478,y:.409,r:.111},
+  ]:[
     { z: -1.0, y: 0.30, r: 0.30 },
     { z: 0.30, y: 0.15, r: 0.15 },
     { z: 0.48, y: 0.46, r: 0.13 },
@@ -218,8 +182,7 @@ function buildTrackPath() {
   return { length, N, sample };
 }
 
-function buildBeltGeometry(track, width, thick) {
-  const M = 96;
+function buildBeltGeometry(track, width, thick,M=96) {
   const hw = width / 2;
   const P = [];
   const tmp = {};
@@ -255,22 +218,35 @@ function buildBeltGeometry(track, width, thick) {
   return g;
 }
 
-function wheelGeometry({ r, w, x, teeth = 0, tire = C.WHEEL }) {
-  const b = new Builder();
-  const side = Math.PI / 2;
-  b.cyl(0.016, 0.016, x * 2 + w * 0.2, 6, C.METAL, [0, 0, 0], [0, 0, side]);
-  for (const s of [-1, 1]) {
-    b.cyl(r, r, w, 24, tire, [s * x, 0, 0], [0, 0, side]);
-    b.cyl(r * 0.58, r * 0.58, w + 0.012, 16, C.DARK2, [s * x, 0, 0], [0, 0, side]);
-    b.cyl(r*.37,r*.37,w+.020,14,C.METAL,[s*x,0,0],[0,0,side]);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + 0.4;
-      b.cyl(0.011, 0.011, 0.012, 5, C.DARK,
-        [s * (x + w / 2 + 0.007), Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34], [0, 0, side]);
+function wheelGeometry({r,w,x,teeth=0,tire=C.WHEEL},twin,lite) {
+  const b=new Builder(lite),rotation=[0,0,Math.PI/2];
+  const radius=r>.2?r+.009:r;
+  const big=radius>.12;
+  const segments=big?(lite?18:28):(lite?10:16);
+  const hub=big?0x616973:0x42484f;
+  if(twin)x=.322;
+  else if(r<.095)x=.153;
+  w=Math.min(w,.068);
+  b.cyl(.017,.017,2*x,6,0x565e69,[0,0,0],rotation);
+  for(const s of [-1,1]){
+    if(twin)b.cyl(radius,radius,.064,segments,0x21262a,[s*.106,0,0],rotation);
+    b.cyl(radius,radius,w,segments,tire,[s*x,0,0],rotation);
+    b.cyl(r*.84,r*.84,w+.005,segments,hub,[s*x,0,0],rotation);
+    const outer=x+w/2;
+    if(big){
+      b.cyl(r*.776,r*.776,w+.01,segments,C.BLACK,[s*x,0,0],rotation);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        b.box(.023,r*.58,r*.165,hub,[s*(outer+.006),r*.494*Math.cos(a),r*.494*Math.sin(a)],[a,0,0]);
+        if(!lite)b.cyl(.009,.009,.016,6,C.METAL,[s*(outer+.015),r*.28*Math.cos(a),r*.28*Math.sin(a)],rotation);
+      }
+      b.cyl(r*.37,r*.37,w+.029,segments,hub,[s*x,0,0],rotation);
+      b.cyl(r*.241,r*.241,w+.042,segments,0x24272b,[s*x,0,0],rotation);
     }
-    for (let i = 0; i < teeth; i++) {
-      const a = (i / teeth) * Math.PI * 2;
-      b.box(w * 0.9, 0.05, 0.04, C.METAL, [s * x, Math.cos(a) * (r + 0.005), Math.sin(a) * (r + 0.005)], [a, 0, 0]);
+    b.cyl(r*.33*(big?.55:1),r*.33*(big?.55:1),w+.057,8,C.METAL,[s*x,0,0],rotation);
+    if(!lite&&teeth)for(let i=0;i<teeth;i++){
+      const a=i*2*Math.PI/teeth;
+      b.box(w*.9,.029,.052,0x49505b,[s*x,Math.cos(a)*(r+.005),Math.sin(a)*(r+.005)],[a,0,0]);
     }
   }
   return b.build();
@@ -326,7 +302,7 @@ function loft(sections, exponent = .65, radial = 24, subdivisions = 4) {
 
 function tubePath(points, radius, color, builder, segments=14) {
   const path = new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-  builder.geo(new THREE.TubeGeometry(path,segments,radius,6,false),color);
+  builder.geo(new THREE.TubeGeometry(path,builder.lite?Math.max(4,Math.round(segments*.56)):segments,radius,builder.lite?4:6,false),color);
 }
 function glowTexture(){
   const n=32,pixels=new Uint8Array(n*n*4);
@@ -388,12 +364,13 @@ function createTrackSpray(scene, root) {
     pending %= 1;
     for (let i = 0; i < n; i++) {
       const k = count * 3,t=Math.random();age[count++]=.45+Math.random()*.48;
-      const side = (Math.random() - .5) * .38;
+      const side=(root.userData.edition==='trail'?(Math.random()<.5?-1:1)*UTILITY.belt:0)+(Math.random()-.5)*.34;
+      const origin=(sign>0?1.18:-.25)*root.scale.z;
       const spread = side * (4 + power * 7);
       const kick = 1 + Math.random() * 4 * power;
-      xyz[k] = THREE.MathUtils.lerp(previous.x, p.x, t) - sx * (sign>0?1.18:.25) + sz * side;
+      xyz[k] = THREE.MathUtils.lerp(previous.x, p.x, t) - sx * origin + sz * side;
       xyz[k+1] = p.y + .14;
-      xyz[k+2] = THREE.MathUtils.lerp(previous.z, p.z, t) - sz * (sign>0?1.18:.25) - sx * side;
+      xyz[k+2] = THREE.MathUtils.lerp(previous.z, p.z, t) - sz * origin - sx * side;
       velocity[k] = sz * spread - sx * kick*sign;
       velocity[k+1] = .45 + Math.random() * (1 + power * 1.55);
       velocity[k+2] = -sx * spread - sz * kick*sign;
@@ -412,13 +389,18 @@ function createTrackSpray(scene, root) {
 
 export function createSnowmobileModel(scene, options = {}) {
   const {
-    primary = 0xe8501c,
+    edition,
+    lite = mobile || options.shadows===false,
+    primary = edition?.color ?? 0xe8501c,
     secondary = 0x1b1e24,
-    accent = 0xffc21a,
+    accent = edition?.id==='pro'?0xe9501b:edition?.color??0xffc21a,
     illuminate = false,
   } = options;
 
+  const single=edition?.id==='trail';
   const root = new THREE.Group();
+  root.userData.edition=edition?.id||'rental';
+  if(single)root.scale.set(UTILITY.x,UTILITY.y,UTILITY.z);
   const chassis = new THREE.Group();
   chassis.name = 'chassis';
   root.add(chassis);
@@ -445,92 +427,11 @@ export function createSnowmobileModel(scene, options = {}) {
   const matSeat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.96, metalness:0});
   const matTail = new THREE.MeshStandardMaterial({color:0x9c110b, emissive:0xff210b, emissiveIntensity:.32, roughness:.22, metalness:.1});
   const matReflect = new THREE.MeshStandardMaterial({color:0xa62a0d, roughness:.34});
-  const B=new Builder(), P=new Builder(), Q=new Builder(), L=new Builder(), T=new Builder(), R=new Builder();
-  // Tunnel and tapered running boards.
-  B.geo(loft([[-1.40,.23,.55,.81],[-1.22,.28,.59,.85],[-.65,.29,.60,.86],
-    [-.15,.28,.56,.88],[.22,.24,.39,.78],[.52,.20,.31,.61]],.32,20),C.DARK);
-  for(const s of [-1,1]){
-    const board=roundedBeam(.30,.048,1.05,.021);
-    board.translate(s*.414,.40,-.33);B.geo(board,C.DARK2);
-    tubePath([[s*.52,.417,-.86],[s*.57,.422,-.74],[s*.57,.422,.06],[s*.51,.43,.20]],.017,C.METAL,B);
-    for(let k=0;k<10;k++){
-      const z=-.78+k*.10;
-      for(let j=0;j<3;j++) B.box(.073,.010,.025,C.RIDGE,[s*(.32+j*.072),.433,z],[0,s*.13,0]);
-    }
-    for(const z of [-.7,-.26,.08]) B.between([s*.26,.70,z],[s*.43,.405,z],.019,C.DARK2,8);
-    B.box(.016,.040,.17,primary,[s*.562,.425,-.59]);
-  }
-  // Sleek upper cowl, dark lower belly pan and sculpted side fairings.
-  P.geo(loft([[-.30,.15,.65,.87],[-.12,.25,.60,.99],[.12,.295,.58,1.055],
-    [.39,.304,.55,1.04],[.72,.277,.51,.94],[1.04,.245,.47,.80],
-    [1.24,.19,.47,.70],[1.36,.135,.52,.62]],.70,32,5),primary);
-  B.geo(loft([[-.18,.19,.40,.77],[.05,.30,.34,.81],[.35,.344,.32,.78],[.73,.315,.33,.68],
-    [1.07,.26,.38,.60],[1.30,.17,.42,.55]],.57,24),secondary);
-  tubePath([[0,1.052,.20],[0,1.032,.41],[0,.952,.68],[0,.834,.94]],.007,0x35383b,B,14);
-  for(const s of [-1,1]){
-    for(let i=0;i<4;i++){
-      const z=.30+i*.084,y=1.006-i*.016,x=s*(.11+i*.003);
-      B.box(.070,.010,.023,C.BLACK,[x,y,z],[-.18,0,s*.14]);
-    }
-  }
-  // Tapered colored panels with a subtle seam and swept ventilation on both sides.
-  for(const s of [-1,1]){
-    const seam = [[s*.269,.80,-.04],[s*.305,.788,.16],[s*.313,.735,.44],
-      [s*.278,.668,.77],[s*.213,.583,1.18]];
-    tubePath(seam,.009,C.BLACK,B);
-    tubePath([[s*.272,.83,-.045],[s*.306,.812,.16],[s*.310,.766,.42],
-      [s*.276,.701,.70],[s*.246,.639,.91]],.012,accent,P);
-    for(let k=0;k<5;k++){
-      const z=.14+k*.085;
-      const x=s*(.332-.022*(k/4));
-      B.box(.017,.117-k*.009,.046,C.BLACK,[x,.648-k*.013,z],[-.35,0,0]);
-      B.box(.019,.086-k*.005,.008,C.RIDGE,[x+s*.004,.646-k*.013,z-.019],[-.35,0,0]);
-    }
-    // Side bumper and small non-emitting reflector.
-    tubePath([[s*.19,.45,1.39],[s*.28,.43,1.25],[s*.31,.42,1.04]],.025,C.DARK,B,10);
-    B.box(.015,.028,.14,0xd18d35,[s*.289,.515,.93],[0,s*.24,0]);
-    // Engine vent casing and exhaust tucked into rear side.
-    B.cyl(.048,.048,.29,14,C.DARK2,[s*.265,.675,-.63],[Math.PI/2,0,0]);
-  }
-  // Rounded rider seat and separate stitched trim; preserve the original rider reference.
-  Q.geo(loft([[-1.18,.15,.83,.94],[-1.08,.205,.824,1.00],[-.72,.205,.825,.988],
-    [-.39,.18,.82,.96],[-.15,.145,.83,.93],[-.06,.105,.85,.90]],.48,24,4),C.SEAT);
-  for(const s of [-1,1]){
-    tubePath([[s*.144,.91,-1.16],[s*.199,.936,-1.03],[s*.204,.928,-.73],
-      [s*.178,.91,-.39],[s*.131,.901,-.14]],.006,0x535961,Q);
-    for(let k=0;k<7;k++){
-      const z=-1.05+k*.126;
-      Q.between([s*.142,.985-(k/6)*.035,z],[s*.025,.992-(k/6)*.034,z-.013],.0025,0x35383d,5);
-    }
-  }
-  // Rear carry rack, bumper, and flexible snow flap.
-  for(const s of [-1,1]){
-    tubePath([[s*.20,.865,-1.10],[s*.23,.895,-1.20],[s*.23,.905,-1.39],[s*.17,.905,-1.44]],.018,C.METAL,B);
-    tubePath([[s*.24,.65,-1.19],[s*.25,.65,-1.43],[s*.17,.65,-1.48]],.022,C.DARK,B);
-  }
-  B.between([-.17,.905,-1.44],[.17,.905,-1.44],.018,C.METAL,10);
-  B.between([-.17,.65,-1.48],[.17,.65,-1.48],.022,C.DARK,10);
-  for(let i=0;i<3;i++)B.between([-.20,.90,-1.22-i*.075],[.20,.90,-1.22-i*.075],.010,C.METAL,8);
-  const flap=roundedBeam(.456,.33,.024,.026);flap.rotateX(.21);flap.translate(0,.363,-1.355);Q.geo(flap,C.GRIP);
-  for(const s of [-1,1])B.cyl(.012,.012,.014,8,C.METAL,[s*.16,.51,-1.38],[Math.PI/2,0,0]);
-  // Rear LED housing sits behind the body, above the flap and beneath the rack.
-  B.geo(roundedBeam(.408,.105,.065,.037).translate(0,.763,-1.416),C.BLACK);
-  T.geo(roundedBeam(.356,.067,.020,.023).translate(0,.766,-1.455),0xffffff);
-  for(const s of [-1,1])R.geo(roundedBeam(.066,.030,.012,.009).translate(s*.152,.588,-1.438),0xffffff);
-  // Nose bumper and integrated twin horizontal LED modules.
-  tubePath([[-.20,.449,1.31],[-.17,.451,1.43],[0,.454,1.47],[.17,.451,1.43],[.20,.449,1.31]],.024,C.DARK,B,18);
-  const yl=.626,zl=1.328;
-  for(const s of [-1,1]){
-    const housing=roundedBeam(.211,.108,.068,.035);
-    housing.rotateY(s*.24);housing.rotateX(-.07);housing.translate(s*.110,yl,zl);B.geo(housing,C.BLACK);
-    const lens=roundedBeam(.177,.065,.018,.024);
-    lens.rotateY(s*.24);lens.rotateX(-.07);lens.translate(s*.110,yl+.004,zl+.039);L.geo(lens,0xffffff);
-    const brow=roundedBeam(.176,.013,.018,.005);
-    brow.rotateY(s*.24);brow.translate(s*.111,yl+.052,zl+.024);P.geo(brow,primary);
-  }
-  // Instrument pod and windscreen support.
-  B.geo(roundedBeam(.255,.108,.18,.035).rotateX(-.37).translate(0,1.075,.216),C.BLACK);
-  B.geo(roundedBeam(.207,.093,.017,.016).rotateX(.58).translate(0,1.106,.112),0x111f28);
+  const B=new Builder(lite), P=new Builder(lite), Q=new Builder(lite), L=new Builder(lite), T=new Builder(lite), R=new Builder(lite);
+  const shell=lite?(sections,exponent,radial=24,subdivisions=4)=>loft(sections,exponent,Math.max(8,Math.ceil(radial/8)*4),Math.max(1,Math.floor(subdivisions*.6))):loft;
+  const kit={B,P,Q,L,T,R,beam:roundedBeam,loft:shell,tube:tubePath,primary,secondary,accent,lite};
+  const {glass,yl,zl}=single?utilityBody(kit):modernBody(kit,edition?.id);
+  const dashboard=instruments(kit,chassis,single,options.shadows!==false);
   const headlights=[];
   if(illuminate){
     const configs=options.shadows===false?[[660,66,.31,28,.12]]:[[880,95,.24,39,.12],[115,30,.59,9,.03]];
@@ -558,36 +459,37 @@ export function createSnowmobileModel(scene, options = {}) {
   const brakeLight=illuminate?new THREE.PointLight(0xff2108,.14,2.7,2):null;
   if(brakeLight){brakeLight.position.set(0,.70,-1.58);chassis.add(brakeLight);}
   let brakeOn=false, headlightOn=true, lightBudget=true, lampLevel=.32;
-  // Curved smoked windshield with rounded silhouette and lower frame.
-  const wsGeo=new THREE.PlaneGeometry(.53,.40,20,12);
-  const wp=wsGeo.attributes.position;
-  for(let i=0;i<wp.count;i++){
-    const x=wp.getX(i), y=wp.getY(i), v=(y+.2)/.4;
-    const w=1-.19*v;
-    wp.setXYZ(i,x*w,y-.06*v*Math.pow(Math.abs(x)/.265,2),-.84*x*x-.055*v*v);
-  }
-  wsGeo.rotateX(-.43);wsGeo.translate(0,1.222,.285);wsGeo.computeVertexNormals();
-  matGlass.color.setHex(0x9bb7c8);matGlass.opacity=.43;
-  chassis.add(new THREE.Mesh(wsGeo,matGlass));
-  const rim=new Builder();
-  tubePath([[-.26,1.042,.307],[-.22,1.05,.348],[0,1.04,.37],[.22,1.05,.348],[.26,1.042,.307]],.012,C.DARK,rim);
-  chassis.add(new THREE.Mesh(rim.build(),matBody));
+  const windshield=new THREE.Mesh(glass,matGlass);
+  windshield.name='windshield';chassis.add(windshield);
+  matGlass.color.setHex(0x819aaf);matGlass.opacity=single?.24:edition?.id==='sport'?.63:.35;
 
-  const trackFrame=new THREE.Group();root.add(trackFrame);
-  const BELT_W = TRACK_WIDTH;
+  const trackFrame=new THREE.Group();trackFrame.name='undercarriage';root.add(trackFrame);
+  if(single)trackFrame.scale.x=1/UTILITY.x;
+  const BELT_W = single?2*UTILITY.halfWidth:TRACK_WIDTH;
   const BELT_T = 0.03;
-  const track = buildTrackPath();
-  const beltMesh = new THREE.Mesh(buildBeltGeometry(track, BELT_W, BELT_T), matBelt);
+  const track = single?(cachedTrack ??= buildTrackPath()):(longTrack ??= buildTrackPath(true));
+  const beltMesh = new THREE.Mesh(buildBeltGeometry(track, BELT_W, BELT_T,lite?48:96), matBelt);
   beltMesh.castShadow = true;
+  beltMesh.name='track';
   trackFrame.add(beltMesh);
+  if(single){
+    const other=beltMesh.clone();
+    beltMesh.position.x=-UTILITY.belt;other.position.x=UTILITY.belt;trackFrame.add(other);
+  }
 
   const lugCount = Math.round(track.length / 0.078);
-  const lugBuilder=new Builder();
+  const lugBuilder=new Builder(lite);
+  if(single){
+    for(const s of [-1,1]){
+      for(const end of [-1,1])lugBuilder.box(.177,.034,.031,0x24272b,[s*.222+end*.084,0,0],[0,end*.143,0]);
+    }
+  }else{
   for(const s of [-1,1]){
     lugBuilder.box(.183,.037,.036,0x24272b,[s*.113,0,.005],[0,s*.22,0]);
-    lugBuilder.box(.045,.024,.048,0x202327,[s*.205,-.004,0]);
+    if(!lite)lugBuilder.box(.045,.024,.048,0x202327,[s*.205,-.004,0]);
   }
-  lugBuilder.box(.065,.033,.036,0x303337,[0,0,-.011]);
+  if(!lite)lugBuilder.box(.065,.033,.036,0x303337,[0,0,-.011]);
+  }
   const lugs = new THREE.InstancedMesh(lugBuilder.build(), matLug, lugCount);
   lugs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   lugs.frustumCulled = false;
@@ -598,6 +500,8 @@ export function createSnowmobileModel(scene, options = {}) {
   let trackOffset = 0;
 
   function updateLugs() {
+    // Link instances also use this transform. Their length must not scale the tread.
+    dummy.scale.setScalar(1);
     const spacing = track.length / lugCount;
     for (let i = 0; i < lugCount; i++) {
       track.sample(i * spacing - trackOffset, tmp);
@@ -610,54 +514,110 @@ export function createSnowmobileModel(scene, options = {}) {
   }
   updateLugs();
 
-  const wheels = WHEELS.map(cfg => {
-    const mesh = new THREE.Mesh(wheelGeometry(cfg), matBody);
+  const rollers=single?WHEELS:[
+    {z:-1.216,y:.18,r:.125,x:.153,w:.06},{z:-.88,y:.127,r:.097,x:.155,w:.05},
+    {z:-.33,y:.121,r:.091,x:.157,w:.049},{z:.179,y:.12,r:.09,x:.153,w:.048},
+    {z:.478,y:.409,r:.08,x:.148,w:.056}
+  ];
+  const wheels = rollers.map(cfg => {
+    const mesh = new THREE.Mesh(wheelGeometry(cfg,single,lite), matBody);
     mesh.position.set(0, cfg.y, cfg.z);
     trackFrame.add(mesh);
     return { mesh, r: cfg.r };
   });
 
-  const rails=new Builder();
+  const rails=new Builder(lite);
+  // Return run, tension rails and pivoted bogies. Keep pivot bolts outboard
+  // of the moving wheels, not inside their axles.
+  if(!single){
+    const railColor=edition?.id==='sport'?primary:edition?.id==='tour'?0xa5abae:0x6e7982;
+    for(const s of [-1,1]){
+      const x=s*.194;
+      rails.box(.029,.056,1.123,railColor,[x,.111,-.342]);
+      rails.box(.034,.016,1.126,C.BLACK,[x,.074,-.342]);
+      rails.between([x,.11,-.887],[x,.178,-1.216],.025,railColor);
+      rails.between([x,.11,.186],[x,.179,.326],.026,railColor);
+      rails.between([x,.12,-.846],[x,.491,-.492],.023,C.DARK2,8);
+      rails.between([x,.11,.131],[x,.424,-.081],.025,C.DARK2,8);
+      rails.between([x,.126,-.576],[x,.389,-.569],.017,0x48505a);
+      const a=[x,.172,-1.216],b=[x,.479,-.683];
+      rails.between(a,b,.018,C.METAL,8);
+      rails.between(a,[x,.276,-1.037],.028,C.DARK,8);
+      if(!lite){
+        const helix=[];
+        for(let i=0;i<=46;i++){
+          const f=.092+.82*i/46,angle=2*Math.PI*6*i/46;
+          helix.push([x+.037*Math.cos(angle),.172+.307*f+.032*Math.sin(angle),-1.216+.533*f-.018*Math.sin(angle)]);
+        }
+        tubePath(helix,.008,0x393f48,rails,46);
+      }
+      for(const {z,y} of rollers)rails.cyl(.019,.019,.017,6,C.METAL,[s*.222,y,z],[0,0,Math.PI/2]);
+      for(let j=0;j<8;j++)rails.cyl(.012,.012,.006,6,C.BLACK,[x+s*.014,.109,-.693+j*.097],[0,0,Math.PI/2]);
+    }
+  }else{
+  rails.box(.69,.136,1.32,0x191b1e,[0,.46,-.24]);
+  rails.box(.45,.21,1.06,0x13171c,[0,.306,-.23]);
   for(const side of [-1,1]){
-    const x=side*.205;
-    tubePath([[x,.23,-1.13],[x,.075,-.87],[x,.075,.16],[x,.14,.36]],.025,C.METAL,rails,16);
-    rails.between([x,.11,-.83],[x,.49,-.55],.024,C.DARK2,10);
-    rails.between([x,.11,.08],[x,.47,.30],.024,C.DARK2,10);
-    rails.shock([x,.12,-.34],[x,.58,-.91],C.DARK2,accent);
-    for(const z of [-.85,-.45,.04])rails.cyl(.021,.021,.022,10,C.METAL,[x,.14,z],[0,0,Math.PI/2]);
+    const x=side*.372;
+    const end=side*.392;
+    rails.box(.036,.057,1.158,0x6a747e,[x,.107,-.304]);
+    rails.box(.038,.02,1.177,0x27292d,[x,.074,-.304]);
+    rails.between([x,.107,-.861],[x,.30,-1],.032,0x707881,6);
+    rails.between([x,.107,.265],[x,.151,.30],.032,0x707881,6);
+    rails.between([x,.11,-.78],[x,.466,-.561],.034,C.DARK2,8);
+    rails.between([x,.11,.062],[x,.46,.264],.034,C.DARK2,8);
+    rails.between([x,.115,-.66],[x,.249,-.476],.018,0x454e54,6);
+    const start=[x,.145,-.102],finish=[x,.47,-.574];
+    rails.between(start,finish,.011,C.METAL,8);
+    rails.between(start,[x,.298,-.324],.026,0x22262b,8);
+    if(!lite){
+      const coil=[];
+      for(let i=0;i<=40;i++){
+        const f=.065+.84*i/40,a=2*Math.PI*5*i/40;
+        coil.push([x+.042*Math.cos(a),.145+.325*f+.0345*Math.sin(a),-.102-.472*f+.024*Math.sin(a)]);
+      }
+      tubePath(coil,.007,0x999f9f,rails,40);
+    }
+    for(const [z,y] of [[-1,.30],[-.65,.1],[-.25,.1],[.3,.15],[-.102,.145]]){
+      rails.cyl(.029,.029,.015,10,0x262b31,[end,y,z],[0,0,Math.PI/2]);
+      rails.cyl(.016,.016,.021,6,0xb8bcc1,[end+side*.004,y,z],[0,0,Math.PI/2]);
+    }
+  }
   }
   const railsMesh=new THREE.Mesh(rails.build(),matBody);trackFrame.add(railsMesh);
-  const K = new Builder();
-  K.geo(loft([[-.43,.052,.035,.077],[-.35,.087,.015,.086],
+  const K = new Builder(lite);
+  if(single)utilityRunner(kit,K);
+  else{
+  K.geo(shell([[-.43,.052,.035,.077],[-.35,.087,.015,.086],
     [.09,.09,.015,.083],[.45,.088,.022,.088],[.68,.083,.061,.132],
     [.84,.07,.155,.235],[.95,.028,.245,.29]],.42,20,4),secondary);
-  K.geo(loft([[-.35,.044,.014,.032],[.32,.046,.014,.032],[.60,.036,.035,.055],
+  K.geo(shell([[-.35,.044,.014,.032],[.32,.046,.014,.032],[.60,.036,.035,.055],
     [.81,.025,.13,.16]],.46,12,3),C.BLACK);
   K.box(.028,.028,.92,C.METAL,[0,.024,.10]);
   K.geo(roundedBeam(.125,.095,.20,.034).translate(0,.116,0),C.DARK2);
   K.between([0,.12,0],[0,.46,0],.031,C.METAL,12);
   K.between([0,.31,0],[0,.31,-.14],.016,C.METAL,8);
   tubePath([[-.024,.083,.38],[-.028,.24,.58],[0,.31,.78],[.028,.283,.89],[.024,.245,.92]],.022,primary,K,18);
+  }
   const skiGeo = K.build();
 
-  const skiL = new THREE.Group();
-  skiL.name = 'skiLeft';
-  skiL.position.set(SKI_X, 0, SKI_Z);
-  const skiR = new THREE.Group();
-  skiR.name = 'skiRight';
-  skiR.position.set(-SKI_X, 0, SKI_Z);
-  const skiMeshL = new THREE.Mesh(skiGeo, matBody);
-  const skiMeshR = new THREE.Mesh(skiGeo, matBody);
-  skiMeshL.castShadow = true;
-  skiMeshR.castShadow = true;
-  skiL.add(skiMeshL);
-  skiR.add(skiMeshR);
-  chassis.add(skiL, skiR);
+  const skis=(single?[0]:[1,-1]).map(side=>{
+    const ski=new THREE.Group();
+    ski.name=side===0?'skiCenter':side>0?'skiLeft':'skiRight';
+    ski.position.set(side*SKI_X,0,SKI_Z);
+    const runner=new THREE.Mesh(skiGeo,matBody);
+    runner.castShadow=true;ski.add(runner);chassis.add(ski);
+    return ski;
+  });
 
   // Visible A-arms and coil-over shocks follow the ski spindles.
+  const links=[];
+  let shockGeo,rods,shocks;
+  if(!single){
   const linkMaterial=new THREE.MeshStandardMaterial({color:0x9ca7b0,roughness:.43,metalness:.48});
-  const rodGeometry=new THREE.CylinderGeometry(1,1,1,10);
-  const coil=new Builder();
+  const rodGeometry=new THREE.CylinderGeometry(1,1,1,lite?5:9,1,true);
+  rods=new THREE.InstancedMesh(rodGeometry,linkMaterial,10);
+  const coil=new Builder(lite);
   coil.cyl(.034,.034,.42,12,0x444b53,[0,-.17,0]);
   coil.cyl(.014,.014,.61,10,C.METAL,[0,.15,0]);
   coil.cyl(.055,.055,.025,14,C.DARK,[0,-.31,0]);
@@ -668,9 +628,15 @@ export function createSnowmobileModel(scene, options = {}) {
     helix.push([.045*Math.cos(a),-.295+.575*t,.045*Math.sin(a)]);
   }
   tubePath(helix,.009,accent,coil,76);
-  const shockGeo=coil.build();
-  const links=[];
-  for(const ski of [skiL,skiR]){
+  shockGeo=coil.build();
+  shocks=new THREE.InstancedMesh(shockGeo,matBody,2);
+  for(const part of [rods,shocks]){
+    part.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    part.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.44,.87),1);
+    part.castShadow=true;chassis.add(part);
+  }
+  let armIndex=0,shockIndex=0;
+  for(const ski of skis){
     const s=Math.sign(ski.position.x);
     const specs=[
       [[s*.16,.58,.71],[0,.43,0],.021],
@@ -681,29 +647,43 @@ export function createSnowmobileModel(scene, options = {}) {
       [[s*.20,.79,.87],[0,.22,.02],0],
     ];
     for(const [a,b,r] of specs){
-      const mesh=new THREE.Mesh(r?rodGeometry:shockGeo,r?linkMaterial:matBody);
-      chassis.add(mesh);mesh.castShadow=true;
-      links.push({ski,a:new THREE.Vector3(...a),b:new THREE.Vector3(...b),r,mesh});
+      links.push({ski,a:new THREE.Vector3(...a),b:new THREE.Vector3(...b),r,
+        batch:r?rods:shocks,index:r?armIndex++:shockIndex++});
     }
+  }
   }
   const linkEnd=new THREE.Vector3(), linkDir=new THREE.Vector3();
   function updateLinks(){
-    for(const {ski,a,b,r,mesh} of links){
+    if(!links.length)return;
+    const mesh=dummy;
+    for(const {ski,a,b,r,batch,index} of links){
       linkEnd.copy(b).applyEuler(ski.rotation).add(ski.position);
       linkDir.copy(linkEnd).sub(a);
       mesh.position.copy(a).addScaledVector(linkDir,.5);
       const len=linkDir.length();
       mesh.scale.set(r||1,len,r||1);
       mesh.quaternion.setFromUnitVectors(UP,linkDir.normalize());
+      mesh.updateMatrix();
+      batch.setMatrixAt(index,mesh.matrix);
     }
+    rods.instanceMatrix.needsUpdate=shocks.instanceMatrix.needsUpdate=true;
   }
   updateLinks();
 
-  const S = new Builder();
+  const S = new Builder(lite);
   S.between([0, -0.12, 0], [0, 0.15, 0], 0.022, C.METAL, 8);
   S.between([-0.28, 0.16, 0], [0.28, 0.16, 0], 0.016, C.METAL, 8);
   S.box(0.18, 0.07, 0.06, secondary, [0, 0.19, 0.01]);
-  S.box(0.10, 0.012, 0.062, primary, [0, 0.227, 0.01]);
+  S.geo(roundedBeam(.192,.079,.092,.02).translate(0,.188,.009),C.GRIP);
+  S.box(.114,.004,.031,primary,[0,.229,0]);
+  for(const side of [-1,1]){
+    S.cyl(.029,.029,.037,8,0x454955,[side*.139,.16,0],[0,0,Math.PI/2]);
+    S.cyl(.012,.012,.029,6,C.METAL,[side*.139,.18,0]);
+    S.geo(roundedBeam(.066,.077,.076,.014).translate(side*.234,.181,-.01),C.GRIP);
+    S.box(.042,.02,.016,side===1?0xe74e24:0x575d60,[side*.234,.192,-.051],[-.24,0,0]);
+    S.box(.025,.012,.017,0x62696f,[side*.234,.162,-.051]);
+    tubePath([[side*.235,.159,-.03],[side*.186,.074,-.088],[side*.093,.042,-.102],[side*.068,-.07,.004]],.007,C.BLACK,S,8);
+  }
   for (const s of [-1, 1]) {
     S.between([s * 0.28, 0.16, 0], [s * 0.34, 0.19, -0.10], 0.016, C.METAL, 8);
     S.between([s * 0.30, 0.17, -0.03], [s * 0.35, 0.195, -0.12], 0.024, C.GRIP, 8);
@@ -724,31 +704,10 @@ export function createSnowmobileModel(scene, options = {}) {
   steerPivot.add(bars);
   chassis.add(steerPivot);
   // Articulated brake lever, independent from throttle.
-  const leverBuilder=new Builder();
+  const leverBuilder=new Builder(lite);
   tubePath([[0,0,0],[.045,.007,-.009],[.092,.005,-.026],[.115,.003,-.036]],.007,C.METAL,leverBuilder,12);
   const brakeLever=new THREE.Mesh(leverBuilder.build(),matBody);
   brakeLever.position.set(-.31,.185,.021);bars.add(brakeLever);
-  let speedCanvas=null,speedTexture=null,speedContext=null,lastDisplay=-1;
-  if(options.shadows!==false&&typeof document!=='undefined'){
-    speedCanvas=document.createElement('canvas');speedCanvas.width=192;speedCanvas.height=96;
-    speedContext=speedCanvas.getContext('2d');
-    speedTexture=new THREE.CanvasTexture(speedCanvas);speedTexture.colorSpace=THREE.SRGBColorSpace;
-    const screen=new THREE.Mesh(new THREE.PlaneGeometry(.176,.086),
-      new THREE.MeshBasicMaterial({map:speedTexture,side:THREE.DoubleSide}));
-    screen.rotation.x=.58;screen.rotation.y=Math.PI;screen.position.set(0,1.106,.102);
-    chassis.add(screen);
-  }
-  function displaySpeed(speed){
-    if(!speedContext)return;
-    const kmh=Math.round(Math.abs(speed)*3.6),key=kmh+(speed<-.06?1000:0);
-    if(lastDisplay===key)return;lastDisplay=key;
-    speedContext.fillStyle='#13262d';speedContext.fillRect(0,0,192,96);
-    speedContext.fillStyle='#8cddf4';speedContext.font='bold 54px monospace';speedContext.textAlign='center';
-    speedContext.fillText(String(kmh).padStart(2,'0'),96,59);
-    speedContext.font='17px monospace';speedContext.fillText(speed<-.06?'R  km/h':'km/h',96,83);
-    speedTexture.needsUpdate=true;
-  }
-  displaySpeed(0);
 
   const riderArms = new THREE.Group();
   riderArms.name = 'Snowmobile driver arms';
@@ -806,7 +765,7 @@ export function createSnowmobileModel(scene, options = {}) {
   const proArms=fitArms(riderArms);
   const originals=riderArms.children.slice();
   let specialSuit=false;
-  const dress=sledStyle(chassis,bodyMesh,skiGeo,bars,coat,primary,secondary,accent,[paintMesh,shockGeo,railsMesh]);
+  const dress=sledStyle(chassis,bodyMesh,skiGeo,bars,coat,primary,secondary,accent,[paintMesh,shockGeo,railsMesh].filter(Boolean));
   function updateRiderArms() {
     for (const arm of arms) {
       const { side, shoulder, bend, wrist, direction } = arm;
@@ -864,7 +823,8 @@ export function createSnowmobileModel(scene, options = {}) {
       return root.localToWorld(out.copy(hitch));
     },
     getDriverEyePosition(out) {
-      return chassis.localToWorld(out.copy(driver).addScaledVector(UP, 1.25));
+      out.copy(driver);out.y+=1.227;out.z-=.16;
+      return chassis.localToWorld(out);
     },
     getRiderQuaternion(out) { return chassis.getWorldQuaternion(out); },
     getRiderGrip(side, out) {
@@ -879,8 +839,11 @@ export function createSnowmobileModel(scene, options = {}) {
       lastSteer=value;
       bars.rotation.y=-value*.58;
       if(riderArms.visible)updateRiderArms();
-      skiL.rotation.y=skiYaw(value,1);
-      skiR.rotation.y=skiYaw(value,-1);
+      if(single)skis[0].rotation.y=skiYaw(value,0);
+      else{
+        skis[0].rotation.y=skiYaw(value,1);
+        skis[1].rotation.y=skiYaw(value,-1);
+      }
       updateLinks();
     },
     setSuspension(lean,pitch,lift=0) {
@@ -889,7 +852,7 @@ export function createSnowmobileModel(scene, options = {}) {
       chassis.rotation.z=lean;chassis.rotation.x=pitch;
       suspensionHeight=.8*Math.sin(lift);
       chassis.position.z=-.8+.8*Math.cos(lift);
-      for(const ski of [skiL,skiR]){
+      for(const ski of skis){
         ski.position.y=THREE.MathUtils.clamp(.95*(pitch+lift)-ski.position.x*lean,-.17,.17);
         ski.rotation.x=-(pitch+lift);
         ski.rotation.z=-lean;
@@ -918,27 +881,27 @@ export function createSnowmobileModel(scene, options = {}) {
       animTime+=dt;
       if(riderArms.visible&&!specialSuit&&animTime>=armRefreshTime&&originals[0]?.visible){armRefreshTime=animTime+.35;updateRiderArms();}
       if(Math.abs(speed)>.025){
-        trackOffset=(trackOffset+speed*dt)%track.length;
-        for(const w of wheels)w.mesh.rotation.x=(w.mesh.rotation.x+speed*dt/w.r)%(Math.PI*2);
+        trackOffset=(trackOffset+speed*dt/root.scale.z)%track.length;
+        for(const w of wheels)w.mesh.rotation.x=(w.mesh.rotation.x+speed*dt/(w.r*root.scale.z))%(Math.PI*2);
         updateLugs();
       }
       const vib=Math.min(Math.abs(speed)/MAX_SPEED_MPS,1)*.0011;
       chassis.position.y=suspensionHeight+(Math.sin(animTime*49)+.45*Math.sin(animTime*29))*vib;
-      updateLamp(dt);displaySpeed(speed);
+      updateLamp(dt);if(riderArms.visible)dashboard.update(speed);
     },
     dispose() {
       proArms.dispose();
       spray.dispose();
       root.removeFromParent();
       for (const beam of headlights) beam.dispose();
-      brakeLight?.dispose();tailGlowMap.dispose();speedTexture?.dispose();
+      brakeLight?.dispose();tailGlowMap.dispose();dashboard.map?.dispose();
       const geometries = new Set();
       const materials = new Set();
       root.traverse(part => {
         if (part.geometry) geometries.add(part.geometry);
         if (part.material) materials.add(part.material);
       });
-      lugs.dispose();
+      lugs.dispose();rods?.dispose();shocks?.dispose();
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
     },
@@ -952,7 +915,7 @@ export function snowmobileTurn(steer, speed, lift = 0, grip = 1) {
 // Follow the supporting ground plane instead of driving level through snow hills.
 // Used by both local and remote models; the relay protocol does not change.
 export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0, steer=0) {
-  const support=sampleSnowmobileSupport(world.vehicleSurfaceHeight??world.surfaceHeight,x,z,yaw,steer);
+  const support=sampleSnowmobileSupport(world.vehicleSurfaceHeight??world.surfaceHeight,x,z,yaw,steer,root.userData.edition==='trail');
   const blend=dt>0&&root.userData.snowSuspensionReady;
   const y=blend?THREE.MathUtils.damp(root.position.y,support.y,support.y>root.position.y?15:9,dt):support.y;
   const pitch=blend?THREE.MathUtils.damp(root.rotation.x,support.pitch,8,dt):support.pitch;
@@ -962,15 +925,21 @@ export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0, steer=0) {
   root.userData.snowSuspensionReady=true;
 }
 
-export function createSnowmobile(scene, world, spawn) {
-  const model = createSnowmobileModel(scene, { illuminate: true });
-  model.root.name = 'Snowmobile rental';
+export function createSnowmobile(scene, world, spawn, initialEdition) {
+  let edition=initialEdition,currentSkins;
+  function assemble(value){
+    const sled=createSnowmobileModel(scene,{illuminate:true,edition:value});
+    sled.root.name='Snowmobile '+(value?.id||'rental');
+    return sled;
+  }
+  let model=assemble(edition);
   const parked = world.getParkingSpot(0);
   const forward = new THREE.Vector3(0, 0, 1);
   const velocity = new THREE.Vector3();
   const hitch = new THREE.Vector3();
   const seatCamera = new THREE.Vector3();
-  const position = model.root.position;
+  // Physics owns the position so a garage swap keeps parking and tow anchors.
+  const position = new THREE.Vector3();
   let riding = false;
   let yaw = 0;
   let speed = 0;
@@ -979,11 +948,11 @@ export function createSnowmobile(scene, world, spawn) {
   let lean = 0;
   let pitch = 0;
   let headlight = true;
-  let edition=null,currentSkins;
   let admin = false, wheelieHeld = false, wheelieAngle = 0;
   
   function updatePose(dt=0) {
     alignSnowmobileToGround(model.root,world,position.x,position.z,yaw,dt,steering);
+    position.y=model.root.position.y;
     model.setSteer(steering);
     model.setSuspension(lean, pitch-wheelieAngle, wheelieAngle);
     model.getHitch(hitch);
@@ -1071,7 +1040,8 @@ export function createSnowmobile(scene, world, spawn) {
       if(velocity.lengthSq()<.0006)velocity.set(0,0,0);
       const x=position.x+velocity.x*sub,z=position.z+velocity.z*sub;
       const travel=world.advanceFootprint(position.x,position.z,x,z,
-        VEHICLE_HALF_WIDTH,VEHICLE_HALF_DEPTH,yaw,headingChange);
+        edition?.id==='trail'?.636:VEHICLE_HALF_WIDTH,
+        edition?.id==='trail'?1.43:VEHICLE_HALF_DEPTH,yaw,headingChange);
       position.x=THREE.MathUtils.lerp(position.x,x,travel);
       position.z=THREE.MathUtils.lerp(position.z,z,travel);
       yaw=Math.atan2(Math.sin(yaw+headingChange*travel),Math.cos(yaw+headingChange*travel));
@@ -1098,7 +1068,18 @@ export function createSnowmobile(scene, world, spawn) {
     toggle,
     update,
     reset,
-    setEdition(value) { edition=value;model.setSkins(currentSkins,edition?.color); },
+    get edition(){return edition?.id||'';},
+    setEdition(value) {
+      if(value?.id===edition?.id)return;
+      const old=model;
+      model=assemble(value);edition=value;
+      model.root.visible=old.root.visible;
+      model.setSkins(currentSkins,edition?.color);
+      model.setHeadlight(headlight);
+      model.setRiderVisible(riding);
+      updatePose();
+      old.dispose();
+    },
     setAdmin(value) { admin = value === true; if (!admin) {wheelieHeld = false; speed = drive.speed = Math.min(speed, edition ? edition.kmh/3.6 : MAX_SPEED_MPS);} },
     setWheelie(value) { wheelieHeld = admin && value === true; },
     toggleHeadlight() {
@@ -1106,7 +1087,7 @@ export function createSnowmobile(scene, world, spawn) {
       model.setHeadlight(headlight);
       return headlight;
     },
-    setHeadlight: model.setHeadlight,
+    setHeadlight(value){headlight=Boolean(value);model.setHeadlight(headlight);},
     get headlight() { return headlight; },
     get riding() { return riding; },
     parkAt(spot,heading=world.parkingYaw) {
@@ -1121,18 +1102,18 @@ export function createSnowmobile(scene, world, spawn) {
     get steer() { return steering; },
     get throttle() {return drive.brake?0:drive.power;},
     get eyeRoll(){return THREE.MathUtils.clamp((model.root.rotation.z+lean)*.36,-.085,.085);},
-    getDriverPosition: model.getDriverPosition,
+    getDriverPosition(out){return model.getDriverPosition(out);},
     getDriverEyePosition(out) {
       model.getDriverEyePosition(out);
       if(wheelieAngle<.1){
         model.getDriverPosition(seatCamera);
-        out.x=THREE.MathUtils.lerp(seatCamera.x,out.x,.40);
-        out.z=THREE.MathUtils.lerp(seatCamera.z,out.z,.40);
+        out.x=THREE.MathUtils.lerp(seatCamera.x,out.x,.88);
+        out.z=THREE.MathUtils.lerp(seatCamera.z,out.z,.88);
       }
       return out;
     },
     setSkins(skins){currentSkins=skins;model.setSkins(skins,edition?.color);},
-    getSnapshot() { return { x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight, brake: riding&&drive.brake, pitch: -wheelieAngle }; },
+    getSnapshot() { return { edition:edition?.id, x: position.x, y: position.y, z: position.z, yaw, steer: steering, speed, headlight, brake: riding&&drive.brake, pitch: -wheelieAngle }; },
   };
 }
 

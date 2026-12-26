@@ -99,3 +99,36 @@ export function lodgeLaneDistance(x,z) {
   }
   return gap;
 }
+
+// A soft, broad winter maintenance plan: areas that should naturally be
+// packed snow, not pre-painted ski marks or footsteps. Local metres.
+const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+const apron=(x,z,cx,cz,w,d,fade)=>{
+  const dx=Math.max(0,Math.abs(x-cx)-w/2),dz=Math.max(0,Math.abs(z-cz)-d/2);
+  return 1-smooth(0,fade,Math.hypot(dx,dz));
+};
+export function lodgePackingWeight(x,z){
+  const [X,Z]=lodgeLocal(x,z);
+  if(lodgeGap(x,z)>6)return 0;
+  let amount=1-smooth(2.40,5.0,lodgeLaneDistance(x,z));
+  // broad forecourts and the path between the services, not individual tracks
+  amount=Math.max(amount,
+    apron(X,Z,main.x,-4.25,main.w+.8,7.8,2.4),
+    apron(X,Z,cafe.x,-5.5,cafe.w+.9,7.4,2.1),
+    apron(X,Z,rental.x,6.6,rental.w+.9,5.9,1.65),
+    apron(X,Z,parking.x,parking.z,parking.w+.6,parking.d+.7,1.4),
+    apron(X,Z,13.7,-9.6,8.0,4.7,1.65),
+    apron(X,Z,2.8,1.3,9.0,7.6,2.2),
+    apron(X,Z,-7.0,1.8,9.0,5.6,2.0),
+    1-smooth(.70,1.29,Math.hypot((X-tree.x)/6.7,(Z-tree.z)/5.65)));
+  return amount*(1-smooth(0,3.8,Math.max(0,lodgeGap(x,z))));
+}
+export function lodgeEdgeBankWeight(x,z){
+  const [X,Z]=lodgeLocal(x,z),inside=-lodgeGap(x,z);
+  if(inside< -2.6||inside>4.5)return 0;
+  // Irregular low banks only near the perimeter and away from maintained
+  // pedestrian/vehicle zones. Smooth geometry, rather than stacked snowballs.
+  const edge=smooth(-2.6,.15,inside)*(1-smooth(1.0,4.5,inside));
+  const wind=.72+.17*Math.sin(X*.73+Z*.38)+.11*Math.cos(X*1.63-Z*.74);
+  return edge*wind*(1-lodgePackingWeight(x,z));
+}

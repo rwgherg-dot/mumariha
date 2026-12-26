@@ -1,4 +1,4 @@
-import {showroom} from './49-holiday.js?v=guide1';
+import {showroom} from './49-holiday.js?v=fleet1';
 import {career, fleet, priceFor, vehicleById} from './68-career.js';
 
 const el=id=>document.getElementById(id);
@@ -43,6 +43,19 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
     refreshRecords();refreshMoney();
   };
   let preview;
+  const viewer=el('garage-viewer'),stage=el('garage-stage'),canvas=el('garage-preview');
+  el('garage-expand').onclick=()=>{
+    if(!preview||viewer.open)return;
+    el('viewer-model').textContent=el('garage-model').textContent;
+    el('viewer-space').append(canvas);
+    viewer.showModal();
+    preview.reset();
+  };
+  el('viewer-close').onclick=()=>viewer.close();
+  viewer.onclose=()=>{stage.prepend(canvas);preview.reset();};
+  el('viewer-more').onclick=()=>preview.zoom(1.2);
+  el('viewer-less').onclick=()=>preview.zoom(1/1.2);
+  el('viewer-reset').onclick=()=>preview.reset();
   let tab='rent',selection=fleet[0],confirmation=null;
   function renderGarage(){
     const c=state.market.career, a=career(state),q=storage.rentalStatus();
@@ -70,12 +83,11 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
       list.append(button);
     }
     const model=selection,price=priceFor(model,state),have=c.owned.includes(model.id),park=model.id===c.active;
-    const canvas=el('garage-preview');
     if(!canvas.hidden){
       try{
         preview ||= showroom(canvas);
-        preview({slot:0,id:0,color:model.color});
-      }catch{canvas.hidden=true;}
+        preview({slot:0,id:0,color:model.color,edition:model});
+      }catch(error){stage.hidden=canvas.hidden=true;console.warn('Осмотр снегохода недоступен',error);}
     }
     el('garage-model').textContent=model.name;
     el('garage-spec').textContent=model.type+'   /   '+model.kmh+' км/ч   /   '+model.power.toLocaleString('ru-RU')+' м/с²';
