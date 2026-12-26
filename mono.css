@@ -413,3 +413,213 @@
   #game #overlay #account-title {font-size:32px}
   #game #overlay #account-screen footer {justify-content:center}
 }
+
+
+/* Разделы меню. Прокручивается только содержимое под шапкой. */
+#game #overlay:has(> :is(.lake-page,#admin-screen,#holiday-screen):not([hidden])) {
+  --gutter:clamp(20px,4.2vw,104px);
+  --row-space:clamp(16px,3.5vh,48px);
+  --inset-left:max(var(--gutter),env(safe-area-inset-left));
+  --inset-right:max(var(--gutter),env(safe-area-inset-right));
+  padding:0;background:#131313;
+}
+#game #overlay section.menu-card.lake-page:not([hidden]),
+#game #overlay #admin-screen,
+#game #overlay #holiday-screen:not([hidden]) {
+  width:100%;height:100%;max-width:none;max-height:none;min-height:0;
+  padding:0;gap:0;border:none;border-radius:0;box-shadow:none;
+  background:linear-gradient(118deg,#202020,#101010 88%);color:#fff;text-align:left;
+}
+#game #overlay section.menu-card.lake-page:not([hidden]) {
+  grid-template:auto minmax(0,1fr) / minmax(0,1fr);overflow:hidden;
+}
+#game #overlay .lake-page .page-heading {
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:max(14px,env(safe-area-inset-top)) var(--inset-right) 14px var(--inset-left);
+  background:#0d0d0d;border-bottom:1px solid var(--edge);
+  min-height:clamp(72px,11vh,112px);
+}
+#game #overlay .lake-page .page-heading h2 {font-size:clamp(24px,2.35vw,40px)}
+#game #overlay .lake-page .page-heading .button {min-height:38px;min-width:0;gap:8px;padding:6px 14px;font-size:14px;white-space:nowrap}
+#game #overlay .lake-page :is(.page-body,.graphics-scroll) {
+  min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:var(--row-space) var(--inset-right) max(var(--row-space),env(safe-area-inset-bottom)) var(--inset-left);
+  scrollbar-width:thin;
+}
+#game #overlay .lake-page .page-body {display:grid;gap:clamp(12px,1.4vw,26px);align-content:start;grid-template-columns:minmax(0,1fr)}
+#game #overlay .lake-page .page-body h3,#game #overlay .lake-page legend {
+  color:#f3f3f3;font:500 clamp(19px,1.55vw,27px)/1.22 var(--display);
+  letter-spacing:.035em;text-transform:uppercase;
+}
+#game #overlay .lake-page .page-body h3 {margin:0 0 10px}
+#game #overlay .lake-page .page-body :is(button,summary.button) {min-height:46px;font-size:clamp(14px,1.05vw,19px)}
+#game #overlay .lake-page .page-body p {line-height:1.5}
+#game #overlay #settings-screen .page-body {
+  grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:clamp(24px,4vw,86px);
+}
+#game #overlay .preferences {align-self:start;display:grid;gap:12px;min-width:0}
+#game #overlay .preferences .slider {display:flex;align-items:center;justify-content:space-between;gap:12px;color:#eee;font-size:clamp(15px,1.15vw,21px);margin-top:12px}
+#game #overlay .preferences output {font:500 19px/1.3 var(--display)}
+#game #overlay .preferences input {width:100%;margin:0 0 10px;min-width:0}
+#game #overlay .preferences :is(button,summary.button) {justify-content:start;cursor:pointer;padding:12px 16px;gap:14px}
+#game #overlay .preferences :is(button,summary)::after {
+  content:"";width:7px;height:7px;transform:rotate(45deg);border:solid #ddd;border-width:1px 1px 0 0;margin:0 3px 0 auto;
+}
+#game #overlay .preferences summary.button::after {transform:rotate(135deg)}
+#game #overlay .preferences details[open] summary::after {transform:rotate(-45deg)}
+#game #overlay .bindings {min-width:0;border-left:1px solid var(--edge);padding-left:clamp(22px,4vw,86px)}
+.key-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,55px)}
+.key-columns h4 {font:600 clamp(11px,.85vw,15px)/1.4 var(--sans);text-transform:uppercase;letter-spacing:.14em;color:#bfbfbf;margin:16px 0 6px}
+.key-columns dl>div {display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #fff2;padding:6px 0;min-height:clamp(32px,4.75vh,56px)}
+#game #overlay .key-columns dt {font-size:clamp(13px,1vw,18px);line-height:1.3;color:#eee}
+#game #overlay .key-columns dd {margin:0}
+#game #overlay .key-columns kbd {display:block;padding:3px 7px;min-width:25px;text-align:center;border-radius:3px;border:1px solid #fff4;white-space:nowrap;font:600 clamp(11px,.85vw,15px)/1.3 var(--sans);color:white}
+#game #overlay #graphics-screen.lake-page {grid-template-rows:auto minmax(0,1fr) auto}
+#game #overlay #graphics-screen .graphics-row {
+  background:none;border:0;border-bottom:1px solid var(--edge);
+  min-width:0;gap:14px;min-height:clamp(50px,6vh,70px);padding:5px 0;
+}
+#game #overlay #graphics-screen .graphics-row select {min-width:0;width:100%;font-size:14px}
+#game #overlay #graphics-screen .graphics-scroll>label {
+  margin-bottom:12px;display:flex;justify-content:space-between;gap:16px;padding:12px 18px;
+  background:#ffffff09;border:1px solid var(--edge);font-size:16px;color:#fff;
+}
+#game #overlay #graphics-screen #graphics-preset {width:min(58%,340px)}
+#game #overlay #graphics-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:24px 5vw}
+#game #overlay #graphics-screen fieldset {border:0;margin-top:14px}
+#game #overlay #graphics-screen legend {margin-bottom:8px}
+#game #overlay #graphics-screen details.graphics-row {display:block;margin-top:16px}
+#game #overlay #graphics-status:not(:empty) {background:#0e0e0e;border-top:1px solid var(--edge);padding:10px var(--inset-right) max(10px,env(safe-area-inset-bottom)) var(--inset-left)}
+#game #overlay #actions-screen .page-body {grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,60px)}
+#game #overlay #actions-screen .page-body section {display:grid;align-content:start;gap:8px}
+#game #overlay #actions-screen .page-body button {min-height:clamp(50px,8vh,88px);padding:12px 16px}
+#game #overlay #actions-screen .page-body button+h3 {margin-top:16px}
+#game #overlay #actions-screen .page-body kbd {white-space:nowrap}
+#game #overlay #records-screen .page-body {grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:5vw}
+.record-filters {display:grid;gap:14px;align-content:start}
+#game #overlay #account-records {align-content:start;margin:0}
+#game #overlay #account-records li.record-entry {padding:14px 18px;background:#ffffff09;color:#fff}
+#game #overlay #account-records li:first-child.record-entry {background:#ffffff13}
+#game #overlay .lake-page .page-body:has(.field-notes) {
+  align-content:center;align-content:safe center;align-items:center;
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:6vw;
+  padding-left:max(7vw,env(safe-area-inset-left));padding-right:max(7vw,env(safe-area-inset-right));
+}
+.field-notes {display:grid;align-content:center;gap:16px;min-width:0}
+#game #overlay .field-notes p {font-size:clamp(16px,1.35vw,23px);line-height:1.55}
+#game #overlay .field-notes :is(#tutorial-step,#session-total,#journal-summary,#thermos-detail) {color:white;font:500 clamp(22px,2.2vw,38px)/1.32 var(--display)}
+#game #overlay .field-notes .result-list {max-height:none;overflow:visible}
+#game #overlay .result-list:empty {display:none}
+.page-art {width:100%;height:min(49vh,36vw);opacity:.78;filter:drop-shadow(0 15px 24px #0006)}
+#game #overlay #gear-screen .page-body {grid-template-columns:repeat(3,minmax(0,1fr));align-content:safe center}
+#game #overlay #gear-screen :is(#gear-detail,#gear-items) {grid-column:1/-1}
+#game #overlay #gear-detail {font-size:clamp(15px,1.15vw,20px)}
+#game #overlay #gear-screen #gear-items {gap:clamp(12px,1.4vw,26px)}
+#game #overlay #gear-items button {font:500 clamp(18px,1.8vw,34px)/1.2 var(--display);min-height:clamp(160px,42vh,600px);gap:9px}
+#game #overlay #gear-items small {font:400 14px var(--sans)}
+#game #overlay #gear-screen .page-body>.button {justify-content:center;text-align:center}
+
+
+#game #overlay #gear-screen #gear-items svg {width:78%;height:clamp(78px,25vh,400px);margin-bottom:4px;pointer-events:none}
+#game #overlay #graphics-title {order:-1;margin-right:auto}
+#game #overlay #graphics-back {order:1}
+#game #overlay #fish-forecast {grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:4vw}
+.forecast-options,.forecast-report {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px}
+#game #overlay #fish-forecast select {width:100%;min-width:0}
+#game #overlay #fish-forecast h3 {margin-block:6px 0}
+#game #overlay #fish-guide .result-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));column-gap:3vw}
+#game #overlay #fish-guide li {flex-direction:column}
+#game #overlay #fish-guide li span {text-align:left}
+#game #overlay #admin-screen,#game #overlay #holiday-screen:not([hidden]) {
+  padding:max(16px,env(safe-area-inset-top)) var(--inset-right) max(16px,env(safe-area-inset-bottom)) var(--inset-left);
+  gap:clamp(9px,1.8vh,22px);color-scheme:dark;
+}
+#game #overlay #admin-screen .ad-head h2 {font:500 clamp(21px,2.3vw,40px)/1.2 var(--display);letter-spacing:.01em;text-transform:uppercase}
+#game #overlay #admin-screen :is(button,select,input:not([type=range])) {border-radius:3px;background:#202020;color:#fff;border-color:#fff3}
+#game #overlay #admin-screen button:enabled:hover {background:#333}
+#game #overlay #admin-screen :is(.ad-primary,button[aria-pressed=true]) {color:#111;background:#eee}
+#game #overlay #admin-screen :is(.ad-primary,button[aria-pressed=true]):enabled:hover {color:#111;background:#ddd}
+#game #overlay #admin-screen :is(.ad-danger,#ad-yes) {background:#491d1d;color:#fff;border-color:#ffb0b0}
+#game #overlay #admin-screen input[type=range] {accent-color:#eee}
+#game #overlay #admin-screen :focus-visible {outline-color:#fff}
+#game #overlay #holiday-screen #style-body {grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:3vw}
+#game #overlay #holiday-screen #style-card {min-height:0;overflow:auto}
+#game #overlay #holiday-screen #style-model {min-height:135px;flex:1;object-fit:contain}
+#game #overlay #holiday-screen #style-list button[aria-pressed=true] small {color:inherit}
+#game #overlay #holiday-screen #tree-body {align-self:center;width:min(100%,860px);gap:18px}
+#game #overlay #holiday-screen #tree-body p {color:#ddd}
+@media(max-width:1000px) {
+  #game #overlay:has(> :is(.lake-page,#admin-screen,#holiday-screen):not([hidden])) {--gutter:2.5vw}
+  #game #overlay #settings-screen .page-body {grid-template-columns:minmax(0,45fr) minmax(0,55fr)}
+  .key-columns {grid-template-columns:minmax(0,1fr);gap:0}
+  #game #overlay #graphics-controls {grid-template-columns:minmax(0,1fr);gap:10px}
+  #game #overlay #actions-screen .page-body {gap:14px}
+  #game #overlay #actions-screen .page-body button {padding:8px;gap:5px}
+  #game #overlay #fish-forecast {grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:2.5vw}
+}
+@media(max-width:780px) {
+  #game #overlay #actions-screen .page-body {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #game #overlay #actions-screen .page-body section:last-child {grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #game #overlay #actions-screen h3 {grid-column:1/-1}
+  #game #overlay :is(#fish-forecast,#records-screen .page-body) {grid-template-columns:minmax(0,1fr);gap:16px}
+  #game #overlay #graphics-screen .graphics-row {gap:9px}
+}
+@media(max-width:640px),(max-height:530px) {
+  #game #overlay:has(> :is(.lake-page,#admin-screen,#holiday-screen):not([hidden])) {--row-space:12px;--gutter:max(12px,3vw)}
+  #game #overlay .lake-page .page-heading {gap:7px;min-height:52px;padding-block:max(7px,env(safe-area-inset-top)) 7px}
+  #game #overlay .lake-page .page-heading h2 {font-size:21px}
+  #game #overlay .lake-page .page-heading .button {padding:7px 10px;font-size:13px;gap:5px}
+  #game #overlay .lake-page .page-body :is(button,summary.button) {font-size:13px;min-height:42px}
+  #game #overlay #admin-screen,#game #overlay #holiday-screen:not([hidden]) {gap:7px;padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+  #game #overlay #holiday-screen #style-body {gap:8px;grid-template-columns:minmax(0,41fr) minmax(0,59fr)}
+  #game #overlay #holiday-screen #holiday-tabs button {padding:7px 4px;font-size:12px;min-height:36px}
+  #game #overlay #holiday-screen #style-list button {padding:8px;align-items:flex-start;flex-direction:column;gap:3px;min-height:0;flex:none;overflow-wrap:anywhere}
+  #game #overlay #holiday-screen #style-model {min-height:88px;max-height:43dvh}
+  #game #overlay #gear-screen #gear-items {gap:6px}
+  #game #overlay #gear-screen #gear-items button {min-height:0;padding:10px 3px;gap:5px}
+  #game #overlay #gear-screen #gear-items span {font-size:17px}
+  #game #overlay #gear-screen #gear-items small {font-size:12px}
+  #game #overlay #gear-screen #gear-items svg {height:clamp(57px,18vh,145px)}
+  #game #overlay .lake-page .page-body:has(.field-notes) {gap:16px;padding-inline:var(--inset-left) var(--inset-right)}
+  #game #overlay #graphics-screen .graphics-row {min-height:42px}
+  #game #overlay #graphics-screen .graphics-scroll>label {padding:8px 10px}
+  #game #overlay #graphics-status:not(:empty) {font-size:11px;padding-block:5px max(5px,env(safe-area-inset-bottom))}
+}
+@media(max-width:640px) {
+  #game #overlay #settings-screen .page-body {grid-template-columns:minmax(0,1fr)}
+  #game #overlay .bindings {padding:20px 0 0;border-left:none;border-top:1px solid var(--edge)}
+  #game #overlay .preferences {gap:9px}
+  #game #overlay .lake-page .page-body:has(.field-notes) {grid-template-columns:minmax(0,1fr)}
+  .page-art {order:-1;height:clamp(96px,20vh,180px)}
+  #game #overlay #actions-screen .page-body {grid-template-columns:minmax(0,1fr)}
+  #game #overlay #actions-screen .page-body section:last-child {grid-template-columns:minmax(0,1fr)}
+  #game #overlay #actions-screen .page-body section {gap:5px}
+  #game #overlay #actions-screen .page-body button {padding:8px 12px}
+  #game #overlay #gear-screen .page-body {grid-template-columns:minmax(0,1fr)}
+  #game #overlay #holiday-screen h2 {font-size:19px}
+  #game #overlay #holiday-screen #style-list button {font-size:12px}
+  #game #overlay #holiday-screen #style-body {min-height:300px}
+  #game #overlay .forecast-tabs button {padding:5px}
+}
+@media(max-width:380px) {
+  #game #overlay .lake-page .page-heading h2 {font-size:19px}
+  #game #overlay .lake-page .page-heading .button {font-size:12px;padding-inline:8px}
+  #game #overlay #holiday-screen #holiday-tabs button {font-size:10px}
+  #game #overlay #graphics-back svg {display:none}
+}
+
+@media(max-width:640px) and (orientation:portrait) {
+  #game #overlay #holiday-screen #style-body {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(128px,1fr);min-height:420px}
+  #game #overlay #holiday-screen #style-card {grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}
+  #game #overlay #holiday-screen #style-model {grid-column:1/-1;width:100%;height:clamp(125px,32vh,330px)}
+  #game #overlay #holiday-screen #style-action {grid-area:2/2/4/3}
+  #game #overlay #holiday-screen #style-list button {flex-direction:row;align-items:center;font-size:14px;min-height:44px}
+}
+@media(min-width:641px) and (max-height:530px) {
+  #game #overlay .preferences {gap:5px}
+  #game #overlay .preferences .slider {margin-top:2px;font-size:14px}
+  #game #overlay .preferences input {margin:0 0 3px;height:20px}
+  #game #overlay .preferences :is(button,summary.button) {padding:6px 10px;min-height:36px}
+  #game #overlay .preferences h3 {margin-bottom:4px}
+  #game #overlay #gear-screen #gear-items svg {height:clamp(60px,22vh,105px)}
+}

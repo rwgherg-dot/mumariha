@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
   <link rel="stylesheet" href="./admin.css?v=odds1">
   <link rel="stylesheet" href="./holiday.css?v=gift1">
-  <link rel="stylesheet" href="./mono.css?v=parking2">
+  <link rel="stylesheet" href="./mono.css?v=pages1">
   <script type="importmap">
  {
     "imports": {
@@ -30,7 +30,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=parking2"></script>
+  <script type="module" src="./03-game.js?v=pages1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -181,51 +181,64 @@
         </footer>
       </section>
 
-      <section id="records-screen" class="menu-card records-card" hidden aria-labelledby="records-title">
-        <h2 id="records-title">Топ-5 рыбаков</h2>
-        <div class="account-periods">
-          <button type="button" data-record-period="day">24 часа</button>
-          <button type="button" data-record-period="week" aria-pressed="true">Неделя</button>
-          <button type="button" data-record-period="all">Всё время</button>
+      <section id="records-screen" class="menu-card lake-page records-card" hidden aria-labelledby="records-title">
+        <header class="page-heading">
+          <h2 id="records-title">Топ-5 рыбаков</h2>
+          <button id="records-back" class="button button-ghost page-return" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Назад</button>
+        </header>
+        <div class="page-body">
+          <div class="record-filters">
+            <div class="account-periods">
+              <button type="button" data-record-period="day">24 часа</button>
+              <button type="button" data-record-period="week" aria-pressed="true">Неделя</button>
+              <button type="button" data-record-period="all">Всё время</button>
+            </div>
+            <label for="record-species">Вид рыбы</label>
+            <select id="record-species">
+              <option value="">Все виды</option>
+              <option value="perch">Окунь</option>
+              <option value="bream">Лещ</option>
+              <option value="pike">Щука</option>
+              <option value="burbot">Налим</option>
+              <option value="roach">Плотва</option>
+              <option value="zander">Судак</option>
+              <option value="ruff">Ёрш</option>
+              <option value="silver-bream">Густера</option>
+              <option value="ide">Язь</option>
+              <option value="berch">Берш</option>
+              <option value="dace">Елец</option>
+              <option value="rudd">Краснопёрка</option>
+              <option value="bleak">Уклейка</option>
+              <option value="crucian">Карась</option>
+              <option value="chub">Голавль</option>
+              <option value="whitefish">Сиг</option>
+            </select>
+            <p>1000 ₽ за первое место по виду рыбы, удержанное 7 дней.</p>
+          </div>
+          <ol id="account-records"></ol>
         </div>
-        <label for="record-species">Вид рыбы</label>
-        <select id="record-species">
-          <option value="">Все виды</option>
-          <option value="perch">Окунь</option>
-          <option value="bream">Лещ</option>
-          <option value="pike">Щука</option>
-          <option value="burbot">Налим</option>
-          <option value="roach">Плотва</option>
-          <option value="zander">Судак</option>
-          <option value="ruff">Ёрш</option>
-          <option value="silver-bream">Густера</option>
-          <option value="ide">Язь</option>
-          <option value="berch">Берш</option>
-          <option value="dace">Елец</option>
-          <option value="rudd">Краснопёрка</option>
-          <option value="bleak">Уклейка</option>
-          <option value="crucian">Карась</option>
-          <option value="chub">Голавль</option>
-          <option value="whitefish">Сиг</option>
-        </select>
-        <p>1000 ₽ за первое место по виду рыбы, удержанное 7 дней.</p>
-        <ol id="account-records"></ol>
-        <button id="records-back" class="button button-ghost" type="button">Назад</button>
       </section>
 
-      <section id="rooms-screen" class="menu-card" hidden aria-labelledby="rooms-title">
-        <h2 id="rooms-title">Игра с друзьями</h2>
-        <p>Все игроки подключаются к одному общему заливу. Можно отключиться и продолжить одному.</p>
-        <label for="room-name">Твоё имя</label>
-        <input id="room-name" maxlength="22" value="Рыбак" autocomplete="nickname">
-        <input id="room-invite" type="hidden" autocomplete="off">
-        <button id="room-create" class="button button-orange" type="button">Подключиться к серверу</button>
-        <button id="room-join" class="button button-ghost" type="button" hidden>Подключиться</button>
-        <button id="room-copy" class="button button-ghost" type="button" hidden>Скопировать приглашение</button>
-        <button id="room-leave" class="button button-ghost" type="button" hidden>Отключиться от сервера</button>
-        <p id="room-status" role="status">Можно играть одному или с друзьями.</p>
-        <p id="room-players"></p>
-        <button id="room-back" class="button button-ghost" type="button">Назад</button>
+      <section id="rooms-screen" class="menu-card lake-page" hidden aria-labelledby="rooms-title">
+        <header class="page-heading">
+          <h2 id="rooms-title">Игра с друзьями</h2>
+          <button id="room-back" class="button button-ghost page-return" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Назад</button>
+        </header>
+        <div class="page-body">
+          <div class="field-notes">
+            <p>Все игроки подключаются к одному общему заливу. Можно отключиться и продолжить одному.</p>
+            <label for="room-name">Твоё имя</label>
+            <input id="room-name" maxlength="22" value="Рыбак" autocomplete="nickname">
+            <input id="room-invite" type="hidden" autocomplete="off">
+            <button id="room-create" class="button button-orange" type="button">Подключиться к серверу</button>
+            <button id="room-join" class="button button-ghost" type="button" hidden>Подключиться</button>
+            <button id="room-copy" class="button button-ghost" type="button" hidden>Скопировать приглашение</button>
+            <button id="room-leave" class="button button-ghost" type="button" hidden>Отключиться от сервера</button>
+            <p id="room-status" role="status">Можно играть одному или с друзьями.</p>
+            <p id="room-players"></p>
+          </div>
+          <svg class="page-art" aria-hidden="true"><use href="./assets/images/ice-menu.svg#compass"/></svg>
+        </div>
       </section>
 
       <section id="admin-screen" hidden aria-labelledby="admin-title">
@@ -363,30 +376,84 @@
         </dialog>
       </section>
 
-      <section id="settings-screen" class="menu-card" hidden aria-labelledby="settings-title">
-        <h2 id="settings-title">Настройки</h2>
-        <label class="slider" for="volume">Громкость <output id="volume-value" for="volume">60%</output></label>
-        <input id="volume" type="range" min="0" max="100" step="1" value="60">
-        <label class="slider" for="sensitivity">Чувствительность камеры <output id="sensitivity-value" for="sensitivity">100%</output></label>
-        <input id="sensitivity" type="range" min="25" max="200" step="5" value="100">
-        <button id="graphics-open" class="button button-ghost" type="button">Графика</button>
-        <details>
-          <summary class="button button-ghost">Назначение кнопок</summary>
-          <p>При касании дна кивок распрямится. Снасть сама приподнимет приманку на 10 см или вернётся к выбранной высоте для этой лунки. Меняй высоту колёсиком, стрелками ↑ ↓ или по кругу кнопкой «Глубина» (Z). Следи за кивком. Плавно приподними приманку, выдержи паузу около секунды и коротко качни её. Если кончик резко согнулся или распрямился, подсекай пробелом или кнопкой «Подсечь».</p>
-          <p>На мормышке делай паузы 1–3 секунды, на блесне и балансире — 2–5 секунд. На мотыля можно ловить неподвижно. Одиночный тычок ещё не означает, что рыба взяла наживку.</p>
-          <p>Если леска ушла вправо, веди удочку влево клавишей A. Если влево — жми D. На телефоне двигай джойстик в противоположную сторону. Когда леска вернётся в центр, отпусти управление. При сильном рывке отпусти подмотку. Как только удочка начнёт разгибаться, снова тяни. После поимки стайной рыбы попробуй ту же глубину в той же лунке в ближайшие 100 секунд.</p>
-          <p>WASD — движение, мышь — обзор. Esc — меню.</p>
-          <p>E — действие, F — удочка, пробел — бурение, подсечка и подмотка, Q — корыто. L — фары снегохода. Y — переносной свет, U — поставить или забрать.</p>
-          <p>R — сесть или встать, T — жерлица, V — сменить наживку, C — прикормить или играть приманкой, H — термос, B — поговорить.</p>
-          <p>M — снегоход, G — верёвка, X — сесть в корыто или выйти, J — дневник, Tab — дополнительные действия. Shift или пробел — тормоз.</p>
-        </details>
-        <button id="tutorial-open" class="button button-ghost" type="button">Обучение</button>
-        <button class="button button-ghost" type="button" data-pause>Назад</button>
+      <section id="settings-screen" class="menu-card lake-page" hidden aria-labelledby="settings-title">
+        <header class="page-heading">
+          <h2 id="settings-title">Настройки</h2>
+          <button class="button button-ghost page-return" type="button" data-pause><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Назад</button>
+        </header>
+        <div class="page-body">
+          <section class="preferences">
+            <h3>Звук и камера</h3>
+            <label class="slider" for="volume">Громкость <output id="volume-value" for="volume">60%</output></label>
+            <input id="volume" type="range" min="0" max="100" step="1" value="60">
+            <label class="slider" for="sensitivity">Чувствительность камеры <output id="sensitivity-value" for="sensitivity">100%</output></label>
+            <input id="sensitivity" type="range" min="25" max="200" step="5" value="100">
+            <button id="graphics-open" class="button button-ghost" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM12 17v4M7 21h10"/></svg>Графика</button>
+            <button id="tutorial-open" class="button button-ghost" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Обучение</button>
+            <details>
+              <summary class="button button-ghost"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M2 12Q10 2 18 12 10 22 2 12ZM18 12l4-4v8zM7 11h.2"/></svg>Техника ловли</summary>
+              <p>При касании дна кивок распрямится. Снасть сама приподнимет приманку на 10 см или вернётся к выбранной высоте для этой лунки. Меняй высоту колёсиком, стрелками ↑ ↓ или по кругу кнопкой «Глубина» (Z). Следи за кивком. Плавно приподними приманку, выдержи паузу около секунды и коротко качни её. Если кончик резко согнулся или распрямился, подсекай пробелом или кнопкой «Подсечь».</p>
+              <p>На мормышке делай паузы 1–3 секунды, на блесне и балансире — 2–5 секунд. На мотыля можно ловить неподвижно. Одиночный тычок ещё не означает, что рыба взяла наживку.</p>
+              <p>Если леска ушла вправо, веди удочку влево клавишей A. Если влево — жми D. На телефоне двигай джойстик в противоположную сторону. Когда леска вернётся в центр, отпусти управление. При сильном рывке отпусти подмотку. Как только удочка начнёт разгибаться, снова тяни. После поимки стайной рыбы попробуй ту же глубину в той же лунке в ближайшие 100 секунд.</p>
+            </details>
+          </section>
+          <section class="bindings">
+            <h3>Назначение кнопок</h3>
+            <div class="key-columns">
+              <div>
+                <section>
+                  <h4>Персонаж</h4>
+                  <dl>
+                    <div><dt>Движение</dt><dd><kbd>WASD</kbd></dd></div>
+                    <div><dt>Обзор</dt><dd><kbd>Мышь</kbd></dd></div>
+                    <div><dt>Действие</dt><dd><kbd>E</kbd></dd></div>
+                    <div><dt>Сесть или встать</dt><dd><kbd>R</kbd></dd></div>
+                    <div><dt>Корыто</dt><dd><kbd>Q</kbd></dd></div>
+                    <div><dt>Поговорить</dt><dd><kbd>B</kbd></dd></div>
+                    <div><dt>Термос</dt><dd><kbd>H</kbd></dd></div>
+                  </dl>
+                </section>
+                <section>
+                  <h4>Меню</h4>
+                  <dl>
+                    <div><dt>Пауза</dt><dd><kbd>Esc</kbd></dd></div>
+                    <div><dt>Действия</dt><dd><kbd>Tab</kbd></dd></div>
+                    <div><dt>Дневник рыбака</dt><dd><kbd>J</kbd></dd></div>
+                  </dl>
+                </section>
+              </div>
+              <div>
+                <section>
+                  <h4>Рыбалка</h4>
+                  <dl>
+                    <div><dt>Удочка</dt><dd><kbd>F</kbd></dd></div>
+                    <div><dt>Бурить, подсекать, подматывать</dt><dd><kbd>Пробел</kbd></dd></div>
+                    <div><dt>Жерлица</dt><dd><kbd>T</kbd></dd></div>
+                    <div><dt>Сменить наживку</dt><dd><kbd>V</kbd></dd></div>
+                    <div><dt>Прикормить или играть приманкой</dt><dd><kbd>C</kbd></dd></div>
+                    <div><dt>Переносной свет</dt><dd><kbd>Y</kbd></dd></div>
+                    <div><dt>Поставить или забрать свет</dt><dd><kbd>U</kbd></dd></div>
+                  </dl>
+                </section>
+                <section>
+                  <h4>Транспорт</h4>
+                  <dl>
+                    <div><dt>Снегоход</dt><dd><kbd>M</kbd></dd></div>
+                    <div><dt>Фары</dt><dd><kbd>L</kbd></dd></div>
+                    <div><dt>Верёвка</dt><dd><kbd>G</kbd></dd></div>
+                    <div><dt>Сесть в корыто или выйти</dt><dd><kbd>X</kbd></dd></div>
+                    <div><dt>Тормоз</dt><dd><kbd>Shift / Пробел</kbd></dd></div>
+                  </dl>
+                </section>
+              </div>
+            </div>
+          </section>
+        </div>
       </section>
 
-      <section id="graphics-screen" class="menu-card" hidden aria-labelledby="graphics-title">
-        <div class="graphics-top">
-          <button id="graphics-back" type="button" class="button button-ghost">Назад</button>
+      <section id="graphics-screen" class="menu-card lake-page" hidden aria-labelledby="graphics-title">
+        <div class="graphics-top page-heading">
+          <button id="graphics-back" type="button" class="button button-ghost page-return"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Назад</button>
           <h2 id="graphics-title">Графика</h2>
           <button id="graphics-reset" type="button" class="button button-ghost" aria-label="Вернуть графику по умолчанию">Сбросить</button>
         </div>
@@ -408,12 +475,19 @@
         <p id="graphics-status" role="status"></p>
       </section>
 
-      <section id="tutorial-screen" class="menu-card" hidden aria-labelledby="tutorial-title">
-        <h2 id="tutorial-title">Обучение</h2>
-        <p id="tutorial-step" aria-live="polite"></p>
-        <p id="tutorial-text"></p>
-        <button id="tutorial-next" class="button button-orange" type="button">Далее</button>
-        <button id="tutorial-skip" class="button button-ghost" type="button">Пропустить</button>
+      <section id="tutorial-screen" class="menu-card lake-page" hidden aria-labelledby="tutorial-title">
+        <header class="page-heading">
+          <h2 id="tutorial-title">Обучение</h2>
+        </header>
+        <div class="page-body">
+          <div class="field-notes">
+            <p id="tutorial-step" aria-live="polite"></p>
+            <p id="tutorial-text"></p>
+            <button id="tutorial-next" class="button button-orange" type="button">Далее</button>
+            <button id="tutorial-skip" class="button button-ghost" type="button">Пропустить</button>
+          </div>
+          <svg class="page-art" aria-hidden="true"><use href="./assets/images/ice-menu.svg#rod"/></svg>
+        </div>
       </section>
 
       <section id="specimen-screen" hidden aria-labelledby="fish-species" role="dialog" aria-modal="true">
@@ -427,59 +501,81 @@
           <button type="button" data-resume>Продолжить</button>
         </footer>
       </section>
-      <section id="catch-screen" class="menu-card results" hidden aria-labelledby="catch-title">
-        <h2 id="catch-title">Улов</h2>
-        <p id="session-total"></p>
-        <ul id="session-fish" class="result-list"></ul>
-        <button id="again" class="button button-orange" type="button">Новая сессия</button>
-        <button id="catch-journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
+      <section id="catch-screen" class="menu-card lake-page results" hidden aria-labelledby="catch-title">
+        <header class="page-heading">
+          <h2 id="catch-title">Улов</h2>
+        </header>
+        <div class="page-body">
+          <div class="field-notes">
+            <p id="session-total"></p>
+            <ul id="session-fish" class="result-list"></ul>
+            <button id="again" class="button button-orange" type="button">Новая сессия</button>
+            <button id="catch-journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
+          </div>
+          <svg class="page-art" aria-hidden="true"><use href="./assets/images/ice-menu.svg#perch"/></svg>
+        </div>
       </section>
 
-      <section id="journal-screen" class="menu-card results" hidden aria-labelledby="journal-title">
-        <h2 id="journal-title">Дневник рыбака</h2>
-        <p id="journal-summary"></p>
-        <ul id="journal-fish" class="result-list"></ul>
-        <button id="journal-back" class="button button-ghost" type="button">Назад</button>
+      <section id="journal-screen" class="menu-card lake-page results" hidden aria-labelledby="journal-title">
+        <header class="page-heading">
+          <h2 id="journal-title">Дневник рыбака</h2>
+          <button id="journal-back" class="button button-ghost page-return" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Назад</button>
+        </header>
+        <div class="page-body">
+          <div class="field-notes">
+            <p id="journal-summary"></p>
+            <ul id="journal-fish" class="result-list"></ul>
+          </div>
+          <svg class="page-art" aria-hidden="true"><use href="./assets/images/ice-menu.svg#book"/></svg>
+        </div>
       </section>
-      <section id="fish-screen" class="menu-card results" hidden aria-labelledby="fish-title">
-        <h2 id="fish-title">Рыбалка на озере</h2>
-        <nav class="forecast-tabs" aria-label="Разделы рыбалки">
-          <button type="button" class="button button-ghost" data-fish-tab="forecast" aria-pressed="true" aria-controls="fish-forecast">Прогноз клёва</button>
-          <button type="button" class="button button-ghost" data-fish-tab="weather" aria-pressed="false" aria-controls="fish-weather">Погода</button>
-          <button type="button" class="button button-ghost" data-fish-tab="guide" aria-pressed="false" aria-controls="fish-guide">Рыбы озера</button>
-        </nav>
-        <section id="fish-forecast" class="forecast-body">
-          <label for="forecast-method">Способ ловли</label>
-          <select id="forecast-method"><option value="rod">Зимняя удочка</option><option value="tipup">Жерлица</option></select>
-          <label for="forecast-preview" id="forecast-preview-label">Сравнить приманку (не меняет оснастку)</label>
-          <select id="forecast-preview"><option value="">Текущая приманка</option></select>
-          <div class="forecast-context">
-            <strong id="forecast-bait"></strong><p id="forecast-location"></p>
-            <p id="forecast-conditions"></p><p id="forecast-note" hidden></p>
-          </div>
-          <div class="forecast-metrics">
-            <div><small>Настоящая поклёвка за проверку</small><strong id="forecast-real"></strong></div>
-            <div><small id="forecast-cycle-label">Базовый цикл новой снасти</small><strong id="forecast-interval"></strong></div>
-          </div>
-          <h3>Какой вид клюнет</h3>
-          <p id="forecast-explainer">Доли среди настоящих поклёвок, а не гарантия улова.</p>
-          <ul id="forecast-fish" class="forecast-species"></ul>
-          <h3>Размер рыбы при поклёвке</h3>
-          <div id="forecast-grades" class="forecast-metrics"></div>
-        </section>
-        <section id="fish-weather" class="forecast-body" hidden>
-          <h3 id="forecast-weather-title"></h3>
-          <div id="forecast-weather-details" class="forecast-metrics"></div>
-          <p id="forecast-weather-effect"></p>
-          <h3>Ближайшие изменения</h3>
-          <p>По игровому погодному циклу, если администратор не изменит условия. Время ожидания — реальное при активном ходе игровых часов.</p>
-          <div id="forecast-weather-next" class="forecast-future"></div>
-        </section>
-        <section id="fish-guide" class="forecast-body" hidden>
-          <p id="fish-summary"></p>
-          <ul id="fish-list" class="result-list"></ul>
-        </section>
-        <button id="fish-back" class="button button-ghost" type="button">Назад</button>
+      <section id="fish-screen" class="menu-card lake-page results" hidden aria-labelledby="fish-title">
+        <header class="page-heading">
+          <h2 id="fish-title">Рыбалка на озере</h2>
+          <button id="fish-back" class="button button-ghost page-return" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Назад</button>
+        </header>
+        <div class="page-body">
+          <nav class="forecast-tabs" aria-label="Разделы рыбалки">
+            <button type="button" class="button button-ghost" data-fish-tab="forecast" aria-pressed="true" aria-controls="fish-forecast">Прогноз клёва</button>
+            <button type="button" class="button button-ghost" data-fish-tab="weather" aria-pressed="false" aria-controls="fish-weather">Погода</button>
+            <button type="button" class="button button-ghost" data-fish-tab="guide" aria-pressed="false" aria-controls="fish-guide">Рыбы озера</button>
+          </nav>
+          <section id="fish-forecast" class="forecast-body">
+            <div class="forecast-options">
+              <label for="forecast-method">Способ ловли</label>
+              <select id="forecast-method"><option value="rod">Зимняя удочка</option><option value="tipup">Жерлица</option></select>
+              <label for="forecast-preview" id="forecast-preview-label">Сравнить приманку (не меняет оснастку)</label>
+              <select id="forecast-preview"><option value="">Текущая приманка</option></select>
+              <div class="forecast-context">
+                <strong id="forecast-bait"></strong><p id="forecast-location"></p>
+                <p id="forecast-conditions"></p><p id="forecast-note" hidden></p>
+              </div>
+              <div class="forecast-metrics">
+                <div><small>Настоящая поклёвка за проверку</small><strong id="forecast-real"></strong></div>
+                <div><small id="forecast-cycle-label">Базовый цикл новой снасти</small><strong id="forecast-interval"></strong></div>
+              </div>
+            </div>
+            <div class="forecast-report">
+              <h3>Какой вид клюнет</h3>
+              <p id="forecast-explainer">Доли среди настоящих поклёвок, а не гарантия улова.</p>
+              <ul id="forecast-fish" class="forecast-species"></ul>
+              <h3>Размер рыбы при поклёвке</h3>
+              <div id="forecast-grades" class="forecast-metrics"></div>
+            </div>
+          </section>
+          <section id="fish-weather" class="forecast-body" hidden>
+            <h3 id="forecast-weather-title"></h3>
+            <div id="forecast-weather-details" class="forecast-metrics"></div>
+            <p id="forecast-weather-effect"></p>
+            <h3>Ближайшие изменения</h3>
+            <p>По игровому погодному циклу, если администратор не изменит условия. Время ожидания — реальное при активном ходе игровых часов.</p>
+            <div id="forecast-weather-next" class="forecast-future"></div>
+          </section>
+          <section id="fish-guide" class="forecast-body" hidden>
+            <p id="fish-summary"></p>
+            <ul id="fish-list" class="result-list"></ul>
+          </section>
+        </div>
       </section>
 
       <section hidden id="holiday-screen" class="menu-card" aria-labelledby="holiday-title">
@@ -547,47 +643,69 @@
         </div>
         <p class="market-status" role="status"></p>
       </section>
-      <section id="gear-screen" class="menu-card" hidden aria-labelledby="gear-title">
-        <h2 id="gear-title">Корыто</h2>
-        <p id="gear-detail"></p>
-        <button type="button" id="rig-open" class="menu-button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
-        <div id="gear-items" class="gear-items">
-          <button class="button button-ghost" type="button" data-item="drill">Ледобур</button>
-          <button class="button button-ghost" type="button" data-item="chair">Стул</button>
-          <button class="button button-ghost" type="button" data-item="rod">Удочка</button>
+      <section id="gear-screen" class="menu-card lake-page" hidden aria-labelledby="gear-title">
+        <header class="page-heading">
+          <h2 id="gear-title">Корыто</h2>
+          <button class="button button-ghost page-return" type="button" data-resume><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Закрыть</button>
+        </header>
+        <div class="page-body">
+          <p id="gear-detail"></p>
+          <div id="gear-items" class="gear-items">
+            <button class="button button-ghost" type="button" data-item="drill"><svg aria-hidden="true"><use href="./assets/images/tackle.svg#drill"/></svg><span>Ледобур</span><small></small></button>
+            <button class="button button-ghost" type="button" data-item="chair"><svg aria-hidden="true"><use href="./assets/images/tackle.svg#chair"/></svg><span>Стул</span><small></small></button>
+            <button class="button button-ghost" type="button" data-item="rod"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#rod"/></svg><span>Удочка</span><small></small></button>
+          </div>
+          <button type="button" id="rig-open" class="button button-ghost"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
+          <button id="take-all" class="button button-orange" type="button">Взять всё</button>
+          <button id="rope" class="button button-ghost" type="button">Взять верёвку</button>
         </div>
-        <button id="take-all" class="button button-orange" type="button">Взять всё</button>
-        <button id="rope" class="button button-ghost" type="button">Взять верёвку</button>
-        <button class="button button-ghost" type="button" data-resume>Закрыть</button>
       </section>
 
-      <section id="drink-screen" class="menu-card" hidden aria-labelledby="drink-title">
-        <h2 id="drink-title">Термос</h2>
-        <p id="thermos-detail"></p>
-        <button id="drink" class="button button-orange" type="button">Выпить чай</button>
-        <button id="offer" class="button button-ghost" type="button">Угостить рыбака</button>
-        <button class="button button-ghost" type="button" data-resume>Закрыть</button>
+      <section id="drink-screen" class="menu-card lake-page" hidden aria-labelledby="drink-title">
+        <header class="page-heading">
+          <h2 id="drink-title">Термос</h2>
+          <button class="button button-ghost page-return" type="button" data-resume><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Закрыть</button>
+        </header>
+        <div class="page-body">
+          <div class="field-notes">
+            <p id="thermos-detail"></p>
+            <button id="drink" class="button button-orange" type="button">Выпить чай</button>
+            <button id="offer" class="button button-ghost" type="button">Угостить рыбака</button>
+          </div>
+          <svg class="page-art" aria-hidden="true"><use href="./assets/images/tackle.svg#tea"/></svg>
+        </div>
       </section>
 
-      <section id="actions-screen" class="menu-card" hidden aria-labelledby="actions-title">
-        <h2 id="actions-title">На льду</h2>
-        <button class="button button-ghost" type="button" data-game-action="KeyY">Включить / выключить свет <kbd>Y</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyU">Поставить / забрать свет <kbd>U</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто <kbd>Q</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyV">Поднять рыбу / сменить наживку <kbd>V</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="Feed">Прикормить</button>
-        <button class="button button-ghost" type="button" data-game-action="Thermos">Термос <kbd>H</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyJ">Дневник рыбака <kbd>J</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyN">Сменить цель карты <kbd>N</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyB">Поговорить <kbd>B</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyM">Прокат / снегоход <kbd>M</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyG">Взять / закрепить верёвку <kbd>G</kbd></button>
-        <button class="button button-ghost" type="button" data-game-action="KeyX">Сесть в корыто друга / выйти <kbd>X</kbd></button>
-        <button class="button button-ghost" type="button" data-resume>Закрыть</button>
-        <button id="hide-hud" class="button button-ghost" type="button">Убрать интерфейс <kbd>Alt+U</kbd></button>
+      <section id="actions-screen" class="menu-card lake-page" hidden aria-labelledby="actions-title">
+        <header class="page-heading">
+          <h2 id="actions-title">На льду</h2>
+          <button class="button button-ghost page-return" type="button" data-resume><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7M7 12h14"/></svg>Закрыть</button>
+        </header>
+        <div class="page-body">
+          <section><h3>Рыбалка</h3>
+            <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто <kbd>Q</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyV">Поднять рыбу / сменить наживку <kbd>V</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="Feed">Прикормить</button>
+          </section>
+          <section><h3>На водоёме</h3>
+            <button class="button button-ghost" type="button" data-game-action="KeyY">Включить / выключить свет <kbd>Y</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyU">Поставить / забрать свет <kbd>U</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="Thermos">Термос <kbd>H</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyJ">Дневник рыбака <kbd>J</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyN">Сменить цель карты <kbd>N</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyB">Поговорить <kbd>B</kbd></button>
+          </section>
+          <section><h3>Транспорт</h3>
+            <button class="button button-ghost" type="button" data-game-action="KeyM">Прокат / снегоход <kbd>M</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyG">Взять / закрепить верёвку <kbd>G</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyX">Сесть в корыто друга / выйти <kbd>X</kbd></button>
+            <h3>Экран</h3>
+            <button id="hide-hud" class="button button-ghost" type="button">Убрать интерфейс <kbd>Alt+U</kbd></button>
+          </section>
+        </div>
       </section>
     </div>
   </main>

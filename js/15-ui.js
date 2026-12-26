@@ -3,8 +3,6 @@ import { FISH_STOCK, fishDiet } from './20-tackle.js?v=market3';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
-const ITEMS = { drill: 'Ледобур', chair: 'Стул', rod: 'Удочка' };
-
 function text(element, value) {
   if (element.textContent !== value) element.textContent = value;
 }
@@ -272,13 +270,9 @@ export function createUI(document) {
     text(find('gear-detail'), busy ? 'Закончи рыбалку перед сменой снаряжения.' :
       near ? 'Нажми на предмет, чтобы взять его или положить обратно.' : 'Подойди к корыту, чтобы взять снасти.');
     for (const button of gearButtons) {
-      const raw = button.dataset.item;
-      const item = raw;
-      button.dataset.item = item;
+      const item = button.dataset.item;
       button.disabled = !near || busy;
-      const state = document.createElement('small');
-      state.textContent = equipment.inventory[item] ? 'При себе' : 'В корыте';
-      button.replaceChildren(document.createTextNode(ITEMS[item] || raw), state);
+      text(button.querySelector('small'), equipment.inventory[item] ? 'При себе' : 'В корыте');
     }
     find('take-all').disabled = !near || busy || Object.values(equipment.inventory).every(Boolean);
     find('rope').disabled = busy || !near && !equipment.attached;
