@@ -13,8 +13,8 @@ import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/0
 import { createEquipment } from './js/10-equipment.js?v=lodge1';
 import { createNPCs } from './js/09-fishermen.js?v=polish1';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=rental2';
-import { createAccount } from './js/24-account.js?v=rental2';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=rental3';
+import { createAccount } from './js/24-account.js?v=rental3';
 import { createUI, bindTouch } from './js/15-ui.js?v=rental2';
 import { createMarketUI } from './js/23-market-ui.js?v=kit1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
@@ -458,7 +458,7 @@ function updateRentalScreen(){
   const button=find('rental-confirm');
   find('rental-money').textContent=formatMoney.format(wallet);
   find('rental-terms').textContent=terms.price+' ₽ · '+terms.hours+' игровых часов ('+terms.hours+' реальных минут)';
-  find('rental-penalty').textContent='Просрочка: '+terms.latePerHour+' ₽ за начатый игровой час (1 реальная минута), максимум '+terms.maxLate+' ₽. Срок идёт и после выхода из игры.';
+  find('rental-penalty').textContent='Просрочка: '+terms.latePerHour+' ₽ за начатый игровой час (1 реальная минута), без ограничения. Неоплаченный штраф становится долгом. Срок идёт и после выхода из игры.';
   if(q.active){
     find('rental-status').textContent=q.overdue?'Просрочено на '+rentalGameClock(q.overdue)+' · штраф '+q.late+' ₽':'Осталось '+rentalGameClock(q.remaining)+' ('+rentalClock(q.remaining)+' реального времени)';
     button.textContent='Вернуть снегоход'+(q.late?' · '+q.late+' ₽':'');

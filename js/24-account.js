@@ -1,4 +1,4 @@
-import { createFreshProfile } from './17-storage.js?v=rental2';
+import { createFreshProfile } from './17-storage.js?v=rental3';
 const API = 'https://mumariha-rwgherg-7qfs.onreza.app/api/';
 const ACCOUNT_KEY = 'mumarikha.account.v1';
 const GAME_KEY = 'mumarikha.journal.v1';

@@ -4,10 +4,10 @@ import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from 
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
 // One in-game minute = one real second, as defined in the world clock.
-export const SNOWMOBILE_RENTAL=Object.freeze({price:120,hours:24,gameHourMs:60000,latePerHour:10,maxLate:120});
+export const SNOWMOBILE_RENTAL=Object.freeze({price:120,hours:24,gameHourMs:60000,latePerHour:10});
 function readRental(value){
   const until=Number.isSafeInteger(value?.until)&&value.until>0?value.until:0;
-  const debt=Number.isSafeInteger(value?.debt)?Math.max(0,Math.min(SNOWMOBILE_RENTAL.maxLate,value.debt)):0;
+  const debt=Number.isSafeInteger(value?.debt)?Math.max(0,value.debt):0;
   return until||debt?{until,debt}:null;
 }
 
@@ -241,7 +241,7 @@ export function createStorage() {
   function rentalStatus(now=Math.floor(rentalClock())){
     const lease=readRental(market.rental),until=lease?.until||0,debt=lease?.debt||0;
     const remaining=until?Math.max(0,until-now):0,overdue=until?Math.max(0,now-until):0;
-    const late=Math.min(SNOWMOBILE_RENTAL.maxLate,Math.ceil(overdue/SNOWMOBILE_RENTAL.gameHourMs)*SNOWMOBILE_RENTAL.latePerHour);
+    const late=Math.ceil(overdue/SNOWMOBILE_RENTAL.gameHourMs)*SNOWMOBILE_RENTAL.latePerHour;
     return {active:until>0,until,debt,remaining,overdue,late};
   }
   function rentSnowmobile(now=Math.floor(rentalClock())){
