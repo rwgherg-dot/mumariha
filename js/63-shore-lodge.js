@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=rental2';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeBounds, lodgeGap, worldPoint } from './63-lodge-layout.js?v=rental2';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeBounds, lodgeGap, worldPoint } from './63-lodge-layout.js?v=compact1';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -206,8 +206,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     add(material,rawGeometry(p,uv,front?[0,1,2]:[2,1,0]));
   }
 
-  function pitchedRoof(cx,cz,w,d,eave,rise,chimneyXs=[],frontDecor=true) {
-    const overW=w+.84,overD=d+.9,run=overW/2,actualRise=rise*overW/w;
+  function pitchedRoof(cx,cz,w,d,eave,rise,chimneyXs=[],frontDecor=true,overhangX=.84) {
+    const overW=w+overhangX,overD=d+.9,run=overW/2,actualRise=rise*overW/w;
     const actualEave=eave+rise-actualRise;
     const angle=Math.atan2(actualRise,run),length=Math.hypot(run,actualRise);
     for(const side of [-1,1]){
@@ -362,119 +362,112 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   const xMin=main.x-main.w/2,xMax=main.x+main.w/2;
   const floor=Math.max(cornerHeight(main.x,main.z,main.w,main.d).max,
     cornerHeight(annex.x,annex.z,annex.w,annex.d).max)+.09;
-  const h=3.62,eave=floor+h,rise=2.76;
+  // Three genuinely separate one-storey stalls: shallow rooms, their own
+  // partitions and gables, joined by common foundations/side walls.
+  const h=2.53,eave=floor+h,rise=.69;
+  const bayW=main.w/3,opening=3.65,centers=[main.x-bayW,main.x,main.x+bayW];
   foundation(main.x,main.z,main.w,main.d,floor);
   foundation(annex.x,annex.z,annex.w,annex.d,floor);
-  solid(main.x,main.z,main.w+.22,main.d+.20);
+  solid(main.x,main.z+.18,main.w+.18,main.d+.45);
   solid(annex.x,annex.z,annex.w+.22,annex.d+.20);
-
-  // The actual counter fronts are openings. There is no large invisible
-  // outer model obstructing the existing trader interaction anchor.
-  wall(main.x,main.z,main.w,main.d,floor,h,[1]);
   box(m.siding,main.x,floor+h/2,back,main.w,h,.17);
-  box(m.inside,main.x,floor+h/2,back+.20,main.w-.25,h-.08,.11);
-  box(m.inside,main.x,floor+.08,main.z,main.w-.19,.095,main.d-.15);
-  box(m.inside,main.x,eave-.15,main.z,main.w-.10,.14,main.d-.08);
-  const centers=[main.x-5.50,main.x,main.x+5.50],opening=4.16;
-  const limits=[xMin,...centers.flatMap(x=>[x-opening/2,x+opening/2]),xMax];
-  for(let k=0;k<limits.length-1;k++){
-    const a=limits[k],b=limits[k+1];
-    if(k%2===0)box(m.siding,(a+b)/2,floor+h/2,front,b-a,h,.18);
-  }
-  box(m.siding,main.x,floor+.51,front,main.w,1.02,.18);
-  box(m.siding,main.x,floor+3.26,front,main.w,.72,.19);
-  box(m.wood,main.x,eave-.10,front+.10,main.w+.13,.245,.21);
-  box(m.wood,main.x,floor+.17,front+.10,main.w+.12,.13,.19);
-  for(const x of [xMin+.08,...centers.flatMap(c=>[c-opening/2-.055,c+opening/2+.055]),xMax-.10]){
-    box(m.stone,x,floor+.16,front+.16,.41,.42,.41);
-    box(m.wood,x,floor+1.96,front+.16,.27,3.22,.29);
-    box(m.iron,x,floor+.40,front+.16,.29,.12,.32);
-    for(const y of [floor+.53,floor+3.17]){
-      cylinder(m.bronze,x,y,front+.324,.030,.018,.030,8,Math.PI/2);
-    }
+  box(m.inside,main.x,floor+h/2,back+.12,main.w-.13,h-.08,.09);
+  box(m.inside,main.x,floor+.075,main.z,main.w-.12,.095,main.d-.15);
+  // One common end wall on each end, plus solid partitions between services.
+  wall(main.x,main.z,main.w,main.d,floor,h);
+  for(const x of [main.x-bayW/2,main.x+bayW/2]){
+    box(m.wood,x,floor+h/2,main.z,.20,h,main.d-.12);
+    box(m.inside,x-.12,floor+h/2,main.z,.055,h-.10,main.d-.15);
+    box(m.inside,x+.12,floor+h/2,main.z,.055,h-.10,main.d-.15);
   }
 
   function counter(cx,i,kind){
-    const z=front,sy=floor;
-    // Deep opening, solid counter with framed panels and a lip of dark end-grain.
-    box(m.wood,cx,sy+1.00,z+.105,opening-.08,.14,.68);
-    box(m.wood,cx,sy+.84,z+.32,opening-.12,.105,.22);
+    const z=front,sy=floor,flank=(bayW-opening)/2;
+    // Open from waist level to the fascia, not a small window at head height.
+    // The countertop and shopkeeper are visible from normal standing height.
     for(const side of [-1,1]){
-      box(m.wood,cx+side*(opening/2-.14),sy+.53,z+.17,.19,.77,.30);
-      box(m.wood,cx+side*(opening/2-.045),sy+1.95,z+.083,.095,1.72,.17);
+      const x=cx+side*(opening/2+flank/2);
+      box(m.siding,x,sy+1.24,z,flank,2.48,.18);
+      box(m.wood,cx+side*(opening/2+.065),sy+1.24,z+.11,.17,2.48,.19);
+      box(m.stone,cx+side*(opening/2+.065),sy+.17,z+.13,.29,.34,.29);
+      box(m.iron,cx+side*(opening/2+.065),sy+.38,z+.15,.205,.10,.215);
+      box(m.wood,cx+side*(bayW/2-.085),sy+1.24,z+.10,.17,2.48,.20);
+      // Braces and a small timber shutter outline separate each shop visually.
+      timberBeam([cx+side*(opening/2-.03),sy+2.10,z+.17],[cx+side*(opening/2-.47),sy+2.36,z+.17],.12);
+      box(m.wood,cx+side*(opening/2-.105),sy+1.43,z+.09,.08,1.10,.10);
     }
-    for(let k=-1;k<=1;k++){
-      const x=cx+k*1.26;
-      box(m.wood,x,sy+.47,z+.115,1.22,.67,.10);
-      box(m.siding,x,sy+.47,z+.178,1.08,.46,.046);
-      box(m.wood,x,sy+.29,z+.205,1.12,.061,.047);
+    box(m.siding,cx,sy+.40,z,opening,.80,.17);
+    box(m.wood,cx,sy+.79,z+.15,opening+.06,.13,.69);
+    box(m.wood,cx,sy+.65,z+.30,opening-.08,.075,.22);
+    for(let n=-1;n<=1;n++){
+      const x=cx+n*(opening/3);
+      box(m.wood,x,sy+.36,z+.105,opening/3-.08,.57,.11);
+      box(m.siding,x,sy+.36,z+.17,opening/3-.23,.41,.035);
+      box(m.wood,x,sy+.19,z+.195,opening/3-.20,.045,.055);
     }
-    box(m.wood,cx,sy+2.94,z+.112,opening+.06,.16,.22);
-    // Small fascia with exactly the appropriate service name and new icon.
-    sign(i,cx,sy+3.25,z+.137,opening-.13,.56);
-    // The side returns separate the visible bays and hide the edges of the NPC.
-    for(const side of [-1,1])
-      box(m.inside,cx+side*(opening/2+.10),sy+1.55,z-1.65,.105,3.10,3.1);
+    box(m.siding,cx,sy+2.33,z,bayW-.11,.39,.19);
+    box(m.wood,cx,sy+2.13,z+.09,opening+.12,.12,.20);
+    box(m.wood,cx,sy+2.50,z+.10,bayW+.03,.16,.21);
+    sign(i,cx,sy+2.33,z+.142,opening-.20,.39);
 
-    // Recessed shelves: each trade has its own objects, not generic clutter.
-    const shelfZ=z-2.18;
-    box(m.wood,cx,sy+1.53,shelfZ,3.42,2.50,.27);
-    box(m.inside,cx,sy+1.55,shelfZ+.18,3.19,2.28,.08);
-    for(const side of [-1,1])box(m.wood,cx+side*1.66,sy+1.52,shelfZ+.31,.12,2.48,.46);
-    for(const Y of [.43,1.04,1.66,2.27,2.73])
-      box(m.wood,cx,sy+Y,shelfZ+.24,3.35,.10,.48);
+    // Low ceiling and shallow, individual rear shelves inside each booth.
+    box(m.inside,cx,sy+h-.10,main.z,bayW-.22,.13,main.d-.17);
+    const shelfZ=back+.38,shelfW=3.10;
+    box(m.wood,cx,sy+1.15,shelfZ,shelfW,2.04,.24);
+    box(m.inside,cx,sy+1.15,shelfZ+.15,shelfW-.20,1.87,.08);
+    for(const side of [-1,1])box(m.wood,cx+side*(shelfW/2-.05),sy+1.15,shelfZ+.22,.105,2.03,.39);
+    for(const Y of [.32,.83,1.35,1.85,2.15])box(m.wood,cx,sy+Y,shelfZ+.18,shelfW,.075,.42);
     for(let row=0;row<3;row++){
-      const step=i===0?.73:i===1?.49:.65;
-      const n=i===1?6:4;
-      for(let j=0;j<n;j++){
-        const sx=cx+(j-(n-1)/2)*step,yy=sy+.50+row*.615,zz=shelfZ+.31;
+      const count=i===1?6:4,step=i===1?.44:.64;
+      for(let j=0;j<count;j++){
+        const sx=cx+(j-(count-1)/2)*step,yy=sy+.38+row*.51,zz=shelfZ+.25;
         if(i===2){
-          box(m.cream,sx,yy+.075,zz,.48,.15,.28,0,.02*(j%3-1));
-          box(m.prop[(j+row+2)%m.prop.length],sx,yy+.157,zz,.49,.034,.29);
-          box(m.cream,sx,yy+.193,zz,.42,.035,.24);
+          box(m.cream,sx,yy+.065,zz,.42,.13,.26);
+          box(m.prop[(j+row+2)%m.prop.length],sx,yy+.148,zz,.44,.03,.27);
+          box(m.cream,sx,yy+.177,zz,.38,.025,.22);
         }else if(i===1){
-          const tall=.14+.095*((j+row)%3);
-          box(m.prop[(j+row)%m.prop.length],sx,yy+tall/2,zz,.27,tall,.27);
-          box(m.cream,sx,yy+tall*.55,zz+.14,.19,.08,.008);
+          const tall=.12+.055*((j+row)%3);
+          box(m.prop[(j+row)%m.prop.length],sx,yy+tall/2,zz,.25,tall,.25);
+          box(m.cream,sx,yy+tall*.55,zz+.13,.16,.06,.008);
         }else{
-          const tall=.23+.036*(j%2);
-          box(m.shelf,sx,yy+tall/2,zz,.52,tall,.34);
-          for(const side of [-1,1])box(m.wood,sx+side*.20,yy+tall/2,zz+.184,.055,tall,.045);
-          box(m.cream,sx,yy+tall*.65,zz+.18,.20,.065,.012);
+          box(m.shelf,sx,yy+.11,zz,.49,.22,.33);
+          for(const side of [-1,1])box(m.wood,sx+side*.19,yy+.11,zz+.17,.045,.22,.040);
+          box(m.cream,sx,yy+.14,zz+.18,.19,.055,.012);
         }
       }
     }
-    // A real hanging industrial shade and a warm pool of light at each stall.
-    tube(m.iron,[cx,sy+3.1,z-.47],[cx,sy+2.62,z-.47],.021);
-    cylinder(m.shade,cx,sy+2.52,z-.47,.21,.18,.092,18);
-    cylinder(m.bulb,cx,sy+2.423,z-.47,.111,.044,.111,14);
-    glow(cx,sy+2.385,z-.47,.045);
-    lamp(cx,sy+2.39,z-.16,36,6.6);
-    // The counter props sit to one side so the seller's face and hands stay clear.
-    const a=cx+(i===1?1.32:-1.31);
+    // Warm work lights and small counter props; each kiosk has its own look.
+    tube(m.iron,[cx,sy+2.39,z-.50],[cx,sy+2.11,z-.50],.018);
+    cylinder(m.shade,cx,sy+2.09,z-.50,.18,.13,.08,16);
+    cylinder(m.bulb,cx,sy+2.005,z-.50,.096,.035,.096,12);
+    glow(cx,sy+1.98,z-.50,.039);
+    lamp(cx,sy+1.98,z-.12,25,5.5);
+    const a=cx+(i===1?1.26:-1.23);
     if(i===0){
-      box(m.iron,a,sy+1.096,z+.08,.41,.077,.32);
-      box(m.dark,a,sy+1.17,z-.05,.32,.16,.16,0,0,.10);
-      box(m.glass,a,sy+1.20,z+.045,.22,.07,.012);
+      box(m.iron,a,sy+.88,z+.04,.35,.075,.28);
+      box(m.dark,a,sy+.99,z-.04,.25,.16,.13);
+      box(m.glass,a,sy+1.03,z+.044,.18,.07,.012);
     }else if(i===1){
-      box(m.iron,a,sy+1.11,z+.06,.36,.105,.28);
-      box(m.dark,a,sy+1.25,z-.007,.27,.25,.07,-.20);
-      box(m.trimMark,a,sy+1.25,z+.035,.237,.19,.012,-.20);
+      box(m.iron,a,sy+.88,z+.075,.34,.083,.26);
+      box(m.dark,a,sy+.99,z-.014,.27,.20,.06,-.20);
+      box(m.trimMark,a,sy+.99,z+.03,.23,.15,.012,-.20);
     }else{
-      for(let n=0;n<3;n++)box(m.cream,a+.02*n,sy+1.085+n*.025,z+.075,.43,.021,.28,0,n*.08);
-      box(m.prop[3],a+.44,sy+1.14,z+.10,.12,.19,.12);
+      for(let j=0;j<3;j++)box(m.cream,a+.02*j,sy+.88+j*.024,z+.075,.38,.021,.27,0,j*.08);
+      box(m.prop[3],a+.34,sy+.94,z+.10,.10,.15,.10);
     }
-    const [wx,wz]=lodgePoint(cx,z-.87);
-    createLodgeTrader(scene,wx,sy+.036,wz,kind);
+    const [wx,wz]=lodgePoint(cx,z-.65);
+    createLodgeTrader(scene,wx,sy+.025,wz,kind);
+    // Every stall has a small roof gable of its own. Continuous fascia and
+    // folded metal valleys connect them, rather than a giant upper attic.
+    pitchedRoof(cx,main.z,bayW,main.d,eave,rise,[],true,.08);
   }
-  // Existing named seller groups are attached directly to the scene and
-  // keep their original shop/probability/economy logic.
   counter(centers[0],0,'fish');counter(centers[1],1,'tackle');counter(centers[2],2,'map');
-  for(const cz of [main.z-1.45,main.z+1.45])
-    window(xMax+.105,floor+1.75,cz,1.57,1.35,Math.PI/2,false);
-  pitchedRoof(main.x,main.z,main.w,main.d,eave,rise,[-5.65,5.75],true);
+  for(const x of [main.x-bayW/2,main.x+bayW/2]){
+    box(m.iron,x,eave+.025,main.z,.16,.09,main.d+.87);
+    box(m.wood,x,floor+1.23,front+.16,.18,2.45,.24);
+  }
 
-  // Future cafe wing: part of the same building, finished exterior only.
+  // Future cafe remains a separate, nearby single-storey building.
   // Its door is closed and no fake shop interaction is installed.
   const cafeFront=annex.z+annex.d/2,cafeBack=annex.z-annex.d/2;
   const cafeH=3.17,cafeEave=floor+cafeH,cafeRise=1.48;
@@ -661,7 +654,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   bayBox(m.wood,0,roofBack-.08,-roofDepth/2,roofWidth,.235,.15);
   // roofSnow runs along local X. Turn its coordinate system by a quarter turn
   // so its slope follows the parking shed's local forward axis.
-  roofSnow(p.x,p.z,bayBase+(roofBack+roofFront)*.5,roofRise*roofDepth/p.d,roofDepth,roofWidth,1,p.yaw-Math.PI/2,true,8);
+  roofSnow(p.x,p.z,bayBase+roofFront-(roofDepth-p.d)*.5*roofRise/p.d,roofRise*roofDepth/p.d,roofDepth,roofWidth,1,p.yaw-Math.PI/2,true,8);
   const [saX,saZ]=bayAt(0,deep+.063);
   sign(4,saX,bayBase+roofFront-.50,saZ,3.70,.57,p.yaw);
   const [laX,laZ]=bayAt(-wide+.27,deep-.04),[lbX,lbZ]=bayAt(wide-.27,deep-.04);
@@ -702,33 +695,51 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.wood,x,y+.055,z,.15,.11,.74,0,p.yaw);
   }
 
-  // Rental cashier beside the western end of the garage. Face the parking
-  // apron rather than the fence, keeping the payment counter out of traffic.
-  const k=lodgePlan.rental, kf=cornerHeight(k.x,k.z,k.w,k.d).max+.10;
-  const kz=k.z-k.d/2,kh=2.76,ke=kf+kh;
+  // Rental office is attached to the garage's western wall. Its window
+  // and roof edge align with the garage front, leaving all three bays open.
+  const k=lodgePlan.rental, kf=Math.max(bayBase+.035,cornerHeight(k.x,k.z,k.w,k.d).max+.06);
+  const kz=k.z-k.d/2,kBack=k.z+k.d/2;
+  const slopeK=roofRise/p.d,kRoofFront=bayBase+roofFront-.21,kRoofBack=kRoofFront+slopeK*k.d;
+  const kh=kRoofFront-kf-.10,ke=kf+kh;
   foundation(k.x,k.z,k.w,k.d,kf);
-  solid(k.x,k.z,k.w+.12,k.d+.12);
-  wall(k.x,k.z,k.w,k.d,kf,kh);
-  box(m.siding,k.x,kf+kh/2,k.z+k.d/2,k.w,kh,.16);
-  box(m.inside,k.x,kf+kh/2,k.z+k.d/2-.12,k.w-.32,kh-.12,.10);
+  solid(k.x,k.z-.10,k.w+.10,k.d+.27);
+  // The eastern side is the existing garage wall, not a duplicated facade.
+  wall(k.x,k.z,k.w,k.d,kf,kh,[-1]);
+  const backH=kRoofBack-kf-.10;
+  box(m.siding,k.x,kf+backH/2,kBack,k.w,backH,.16);
+  box(m.inside,k.x,kf+backH/2,kBack-.12,k.w-.25,backH-.12,.10);
+  box(m.inside,k.x+k.w/2-.045,kf+kh/2,k.z,.09,kh,k.d-.20);
   box(m.inside,k.x,kf+.07,k.z,k.w-.27,.10,k.d-.20);
-  box(m.siding,k.x,kf+.49,kz,k.w,.98,.18);
-  box(m.siding,k.x,kf+2.55,kz,k.w,.43,.18);
+  // Fill the shallow taper under the sloped roof on the exposed outer side.
+  for(let n=0;n<12;n++){
+    const step=k.d/12,z=kz+(n+.5)*step,extra=slopeK*(z-kz);
+    if(extra>.015)box(m.siding,k.x-k.w/2,ke+extra/2,z,.17,extra+.025,step+.009);
+  }
+  box(m.siding,k.x,kf+.42,kz,k.w,.84,.18);
+  box(m.siding,k.x,kf+(kh+2.13)*.5,kz,k.w,kh-2.13,.19);
   for(const side of [-1,1]){
-    box(m.wood,k.x+side*(k.w/2-.13),kf+1.48,kz,.26,2.94,.27);
-    box(m.wood,k.x+side*(k.w/2-.43),kf+1.76,kz,.13,1.51,.19);
+    box(m.wood,k.x+side*(k.w/2-.13),kf+kh/2,kz,.26,kh+.05,.27);
+    box(m.wood,k.x+side*(k.w/2-.43),kf+1.48,kz,.13,1.30,.19);
     box(m.wood,k.x+side*(k.w/2-.46),kf+.30,kz-.09,.52,.33,.10);
   }
-  box(m.wood,k.x,kf+1.01,kz-.12,k.w-.33,.14,.67);
-  box(m.wood,k.x,kf+.82,kz-.26,k.w-.48,.12,.19);
-  box(m.iron,k.x+1.08,kf+1.16,kz,.34,.19,.28);
-  box(m.glass,k.x+1.08,kf+1.20,kz-.155,.22,.09,.028);
-  sign(3,k.x,kf+2.55,kz-.13,k.w-.45,.47,Math.PI);
-  pitchedRoof(k.x,k.z,k.w,k.d,ke,.98,[],false);
-  festoon([k.x-k.w/2+.09,ke-.10,kz-.30],[k.x+k.w/2-.09,ke-.10,kz-.30],.18,.34);
-  lamp(k.x,kf+2.20,kz-.15,27,5.6);
-  const [kxw,kzw]=lodgePoint(k.x,kz+.68);
-  createLodgeTrader(scene,kxw,kf+.035,kzw,'rental',Math.PI);
+  box(m.wood,k.x,kf+.86,kz-.12,k.w-.33,.14,.67);
+  box(m.wood,k.x,kf+.69,kz-.26,k.w-.48,.12,.19);
+  box(m.iron,k.x+1.08,kf+1.00,kz,.34,.19,.28);
+  box(m.glass,k.x+1.08,kf+1.04,kz-.155,.22,.09,.028);
+  sign(3,k.x,kf+2.36,kz-.13,k.w-.44,.43,Math.PI);
+  const kd=k.d+.52,kw=k.w+.42,kr=slopeK*kd,kangle=Math.atan(slopeK);
+  const mid=(kRoofFront+kRoofBack)*.5;
+  box(m.roofing,k.x,mid,k.z,kw,.14,kd,-kangle);
+  box(m.wood,k.x,kRoofFront-.055,kz-.23,kw,.22,.16);
+  box(m.wood,k.x,kRoofBack-.055,kBack+.23,kw,.22,.16);
+  roofSnow(k.x,k.z,kRoofFront-(kd-k.d)*.5*slopeK,kr,kd,kw,1,Math.PI/2,true,16);
+  // A continuous vertical beam joins the office and the garage facade.
+  const joinX=k.x+k.w/2,joinY=Math.min(kRoofFront,bayBase+roofFront);
+  box(m.wood,joinX,(joinY+kf)/2,kz-.06,.24,joinY-kf,.27);
+  festoon([k.x-k.w/2+.09,kRoofFront-.18,kz-.29],[joinX-.08,kRoofFront-.18,kz-.29],.15,.34);
+  lamp(k.x,kf+1.99,kz-.16,24,5.2);
+  const [kxw,kzw]=lodgePoint(k.x,kz+.64);
+  createLodgeTrader(scene,kxw,kf+.025,kzw,'rental',Math.PI);
 
   const tree=lodgePlan.tree,[tx,tz]=lodgePoint(tree.x,tree.z),ty=ground(tree.x,tree.z);
   addHolidayTree(scene,tx,ty,tz,tree.height);
@@ -816,7 +827,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.iron,x,y+3.24,z,.19,.11,.19);
     box(m.snow,x,y+3.34,z,.22,.07,.22);
     solid(x,z,.23,.23);
-    const end=x<-15?[annex.x-3.95,cafeEave-.12,cafeFront+.50]:[main.x-7.9,eave-.12,front+.52];
+    const end=x<-15?[annex.x-3.95,cafeEave-.12,cafeFront+.50]:[main.x-main.w/2+.18,eave-.15,front+.52];
     festoon([x,y+3.19,z],end,.48,.46);
   }
 

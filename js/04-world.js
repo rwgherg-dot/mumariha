@@ -11,16 +11,13 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=rental2';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=rental2';
+import { createVillage, createTerrainClearance } from './19-village.js?v=compact1';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=compact1';
+
+import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 
 const TAU = Math.PI * 2;
-const START_TIME = 9 * 60;
-// One real second advances the shared clock by one game minute.
 const DAWN = 6 * 60, NIGHTFALL = 22 * 60;
-function fishingTime(seconds) {
-  return (START_TIME + seconds) % 1440;
-}
 const FOG = 0xbbcdd7;
 const mapMargin = 145;
 const xs = waterOutline.map(([x]) => x);
@@ -982,7 +979,7 @@ export function createWorld(scene) {
     const laying = THREE.MathUtils.smoothstep(snowfall, .28, 1);
     const change = dt * (laying * .031 - (1 - laying) * .0028);
     snowCover.value = THREE.MathUtils.clamp(snowCover.value + change, 0, 1);
-    time = fishingTime(elapsed + clockShift);
+    time = fishingTime(elapsed,clockShift);
     const sunrise = THREE.MathUtils.smoothstep(time, DAWN - 30, DAWN + 30);
     const sunset = THREE.MathUtils.smoothstep(time, NIGHTFALL - 30, NIGHTFALL + 30);
     light = sunrise * (1 - sunset);
@@ -1056,7 +1053,7 @@ export function createWorld(scene) {
     reset,
     weatherForecast(seconds){
       const offset=Math.max(0,Number(seconds)||0);
-      const futureTime=fishingTime(elapsed+clockShift+offset);
+      const futureTime=fishingTime(elapsed+offset,clockShift);
       const futureLight=THREE.MathUtils.smoothstep(futureTime,DAWN-30,DAWN+30)
         *(1-THREE.MathUtils.smoothstep(futureTime,NIGHTFALL-30,NIGHTFALL+30));
       const future=sampleWeather(elapsed+offset,override);

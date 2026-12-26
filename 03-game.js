@@ -5,16 +5,16 @@ import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=polish1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=rental2';
+import { createWorld } from './js/04-world.js?v=compact1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fix2';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=polish1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=rental2';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=fix2';
 import { createEquipment } from './js/10-equipment.js?v=lodge1';
 import { createNPCs } from './js/09-fishermen.js?v=polish1';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=rental3';
-import { createAccount } from './js/24-account.js?v=rental3';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=compact1';
+import { createAccount } from './js/24-account.js?v=compact1';
 import { createUI, bindTouch } from './js/15-ui.js?v=rental2';
 import { createMarketUI } from './js/23-market-ui.js?v=kit1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
@@ -446,7 +446,7 @@ function rentalClock(ms){
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 }
 function rentalGameClock(ms){
-  const minutes=Math.max(0,Math.ceil(ms/1000));
+  const minutes=Math.max(0,Math.ceil(ms*60/SNOWMOBILE_RENTAL.gameHourMs));
   return Math.floor(minutes/60)+' ч '+String(minutes%60).padStart(2,'0')+' мин';
 }
 function rentalHud(lease=storage.rentalStatus()){
@@ -457,8 +457,8 @@ function updateRentalScreen(){
   const terms=SNOWMOBILE_RENTAL,q=storage.rentalStatus(),wallet=storage.state.market.cash;
   const button=find('rental-confirm');
   find('rental-money').textContent=formatMoney.format(wallet);
-  find('rental-terms').textContent=terms.price+' ₽ · '+terms.hours+' игровых часов ('+terms.hours+' реальных минут)';
-  find('rental-penalty').textContent='Просрочка: '+terms.latePerHour+' ₽ за начатый игровой час (1 реальная минута), без ограничения. Неоплаченный штраф становится долгом. Срок идёт и после выхода из игры.';
+  find('rental-terms').textContent=terms.price+' ₽ · '+terms.hours+' игровых часов ('+Math.round(terms.hours*terms.gameHourMs/60000)+' реальных минут)';
+  find('rental-penalty').textContent='Просрочка: '+terms.latePerHour+' ₽ за начатый игровой час ('+Math.floor(terms.gameHourMs/60000)+' мин '+Math.round(terms.gameHourMs/1000%60)+' с), без ограничения. Неоплаченный штраф становится долгом. Срок идёт и после выхода из игры.';
   if(q.active){
     find('rental-status').textContent=q.overdue?'Просрочено на '+rentalGameClock(q.overdue)+' · штраф '+q.late+' ₽':'Осталось '+rentalGameClock(q.remaining)+' ('+rentalClock(q.remaining)+' реального времени)';
     button.textContent='Вернуть снегоход'+(q.late?' · '+q.late+' ₽':'');

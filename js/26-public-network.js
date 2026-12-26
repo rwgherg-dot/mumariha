@@ -136,7 +136,7 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
             if (Number.isFinite(packet.worldElapsed) && packet.worldElapsed >= 0) {
               const late = Number.isFinite(packet.sentAt) && Number.isFinite(clockOffset)
                 ? Math.max(0, now - clockOffset - packet.sentAt) / 1000 : 0;
-              onWorldClock(packet.worldElapsed + late, packet.clockShift, packet.weatherOverride);
+              onWorldClock(packet.worldElapsed + late, Number.isFinite(packet.gameClockShift)?packet.gameClockShift:packet.clockShift, packet.weatherOverride);
             }
             onRoster(roster.filter(player => player.id !== id), id, now, clockOffset);
             const own = roster.find(player => player.id === id);

@@ -1,10 +1,12 @@
 import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=econ2';
 import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=market3';
 
+import { GAME_HOUR_MS } from './64-world-clock.js';
+
 const KEY = 'mumarikha.journal.v1';
 const MAX_HISTORY = 240;
-// One in-game minute = one real second, as defined in the world clock.
-export const SNOWMOBILE_RENTAL=Object.freeze({price:120,hours:24,gameHourMs:60000,latePerHour:10});
+// Rent and overdue fees use the same game-hour duration as the world.
+export const SNOWMOBILE_RENTAL=Object.freeze({price:120,hours:24,gameHourMs:GAME_HOUR_MS,latePerHour:10});
 function readRental(value){
   const until=Number.isSafeInteger(value?.until)&&value.until>0?value.until:0;
   const debt=Number.isSafeInteger(value?.debt)?Math.max(0,value.debt):0;
