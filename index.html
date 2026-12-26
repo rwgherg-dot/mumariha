@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
   <link rel="stylesheet" href="./admin.css?v=odds1">
   <link rel="stylesheet" href="./holiday.css?v=gift1">
-  <link rel="stylesheet" href="./mono.css?v=lake2">
+  <link rel="stylesheet" href="./mono.css?v=hints1">
   <script type="importmap">
  {
     "imports": {
@@ -30,7 +30,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=lake2"></script>
+  <script type="module" src="./03-game.js?v=hints1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -67,9 +67,9 @@
         </div>
       </section>
       <nav class="quick-keys" aria-label="Быстрые действия">
-        <button type="button" data-game-action="KeyQ"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18M7 11v3m10-3v3"/></svg><span>Корыто</span><kbd>Q</kbd></button>
-        <button type="button" data-game-action="KeyJ"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h15v17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M7 4v17M10 9h6M10 13h4"/></svg><span>Дневник</span><kbd>J</kbd></button>
-        <button type="button" data-game-action="Tab"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v5H5zM14 4h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg><span>Действия</span><kbd>Tab</kbd></button>
+        <button type="button" data-game-action="KeyQ"><span>Корыто</span><kbd>Q</kbd></button>
+        <button type="button" data-game-action="KeyJ"><span>Дневник</span><kbd>J</kbd></button>
+        <button type="button" data-game-action="Tab"><span>Действия</span><kbd>Tab</kbd></button>
       </nav>
       <div class="game-bottom">
         <p id="notice" class="notice" role="status" hidden></p>
