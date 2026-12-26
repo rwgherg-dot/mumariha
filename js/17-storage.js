@@ -136,6 +136,14 @@ export function createStorage() {
     market.unsold=market.unsold.filter(f=>f.saleId!==saleId);
     market.supplies.minnow++;save();return true;
   }
+  function payCafe(price) {
+    if (writesLocked || !Number.isSafeInteger(price) || price<0 || market.cash<price) return false;
+    if (price>0) {
+      market.cash-=price;
+      save();
+    }
+    return true;
+  }
   function buy(id) {
     if (!Object.hasOwn(ITEMS, id)) return false;
     const item = ITEMS[id];
@@ -308,7 +316,7 @@ export function createStorage() {
     return gift || {name:'5 000 ₽'};
   }
 
-  return { state, setRentalServerTime, rentalStatus, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  return { state, payCafe, setRentalServerTime, rentalStatus, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="./admin.css?v=odds1">
   <link rel="stylesheet" href="./holiday.css?v=gift1">
   <link rel="stylesheet" href="./mono.css?v=compactHud1">
+  <link rel="stylesheet" href="./cafe.css?v=1">
   <script type="importmap">
  {
     "imports": {
@@ -30,7 +31,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=mobile1"></script>
+  <script type="module" src="./03-game.js?v=cafe1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -59,7 +60,7 @@
       <section class="stats control-card" aria-label="Улов и тепло">
         <div class="warmth">
           <div class="heat-ring"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 9v9m-1 0a1 1 0 1 1 2 0a1 1 0 1 1-2 0M18 6h2m-2 4h1"/></svg></div>
-          <span>Тепло</span><strong id="heat-number">85%</strong>
+          <span id="heat-label">Тепло</span><strong id="heat-number">85%</strong>
           <meter id="warmth" min="0" max="1" value=".85" aria-label="Тепло">85%</meter>
         </div>
         <div class="catch-summary"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12C11 5 18 6 23 12C18 18 11 19 6 12L1 8V16ZM19 11h.1M16 8Q13 12 16 16M10 8L12 5L16 7"/></svg><span>Улов</span>
@@ -578,6 +579,82 @@
         </div>
       </section>
 
+      <section id="cafe-screen" hidden aria-labelledby="cafe-title" class="lake-page">
+        <header><h2 id="cafe-title">Кафе у озера</h2>
+          <div><small>Тепло</small><b id="cafe-heat"></b></div>
+          <div><small>Термос</small><b id="cafe-servings"></b></div>
+          <div><small>Баланс</small><b data-menu-balance></b></div>
+          <button id="cafe-exit" aria-label="Выйти из кафе">✕</button>
+        </header>
+        <div class="cafe-body">
+          <div class="cafe-menu">
+            <h3>Меню</h3>
+            <div id="cafe-list"></div>
+          </div>
+          <article>
+            <svg viewBox="0 0 360 224" aria-hidden="true" fill="#222" stroke="#f1eee5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <defs>
+                <pattern id="cafe-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V5" stroke-width="1.6"/></pattern>
+                <g id="cafe-steam" fill="none" stroke-width="1.6">
+                  <path d="M156 73C132 48 183 49 164 22M181 66C157 40 211 36 189 7M207 74C183 55 232 46 214 30"/>
+                </g>
+                <g id="cafe-plate">
+                  <ellipse cx="180" cy="180" rx="131" ry="25" fill="url(#cafe-hatch)" stroke="none"/>
+                  <ellipse cx="180" cy="172" rx="130" ry="25"/>
+                  <ellipse cx="180" cy="170" rx="114" ry="19" stroke-width="1"/>
+                  <ellipse cx="180" cy="171" rx="83" ry="12" stroke="none" fill="#111"/>
+                </g>
+                <g id="cafe-pine" fill="#242424" stroke="none"><path d="M0 0L-8 17L-4 16L-13 30L-7 28L-17 42H-2V47H2V42H17L7 28L13 30L4 16L8 17Z"/></g>
+                <g id="dish-tea">
+                  <use href="#cafe-plate"/><use href="#cafe-steam"/>
+                  <path d="M229 97C295 64 284 145 223 152L225 142C270 132 273 87 229 108Z" fill="#ddd9cd"/>
+                  <path d="M108 87L115 164Q168 186 230 164L237 87Z" fill="#f1eee5"/>
+                  <path d="M110 101L116 163Q132 170 150 170L145 104Z" fill="url(#cafe-hatch)" stroke="#292929" stroke-width="1"/>
+                  <ellipse cx="172" cy="88" rx="66" ry="14"/><ellipse cx="172" cy="90" rx="60" ry="9" stroke-width="1"/>
+                  <path d="M136 89Q147 86 166 86M172 86h5"/>
+                  <use href="#cafe-pine" transform="translate(178 110)"/><use href="#cafe-pine" transform="translate(159 124) scale(.7)"/><use href="#cafe-pine" transform="translate(198 119) scale(.8)"/>
+                  <path d="M119 157Q170 174 226 157" stroke="#222" fill="none"/>
+                </g>
+                <g id="dish-soup">
+                  <use href="#cafe-plate"/><use href="#cafe-steam" y="-6"/>
+                  <path d="M74 98Q89 152 139 171Q180 185 221 171Q273 149 286 98Z" fill="#eeeae1"/>
+                  <path d="M79 107Q180 160 281 107L270 125Q179 171 90 125Z" stroke="#222"/>
+                  <path d="M90 128Q125 176 183 175L148 150Z" fill="url(#cafe-hatch)" stroke="#222"/>
+                  <ellipse cx="180" cy="98" rx="106" ry="29"/>
+                  <ellipse cx="180" cy="100" rx="98" ry="22" fill="url(#cafe-hatch)"/>
+                  <path d="M210 106L313 48Q332 40 324 55L214 109Z" fill="#ede9df"/>
+                  <path d="M127 98L152 87L173 94L163 106L139 108ZM194 101L204 84L223 88L218 97ZM169 113L183 98L194 109Z"/>
+                  <path d="M114 94l17 10m-9-12 9 10m8-3-8 3m40-20 13 9m-6-10 6 10m4-8-4 8m35 15 18-3m-14-3 5 5m-4 5 6-5" fill="none"/>
+                </g>
+                <g id="dish-pie">
+                  <use href="#cafe-plate"/><use href="#cafe-steam" y="1"/>
+                  <path d="M83 125L113 166Q206 190 272 143L275 111Z" fill="url(#cafe-hatch)"/>
+                  <path d="M83 125Q104 90 167 78Q238 71 275 111Q220 161 83 125Z" fill="#e1dbcc"/>
+                  <path d="M89 123Q121 94 160 84Q230 79 266 111Q212 149 89 123Z" fill="url(#cafe-hatch)" stroke="#252525"/>
+                  <path d="M126 107l18 13m11-25 23 25m12-29 21 22m9-17 9 9" fill="none" stroke="#222" stroke-width="6"/>
+                  <path d="M106 143Q202 166 270 126M110 158Q203 179 269 139M129 150l12 6 16-2 17 6 15-5 8 3 19-8 11 1 11-7 10 1" fill="none"/>
+                </g>
+                <g id="dish-refill">
+                  <ellipse cx="182" cy="195" rx="97" ry="12" fill="url(#cafe-hatch)" stroke="none"/>
+                  <path d="M130 66Q130 59 141 51V24Q163 18 185 24V51Q196 59 196 66V187Q163 199 130 187Z"/>
+                  <path d="M131 72Q163 80 195 72V171Q163 179 131 171Z" fill="#e9e5da"/>
+                  <path d="M136 75L150 77V173L136 171Z" fill="url(#cafe-hatch)" stroke="#222"/>
+                  <path d="M141 31q22 5 44 0M141 38q22 5 44 0M141 51q22 5 44 0M131 180q32 8 64 0"/>
+                  <use href="#cafe-pine" transform="translate(169 101) scale(.9)"/>
+                  <path d="M207 146L211 191Q235 201 259 191L263 146Z"/>
+                  <ellipse cx="235" cy="146" rx="28" ry="6"/><path d="M214 155v30m4-27v25"/>
+                  <use href="#cafe-steam" transform="translate(126 90) scale(.6)"/>
+                </g>
+              </defs>
+              <use id="cafe-art" href="#dish-tea"/>
+            </svg>
+            <h3 id="cafe-name"></h3>
+            <p id="cafe-detail"></p>
+            <strong id="cafe-effect" role="status"></strong>
+            <button id="cafe-order"></button>
+          </article>
+        </div>
+      </section>
       <section hidden id="rental-screen" class="menu-card" aria-labelledby="rental-title">
         <h2 id="rental-title">Прокат снегоходов</h2>
         <p>Баланс: <strong id="rental-money"></strong></p>

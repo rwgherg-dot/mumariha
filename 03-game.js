@@ -1,3 +1,5 @@
+import { createCafe, coolDown } from './js/67-cafe.js?v=1';
+import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
 import { createHoliday } from './js/49-holiday.js?v=mobile1';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fix2';
@@ -13,9 +15,9 @@ import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/0
 import { createEquipment } from './js/10-equipment.js?v=mobile1';
 import { createNPCs } from './js/09-fishermen.js?v=mobile1';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=compact1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=cafe1';
 import { createAccount } from './js/24-account.js?v=compact1';
-import { createUI, bindTouch } from './js/15-ui.js?v=rental2';
+import { createUI, bindTouch } from './js/15-ui.js?v=cafe1';
 import { createMarketUI } from './js/23-market-ui.js?v=kit1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=lodge1';
@@ -31,6 +33,8 @@ const root = find('game');
 const ui = createUI(document);
 const storage = createStorage();
 const account = createAccount(document, storage);
+const openCafe=createCafe(storage,updateMenuBalance,()=>changeScreen('playing'));
+const [cafeX,cafeZ]=lodgePoint(lodgePlan.cafe.x,lodgePlan.cafe.z+lodgePlan.cafe.d/2+.3);
 const marketUI = createMarketUI(document,storage,closeMarket);
 const menuBalances = document.querySelectorAll('[data-menu-balance]');
 const formatMoney = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
@@ -312,6 +316,7 @@ function buildGame() {
     renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
     fishingMap,snowTracks,holiday,
     traders: [
+      {kind:'cafe',model:{position:{x:cafeX,z:cafeZ}}},
       {kind:'tree',model:holiday.tree},
       {kind:'rental',model:scene.getObjectByName('rental-trader')},
       { kind:'map', model:fishingMap.seller },
@@ -370,6 +375,8 @@ function newSession(reset) {
     game.session.catches = [];
     game.session.warmth = .85;
     game.session.servings = 5;
+    game.session.hadTea = false;
+    game.session.insulated = 0;
   }
   game.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);
   game.sessionStarted=true;
@@ -433,6 +440,7 @@ function aimedTrader(phase = game.fishing.state.phase) {
     const dx = stand.model.position.x-x;
     const dz = stand.model.position.z-z;
     const distance = Math.hypot(dx,dz);
+    if(stand.kind==='cafe'&&(dz>.2||Math.abs(dx)>2.35||distance>3.25))continue;
     if(stand.kind==='rental'&&z>=stand.model.position.z-.2)continue;
     if (distance >= closest || direction.x*dx+direction.z*dz < distance*.73) continue;
     closest = distance;
@@ -522,6 +530,7 @@ function touchAction(state, trader) {
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && game.fishing.aimedIceFish) return {code:'KeyV',label:'Поднять рыбу',secondary:state.nearTipUp?{code:'KeyT',label:'Жерлица'}:null};
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
+  if (trader==='cafe') return {code:'KeyE',label:'В кафе'};
   if (trader==='tree') return {code:'KeyE',label:game.holiday.label()};
   if(trader==='rental')return {code:'KeyE',label:'Прокат снегоходов'};
   if (trader==='map') return {code:'KeyE', label:game.fishingMap.actionLabel()};
@@ -564,6 +573,7 @@ function touchAction(state, trader) {
 function interact() {
   const { fishing, player, forward } = game;
   const trader = aimedTrader();
+  if (trader==='cafe') {changeScreen('cafe');openCafe(game.session);return;}
   if (trader==='tree') {openHoliday(true);return;}
   if (trader==='rental') {openRental();return;}
   if (trader==='map') { game.fishingMap.buy(); updateMenuBalance(); return; }
@@ -716,7 +726,7 @@ function openFish(from) {
 function escape() {
   if (screen === 'admin') changeScreen(adminReturn);
   else if (screen === 'holiday') closeHoliday();
-  else if (screen === 'rental') changeScreen('playing');
+  else if (screen === 'rental' || screen === 'cafe') changeScreen('playing');
   else if (screen === 'market') closeMarket();
   else if (screen === 'playing') changeScreen('pause');
   else if (screen === 'graphics') changeScreen('settings');
@@ -953,7 +963,7 @@ function frame(now) {
       const steerRod=playing && state.phase==='reeling' ? player.travelInput().steer : 0;
       fishing.update(dt, player.position, rodTip, world.surfaceHeight, steerRod, camera.matrixWorld.elements, playing);
       currentFishing = fishing.state;
-      if(playing)session.warmth = Math.max(.04, session.warmth - dt * (0.00115 + (weather?.storm || 0) * .0021));
+      if(playing)coolDown(session,dt,weather?.storm||0);
       game.fishingMap.update(player);
       if(playing){
       fishing.aimIceFish(camera,player.position,!mode);
@@ -964,6 +974,7 @@ function frame(now) {
         aimedIceFish:fishing.aimedIceFish, nearSled:equipment.canAccess(player.position),
         nearNpc: npc.nearby(player.position),
         trader,
+        insulated:session.insulated,
         holidayHint:trader==='tree'?game.holiday.hint():'',
         rentalLabel:storage.rentalStatus().active?'Управление арендой':'Аренда снегохода',
         rentalInfo:storage.rentalStatus().active?rentalHud():SNOWMOBILE_RENTAL.price+' ₽ / '+SNOWMOBILE_RENTAL.hours+' игровых часов',

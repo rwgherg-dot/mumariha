@@ -34,6 +34,7 @@ export function createUI(document) {
   const drillProgress = find('drill-progress');
   const fishCount = find('fish-count');
   const fishWeight = find('fish-weight');
+  const heatLabel = find('heat-label');
   const heat = find('warmth');
   const heatNumber = find('heat-number');
   const clock = find('lake-clock');
@@ -55,7 +56,7 @@ export function createUI(document) {
   touchHitch.parentElement.appendChild(touchHeadlight);
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
-   const screens = new Map(['loading', 'start', 'pause', 'admin', 'settings', 'graphics', 'tutorial', 'account', 'records', 'catch', 'journal', 'fish', 'gear', 'drink', 'actions', 'rooms', 'market', 'holiday', 'rental', 'specimen']
+   const screens = new Map(['loading', 'start', 'pause', 'admin', 'settings', 'graphics', 'tutorial', 'account', 'records', 'catch', 'journal', 'fish', 'gear', 'drink', 'actions', 'rooms', 'market', 'holiday', 'cafe', 'rental', 'specimen']
     .map((name) => [name, find(name === 'loading' ? name : name + '-screen')]));
   let noticeUntil = 0;
   let lastPhase = '';
@@ -135,6 +136,8 @@ export function createUI(document) {
       label='E';
       headline=context.touchTarget.label;
       hint=context.holidayHint;
+    } else if(context.trader==='cafe'){
+      label='E';headline='Зайти в кафе';hint='Горячая еда и чай в термос';
     } else if(context.trader==='rental'){
       label='E';headline=context.rentalLabel;hint=context.rentalInfo;
     } else if (context.trader==='map') {
@@ -252,6 +255,8 @@ export function createUI(document) {
     }
     text(fishCount, String(fishing.catchCount || 0));
     text(fishWeight, weight(fishing.totalMassKg));
+    const seconds=Math.ceil(context.insulated||0);
+    text(heatLabel,seconds?'Тепло '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'Тепло');
     heat.value = warmth;
     const percent = Math.round(warmth * 100) + '%';
     if (heatNumber.textContent !== percent) {

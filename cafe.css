@@ -1,0 +1,71 @@
+#game #overlay #cafe-screen {
+  --paper:#f1eee5; --line:#ffffff2e;
+  position:absolute; inset:0; overflow:auto; background:#141414; color:var(--paper);
+  font:500 16px/1.45 var(--sans); text-align:left; box-sizing:border-box;
+  padding:max(env(safe-area-inset-top),12px) max(env(safe-area-inset-right),5vw) max(env(safe-area-inset-bottom),16px) max(env(safe-area-inset-left),5vw);
+}
+#cafe-screen:not([hidden]) {display:flex;flex-direction:column}
+#cafe-screen header {display:flex;align-items:center;gap:clamp(14px,4vw,70px);border-bottom:1px solid var(--line);padding:1.2vh 0 2.2vh}
+#cafe-screen :is(h2,h3,p) {margin:0;color:inherit;text-transform:none;text-shadow:none}
+#cafe-screen h2 {margin-right:auto;font:500 clamp(22px,2.1vw,38px)/1.2 var(--display);text-transform:uppercase;letter-spacing:.03em}
+#cafe-screen header b {font:500 clamp(16px,1.35vw,22px)/1.3 var(--display);white-space:nowrap}
+#cafe-screen small {display:block;font:500 13px/1.5 var(--sans);opacity:.7}
+#game #cafe-screen button {border:none;border-radius:0;box-shadow:none;background:none;min-height:44px;color:inherit;text-transform:none;cursor:pointer;letter-spacing:normal}
+#game #cafe-screen button:focus-visible {outline:2px solid #fff;outline-offset:3px}
+#game #cafe-screen #cafe-exit {width:44px;padding:0;border:1px solid var(--line);font-size:21px}
+#game #cafe-screen #cafe-exit:hover {background:#333}
+#cafe-screen .cafe-body {margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:7vw;width:min(100%,1170px);align-items:center;padding:3vh 0}
+#cafe-screen .cafe-menu h3 {font:500 clamp(36px,4vw,74px)/1.15 var(--display);margin-bottom:3vh}
+#game #cafe-list button {display:flex;justify-content:space-between;align-items:center;width:100%;padding:clamp(12px,2.1vh,28px) 5%;font:500 clamp(20px,1.8vw,31px)/1.45 var(--display);text-align:left;border-bottom:1px solid var(--line)}
+#game #cafe-list b {font:500 .77em var(--display);white-space:nowrap}
+#game #cafe-list button:hover {background:#292929}
+#game #cafe-list button[aria-pressed=true],#game #cafe-screen #cafe-order {background:var(--paper);color:#171717}
+#cafe-screen article {text-align:center;display:flex;flex-direction:column;align-items:center;gap:1.6vh}
+#cafe-screen article svg {width:100%;height:clamp(130px,30vh,330px)}
+#cafe-screen article h3 {font:500 clamp(26px,2.8vw,48px)/1.2 var(--display)}
+#cafe-screen article p {color:#bcbcbc;max-width:39ch;min-height:3em;font-size:clamp(14px,1.05vw,19px)}
+#cafe-effect {font-size:clamp(13px,1.02vw,18px);font-weight:600}
+#game #cafe-screen #cafe-order {width:min(100%,385px);padding:13px;font:500 clamp(18px,1.4vw,24px)/1.3 var(--display);margin-top:1vh}
+#game #cafe-screen #cafe-order:hover:enabled {background:white}
+#game #cafe-screen #cafe-order:disabled {background:#353535;color:#eee;opacity:1;cursor:default}
+@media(max-height:590px),(max-width:850px) {
+  #cafe-screen header {gap:3vw;padding:0 0 6px}
+  #cafe-screen small {font-size:11px}
+  #cafe-screen .cafe-body {gap:4vw;padding:8px 0}
+  #cafe-screen .cafe-menu h3 {font-size:27px;margin-bottom:8px}
+  #game #cafe-list button {font-size:18px;padding:6px 4%}
+  #cafe-screen article {gap:5px}
+  #cafe-screen article svg {height:clamp(76px,27vh,145px)}
+  #cafe-screen article h3 {font-size:23px}
+  #cafe-screen article p {font-size:13px}
+  #game #cafe-screen #cafe-order {margin-top:3px;padding:7px}
+}
+@media(max-width:640px) and (orientation:portrait) {
+  #cafe-screen header {flex-wrap:wrap;justify-content:space-between;gap:6px}
+  #cafe-screen h2 {width:calc(100% - 55px)}
+  #cafe-screen #cafe-exit {order:-1}
+  #cafe-screen #cafe-title {order:-2}
+  #cafe-screen .cafe-body {display:flex;flex-direction:column;gap:12px}
+  #cafe-screen .cafe-menu,#cafe-screen article {width:100%}
+  #cafe-screen .cafe-menu h3 {display:none}
+  #cafe-screen article svg {height:clamp(68px,calc(100dvh - 550px),185px)}
+  #game #cafe-list button {padding:4px 3%}
+  #game #cafe-list button span {display:flex;gap:8px;align-items:baseline}
+}
+@media(max-height:365px) and (orientation:landscape) {
+  #cafe-screen article svg {height:62px}
+  #cafe-screen .cafe-menu h3 {display:none}
+  #game #cafe-list button span {display:flex;gap:6px;align-items:baseline}
+}
+
+#game #cafe-screen #cafe-list button {transition:none}
+#game #cafe-screen #cafe-order {transition:none}
+@media (prefers-reduced-motion:no-preference) {
+  #cafe-steam path {animation:cafe-steam 3.8s ease-in-out infinite}
+  #cafe-steam path:nth-child(2) {animation-delay:-1.6s}
+  #cafe-steam path:nth-child(3) {animation-delay:-2.7s}
+}
+@keyframes cafe-steam {
+  0%,100% {opacity:.35;transform:translateY(3px)}
+  50% {opacity:1;transform:translateY(-5px)}
+}
