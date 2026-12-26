@@ -40,9 +40,16 @@ function emergencyStall() {
   box(root,0x96673f,0,1.01,1.17,2.55,.09,.46);
   return root;
 }
-function replaceWhenReady(root,fallback,name,scale=1) {
+function replaceWhenReady(root,fallback,name,scale=1,targetHeight=0) {
   model(name).then(template=>{
-    const imported=template.clone(true);imported.name=name+'-model';imported.scale.setScalar(scale);
+    const imported=template.clone(true);imported.name=name+'-model';
+    if(targetHeight>0) {
+      imported.updateMatrixWorld(true);
+      const bounds=new THREE.Box3().setFromObject(imported);
+      const gain=targetHeight/Math.max(.001,bounds.max.y-bounds.min.y);
+      imported.scale.multiplyScalar(gain);
+      imported.position.add(new THREE.Vector3(-(bounds.min.x+bounds.max.x)*.5*gain,-bounds.min.y*gain,-(bounds.min.z+bounds.max.z)*.5*gain));
+    } else imported.scale.setScalar(scale);
     root.remove(fallback);
     fallback.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
     root.add(imported);root.userData.assetReady=true;
@@ -114,7 +121,20 @@ export function createHolidayStall(scene, colliders, height, x,z,kind) {
   return trader;
 }
 
-export function addHolidayTree(parent,x,y,z) {
+// A trader anchored directly in the scene keeps the same targeting and shop
+// identifiers as the original stalls, even though several now share a roof.
+export function createLodgeTrader(scene,x,y,z,kind) {
+  const trader=createTrader(kind==='tackle');
+  trader.name=kind+'-trader';
+  trader.position.set(x,y,z);
+  if(kind==='map')trader.scale.setScalar(1.015);
+  trader.userData.marketStall=kind;
+  scene.add(trader);
+  dressTrader(trader,kind).catch(error=>console.warn('Lodge trader fallback: '+kind,error));
+  return trader;
+}
+
+export function addHolidayTree(parent,x,y,z,targetHeight=0) {
   const root=new THREE.Group();root.name='market-christmas-tree';root.position.set(x,y,z);
   // Temporary low-cost tree, visible only during loading or on asset error.
   const fallback=new THREE.Group();
@@ -122,7 +142,9 @@ export function addHolidayTree(parent,x,y,z) {
     const cone=new THREE.Mesh(new THREE.ConeGeometry(2.1-i*.34,2.05,16),new THREE.MeshStandardMaterial({color:0x154738,roughness:.95}));
     cone.position.y=1.2+i*.9;cone.castShadow=cone.receiveShadow=true;fallback.add(cone);
   }
-  root.add(fallback);replaceWhenReady(root,fallback,'christmas-tree',2.55);parent.add(root);
+  if(targetHeight>0)fallback.scale.setScalar(targetHeight/5.825);
+  root.add(fallback);replaceWhenReady(root,fallback,'christmas-tree',2.55,targetHeight);parent.add(root);
   const light=new THREE.PointLight(0xffc36e,16,10,2);light.position.set(x,y+2.6,z-1.6);parent.add(light);
   return root;
 }
+

@@ -377,10 +377,11 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   function reset(origin = spawn) {
     const x = Array.isArray(origin) ? origin[0] : origin.x;
     const z = Array.isArray(origin) ? origin[1] : origin.z;
-    // Beside the player, behind the line of parked snowmobiles.
-    yaw = world.parkingYaw;
-    sx = x + 1.65 * Math.cos(yaw) - .75 * Math.sin(yaw);
-    sz = z - 1.65 * Math.sin(yaw) - .75 * Math.cos(yaw);
+    // Starter gear beside the parking apron, out of the vehicle lane.
+    const spot=world.getStarterSledSpot?.();
+    yaw=spot?.yaw??world.parkingYaw;
+    sx=spot?.x??(x+1.65*Math.cos(yaw)-.75*Math.sin(yaw));
+    sz=spot?.z??(z-1.65*Math.sin(yaw)-.75*Math.cos(yaw));
     setTow('none');
     velocity.set(0, 0);
     angularSpeed = lean = 0;
@@ -658,3 +659,4 @@ export function createRemoteSled(scene, world) {
     },
   };
 }
+

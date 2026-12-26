@@ -11,7 +11,8 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=fix2';
+import { createVillage, createTerrainClearance } from './19-village.js?v=lodge1';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;
@@ -444,6 +445,13 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
   const material=makeMatteSnow(new THREE.MeshStandardMaterial({
     vertexColors:true,map:texture,roughness:.98,bumpMap:texture,bumpScale:.004,
   }),snowLayers,winter);
+  // The new base is a compacted, gently graded site. Match its east exit
+  // to the existing road and blend into the unchanged terrain outside it.
+  const exit=lodgePoint(...lodgePlan.lane[lodgePlan.lane.length-1]);
+  const natural=(x,z)=>landHeight(x,z,shoreDistance(x,z),0);
+  const centerH=natural(lodgeOrigin.x,lodgeOrigin.z),exitH=natural(...exit);
+  const slope=THREE.MathUtils.clamp((exitH-centerH)/(exit[0]-lodgeOrigin.x),-.025,.025);
+  const gradeBase=exitH-(exit[0]-lodgeOrigin.x)*slope;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const x=gx[i],z=gz[j],index=j*nx+i,distance=shoreDistance(x,z);
     coast[index]=distance;
@@ -452,8 +460,10 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     bankWeights[index]=bank;
     const bankHeight=bank*(.40+.36*noise(x*.24+3,z*.29-7));
     const loose=distance>0 ? THREE.MathUtils.smoothstep(distance,2,12)*clearance(x,z)*(.18+.21*noise(x*.052+5,z*.063)) : 0;
+    const grade=distance>0&&Math.abs(x-lodgeOrigin.x)<34&&Math.abs(z-lodgeOrigin.z)<25
+      ? 1-THREE.MathUtils.smoothstep(lodgeOuterDistance(x,z),0,8):0;
     heights[index]=distance<0 ? Math.max(-2,distance*.12-.04)
-      : landHeight(x,z,distance,clearance(x,z))+bankHeight+loose-.04;
+      : THREE.MathUtils.lerp(landHeight(x,z,distance,clearance(x,z)),gradeBase+(x-lodgeOrigin.x)*slope,grade)+bankHeight+loose-.04;
     looseDepth[index]=Math.min(Math.max(0,heights[index]+.02),loose*.87+bankHeight*.76);
     tint.copy(packedSnow).lerp(freshSnow,.42+.40*noise(x*.10,z*.11)+.16*noise(x*.027,z*.031));
     tint.toArray(vertexColors,index*3);
@@ -859,10 +869,9 @@ export function createWorld(scene) {
     });
   }
 
-  // The packed exit leads from the square (538,222) to (541,216).
-  const spawnX = (537.45 - 590.64) * (3 / 1.38);
-  const spawnZ = (224.20 - 223.2) * (3 / 1.40);
-  const parkingYaw = Math.atan2(3 / 1.38, -6 / 1.40);
+  // Same real bay coordinates used by the parking canopy and markings.
+  const [spawnX,spawnZ]=lodgePoint(lodgePlan.spawn.x,lodgePlan.spawn.z);
+  const parkingYaw=lodgePlan.parking.yaw;
 
   const woodland=createMappedForest(scene,village,surfaceHeight,shoreDistance,area);
   addShoreDetails(scene, village, surfaceHeight);
@@ -880,6 +889,7 @@ export function createWorld(scene) {
   function applyGraphics(options) {
     const { shadows, distance, trees, snow, reflections, detail, filtering } = options;
     woodland.apply(options);
+    village.applyGraphics(options);
     extreme.apply(options,materialState.keys());
     cinema.apply(options,materialState.keys());
     daylight.castShadow = shadows > 0;
@@ -1016,6 +1026,7 @@ export function createWorld(scene) {
     extreme.update(time,elapsed,light,storm,camera,DAWN,NIGHTFALL);
     extreme.postLight.clear *= 1 - skyOvercast;
     cinema.update(time,elapsed,light,{...visual,cloud:Math.max(visual.cloud,skyOvercast)},extreme.postLight);
+    village.updateLighting(light);
     updateSnow(dt, camera, conditions, elapsed, light);
   }
 
@@ -1105,11 +1116,12 @@ export function createWorld(scene) {
       return new THREE.Vector3(spawnX, surfaceHeight(spawnX, spawnZ), spawnZ);
     },
     getParkingSpot(index = 0) {
-      // Keep all three online bays within the 3.5 m mounting range.
-      const offset = [0, -2.15, 2.15][((index % 3) + 3) % 3];
-      const x = spawnX + 2.48 * Math.sin(parkingYaw) + offset * Math.cos(parkingYaw);
-      const z = spawnZ + 2.48 * Math.cos(parkingYaw) - offset * Math.sin(parkingYaw);
-      return new THREE.Vector3(x, surfaceHeight(x, z), z);
+      const [x,z]=lodgeParkingPoint(index);
+      return new THREE.Vector3(x,surfaceHeight(x,z),z);
+    },
+    getStarterSledSpot(){
+      const q=lodgePlan.sled,[x,z]=lodgePoint(q.x,q.z);
+      return {x,z,yaw:q.yaw};
     },
     update(dt, camera) {
       sky.position.copy(camera.position);
@@ -1118,4 +1130,5 @@ export function createWorld(scene) {
     },
   };
 }
+
 

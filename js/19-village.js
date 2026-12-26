@@ -1,5 +1,5 @@
-import { addFestival } from './32-festival.js?v=fix2';
-import { createHolidayStall } from './45-holiday-market.js?v=lot1';
+import { createShoreLodge } from './63-shore-lodge.js?v=lodge1';
+import { lodgeLaneDistance } from './63-lodge-layout.js';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite
@@ -300,12 +300,11 @@ function addParkingSurface(scene, height) {
       const [x, z] = worldPoint(u, v);
       const edge = Math.min(col, columns-col, row, rows-row);
       const packed = Math.min(1, edge / 3);
-      // Packed walking routes meet at the kiosks and continue through the gate.
-      const aisle = Math.exp(-((v-227.7)**2)*.7) * THREE.MathUtils.smoothstep(u,521,524);
-      const kiosk = Math.exp(-((v-227.1)**2)*2) * Math.max(0,Math.cos((u-527.5)*2.327))
-        * (1-THREE.MathUtils.smoothstep(Math.abs(u-527.5),3.1,4.4));
-      const variation = .022*Math.sin(x*.33+z*.21) + .018*Math.cos(x*3.37-z*2.18)
-        + .017*Math.sin(x*5.09+z*2.43) - .087*aisle - .09*kiosk;
+      // The parking apron and main lane are compressed by repeated journeys.
+      // No painted duplicate road or old stall track remains on the square.
+      const aisle=1-THREE.MathUtils.smoothstep(lodgeLaneDistance(x,z),1.8,4.1);
+      const variation=.022*Math.sin(x*.33+z*.21)+.018*Math.cos(x*3.37-z*2.18)
+        +.017*Math.sin(x*5.09+z*2.43)-.048*aisle;
       color.setHex(0xd4dfe5).lerp(new THREE.Color(0xaebbc2), packed * .60);
       positions.push(x, height(x, z) + .055, z);
       colors.push(color.r + variation, color.g + variation, color.b + variation);
@@ -481,27 +480,17 @@ function addBuildings(scene, height, collisions) {
   return glazing;
 }
 
-// Centre the three counters opposite the tree.
-function addShoreMarket(scene,height,collisions) {
-  for(const [u,v,kind] of [[524.8,226,'fish'],[527.5,226,'tackle'],[530.2,226,'map']]){
-    const [x,z]=worldPoint(u,v);
-    // Attach directly to the world so the existing aimedTrader can use
-    // trader.position without transforming it through a parent.
-    createHolidayStall(scene,collisions,height,x,z,kind);
-  }
-}
-
 export function createVillage(scene, surfaceHeight, terrainHeight,clearance=createTerrainClearance()) {
   const collisions = createCollisionGrid();
   const [padX,padZ]=worldPoint(544,225);
   const verge = addRoads(scene, terrainHeight, roadCurves());
   addParkingSurface(scene, terrainHeight);
   const glazing=addBuildings(scene, surfaceHeight, collisions);
-  addShoreMarket(scene, surfaceHeight, collisions);
-  addFestival(scene, worldPoint, terrainHeight, collisions,clearance.roadGap);
+  const lodge=createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,clearance.roadGap);
 
   return {
     glazing, blocks: collisions.blocks,
+    applyGraphics:lodge.applyGraphics,updateLighting:lodge.updateLighting,
     blocksRope: collisions.crosses,
     clearsTree(x, z, radius) {
       if (Math.hypot(x-padX,z-padZ)<radius+6) return true;
@@ -517,4 +506,5 @@ export function createVillage(scene, surfaceHeight, terrainHeight,clearance=crea
     },
   };
 }
+
 
