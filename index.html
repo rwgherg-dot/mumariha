@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
   <link rel="stylesheet" href="./admin.css?v=odds1">
   <link rel="stylesheet" href="./holiday.css?v=gift1">
-  <link rel="stylesheet" href="./mono.css?v=ice1">
+  <link rel="stylesheet" href="./mono.css?v=lake2">
   <script type="importmap">
  {
     "imports": {
@@ -30,7 +30,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=ice1"></script>
+  <script type="module" src="./03-game.js?v=lake2"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -108,67 +108,73 @@
         <div class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</div><h2>Готовим снасти</h2><p id="loading-message">Загружаем зимний залив.</p>
       </section>
 
-      <section id="start-screen" class="menu-card" hidden aria-labelledby="start-title">
-        <h2 id="start-title" class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</h2>
-        <p class="eyebrow">Чебоксарское водохранилище</p>
-        <p>На счету <strong data-menu-balance>—</strong></p>
-        <p>Снасти лежат в корыте. Подойди к нему, чтобы взять ледобур и удочку.</p>
-        <button id="start" class="button button-orange" type="button">Выйти на лёд<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
-        <button class="button button-ghost" type="button" data-rig-menu="start"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
-        <p class="online-status" data-online-status>Общий сервер: подключение…</p>
-        <button class="button button-ghost" type="button" data-account><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
-        <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
+      <section id="start-screen" class="menu-card lake-full" hidden aria-labelledby="start-title">
+        <header class="lake-bar">
+          <h2 class="lake-brand" id="start-title"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</h2>
+
+          <div class="player-bar"><button class="button button-ghost" type="button" data-account title="Профиль"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg><span data-player-name>Рыбак</span></button><strong data-menu-balance>—</strong></div>
+        </header>
+        <div class="lake-intro">
+          <h3>Чебоксарское<br>водохранилище</h3>
+          <p>Снасти лежат в корыте. Подойди к нему, чтобы взять ледобур и удочку.</p>
+          <button id="start" class="button button-orange" type="button">Выйти на лёд<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        </div>
+        <footer class="lake-bar">
+          <button class="button button-ghost" type="button" data-rig-menu="start"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
+          <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
+          <p class="online-status" data-online-status>Общий сервер: подключение…</p>
+        </footer>
       </section>
 
-      <section id="pause-screen" class="menu-card fullscreen-menu" hidden aria-labelledby="pause-title">
-        <div class="menu-inner">
-          <header class="menu-heading">
-            <h2 id="pause-title">Меню</h2>
-            <button id="resume" class="button button-orange" type="button">Продолжить</button>
-          </header>
-          <div class="menu-sections">
-            <section class="menu-section" aria-labelledby="menu-player-title">
-              <h3 id="menu-player-title">Рыбак</h3>
-              <p>На счету <strong data-menu-balance>—</strong></p>
-              <button class="button button-ghost" type="button" data-rig-menu="pause"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
-              <button class="button button-ghost" type="button" data-account><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
-              <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
-              <button id="journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
-                  <button id="fish" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 12Q14 2 23 12 14 22 7 12L1 7v10ZM18 11h.2M12 8l-1-3 5 2"/></svg>Прогноз клёва и виды рыб</button>
-            </section>
-            <section class="menu-section" aria-labelledby="menu-game-title">
-              <h3 id="menu-game-title">Сессия</h3>
-              <p class="online-status" data-online-status>Общий сервер: подключение…</p>
-              <p id="pause-weather">Морозное утро</p>
-              <button id="admin-menu" class="button button-ghost" type="button" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>Панель админа</button>
-              <button type="button" class="button button-ghost" id="open-styles"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C3 9 5 0 9 4L12 8C21 9 19 0 15 4Z"/></svg>Скины и подарки</button>
-              <button id="pause-actions" class="button button-ghost" type="button"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v5H5zM14 4h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>Действия</button>
-              <button id="finish" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 22V3m0 1c6-5 9 5 15 0v10c-6 5-9-5-15 0"/></svg>Завершить сессию</button>
-              <button id="settings" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 4v6h4V4ZM13 14v6h4v-6Z"/></svg>Настройки игры</button>
-            </section>
+      <section id="pause-screen" class="menu-card lake-full" hidden aria-label="Игровое меню">
+        <header class="lake-bar">
+          <h2 class="lake-brand" id="pause-title"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</h2>
+          <p id="pause-weather">Морозное утро</p>
+          <div class="player-bar"><button class="button button-ghost" type="button" data-account title="Профиль"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg><span data-player-name>Рыбак</span></button><strong data-menu-balance>—</strong></div>
+        </header>
+        <nav class="lake-sections" aria-label="Разделы игры">
+          <button class="entry rod" type="button" data-rig-menu="pause"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#rod"/></svg><span>Удилище и оснастка</span></button>
+          <button id="fish" class="entry perch" type="button"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#perch"/></svg><span>Прогноз клёва и виды рыб</span></button>
+          <button id="journal" class="entry book" type="button"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#book"/></svg><span>Дневник рыбака</span></button>
+          <button class="entry cup" type="button" data-records><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#cup"/></svg><span>Рекорды</span></button>
+          <button type="button" class="entry hat" id="open-styles"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#hat"/></svg><span>Скины и подарки</span></button>
+          <button id="pause-actions" class="entry compass" type="button"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#compass"/></svg><span>Действия</span></button>
+        </nav>
+        <footer class="lake-bar">
+          <p class="online-status" data-online-status>Общий сервер: подключение…</p>
+          <button id="admin-menu" class="button button-ghost" type="button" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>Панель админа</button>
+          <button id="settings" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 4v6h4V4ZM13 14v6h4v-6Z"/></svg>Настройки игры</button>
+          <button id="finish" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 22V3m0 1c6-5 9 5 15 0v10c-6 5-9-5-15 0"/></svg>Завершить сессию</button>
+          <button id="resume" class="button button-orange" type="button">Продолжить<kbd>Esc</kbd></button>
+        </footer>
+      </section>
+
+      <section id="account-screen" class="menu-card lake-full" hidden aria-labelledby="account-title">
+        <header class="lake-bar">
+          <div class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</div>
+          <span class="lake-place">Чебоксарское водохранилище</span>
+        </header>
+        <div class="lake-intro">
+          <h2 id="account-title">Профиль</h2>
+          <p id="account-status" role="status"></p>
+          <div id="account-form">
+            <label for="account-name">Имя рыбака</label>
+            <input id="account-name" maxlength="24" autocomplete="username">
+            <label for="account-password">Пароль</label>
+            <input id="account-password" type="password" maxlength="128" autocomplete="current-password">
+            <button id="account-login" class="button button-orange" type="button">Войти</button>
+            <button id="account-register" class="button button-ghost" type="button">Зарегистрироваться</button>
+          </div>
+          <button id="account-logout" class="button button-ghost" type="button" hidden>Выйти из профиля</button>
+          <div id="account-conflict" hidden>
+            <p>Профиль изменился на другом устройстве. Выбери, какую версию продолжить. Локальная копия будет сохранена в этом браузере.</p>
+            <button id="account-use-server" class="button button-ghost" type="button">Загрузить серверную версию</button>
+            <button id="account-use-local" class="button button-ghost" type="button">Сохранить эту версию</button>
           </div>
         </div>
-      </section>
-
-      <section id="account-screen" class="menu-card" hidden aria-labelledby="account-title">
-        <div class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</div>
-        <h2 id="account-title">Профиль</h2>
-        <p id="account-status" role="status"></p>
-        <div id="account-form">
-          <label for="account-name">Имя рыбака</label>
-          <input id="account-name" maxlength="24" autocomplete="username">
-          <label for="account-password">Пароль</label>
-          <input id="account-password" type="password" maxlength="128" autocomplete="current-password">
-          <button id="account-login" class="button button-orange" type="button">Войти</button>
-          <button id="account-register" class="button button-ghost" type="button">Зарегистрироваться</button>
-        </div>
-        <button id="account-logout" class="button button-ghost" type="button" hidden>Выйти из профиля</button>
-        <div id="account-conflict" hidden>
-          <p>Профиль изменился на другом устройстве. Выбери, какую версию продолжить. Локальная копия будет сохранена в этом браузере.</p>
-          <button id="account-use-server" class="button button-ghost" type="button">Загрузить серверную версию</button>
-          <button id="account-use-local" class="button button-ghost" type="button">Сохранить эту версию</button>
-        </div>
-        <button id="account-back" class="button button-ghost" type="button">Назад</button>
+        <footer class="lake-bar">
+          <button id="account-back" class="button button-ghost" type="button">Назад</button>
+        </footer>
       </section>
 
       <section id="records-screen" class="menu-card records-card" hidden aria-labelledby="records-title">
@@ -526,7 +532,7 @@
         <div class="market-content">
           <details class="market-sidebar" open><summary>Фильтры</summary><div class="rod-categories"></div><div class="market-extra-filters"></div></details>
           <div class="catalog">
-            
+
           <div class="market-list" data-list></div>
           </div>
           <div class="market-inspect">
@@ -583,5 +589,3 @@
   </main>
 </body>
 </html>
-
-

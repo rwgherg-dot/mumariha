@@ -60,7 +60,7 @@
 #game .menu-card .glyph {width:20px;height:20px;stroke-width:1.55}
 #game #overlay .menu-card kbd {color:#ddd;background:#0005;border-color:#ffffff38;margin-left:auto}
 #game #overlay .menu-card :is(button,summary) {transition:background-color .14s,border-color .14s,color .14s}
-#game #overlay :is(#loading,#account-screen,#start-screen) {
+#game #overlay #loading {
   width:min(365px,39vw); justify-self:start;align-self:center; margin:0 0 0 clamp(26px,6.4vw,160px);
   padding:6px; background:none; border:0; box-shadow:none; gap:12px;
 }
@@ -69,7 +69,7 @@
   letter-spacing:.055em;color:#fff;text-transform:uppercase;padding:0;
 }
 .bay-mark {width:1.15em;height:1em;flex:none}
-#game #overlay #account-screen .lake-brand,#game #overlay #loading .lake-brand {
+#game #overlay #loading .lake-brand {
   margin-bottom:clamp(14px,3vh,36px); padding-bottom:clamp(16px,3vh,28px);border-bottom:1px solid #fff4;
 }
 #game #overlay #account-title { font:500 25px/1.15 var(--display);letter-spacing:.03em }
@@ -80,25 +80,11 @@
 #game #overlay #account-form input:focus {border-color:#eee;box-shadow:inset 3px 0 white}
 #game #overlay #account-login {margin-top:12px}
 #game #overlay #account-screen button {justify-content:center}
-#game #overlay #account-back {background:none;border-color:transparent;text-decoration:underline;text-underline-offset:5px;color:#ddd}
 #game #overlay #account-back:hover {color:white;background:#fff1}
-#game #overlay #start-screen .eyebrow {font:600 11px/1.45 var(--sans);letter-spacing:.19em;color:#ddd;margin:0 0 16px}
 #game #overlay :is(#account-register,#start-screen .button-ghost) {background:#09090995;border-color:#fff4}
 #game #overlay :is(#account-register,#start-screen .button-ghost):hover {background:#222}
 #game #overlay #start-screen .online-status {font-size:12px}
 #game #overlay #start {display:flex;justify-content:space-between}
-#game #overlay #pause-screen {width:min(780px,96%);padding:clamp(16px,2.5vw,36px)}
-#game #pause-screen .menu-sections {grid-template-columns:1fr 1fr;gap:clamp(16px,3vw,38px);padding:20px 0 0}
-#game #pause-screen .menu-section {gap:7px}
-#game #pause-screen .menu-section h3 {letter-spacing:.18em;margin-bottom:3px}
-#game #pause-screen .menu-section button {justify-content:start;min-height:44px;gap:12px;text-align:left}
-#game #pause-screen .menu-section .online-status {margin:0}
-@media(min-width:651px) and (min-height:541px) {
-  #game #pause-screen .menu-section p:has([data-menu-balance]) {min-height:30px}
-}
-#game #pause-screen #finish {order:2;color:#ccc}
-#game #pause-screen .menu-heading {padding-bottom:17px}
-#game #pause-screen #resume {min-width:155px}
 #game #gear-items {grid-template-columns:repeat(3,1fr);gap:6px}
 #game #gear-items button {padding-inline:4px;min-width:0;min-height:80px}
 #game #overlay .gear-items small {color:#bbb}
@@ -211,9 +197,8 @@
   #game #hud:not(.is-touch) .game-bottom {left:auto;right:var(--pad);transform:none;width:min(48%,410px)}
 }
 @media(max-width:800px),(max-height:510px) {
-  #game #overlay :is(#loading,#account-screen,#start-screen) {width:min(355px,48vw);margin-left:3vw}
+  #game #overlay #loading {width:min(355px,48vw);margin-left:3vw}
   #game #overlay .menu-card .lake-brand {font-size:clamp(30px,5vw,40px)}
-  #game #overlay #pause-screen {padding:16px}
   #game #pause-screen .menu-section button {min-height:37px}
   #game #overlay #market-screen .market-filters button {font-size:12px;min-height:35px}
   #game #market-screen .market-inspect h3 {font-size:18px}
@@ -225,31 +210,24 @@
   #game:is([data-screen=account],[data-screen=loading],[data-screen=start]) #overlay {
     background:linear-gradient(0deg,#060606 8%,#060606ed 44%,#060606b0 69%,#0003 99%),url('./assets/images/ice-dawn.webp') 73% 30% / cover no-repeat #111
   }
-  #game #overlay :is(#loading,#account-screen,#start-screen) {margin:0;justify-self:center;width:min(100%,370px);align-self:center}
+  #game #overlay #loading {margin:0;justify-self:center;width:min(100%,370px);align-self:center}
   #game #overlay .menu-card .lake-brand {font-size:clamp(31px,9vw,44px)}
   #game #overlay .menu-card button,#game #overlay #start-screen button {min-height:43px}
-  #game #overlay #pause-screen .menu-sections {grid-template-columns:1fr}
-  #game #overlay #pause-screen .menu-heading {position:sticky;background:#181818;z-index:1;top:-16px;padding-block:10px}
-  #game #overlay #pause-screen .menu-inner {overflow:visible}
-  #game #overlay #pause-screen #resume {min-width:114px}
   #game #overlay #market-screen .market-heading {background:var(--paper);z-index:2}
   #game #overlay #market-screen .market-list .market-tile {font-size:13px}
   #game #overlay #market-screen .market-inspect {border-color:#ffffff28}
   #game #overlay #actions-screen .button {font-size:12px;gap:4px;padding:8px}
 }
 @media(max-height:540px) {
-  #game #overlay :is(#loading,#account-screen,#start-screen) {gap:6px}
+  #game #overlay #loading {gap:6px}
   #game #overlay #account-form {gap:5px;grid-template-columns:2fr 3fr}
   #game #overlay #account-form :is(input,label){grid-column:1/-1;min-height:0;margin:0}
   #game #overlay #account-form button {font-size:12px;padding:6px 5px;min-height:36px;margin:3px 0}
   #game #overlay #account-form input {padding:5px 10px}
-  #game #overlay #account-screen .lake-brand {margin-bottom:3px;padding-bottom:8px;font-size:28px}
   #game #overlay #account-title {font-size:19px}
   #game #overlay :is(#account-screen,#start-screen) p {font-size:12px;line-height:1.25}
   #game #overlay #account-back {min-height:32px}
-  #game #overlay #pause-screen .menu-sections {padding-top:8px}
-  #game #overlay #start-screen .eyebrow {margin-bottom:0}
-}
+  }
 @media(max-width:650px),(pointer:coarse),(max-height:540px) {
   #game .game-header {inset:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) auto 10px;justify-content:flex-end}
   #game .game-header .game-location,#game .balance {display:none}
@@ -275,4 +253,140 @@
   #game .game-location strong {display:none}
   #game #lake-clock {font-size:20px}
   #game #weather-label {font-size:11px;max-width:154px}
+}
+
+/* Полноэкранная навигация */
+#game:is([data-screen=account],[data-screen=start],[data-screen=pause],[data-screen=market]) #overlay {padding:0}
+#game[data-screen=pause] #overlay {
+  background:linear-gradient(110deg,#0a0a0abd,#0b0b0b8c);
+  backdrop-filter:grayscale(1) blur(10px); -webkit-backdrop-filter:grayscale(1) blur(10px);
+}
+#game #overlay :is(#account-screen,#start-screen,#pause-screen).lake-full {
+  --side:clamp(24px,4vw,96px);
+  --rail:clamp(72px,11vh,112px);
+  --space:clamp(8px,1vw,18px);
+  grid-template: auto minmax(min-content,1fr) auto / minmax(0,1fr);
+  width:100%;height:100%;max-width:none;max-height:100%;padding:0;
+  margin:0;border:0;border-radius:0;box-shadow:none;gap:0;background:transparent;
+  text-align:left;align-content:stretch;overflow:auto;
+}
+#game #overlay .lake-full .lake-bar {
+  display:flex;align-items:center;gap:clamp(8px,1.4vw,28px);
+  min-height:var(--rail);padding:10px max(var(--side),env(safe-area-inset-right)) 10px max(var(--side),env(safe-area-inset-left));
+  background:#0c0c0cda;color:white;
+}
+#game #overlay .lake-full header.lake-bar {border-bottom:1px solid #fff3;padding-top:max(10px,env(safe-area-inset-top))}
+#game #overlay .lake-full footer.lake-bar {border-top:1px solid #fff3;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#game #overlay .lake-full .lake-brand {font-size:clamp(23px,2.25vw,38px);gap:.4em}
+#game #overlay .lake-full :is(#pause-weather,.lake-place) {
+  color:#dadada;font:500 clamp(12px,1vw,16px)/1.3 var(--sans);
+  border-left:1px solid #fff3;padding:6px 0 6px clamp(12px,1.6vw,32px)
+}
+#game #overlay .lake-full .player-bar {margin-left:auto;display:flex;align-items:center;gap:var(--space)}
+#game #overlay .lake-full .player-bar [data-player-name] {max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#game #overlay .lake-full .player-bar strong {font:500 clamp(17px,1.5vw,24px)/1 var(--display);white-space:nowrap;border-left:1px solid #fff3;padding:5px 0 5px calc(var(--space) * 1.8)}
+#game #overlay .lake-full .lake-bar .button-ghost {
+  border:0;background:none;padding:10px 12px;min-height:42px;font:500 clamp(14px,1.12vw,20px)/1.25 var(--sans);color:#eee;gap:10px;
+}
+#game #overlay .lake-full .lake-bar .button-ghost:hover {background:#fff2;color:white}
+#game #overlay .lake-full .online-status {font-size:clamp(12px,1vw,16px);text-align:left;line-height:1.35;order:0;overflow-wrap:anywhere}
+#game #overlay #start-screen .online-status {margin-left:auto}
+#game #overlay #pause-screen .online-status {margin-right:auto}
+#game #overlay .lake-full .lake-intro {align-self:center;width:min(400px,42%);margin:24px 0 24px max(7vw,env(safe-area-inset-left));display:grid;gap:14px}
+#game #overlay #account-title {font-size:clamp(30px,3.2vw,48px)}
+#game #overlay #account-screen .lake-intro {max-width:370px}
+#game #overlay #account-back {padding-inline:0;text-decoration:underline;text-underline-offset:5px}
+#game #overlay #start-screen .lake-intro h3 {font:500 clamp(38px,4.25vw,82px)/1.14 var(--display);letter-spacing:.015em;text-transform:uppercase}
+#game #overlay #start-screen .lake-intro p {max-width:36ch;font-size:clamp(15px,1.15vw,21px);line-height:1.5;margin:1vh 0}
+#game #overlay #start-screen #start {width:min(100%,330px);font-size:clamp(17px,1.35vw,24px);padding:14px 22px}
+#game #overlay #pause-screen #resume {gap:18px;justify-content:space-between;padding:12px 21px;font-size:clamp(15px,1.2vw,20px)}
+#game #overlay #pause-screen #resume kbd {background:none;color:#333;border:1px solid #aaa;border-radius:2px;padding:3px 6px;font:600 12px/1 var(--sans)}
+#game #overlay #pause-screen.lake-full {grid-template-rows:auto minmax(230px,1fr) auto}
+#game #overlay #pause-screen .lake-sections {
+  display:grid;grid-template:repeat(2,minmax(156px,1fr)) / repeat(4,minmax(0,1fr));gap:var(--space);
+  padding:clamp(16px,5vh,76px) var(--side);
+}
+#game #overlay #pause-screen .entry {
+  position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:center;justify-items:center;
+  padding:clamp(12px,1.6vw,34px);gap:8px;overflow:hidden;min-width:0;
+  border-radius:1px;border:1px solid #ffffff35;background:radial-gradient(ellipse at 50% 26%,#464646b0,#1b1b1bc7 74%),#101010ab;
+  color:#fafafa;font:500 clamp(17px,1.7vw,34px)/1.25 var(--display);letter-spacing:.015em;text-align:center;
+}
+#game #overlay #pause-screen .entry svg {
+  width:86%;height:93%;min-height:0;min-width:0;filter:drop-shadow(2px 6px 6px #0006);pointer-events:none;
+  transition:transform .18s;
+}
+#game #overlay #pause-screen .entry.rod {grid-row:span 2}
+#game #overlay #pause-screen .entry.perch {grid-column:span 2}
+#game #overlay #pause-screen .entry:is(:hover,:focus-visible) {border-color:#fff;background:radial-gradient(ellipse at center,#666,#333);box-shadow:inset 0 -3px white}
+@media (prefers-reduced-motion:no-preference) {
+  #game #overlay #pause-screen .entry:hover svg {transform:scale(1.045)}
+}
+#game #overlay #market-screen {width:100%;height:100%;max-width:none;max-height:100%;border:0;border-radius:0;padding:clamp(12px,2.2vw,36px) max(2vw,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left))}
+
+
+@media (max-width:1000px),(max-height:600px) {
+  #game #overlay :is(#account-screen,#start-screen,#pause-screen).lake-full {--side:2.5vw;--rail:58px;--space:8px}
+  #game #overlay .lake-full .lake-bar {gap:8px}
+  #game #overlay .lake-full .lake-bar .button-ghost {font-size:13px;gap:6px;padding:7px}
+  #game #overlay #pause-screen .lake-sections {padding:2.6vh var(--side);grid-template-rows:repeat(2,minmax(100px,1fr))}
+  #game #overlay #pause-screen .entry {padding:10px;gap:4px;font-size:16px}
+  #game #overlay #pause-screen #resume {padding:9px 13px;min-height:40px;gap:10px}
+  #game #overlay .lake-full .lake-intro {margin:12px 0 12px max(5vw,env(safe-area-inset-left));width:46%;gap:8px}
+  #game #overlay #account-title {font-size:25px}
+}
+@media (pointer:coarse),(max-width:800px) {
+  #game #overlay #pause-screen #resume kbd {display:none}
+}
+@media (max-height:540px) {
+  #game #overlay :is(#account-screen,#start-screen,#pause-screen).lake-full {--rail:46px;--space:6px}
+  #game #overlay .lake-full .lake-bar {padding-block:4px}
+  #game #overlay .lake-full header.lake-bar {padding-top:max(4px,env(safe-area-inset-top))}
+  #game #overlay .lake-full footer.lake-bar {padding-bottom:max(4px,env(safe-area-inset-bottom))}
+  #game #overlay .lake-full .lake-bar .button-ghost {min-height:34px;padding:5px 7px}
+  #game #overlay .lake-full .lake-brand {font-size:20px}
+  #game #overlay #pause-screen .entry {font-size:14px;padding:6px}
+  #game #overlay #pause-screen #resume {min-height:34px}
+  #game #overlay .lake-full .lake-intro {gap:6px;margin-block:6px}
+  #game #overlay #account-title {font-size:19px}
+  #game #overlay #start-screen .lake-intro h3 {font-size:clamp(26px,4vw,42px)}
+  #game #overlay #start-screen .lake-intro p {font-size:13px}
+  #game #overlay #start-screen #start {font-size:15px;padding-block:8px;min-height:38px}
+  #game #overlay #market-screen {padding-block:6px}
+}
+@media(max-width:720px) {
+  #game #overlay .lake-full .lake-brand {font-size:20px}
+  #game #overlay .lake-full .lake-bar .button-ghost {font-size:12px}
+  #game #overlay .lake-full :is(.lake-place,#pause-weather) {display:none}
+  #game #overlay .lake-full .player-bar strong {font-size:15px;padding-left:8px}
+  #game #overlay .lake-full .player-bar .button-ghost {padding-inline:3px}
+  #game #overlay .lake-full .player-bar .glyph {width:16px}
+  #game #overlay .lake-full .online-status {display:none}
+  #game #overlay #pause-screen #resume {margin-left:auto}
+  #game #overlay .lake-full .lake-intro {width:54%}
+  #game #overlay #start-screen .lake-intro h3 {font-size:5.3vw}
+}
+@media(max-width:650px) and (orientation:portrait) {
+  #game #overlay :is(#account-screen,#start-screen,#pause-screen).lake-full {--rail:64px;--side:3.5vw}
+  #game #overlay .lake-full .lake-bar {gap:5px}
+  #game #overlay #pause-screen.lake-full {grid-template-rows:auto minmax(366px,1fr) auto}
+  #game #overlay #pause-screen .lake-sections {
+    grid-template:repeat(3,minmax(108px,1fr)) / repeat(2,minmax(0,1fr));
+    padding:var(--side);
+  }
+  #game #overlay #pause-screen .entry:is(.rod,.perch) {grid-area:auto}
+  #game #overlay #pause-screen .entry {font-size:clamp(15px,4vw,20px);gap:2px}
+  #game #overlay #pause-screen .entry.perch svg {width:100%}
+  #game #overlay #pause-screen .entry.rod svg {transform:rotate(16deg) scale(.95)}
+  #game #overlay #pause-screen footer {display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  #game #overlay #pause-screen footer .button {justify-content:center;min-height:42px;padding:4px}
+  #game #overlay #pause-screen #resume {width:100%;grid-column:1/-1;justify-content:center}
+  #game #overlay #pause-screen #admin-menu:not([hidden]) {grid-column:1/-1}
+  #game #overlay .lake-full .lake-intro {justify-self:center;width:min(90%,400px);margin:14px 0;gap:14px}
+  #game #overlay #start-screen .lake-intro {align-self:end;margin-bottom:7vh}
+  #game #overlay #start-screen .lake-intro h3 {font-size:clamp(31px,10vw,51px)}
+  #game #overlay #start-screen #start {width:100%}
+  #game #overlay #start-screen footer {justify-content:space-evenly}
+  #game #overlay #account-title {font-size:32px}
+  #game #overlay #account-screen footer {justify-content:center}
 }

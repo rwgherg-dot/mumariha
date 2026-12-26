@@ -35,6 +35,9 @@ const marketUI = createMarketUI(document,storage,closeMarket);
 const menuBalances = document.querySelectorAll('[data-menu-balance]');
 const formatMoney = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 function updateMenuBalance() {
+  for (const name of document.querySelectorAll('[data-player-name]')) {
+    name.textContent = account.hasAccount() ? account.playerName() : 'Гость';
+  }
   const cash = Number(storage.state.market?.cash || 0);
   const label = formatMoney.format(Number.isFinite(cash) ? cash : 0);
   for (const element of menuBalances) element.textContent = label;
@@ -152,6 +155,7 @@ function changeScreen(next) {
   screen = next;
   if(next !== 'playing') setCleanView(false);
   ui.show(next);
+  if (next === 'start' || next === 'pause') find(next === 'start' ? 'start' : 'resume').focus({ preventScroll: true });
   if (next === 'admin') desk.show();
   if (screen === 'gear') updateGear();
   if (screen === 'drink') updateThermos();
