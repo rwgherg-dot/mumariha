@@ -1,7 +1,9 @@
 import * as T from 'three';
+import { festoonParts } from './65-festoon-model.js';
+import { worldSignMaterial,setWorldSignFiltering } from './65-world-signs.js';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=rental2';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeBounds, lodgeGap, worldPoint } from './63-lodge-layout.js?v=compact1';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeBounds, lodgeGap, worldPoint } from './63-lodge-layout.js?v=plaza2';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -39,13 +41,16 @@ function materials(){
   const glass=standard(0xeeb26e,.6,.05,{emissive:0xffae56,emissiveIntensity:.3});
   const cafeGlass=standard(0xd4a16d,.55,.08,{emissive:0xffb565,emissiveIntensity:.15});
   const shade=standard(0x39464a,.78), bulb=standard(0xffe6ad,.37,.03,{emissive:0xffcd74,emissiveIntensity:2});
+  const signFrame=standard(0x171717,.8,.2);
+  const festiveGlass=standard(0xffcf72,.35,.02,{emissive:0xffb646,emissiveIntensity:1.0});
+  const festiveSocket=standard(0x222821,.82,.04);
   const lens=new T.MeshBasicMaterial({color:0xffdf9a,toneMapped:false});
   const mark=standard(0xe5d3ab,.99,.0,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
   const trimMark=standard(0x59707a,.96);
   const gift=[standard(0x9d2936),standard(0x315e4f),standard(0x355d7a),standard(0xd7ae69)];
   const tape=standard(0xddb66c,.7,.04);
   const prop=[standard(0x31474e),standard(0x87523b),standard(0xc9bb9a),standard(0x596c51),standard(0x745464)];
-  return {siding,wood,stone,roofing,snow,packedSnow,dark,iron,bronze,cream,inside,shelf,glass,cafeGlass,shade,bulb,lens,mark,trimMark,gift,tape,prop,scans};
+  return {siding,wood,stone,roofing,snow,packedSnow,dark,iron,bronze,cream,inside,shelf,glass,cafeGlass,shade,bulb,signFrame,festiveGlass,festiveSocket,lens,mark,trimMark,gift,tape,prop,scans};
 }
 
 // A UV metre scale rather than stretching one scan across a whole building.
@@ -80,6 +85,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   const batches=new Map(),haloPositions=[],haloColors=[],lightFixtures=[];
   const transform=new T.Matrix4(),rotation=new T.Euler(0,0,0,'YXZ');
   const q=new T.Quaternion(),position=new T.Vector3(),one=new T.Vector3(1,1,1);
+  const [glassModel,socketModel]=festoonParts();
   const ground=(x,z)=>surfaceHeight(...lodgePoint(x,z))+.035;
   const contact=(x,z)=>terrainHeight(...lodgePoint(x,z))+.063;
   const solid=(x,z,w,d,yaw=0)=>collisions.add(...lodgePoint(x,z),w/2,d/2,yaw);
@@ -132,6 +138,16 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     return light;
   }
 
+  // Broad, overlapping local light cones illuminate snow and characters
+  // without raising the lake's ambient/night exposure.
+  function areaLamp(x,y,z,tx,ty,tz,intensity,reach,angle=1.05,color=0xffd29a){
+    const light=new T.SpotLight(color,intensity,reach,angle,.84,2);
+    light.position.set(x,y,z);light.target.position.set(tx,ty,tz);
+    light.castShadow=false;root.add(light,light.target);
+    lightFixtures.push({light,intensity});
+    return light;
+  }
+
   // Wiring follows the timber structure. Every bulb is batched, with a
   // smooth sag between anchors, and no separate real light for each bulb.
   function festoon(a,b,sag=.16,spacing=.42) {
@@ -139,10 +155,12 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     let last=A;
     for(let i=1;i<=n;i++){
       const t=i/n,P=A.clone().lerp(B,t);P.y-=4*sag*t*(1-t);
-      tube(m.iron,last.toArray(),P.toArray(),.011,6);
+      tube(m.festiveSocket,last.toArray(),P.toArray(),.006,6);
       if(i<n){
-        cylinder(m.iron,P.x,P.y-.025,P.z,.025,.060,.020,8);
-        glow(P.x,P.y-.082,P.z,.047,i%4===0?0xffbe6b:0xffe5b3);
+        add(m.festiveGlass,glassModel.clone(),P.x,P.y,P.z);
+        // Match the cable's vertex attributes for a single merged socket/cable batch.
+        add(m.festiveSocket,socketModel.clone().setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(socketModel.attributes.position.count*2),2)),P.x,P.y,P.z);
+        haloPositions.push(P.x,P.y-.105,P.z);new T.Color(0xffbe59).toArray(haloColors,haloColors.length);
       }
       last=P;
     }
@@ -256,66 +274,12 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
   }
 
-  // Sign atlas is new artwork for the game, not a crop from the reference.
-  function makeSigns(){
-    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1792;
-    const ctx=canvas.getContext('2d');
-    const names=['ПРИЁМ РЫБЫ','РЫБОЛОВНЫЕ СНАСТИ','КАРТЫ КЛЁВА','ПРОКАТ СНЕГОХОДОВ','СТОЯНКА','В ДЕРЕВНЮ','НА ЛЁД'];
-    function glyph(i,x,y){
-      ctx.save();ctx.translate(x,y);ctx.strokeStyle='#efcf8e';ctx.fillStyle='#efcf8e';ctx.lineWidth=7;ctx.lineJoin='round';ctx.lineCap='round';
-      ctx.beginPath();
-      if(i===0){
-        ctx.moveTo(-44,0);ctx.quadraticCurveTo(-8,-33,34,-8);ctx.lineTo(53,-26);
-        ctx.lineTo(53,26);ctx.lineTo(34,8);ctx.quadraticCurveTo(-8,33,-44,0);ctx.stroke();
-        ctx.beginPath();ctx.arc(-24,-3,3.8,0,Math.PI*2);ctx.fill();
-      }else if(i===1){
-        ctx.moveTo(-29,-22);ctx.quadraticCurveTo(14,-40,32,-3);ctx.lineTo(27,13);
-        ctx.quadraticCurveTo(24,30,6,30);ctx.quadraticCurveTo(-9,30,-12,16);ctx.moveTo(-12,16);ctx.lineTo(-2,18);
-        ctx.stroke();ctx.beginPath();ctx.arc(32,-10,8,0,Math.PI*2);ctx.stroke();
-        ctx.beginPath();ctx.moveTo(-44,26);ctx.lineTo(-26,5);ctx.stroke();
-      }else if(i===2){
-        ctx.moveTo(-46,-22);ctx.lineTo(-15,-32);ctx.lineTo(15,-19);ctx.lineTo(46,-29);ctx.lineTo(46,27);
-        ctx.lineTo(15,35);ctx.lineTo(-15,23);ctx.lineTo(-46,31);ctx.closePath();ctx.stroke();
-        ctx.beginPath();ctx.moveTo(-15,-32);ctx.lineTo(-15,23);ctx.moveTo(15,-19);ctx.lineTo(15,35);ctx.stroke();
-        ctx.beginPath();ctx.arc(24,0,9,0,Math.PI*2);ctx.stroke();
-      }else if(i>=5){
-        const d=i===5?-1:1;
-        ctx.moveTo(-d*42,0);ctx.lineTo(d*40,0);
-        ctx.moveTo(d*8,-29);ctx.lineTo(d*40,0);ctx.lineTo(d*8,29);ctx.stroke();
-      }else{
-        ctx.moveTo(-40,20);ctx.lineTo(38,20);ctx.quadraticCurveTo(53,15,53,5);
-        ctx.moveTo(-34,1);ctx.lineTo(-9,-12);ctx.lineTo(10,-12);ctx.lineTo(25,1);ctx.lineTo(39,1);
-        ctx.moveTo(-6,-12);ctx.lineTo(9,-31);ctx.lineTo(23,-31);ctx.moveTo(12,-31);ctx.lineTo(29,-34);
-        ctx.moveTo(-14,1);ctx.lineTo(-28,18);ctx.stroke();
-      }
-      ctx.restore();
-    }
-    for(let i=0;i<7;i++){
-      const y=i*256;
-      const g=ctx.createLinearGradient(0,y,0,y+256);g.addColorStop(0,'#263b40');g.addColorStop(1,'#172a30');ctx.fillStyle=g;ctx.fillRect(0,y,1024,256);
-      ctx.strokeStyle='#b89a67';ctx.lineWidth=3;ctx.strokeRect(17,y+17,990,222);
-      ctx.strokeStyle='#5e7779';ctx.lineWidth=1;ctx.strokeRect(26,y+26,972,204);
-      for(const x of [36,988])for(const dy of [36,220]){
-        ctx.fillStyle='#b8a382';ctx.beginPath();ctx.arc(x,y+dy,4.2,0,Math.PI*2);ctx.fill();
-      }
-      glyph(i,125,y+128);
-      ctx.fillStyle='#f6ead1';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.font='600 '+(i===1||i===3?54:69)+'px Arial, sans-serif';
-      ctx.fillText(names[i],591,y+128,770);
-    }
-    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-    const mat=new T.MeshStandardMaterial({map,roughness:.72,emissive:0xffd296,emissiveMap:map,emissiveIntensity:.6});
-    return {mat,map};
-  }
-  const signs=makeSigns();
+  // Monochrome service signs use the shared interface typography.
   function sign(id,x,y,z,w,h,yaw=0){
-    box(m.wood,x,y,z,w+.20,h+.17,.115,0,yaw);
-    const g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;
-    for(let i=0;i<uv.count;i++){
-      const U=.008+.984*uv.getX(i),v=1-(id*256+5+(1-uv.getY(i))*246)/1792;
-      uv.setXY(i,U,v);
-    }
-    add(signs.mat,g.toNonIndexed(),x+Math.sin(yaw)*.064,y,z+Math.cos(yaw)*.064,0,yaw);
+    // Thin dark metal backing; keep the printed face ahead of timber trim.
+    box(m.signFrame,x,y,z,w+.055,h+.045,.075,0,yaw);
+    add(worldSignMaterial(id,w/h),new T.PlaneGeometry(w,h),
+      x+Math.sin(yaw)*.041,y,z+Math.cos(yaw)*.041,0,yaw);
   }
 
   function foundation(cx,cz,w,d,floor){
@@ -374,7 +338,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   box(m.inside,main.x,floor+h/2,back+.12,main.w-.13,h-.08,.09);
   box(m.inside,main.x,floor+.075,main.z,main.w-.12,.095,main.d-.15);
   // One common end wall on each end, plus solid partitions between services.
-  wall(main.x,main.z,main.w,main.d,floor,h);
+  wall(main.x,main.z,main.w,main.d,floor,h,[1]);
   for(const x of [main.x-bayW/2,main.x+bayW/2]){
     box(m.wood,x,floor+h/2,main.z,.20,h,main.d-.12);
     box(m.inside,x-.12,floor+h/2,main.z,.055,h-.10,main.d-.15);
@@ -392,8 +356,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       box(m.stone,cx+side*(opening/2+.065),sy+.17,z+.13,.29,.34,.29);
       box(m.iron,cx+side*(opening/2+.065),sy+.38,z+.15,.205,.10,.215);
       box(m.wood,cx+side*(bayW/2-.085),sy+1.24,z+.10,.17,2.48,.20);
-      // Braces and a small timber shutter outline separate each shop visually.
-      timberBeam([cx+side*(opening/2-.03),sy+2.10,z+.17],[cx+side*(opening/2-.47),sy+2.36,z+.17],.12);
+      // The posts support the roof; no diagonal braces cover the fascia.
       box(m.wood,cx+side*(opening/2-.105),sy+1.43,z+.09,.08,1.10,.10);
     }
     box(m.siding,cx,sy+.40,z,opening,.80,.17);
@@ -408,7 +371,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.siding,cx,sy+2.33,z,bayW-.11,.39,.19);
     box(m.wood,cx,sy+2.13,z+.09,opening+.12,.12,.20);
     box(m.wood,cx,sy+2.50,z+.10,bayW+.03,.16,.21);
-    sign(i,cx,sy+2.33,z+.142,opening-.20,.39);
+    sign(i,cx,sy+2.33,z+.212,opening-.12,.39);
 
     // Low ceiling and shallow, individual rear shelves inside each booth.
     box(m.inside,cx,sy+h-.10,main.z,bayW-.22,.13,main.d-.17);
@@ -441,7 +404,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     cylinder(m.shade,cx,sy+2.09,z-.50,.18,.13,.08,16);
     cylinder(m.bulb,cx,sy+2.005,z-.50,.096,.035,.096,12);
     glow(cx,sy+1.98,z-.50,.039);
-    lamp(cx,sy+1.98,z-.12,25,5.5);
+    lamp(cx,sy+2.47,z+.92,18,11,0xffd4a0);
     const a=cx+(i===1?1.26:-1.23);
     if(i===0){
       box(m.iron,a,sy+.88,z+.04,.35,.075,.28);
@@ -467,7 +430,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.wood,x,floor+1.23,front+.16,.18,2.45,.24);
   }
 
-  // Future cafe remains a separate, nearby single-storey building.
+  // Cafe shares the kiosks' west wall and the common foundation level.
   // Its door is closed and no fake shop interaction is installed.
   const cafeFront=annex.z+annex.d/2,cafeBack=annex.z-annex.d/2;
   const cafeH=3.17,cafeEave=floor+cafeH,cafeRise=1.48;
@@ -499,7 +462,10 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   for(const side of [-1,1]){
     timberBeam([doorX+side*.89,floor+2.12,cafeFront+.13],[doorX+side*.89,awningY-.085,cafeFront+.79],.105);
   }
-  lamp(doorX,awningY-.18,cafeFront+.38,16,5.8);
+  sign(7,doorX,floor+2.91,cafeFront+.24,2.38,.36);
+  // One joined building, with a metal flashing over the roof/wall transition.
+  box(m.iron,main.x-main.w/2+.065,eave+.025,main.z,.20,.12,main.d+.88);
+  lamp(doorX,awningY+.22,cafeFront+.91,26,12,0xffd19a);
 
   // Furniture is placed on snow with a small footprint collider. No bench,
   // stone, ticket board or pillar is allowed to protrude into the drive lane.
@@ -524,7 +490,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.iron,x,base+L+.076,z,r+.12,.075,r+.12,0,yaw);
     box(m.snow,x,base+L+.13,z,r+.12,.077,r+.12,0,yaw);
     glow(x,base+L*.52,z,large?.065:.038);
-    if(actual)lamp(x,base+L*.48,z,large?24:11,large?7.4:5.1);
+    if(actual)lamp(x,base+L*.48,z,large?12:5,large?12:9,0xffd39c);
     solid(x,z,large?1.00:.31,large?1.00:.31,yaw);
     snowMound(x-.29,z+.20,large?.52:.27,large?.19:.11,x);
   }
@@ -660,7 +626,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   const [laX,laZ]=bayAt(-wide+.27,deep-.04),[lbX,lbZ]=bayAt(wide-.27,deep-.04);
   festoon([laX,bayBase+roofFront-.36,laZ],[lbX,bayBase+roofFront-.36,lbZ],.18,.39);
   const [lpx,lpz]=bayAt(0,1.2);
-  lamp(lpx,bayBase+2.66,lpz,32,8.0);
+  areaLamp(lpx,bayBase+2.66,lpz,lpx,bayBase+.1,lpz-2.0,66,17,.98);
   // Two warm rectangular fixtures actually belong to the roof, not the snow.
   for(const u of [-2.7,2.7]){
     const [x,z]=bayAt(u,0);
@@ -726,7 +692,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   box(m.wood,k.x,kf+.69,kz-.26,k.w-.48,.12,.19);
   box(m.iron,k.x+1.08,kf+1.00,kz,.34,.19,.28);
   box(m.glass,k.x+1.08,kf+1.04,kz-.155,.22,.09,.028);
-  sign(3,k.x,kf+2.36,kz-.13,k.w-.44,.43,Math.PI);
+  sign(3,k.x,kf+2.36,kz-.22,k.w-.44,.43,Math.PI);
   const kd=k.d+.52,kw=k.w+.42,kr=slopeK*kd,kangle=Math.atan(slopeK);
   const mid=(kRoofFront+kRoofBack)*.5;
   box(m.roofing,k.x,mid,k.z,kw,.14,kd,-kangle);
@@ -737,7 +703,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   const joinX=k.x+k.w/2,joinY=Math.min(kRoofFront,bayBase+roofFront);
   box(m.wood,joinX,(joinY+kf)/2,kz-.06,.24,joinY-kf,.27);
   festoon([k.x-k.w/2+.09,kRoofFront-.18,kz-.29],[joinX-.08,kRoofFront-.18,kz-.29],.15,.34);
-  lamp(k.x,kf+1.99,kz-.16,24,5.2);
+  lamp(k.x,kf+2.48,kz-.91,20,11,0xffd39c);
   const [kxw,kzw]=lodgePoint(k.x,kz+.64);
   createLodgeTrader(scene,kxw,kf+.025,kzw,'rental',Math.PI);
 
@@ -828,9 +794,27 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.snow,x,y+3.34,z,.22,.07,.22);
     solid(x,z,.23,.23);
     const end=x<-15?[annex.x-3.95,cafeEave-.12,cafeFront+.50]:[main.x-main.w/2+.18,eave-.15,front+.52];
-    festoon([x,y+3.19,z],end,.48,.46);
+    festoon([x,y+3.19,z],end,.48,.34);
+    // Actual courtyard lighting comes from the overhead pole, not each bulb.
+    const tx=x<-15?-12:-1,tz=3.0;
+    cylinder(m.iron,x,y+3.12,z,.13,.06,.10,12);
+    cylinder(m.bulb,x,y+3.078,z,.088,.028,.088,12);
+    areaLamp(x,y+3.075,z,tx,ground(tx,tz),tz,225,25,1.10);
   }
 
+  // A pair of wide, sheltered facade lights overlap in the centre of the
+  // plaza and reach the pedestrian route to the parking bay. They are aimed
+  // downwards, so neither the distant lake nor the night sky gets lit up.
+  function porchFlood(x,y,z,anchorZ,tx,tz,power,reach){
+    tube(m.iron,[x,y,anchorZ],[x,y,z],.042,8);
+    box(m.iron,x,y,z,.32,.15,.25,-.28);
+    box(m.bulb,x,y-.085,z,.25,.034,.18,-.28);
+    areaLamp(x,y-.10,z,tx,ground(tx,tz),tz,power,reach,1.12);
+  }
+  porchFlood(-9.8,cafeEave+.03,cafeFront+.70,cafeFront+.15,-7,2,195,23);
+  porchFlood(5.2,eave+.03,front+.71,front+.24,2,3.8,220,24);
+  // Tiny source meshes are merged, so no extra draw call per bulb.
+  glassModel.dispose();socketModel.dispose();
   // Geometry helpers all supply position, normal, uv and indices. For the
   // atlas planes normalize to a shared unindexed representation if necessary.
   for(const [mat,parts] of batches){
@@ -840,9 +824,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     if(merged){
       merged.computeBoundingSphere();
       const mesh=new T.Mesh(merged,mat);
-      mesh.castShadow=mat!==m.bulb&&mat!==m.lens&&mat!==m.mark&&mat!==signs.mat&&mat!==m.glass&&mat!==m.cafeGlass;
-      mesh.receiveShadow=mat!==m.bulb&&mat!==m.lens;
-      mesh.name='Base — '+(mat===m.siding?'painted timber':mat===m.stone?'stone':mat===m.roofing?'metal roof':mat===m.snow?'roof snow':mat===signs.mat?'service signs':'detail');
+      mesh.castShadow=mat!==m.bulb&&mat!==m.festiveGlass&&mat!==m.lens&&mat!==m.mark&&!mat.userData.worldSign&&mat!==m.glass&&mat!==m.cafeGlass;
+      mesh.receiveShadow=mat!==m.bulb&&mat!==m.festiveGlass&&mat!==m.lens&&!mat.userData.worldSign;
+      mesh.name='Base — '+(mat===m.siding?'painted timber':mat===m.stone?'stone':mat===m.roofing?'metal roof':mat===m.snow?'roof snow':mat.userData.worldSign?'service signs':'detail');
       root.add(mesh);
     }
     for(const g of new Set([...parts,...sources]))g.dispose();
@@ -854,7 +838,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   const ctx=map.getContext('2d'),gradient=ctx.createRadialGradient(32,32,0,32,32,32);
   gradient.addColorStop(0,'#fff');gradient.addColorStop(.24,'#ffffff90');gradient.addColorStop(.56,'#ffffff26');gradient.addColorStop(1,'#ffffff00');
   ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
-  const haloMat=new T.PointsMaterial({map:new T.CanvasTexture(map),size:.45,transparent:true,opacity:.45,
+  const haloMat=new T.PointsMaterial({map:new T.CanvasTexture(map),size:.24,transparent:true,opacity:.30,
     vertexColors:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   root.add(new T.Points(haloG,haloMat));
 
@@ -865,16 +849,25 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       if(mat.normalMap!==next){mat.normalMap=next;mat.needsUpdate=true;}
       for(const t of maps)if(t.anisotropy!==anisotropy){t.anisotropy=anisotropy;t.needsUpdate=true;}
     }
-    signs.map.anisotropy=anisotropy;signs.map.needsUpdate=true;
+    setWorldSignFiltering(anisotropy);
   }
-  function updateLighting(day){
-    const darkness=1-day,amount=.36+.64*darkness;
-    for(const {light,intensity} of lightFixtures)light.intensity=intensity*amount;
-    m.bulb.emissiveIntensity=.9+1.55*darkness;
+  let localLightsActive=true;
+  function updateLighting(day,camera){
+    const darkness=1-day,amount=.09+.91*darkness;
+    if(camera){
+      const far=Math.hypot(camera.position.x-lodgeOrigin.x,camera.position.z-lodgeOrigin.z);
+      if(localLightsActive&&far>115)localLightsActive=false;
+      else if(!localLightsActive&&far<95)localLightsActive=true;
+    }
+    for(const {light,intensity} of lightFixtures){
+      light.visible=localLightsActive;
+      light.intensity=intensity*amount;
+    }
+    m.bulb.emissiveIntensity=.48+.72*darkness;
+    m.festiveGlass.emissiveIntensity=.42+.85*darkness;
     m.glass.emissiveIntensity=.25+1.00*darkness;
     m.cafeGlass.emissiveIntensity=.12+.59*darkness;
-    signs.mat.emissiveIntensity=.35+.75*darkness;
-    haloMat.opacity=.18+.40*darkness;
+    haloMat.opacity=.10+.24*darkness;
   }
   updateLighting(1);
   return {root,applyGraphics,updateLighting};

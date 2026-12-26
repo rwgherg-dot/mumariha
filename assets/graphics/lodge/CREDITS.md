@@ -9,3 +9,8 @@ The textures are derived from the following Poly Haven CC0 assets, supplied by t
 License: CC0 https://polyhaven.com/en/license
 
 The original 1K maps were converted to compact WebP assets. EXR normals and roughness were converted from linear non-colour data. The roof roughness and metalness are packed into green and blue respectively. The wood colour variants are derived from the supplied scans. No illustrative source renders are included.
+
+## Festoon bulbs and nighttime reflections
+
+- Tevy, Festoon String Lights (LOD1), CC0 1.0 — https://tevy.dev/models/string-lights. The original bulb and socket geometry was decoded offline and extracted for the existing batched garland wiring. The game uses a warm yellow material, not the compressed source emissive texture.
+- Greg Zaal / Poly Haven, Kloppenheim 07 (CC0) — https://polyhaven.com/a/kloppenheim_07. The downloaded 1K EXR was downsampled to 512×256 and retained as linear half-float HDR for night reflections. It does not replace the game sky.

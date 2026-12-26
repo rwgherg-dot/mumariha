@@ -7,7 +7,7 @@ export const lodgePoint=(x,z)=>[ox+x,oz+z];
 export const lodgeBounds={west:(517-528)*3/1.38,east:(539-528)*3/1.38,north:(222-229)*3/1.40,south:(236-229)*3/1.40};
 export const lodgePlan={
   main:{x:.10,z:-7.55,w:14.70,d:3.70},
-  cafe:{x:-14.00,z:-7.68,w:9.25,d:9.38},
+  cafe:{x:-11.875,z:-7.68,w:9.25,d:9.38},
   parking:{x:14.40,z:10.15,yaw:Math.PI,w:9.65,d:6.25,slots:[0,-2.35,2.35]},
   // The western wall of the garage is shared by the rental annex.
   rental:{x:7.70,z:8.825,w:3.75,d:3.60,yaw:Math.PI},

@@ -81,3 +81,15 @@ export function loadWinterEnvironment() {
   }
   return hdrPromise;
 }
+
+let nightPromise;
+export function loadNightEnvironment(){
+  if(!nightPromise){
+    // CC0 Poly Haven / Greg Zaal, Kloppenheim 07. 512x256 linear half-float
+    // reflection-only map, loaded only on reflection-enabled night scenes.
+    nightPromise=new EXRLoader().loadAsync(new URL('environment/kloppenheim_07_night_512.exr',root).href)
+      .then(t=>{t.mapping=THREE.EquirectangularReflectionMapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;return t;})
+      .catch(error=>{nightPromise=null;throw error;});
+  }
+  return nightPromise;
+}

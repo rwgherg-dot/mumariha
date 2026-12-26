@@ -1,27 +1,12 @@
 import * as THREE from 'three';
 
-// One baked sheet keeps Cyrillic kerning and symbols identical on every device.
-// The first two cells form a single 8:1 fascia. Other panels are 4:1.
-const labels = ['Мумариха', '', 'Приём рыбы', 'Снасти', 'Карты клёва', 'P   Снегоходы', '↑   На лёд', '←   Рынок'];
-let enamel;
-export function panel(index, width) {
-  if (!enamel) {
-    const url = new URL('../assets/graphics/market/wayfinding.webp', import.meta.url);
-    const map = new THREE.TextureLoader().load(url.href);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    enamel = new THREE.MeshBasicMaterial({map, toneMapped:false});
-  }
-  const geo = new THREE.PlaneGeometry(width,width/(index===0 ? 8 : 4));
-  const uv = geo.attributes.uv;
-  for (let i=0;i<uv.count;i++) {
-    // Inset the UVs to keep adjacent panels out of the filtered edges.
-    const u = (index%2)*1024 + 5 + uv.getX(i)*(index===0 ? 2038 : 1014);
-    const v = Math.floor(index/2)*256 + 5 + (1-uv.getY(i))*246;
-    uv.setXY(i,u/2048,1-v/1024);
-  }
-  const face = new THREE.Mesh(geo,enamel);
-  face.name = labels[index];
+import { worldSignMaterial } from './65-world-signs.js';
+const labels=['Мумариха','','Приём рыбы','Снасти','Карты клёва','Снегоходы','На лёд','Рынок'];
+const ids=[8,8,0,1,2,4,6,9];
+export function panel(index,width){
+  const aspect=index===0?8:4;
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(width,width/aspect),worldSignMaterial(ids[index]??4,aspect));
+  face.name=labels[index];
   return face;
 }
 

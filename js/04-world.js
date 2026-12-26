@@ -8,11 +8,11 @@ import { createSnowfall } from './52-snowfall.js?v=night1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
 import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=night1';
-import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
+import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=plaza2';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=compact1';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=compact1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=plaza2';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=plaza2';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 
@@ -851,14 +851,21 @@ export function createWorld(scene) {
     layers.pbr.value=1;
   }).catch(error=>console.warn('Ice material unavailable',error));
   // Don't fetch and decode the 22 MB environment on presets without reflections.
-  let hdrRequested = false;
+  let hdrRequested = false,nightRequested=false,nightEnvironment=null,usingNight=false;
+  function enableNightEnvironment(){
+    if(nightRequested)return;
+    nightRequested=true;
+    loadNightEnvironment().then(texture=>{nightEnvironment=texture;}).catch(error=>{
+      console.warn('Night HDR unavailable; retaining winter reflections',error);
+    });
+  }
   function enableEnvironment() {
     if (hdrRequested) return;
     hdrRequested = true;
     loadWinterEnvironment().then(texture => {
       const fallback = environment;
       environment = texture;
-      if (reflectionsEnabled) scene.environment = environment;
+      if (reflectionsEnabled&&!usingNight) scene.environment = environment;
       fallback.dispose();
     }).catch(error => {
       hdrRequested = false;
@@ -900,7 +907,7 @@ export function createWorld(scene) {
     minFog = distance < 2000 ? 2.1 / distance : 0;
     reflectionsEnabled=Boolean(reflections);
     if (reflectionsEnabled) enableEnvironment();
-    scene.environment = reflectionsEnabled ? environment : null;
+    scene.environment = reflectionsEnabled ? (usingNight&&nightEnvironment?nightEnvironment:environment) : null;
     setSnowAmount(snow, options.snowQuality);
     materialDetail=Boolean(detail);
     materialFiltering=filtering;
@@ -1013,9 +1020,17 @@ export function createWorld(scene) {
       THREE.MathUtils.lerp(.145,.097,skyOvercast),deepNight);
     ambient.color.copy(nightAmbient).lerp(nightCloudAmbient,skyOvercast).lerp(dayAmbient,light);
     ambient.groundColor.copy(nightGround).lerp(nightCloudGround,skyOvercast).lerp(dayGround,light);
-    // The daytime HDR must not illuminate bare ice at night.
-    scene.environmentIntensity = THREE.MathUtils.lerp((.002 + .23 * light) * (1 - .62 * storm),
-      THREE.MathUtils.lerp(.0007,.0002,skyOvercast),deepNight);
+    // Real night reflections, not a brightly lit daytime HDR with a blue tint.
+    // The procedural sky and the moon/ambient lighting remain unchanged.
+    if(reflectionsEnabled&&deepNight>.88)enableNightEnvironment();
+    if(usingNight&&deepNight<.91)usingNight=false;
+    else if(!usingNight&&nightEnvironment&&deepNight>.97)usingNight=true;
+    const activeEnvironment=reflectionsEnabled?(usingNight&&nightEnvironment?nightEnvironment:environment):null;
+    if(scene.environment!==activeEnvironment)scene.environment=activeEnvironment;
+    scene.environmentIntensity = usingNight
+      ? THREE.MathUtils.lerp(.012,.006,skyOvercast)*(1-.55*storm)
+      : THREE.MathUtils.lerp((.002 + .23 * light) * (1 - .62 * storm),
+        THREE.MathUtils.lerp(.0007,.0002,skyOvercast),deepNight);
     const x = Math.round(camera.position.x * 2) / 2;
     const z = Math.round(camera.position.z * 2) / 2;
     daylight.target.position.set(x, 0, z);
@@ -1023,7 +1038,7 @@ export function createWorld(scene) {
     extreme.update(time,elapsed,light,storm,camera,DAWN,NIGHTFALL);
     extreme.postLight.clear *= 1 - skyOvercast;
     cinema.update(time,elapsed,light,{...visual,cloud:Math.max(visual.cloud,skyOvercast)},extreme.postLight);
-    village.updateLighting(light);
+    village.updateLighting(light,camera);
     updateSnow(dt, camera, conditions, elapsed, light);
   }
 
