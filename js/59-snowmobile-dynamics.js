@@ -58,7 +58,9 @@ const WHEELBASE=1.42;
 export function steeringLimit(speed){
   const v=Math.abs(speed);
   // Full lock for parking manoeuvres, decreasing lock as speed rises.
-  const allowed=Math.atan(WHEELBASE*(5.2+.22*v)/Math.max(.05,v*v));
+  // Lateral acceleration envelope in m/s². Keep useful ski authority at
+  // 36 km/h on ice, and taper the yaw rate on faster machines.
+  const allowed=Math.atan(WHEELBASE*(8+.20*v)/Math.max(.05,v*v));
   return Math.min(1,allowed/MAX_SKI_ANGLE);
 }
 export function approachSteering(current,input,speed,dt){
@@ -67,6 +69,10 @@ export function approachSteering(current,input,speed,dt){
   return clamp(approach(current,target,Math.max(0,dt)*rate),-limit,limit);
 }
 export function steeringRate(steer,speed,lift=0,grip=1){
+  // Remote snapshots and callers passing full lock may bypass approachSteering.
+  // Clamp rather than multiply, so an already limited ski is not scaled twice.
+  const limit=steeringLimit(speed);
+  steer=clamp(steer,-limit,limit);
   const angle=-(skiYaw(steer,-1)+skiYaw(steer,1))*.5;
   return speed*Math.tan(angle)*Math.max(0,Math.cos(lift))*grip/WHEELBASE;
 }

@@ -1,0 +1,110 @@
+/* Only context and transport move out of the fishing instrument panel. */
+#game #hud .interaction.compact-guide {
+  width:fit-content;max-width:100%;min-width:0;display:flex;align-items:center;
+  justify-content:center;gap:9px;margin:0 auto;padding:4px 8px;
+  border:0;background:none;box-shadow:none;backdrop-filter:none;
+  color:#fff;text-align:left;pointer-events:none;
+  text-shadow:0 1px 2px #000,0 0 5px #000,0 0 10px #000b;
+}
+#game #hud .compact-guide #action-title,
+#game #hud .compact-guide #action-value {
+  font:600 14px/1.3 var(--sans);color:white;letter-spacing:0;
+  border:0;padding:0;white-space:normal;
+}
+#game #hud .compact-guide #action-detail {font:500 12px/1.35 var(--sans);margin:2px 0 0;color:white}
+#game #hud .compact-guide :is(#action-detail,#action-value):empty {display:none}
+#game #hud .compact-guide #action-key {
+  padding:3px 7px;min-width:24px;min-height:24px;background:#171717de;
+  color:white;border:1px solid #fffb;border-radius:4px;
+  font:600 13px/1.15 var(--sans);text-shadow:none;box-shadow:0 1px 3px #0003;
+}
+#game #hud .game-bottom:has(.compact-guide:not([hidden])) {
+  bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px));
+}
+#game #hud .notice:not([hidden]) ~ .compact-guide {display:none}
+#game #hud .notice {font:500 13px/1.4 var(--sans);padding:6px 10px;max-width:100%;margin:0 auto}
+#game #hud.is-touch .compact-guide {text-align:center}
+#game #hud.is-touch .compact-guide #action-title {font-size:13px}
+#game #hud .interaction #action-detail:empty {display:none}
+#game #hud #drill-progress {position:absolute;clip-path:inset(50%);width:1px;height:1px}
+#game .game-location:has(#ride-status:not([hidden])) {
+  display:grid!important;grid-template-columns:auto 1fr;gap:5px 9px;
+}
+#game #ride-status {
+  display:flex;align-items:center;justify-content:space-between;gap:9px;
+  grid-column:1/-1;padding-top:5px;border-top:1px solid #fff3;
+  line-height:1.2;pointer-events:none;
+}
+#game #ride-status span {color:white;white-space:pre;font:500 14px/1.2 var(--display);font-variant-numeric:tabular-nums}
+#game #ride-status #rental-hint {font:500 11px/1.35 var(--sans);color:#ddd;white-space:normal}
+#game #ride-light {width:18px;height:16px;opacity:.42;flex:none}
+#game #ride-light.lit {opacity:1;filter:drop-shadow(0 0 2px #fff7)}
+#game:not([data-screen=playing]) #ride-status {display:none}
+#game #overlay .guide-option {display:flex;align-items:center;justify-content:space-between;gap:16px}
+#game #overlay .guide-option select {max-width:58%;width:auto;min-height:38px;padding:5px 9px}
+@media(max-width:669px){
+  #game .game-header:has(#ride-status:not([hidden])) {justify-content:flex-end}
+  #game .game-header .game-location:has(#ride-status:not([hidden])) {
+    position:absolute;left:max(0px,calc(env(safe-area-inset-left) - 10px));top:39px;
+    grid-template-columns:auto;min-height:0;padding:5px 8px;max-width:calc(100vw - 28px);
+  }
+  #game .game-location:has(#ride-status:not([hidden]))>:is(time,div) {display:none}
+  #game #ride-status {border:0;padding:0}
+  #game #hud.is-touch .game-bottom:has(.compact-guide:not([hidden])) {bottom:calc(132px + env(safe-area-inset-bottom))}
+}
+@media(max-height:510px) and (orientation:landscape){
+  #game #hud.is-touch .game-bottom:has(.compact-guide:not([hidden])) {width:38vw;bottom:max(10px,env(safe-area-inset-bottom))}
+  #game #hud.is-touch .compact-guide #action-title {font-size:12px}
+}
+@media(pointer:coarse){
+  #game #hud .touch-actions button {min-width:45px;min-height:40px;font-size:12px}
+}
+
+
+/* Keep the drill and strike controls readable through the whole gesture. */
+#game #hud .interaction #action-detail:not(:empty) {display:block!important}
+#game #hud:not(.is-touch) .interaction #action-key:not([hidden]) {display:inline-grid!important;place-items:center}
+#game #hud.is-touch .interaction #action-detail {font:500 12px/1.3 var(--sans);margin:2px 0 0}
+#game #hud.is-touch .interaction #action-title {font-size:14px}
+#game #hud.is-touch .interaction #action-value {font-size:14px;white-space:nowrap}
+#game #hud.is-touch .touch-actions {gap:5px}
+#game #hud.is-touch .touch-actions button {min-height:41px}
+#game #hud.is-touch .touch-hole-actions {gap:5px}
+#game #hud.is-touch .touch-actions:has(#touch-strike:not([hidden])) {
+  grid-template-columns:repeat(2,minmax(65px,1fr)) 46px;
+  grid-template-areas:"up down extra" "jig strike strike";
+}
+#game #touch-depth {grid-area:up}
+#game #touch-depth-down {grid-area:down}
+#game #touch-strike {grid-area:strike;border:1px solid white}
+#game #hud .touch-actions:has(#touch-strike:not([hidden])) :is(#touch-use,.touch-more) {background:#191919e6;color:white}
+#game #hud .touch-actions:has(#touch-strike:not([hidden])) #touch-use {grid-area:jig}
+#game #hud .touch-actions:has(#touch-strike:not([hidden])) .touch-more {grid-area:extra}
+#game #hud:has([data-phase=bite]) #touch-strike {background:white;color:black;box-shadow:0 0 0 2px black}
+#game #hud:has([data-phase=reeling]) #touch-use {grid-column:2;grid-row:1}
+#game #hud:has([data-phase=reeling]) .touch-more {grid-column:1;grid-row:1}
+#game #hud.is-touch .game-bottom {margin-bottom:0}
+@media(orientation:portrait){
+  #game #hud.is-touch .game-bottom,#game #hud.is-touch .game-bottom:has(.compact-guide:not([hidden])){
+    width:min(94%,390px);bottom:calc(max(17px,env(safe-area-inset-bottom)) + 101px);
+  }
+  #game #hud.is-touch:has(:is(#touch-strike,#touch-stand,#touch-headlight):not([hidden])) .game-bottom {
+    bottom:calc(max(17px,env(safe-area-inset-bottom)) + 149px);
+  }
+  #game #hud.is-touch:has(#touch-hitch:not([hidden])) .game-bottom {
+    bottom:calc(max(17px,env(safe-area-inset-bottom)) + 195px);
+  }
+}
+@media(orientation:landscape) and (max-width:740px){
+  #game #hud.is-touch .game-bottom,#game #hud.is-touch .game-bottom:has(.compact-guide:not([hidden])){
+    left:max(112px,calc(100px + env(safe-area-inset-left)));right:max(225px,calc(212px + env(safe-area-inset-right)));width:auto;transform:none
+  }
+}
+#game #overlay #tutorial-screen .field-notes {grid-template-columns:max-content minmax(90px,1fr) max-content;gap:12px}
+#game #overlay #tutorial-screen .field-notes p {grid-column:1/-1}
+#game #overlay #tutorial-screen .button {min-width:0;padding-inline:14px}
+@media(max-width:480px),(max-height:500px){
+  #game #overlay #tutorial-screen .field-notes {gap:8px}
+  #game #overlay #tutorial-screen .button {padding-inline:8px;font-size:14px}
+  #game #overlay #tutorial-screen #tutorial-text {font-size:15px;line-height:1.4}
+}

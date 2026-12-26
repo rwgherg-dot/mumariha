@@ -1,3 +1,4 @@
+import {keyName,steeringAdvice} from './71-guidance.js?v=guide1';
 import { createForecastUI } from './54-forecast-ui.js?v=bitefix1';
 import { FISH_STOCK, fishDiet } from './20-tackle.js?v=market3';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
@@ -23,7 +24,37 @@ export function createUI(document) {
   hud.append(gearLoad);
   const overlay = find('overlay');
   const notice = find('notice');
-  const augerHint = find('auger-hint');
+  const ride=find('ride-status'),motion=find('ride-motion'),lamp=find('ride-light'),lease=find('rental-hint');
+  const guideMode=find('guide-mode'),touchStand=find('touch-stand');
+  const modeKey='mumariha.guide.v1';
+  let driveUntil=0;
+  try{
+    const saved=localStorage.getItem(modeKey);
+    if(['auto','off','full'].includes(saved))guideMode.value=saved;
+  }catch{}
+  guideMode.onchange=()=>{try{localStorage.setItem(modeKey,guideMode.value);}catch{}};
+  function hide(node,hidden){
+    if(node.hidden!==hidden)node.hidden=hidden;
+  }
+  function updateRide({travelMode,vehicleSpeed,headlight,rentalTime}){
+    hide(ride,!travelMode&&!rentalTime);
+    if(ride.hidden)return;
+    const driving=travelMode==='driver';
+    hide(motion,!travelMode);
+    if(lamp.hasAttribute('hidden')===driving)lamp.toggleAttribute('hidden',!driving);
+    hide(lease,!rentalTime);
+    text(lease,rentalTime||'');
+    if(driving){
+      const speed=Math.round(Math.abs(vehicleSpeed)*3.6);
+      const gear=vehicleSpeed<-.15?'R':speed?'D':'N';
+      text(motion,gear+'   '+speed+' км/ч');
+      const state=headlight?'Фары включены':'Фары выключены';
+      if(lamp.getAttribute('aria-label')!==state){
+        lamp.setAttribute('aria-label',state);
+        lamp.classList.toggle('lit',Boolean(headlight));
+      }
+    }else if(travelMode)text(motion,'Пассажир');
+  }
   const action = find('action-title').closest('.interaction');
   const key = find('action-key');
   const title = find('action-title');
@@ -96,9 +127,9 @@ export function createUI(document) {
   }
 
   function showTouchAction(button, target) {
-    const visible = Boolean(target);
+    const visible = Boolean(target?.code);
     if (button.hidden === visible) button.hidden = !visible;
-    if (!target) return;
+    if (!visible) return;
     if (button.dataset.action !== target.code) button.dataset.action = target.code;
     text(button, target.label);
   }
@@ -111,30 +142,33 @@ export function createUI(document) {
     }
     const seated = Boolean(fishing.seated);
     const isTouch = hud.classList.contains('is-touch');
-    touchHeadlight.hidden = !(isTouch && context.travelMode === 'driver');
-    touchHeadlight.setAttribute('aria-pressed', String(Boolean(context.headlight)));
+    hide(touchHeadlight,!(isTouch && context.travelMode === 'driver'));
+    const lightState=String(Boolean(context.headlight));
+    if(touchHeadlight.getAttribute('aria-pressed')!==lightState)touchHeadlight.setAttribute('aria-pressed',lightState);
     text(touchHeadlight, context.headlight ? 'Фары: вкл' : 'Фары: выкл');
     const showHitch = isTouch && context.canHitch;
     if (touchHitch.hidden === showHitch) touchHitch.hidden = !showHitch;
+    if(showHitch)text(touchHitch,context.tow==='vehicle'?'Отцепить корыто':'Прицепить корыто');
+    const target=context.touchTarget;
+    const full=guideMode.value==='full',quiet=guideMode.value==='off';
+    const passive=phase==='idle'||Boolean(context.travelMode);
+    updateRide(context);
+    hide(touchStand,!(isTouch&&phase==='seated'&&target?.code!=='KeyR'&&!context.travelMode));
     const limits = fishing.tensionLimits;
     const strain = phase === 'reeling' && limits
       ? (tension >= limits.high - .05 ? 'high' : tension < limits.low ? 'low' : '') : '';
     let label, headline, hint, amount = '', progress;
-    let needsAuger = false;
-
+    let suppress=Boolean(context.piloting);
     if (context.travelMode) {
-      label = context.travelMode === 'driver' ? 'M' : 'X';
-      headline = context.travelMode === 'driver' ? 'Снегоход' : 'Пассажир';
-      hint = context.travelStatus;
-      if (context.travelMode === 'driver') {
-        const kmh = Math.round(Math.abs(context.vehicleSpeed) * 3.6);
-        const gear = context.vehicleSpeed < -.15 ? 'R' : kmh ? 'D' : 'N';
-        headline = gear + (context.headlight ? '  ·  Фары вкл.' : '  ·  Фары выкл.');
-        amount = kmh + ' км/ч';
-      }
+      if(lastTravel!==context.travelMode)driveUntil=performance.now()+7000;
+      const moving=Math.abs(context.vehicleSpeed)>.38;
+      headline=steeringAdvice(context.travelMode,moving,isTouch);
+      if(context.travelMode==='driver'&&context.canHitch)
+        headline=(isTouch?'':'G  ')+(context.tow==='vehicle'?'Отцепить корыто':'Прицепить корыто');
+      else suppress=!full&&performance.now()>driveUntil;
     } else if (context.trader==='tree') {
       label='E';
-      headline=context.touchTarget.label;
+      headline=target?.label;
       hint=context.holidayHint;
     } else if(context.trader==='cafe'){
       label='E';headline='Зайти в кафе';hint='Горячая еда и чай в термос';
@@ -165,17 +199,18 @@ export function createUI(document) {
       progress=fishing.biteRemaining/Math.max(.01,fishing.biteDuration);
     } else if (phase === 'waiting') {
       headline=fishing.lineReady?'Ожидаем поклёвку':'Приманка опускается';
-      hint=fishing.lineReady?'Следи за кивком · C — игра приманкой':'Дождись погружения снасти';
+      hint=fishing.lineReady?(isTouch?'Коротко нажимай «Играть» и делай паузы':'C  Игра приманкой   ·   ↑ ↓  Глубина'):'Дождись погружения снасти';
       amount=fishing.lineDepth.toFixed(1).replace('.',',')+' / '+fishing.lineBottom.toFixed(1).replace('.',',')+' м';
     } else if (phase === 'holding') {
-      label = 'E';
-      headline = fishing.heldFish?.name || 'Рыба в руках';
-      hint = !seated && context.nearSled ? 'Положить в корыто · V — на лёд' : 'Положить рыбу на лёд';
+      label=keyName(target?.code);
+      headline=target?.label || fishing.heldFish?.name;
+      hint=target?.help || '';
+      if(!isTouch&&target?.secondary)hint+=' · V — на лёд';
       amount = weight(fishing.heldFish?.massKg);
     } else if (context.aimedIceFish) {
       label = 'V';
       headline = context.aimedIceFish.name;
-      hint = fishing.nearTipUp ? 'Поднять рыбу · T — жерлица' : 'Поднять рыбу';
+      hint = !isTouch&&fishing.nearTipUp ? 'Поднять рыбу · T — жерлица' : 'Поднять рыбу';
       amount = weight(context.aimedIceFish.massKg);
     } else if (phase === 'reeling') {
       label = fishing.landing ? '' : 'Пробел';
@@ -192,7 +227,7 @@ export function createUI(document) {
       amount = fishing.landing ? '' : (fishing.fishDepth || 0).toFixed(1).replace('.', ',') + ' м';
       progress = fishing.landing ? undefined : tension;
 
-    } else if (fishing.snowBlocked) {
+    } else if (fishing.snowBlocked&&!fishing.nearTipUp) {
       label = 'E';
       headline = 'Лунку замело';
       hint = 'Расчисти её, чтобы вернуться к рыбалке';
@@ -206,21 +241,53 @@ export function createUI(document) {
       headline = 'Жерлица установлена';
       hint = 'Дождись, пока поднимется флажок';
     } else if (nearHole || phase === 'seated') {
-      label = 'F';
-      headline = 'Забросить удочку';
-      hint = isTouch ? 'Наведи взгляд на лунку, чтобы выбрать действие' : 'T · Жерлица   C · Прикормить   R · Сесть / встать';
-    } else if (!context.inventory.drill) {
-      needsAuger = true;
+      label=keyName(target?.code);
+      headline=target?.label||target?.help;
+      hint=target?.code&&target.help?target.help:isTouch?'':[
+        target?.secondary?'T  Жерлица':'',target?.feed?'C  Прикормить':'',seated?'R  Встать':'R  Сесть'
+      ].filter(Boolean).join('   ·   ');
     } else {
-      label = 'E';
-      headline = 'Пробурить лунку';
-      hint = context.nearNpc ? 'B · Поговорить с рыбаком' : 'Найди свободное место на льду';
+      label=keyName(target?.code);
+      headline=target?.label||target?.help;
+      hint=target?.code?target.help:'';
+      if(target?.code==='KeyM'){headline='Сесть на снегоход';hint='После остановки можно слезть';}
+      if(target?.code==='KeyQ'&&target.secondary&&!isTouch)hint='G  Взять верёвку';
+      if(target?.code==='KeyE'&&!isTouch){headline=target.help;hint='';}
     }
 
     // Show an explicit bite cue as well as the animated nod.
     const lineDown = phase === 'waiting' || phase === 'bite';
-    action.hidden = needsAuger;
-    augerHint.hidden = !needsAuger || (!isTouch && phase === 'idle' && !context.nearSled);
+    if(isTouch&&passive&&!context.travelMode&&target?.code){
+      // The primary touch button already names the action.
+      if(target.code==='KeyE'&&!context.trader&&!fishing.snowBlocked)headline='Удерживай «Бурить», чтобы сделать лунку';
+      else if(hint)headline=hint;
+      else if(!full) suppress=true;
+      hint='';
+    }
+    if(isTouch&&phase==='holding'){
+      headline=fishing.heldFish?.name||'Улов';
+      if(!full&&context.nearSled&&!seated)hint='';
+    }
+    if(isTouch&&phase==='seated'&&target?.code==='KeyF'){
+      if(full)headline='Забрось снасть или поставь жерлицу';
+      else suppress=true;
+    }
+    if(full&&phase==='reeling'&&!strain&&!fishing.landing&&Math.abs(fishing.fishSide)>.35){
+      const left=fishing.fishSide>0;
+      hint+=(isTouch?' · Джойстик '+(left?'влево':'вправо'):' · '+(left?'A  Влево':'D  Вправо'));
+    }
+    if(full&&phase==='idle'&&!context.trader&&target?.code==='KeyE'&&!fishing.snowBlocked&&!isTouch)hint='Затем удерживай Пробел';
+    if(target?.bearing){
+      if(phase==='holding'){
+        headline='Корыто '+target.bearing;
+        hint=isTouch?'Донеси улов до корыта':'V  Положить на лёд';
+        label='';
+      }else headline+=' '+target.bearing;
+    }
+    const assist=passive||phase==='seated'||phase==='holding';
+    action.classList.toggle('compact-guide',assist);
+    if(quiet&&!assist){label='';hint='';}
+    hide(action,suppress||!headline||(quiet&&assist));
     touchStrike.hidden = !isTouch || !lineDown;
     touchDepth.hidden = !isTouch || !lineDown;
     touchDepthDown.hidden = !isTouch || !lineDown;
@@ -242,9 +309,9 @@ export function createUI(document) {
     }
 
     key.hidden = !label || isTouch;
-    text(key, label);
-    text(title, headline);
-    text(detail, hint);
+    text(key,label||'');
+    text(title,headline||'');
+    text(detail,hint||'');
     text(value, amount);
     meter.hidden = progress === undefined;
     drillProgress.hidden = phase !== 'drilling';
@@ -378,18 +445,19 @@ export function bindTouch(document, { move, look, press, release, active }) {
 
   `;
 
-  function syncTouchMode() {
-    const isTouchDevice = 'ontouchstart' in window
-      || navigator.maxTouchPoints > 0
-      || matchMedia('(pointer: coarse)').matches;
-    if (isTouchDevice) hud.classList.add('is-touch');
+  // On a hybrid device prefer the most recent deliberate input.
+  const coarse=matchMedia('(pointer: coarse)');
+  hud.classList.toggle('is-touch',coarse.matches||(!matchMedia('(pointer: fine)').matches&&navigator.maxTouchPoints>0));
+  function useKeyboard(){
+    if(movePointer===null&&lookPointer===null&&!held.size)hud.classList.remove('is-touch');
   }
-
-  syncTouchMode();
-  window.addEventListener('resize', syncTouchMode);
-  window.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'touch') hud.classList.add('is-touch');
-  }, { passive: true });
+  window.addEventListener('pointerdown',event=>{
+    if(event.pointerType==='touch'||event.pointerType==='pen')hud.classList.add('is-touch');
+    else if(event.pointerType==='mouse'&&!touchControls.contains(event.target))useKeyboard();
+  },{capture:true,passive:true});
+  window.addEventListener('keydown',event=>{
+    if(!event.repeat&&active()&&['KeyW','KeyA','KeyS','KeyD','KeyF','KeyE','KeyQ','Tab'].includes(event.code))useKeyboard();
+  });
   touchControls.addEventListener('contextmenu', (event) => event.preventDefault());
 
   function updateStick(event) {

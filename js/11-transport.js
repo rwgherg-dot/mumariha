@@ -1,9 +1,9 @@
 import {vehicleById} from './68-career.js';
-import { steeringGrip } from './59-snowmobile-dynamics.js?v=career1';
+import { steeringGrip } from './59-snowmobile-dynamics.js?v=guide1';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=mobile1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=career1';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=guide1';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -86,7 +86,6 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (equipment.state.tow === 'hand') equipment.toggle(player.position);
       const sled = models.get(owner)?.sled;
       if (sled) player.face(sled.state.yaw, 0.15);
-      toast('Ты в корыте. X — выйти после остановки');
     } else if (formerSled) {
       const spot = formerSled.state && findPassengerExit(formerSled);
       if (spot) player.position.copy(spot);
@@ -178,7 +177,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     get vehicleYaw() { return vehicle.yaw; },
     get vehicleSteer() { return vehicle.steer; },
     canHitchAimed(camera) {
-      if (!vehicle.riding || Math.abs(vehicle.speed) > HITCH_SPEED_LIMIT || equipment.state.tow !== 'none') return false;
+      if (!vehicle.riding || Math.abs(vehicle.speed) > HITCH_SPEED_LIMIT) return false;
+      if(equipment.state.tow==='vehicle')return true;
       equipment.getSeatPosition(sledAim).sub(camera.position).normalize();
       camera.getWorldDirection(viewDirection);
       return sledAim.dot(viewDirection) >= .94 && equipment.canAccess(vehicle.hitch);
@@ -236,16 +236,15 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     syncVehicle,
     returnRental,
     useVehicle() {
-      if (!vehicle.riding&&!hasVehicle()) {toast('Сначала оформи аренду в киоске рядом со стоянкой · E');return;}
-      if (passengerOf) { toast('Сначала выйди из корыта · X'); return; }
+      if (!vehicle.riding&&!hasVehicle()) {toast('Возьми снегоход в прокат или выбери свой в гараже');return;}
+      if (passengerOf) { toast('Сначала выйди из корыта'); return; }
       const result = vehicle.toggle(player.position);
       previousYaw = null;
       if (result === 'mounted') {
         if (equipment.state.tow === 'hand') equipment.toggle(player.position);
         player.face(vehicle.yaw, .23);
-        toast('Ты за рулём');
       } else if (result === 'dismounted') {
-        toast(atGarage()&&equipment.state.tow!=='vehicle'?'Снегоход на стоянке · заверши аренду в киоске':'Снегоход припаркован');
+        toast(storage.rentalStatus().active&&atGarage()&&equipment.state.tow!=='vehicle'?'Снегоход на стоянке · заверши аренду в киоске':'Снегоход припаркован');
       } else if (result === 'blocked') {
         toast('Подъедь к свободному месту, чтобы слезть');
       } else toast(result === 'moving' ? 'Остановись, прежде чем слезть' : 'Подойди к снегоходу у проката');
@@ -260,7 +259,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       return true;
     },
     useSeat(network) {
-      if (vehicle.riding) { toast('Сначала слезь со снегохода · M'); return; }
+      if (vehicle.riding) { toast('Сначала слезь со снегохода'); return; }
       if (passengerOf) {
         const speed = roster.find(data => data.id === passengerOf)?.sled?.speed ?? 0;
         if (Math.abs(speed) > 2.2) { toast('Подожди, пока корыто остановится'); return; }
@@ -350,14 +349,6 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     },
     rentalNearby() {
       return !mode() && !hasVehicle() && vehicle.inRange(player.position);
-    },
-    hint() {
-      if (vehicle.riding) return 'Shift / пробел — тормоз · L — фары · G — верёвка';
-      if (passengerOf) return 'Ты в корыте · X — выйти после остановки';
-      const nearby = [];
-      if (hasVehicle() && vehicle.inRange(player.position)) nearby.push('M — сесть на снегоход');
-      if (nearestSeat()) nearby.push('X — сесть в корыто друга');
-      return nearby.join(' · ');
     },
   };
 }

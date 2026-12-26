@@ -827,7 +827,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       return false;
     }
     if (hole.snow >= SNOW_BLOCK) {
-      announce('notice', 'Сначала расчисти лунку · E');
+      announce('notice', 'Сначала расчисти лунку');
       return false;
     }
     if (feedStock() <= 0) {
@@ -936,6 +936,19 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     return true;
   }
 
+  function siteAt(x,z){
+    if(!canDrill(x,z))return 'shore';
+    for(const hole of holes){
+      const dx=hole.position.x-x,dz=hole.position.z-z;
+      if(dx*dx+dz*dz<HOLE_SPACING**2)return 'crowded';
+    }
+    return 'ice';
+  }
+
+  // Preview and drilling share the exact same tip position and spacing.
+  function drillSite(position,forward){
+    return siteAt(position.x+forward.x*DRILL_REACH,position.z+forward.z*DRILL_REACH);
+  }
   function drill(position, direction) {
     if (cancelDrill() || clearSnow(position)) return;
     if (phase !== 'idle') return;
@@ -944,11 +957,12 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     drillDirection.normalize();
     const point = position.clone().addScaledVector(drillDirection, DRILL_REACH);
     point.y = 0;
-    if (!canDrill(point.x, point.z)) {
+    const site=siteAt(point.x,point.z);
+    if (site==='shore') {
       announce('notice', 'Отойди подальше от берега');
       return;
     }
-    if (holes.some((hole) => hole.position.distanceToSquared(point) < HOLE_SPACING ** 2)) {
+    if (site==='crowded') {
       announce('notice', 'Между лунками должно быть не меньше 3 м');
       return;
     }
@@ -963,9 +977,9 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (phase === 'holding') {
       if (activeHole) {
         activeHole = null;
-        announce('stood', 'Ты встал · отнеси рыбу в корыто и нажми E');
+        announce('stood', 'Теперь отнеси рыбу в корыто');
       } else {
-        announce('notice', 'Отнеси рыбу в корыто · E');
+        announce('notice', 'Отнеси рыбу в корыто');
       }
       return;
     }
@@ -1013,7 +1027,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       return;
     }
     if (hole.snow >= SNOW_BLOCK) {
-      announce('notice', 'Лунку занесло снегом · E — расчистить');
+      announce('notice', 'Лунку занесло снегом');
       return;
     }
     if (hole.tipUp || hole.remoteTipUp) {
@@ -1079,7 +1093,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       return true;
     }
     if (hole.snow >= SNOW_BLOCK) {
-      announce('notice', 'Сначала расчисти лунку · E');
+      announce('notice', 'Сначала расчисти лунку');
       return false;
     }
     const tipUp = loadout?.getRig().tipup ?? ITEMS[STARTER.tipup];
@@ -1199,7 +1213,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       landingFrom: null, landingTime: 0,
     };
     changePhase('reeling');
-    announce('hook', 'Рыба на крючке! Веди удочку против ухода лески · A/D или джойстик');
+    announce('hook', 'Рыба на крючке!');
   }
 
   function setReeling(held) {
@@ -1708,7 +1722,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         lastCatch,
       };
     },
-    drill,
+    drill, drillSite,
     drillTurn,
     cancelDrill,
     clearSnow,

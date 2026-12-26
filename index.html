@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="./mono.css?v=compactHud1">
   <link rel="stylesheet" href="./cafe.css?v=1">
   <link rel="stylesheet" href="./career.css?v=1">
+  <link rel="stylesheet" href="./guidance.css?v=1">
   <script type="importmap">
  {
     "imports": {
@@ -32,7 +33,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=career1"></script>
+  <script type="module" src="./03-game.js?v=guide1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -48,6 +49,13 @@
       <div class="game-location">
         <time id="lake-clock">09:00</time>
         <div><strong>Мумариха</strong><span id="weather-label">Морозное утро</span></div>
+        <aside id="ride-status" hidden aria-label="Транспорт">
+          <span id="ride-motion" hidden></span>
+          <svg id="ride-light" hidden viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" role="img">
+            <path d="M12 3Q8 10 12 17Q22 17 22 10T12 3ZM2 6H7M2 10H6M2 14H7"/>
+          </svg>
+          <span id="rental-hint" hidden></span>
+        </aside>
       </div>
       <div class="game-nav">
         <div class="balance"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5v4h5"/></svg><strong data-menu-balance>—</strong></div>
@@ -73,13 +81,9 @@
         <button type="button" data-game-action="KeyJ"><span>Дневник</span><kbd>J</kbd></button>
         <button type="button" data-game-action="Tab"><span>Действия</span><kbd>Tab</kbd></button>
       </nav>
-      <div class="parking-hints">
-        <p id="rental-hint" hidden></p>
-        <p id="auger-hint" hidden><kbd>Q</kbd>Взять ледобур из корыта</p>
-      </div>
       <div class="game-bottom">
         <p id="notice" class="notice" role="status" hidden></p>
-        <p id="travel-hint" class="notice" hidden></p>
+
         <section class="interaction control-card" aria-label="Действие">
           <kbd id="action-key">E</kbd>
           <div><strong id="action-title">Пробурить лунку</strong><p id="action-detail"></p></div>
@@ -95,6 +99,7 @@
         <div class="touch-actions">
           <button type="button" data-action="KeyE" id="touch-use" class="touch-primary">Действие</button>
           <button type="button" data-action="Tab" class="touch-more" aria-label="Другие действия">Ещё</button>
+          <button type="button" id="touch-stand" data-action="KeyR" hidden>Встать</button>
           <button type="button" id="touch-strike" data-action="Space" hidden>Подсечь</button>
           <button type="button" id="touch-depth" data-action="ArrowUp" hidden>Выше</button>
           <button type="button" id="touch-depth-down" data-action="ArrowDown" hidden>Ниже</button>
@@ -412,6 +417,9 @@
             <label class="slider" for="sensitivity">Чувствительность камеры <output id="sensitivity-value" for="sensitivity">100%</output></label>
             <input id="sensitivity" type="range" min="25" max="200" step="5" value="100">
             <button id="graphics-open" class="button button-ghost" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM12 17v4M7 21h10"/></svg>Графика</button>
+            <label class="guide-option" for="guide-mode">Подсказки
+              <select id="guide-mode"><option value="auto">Краткие</option><option value="full">Подробные</option><option value="off">Выкл.</option></select>
+            </label>
             <button id="tutorial-open" class="button button-ghost" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Обучение</button>
             <details>
               <summary class="button button-ghost"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M2 12Q10 2 18 12 10 22 2 12ZM18 12l4-4v8zM7 11h.2"/></svg>Техника ловли</summary>
@@ -506,6 +514,7 @@
           <div class="field-notes">
             <p id="tutorial-step" aria-live="polite"></p>
             <p id="tutorial-text"></p>
+            <button id="tutorial-prev" class="button button-ghost" type="button">Назад</button>
             <button id="tutorial-next" class="button button-orange" type="button">Далее</button>
             <button id="tutorial-skip" class="button button-ghost" type="button">Пропустить</button>
           </div>
