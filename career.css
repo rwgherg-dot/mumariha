@@ -64,3 +64,31 @@
   #game #overlay #rental-screen.menu-card #garage-list button {padding:5px 9px}
   #game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page button.career-cta {padding:6px;min-height:38px;font-size:16px}
 }
+
+#garage-stage {position:relative;width:100%;min-width:0;background:radial-gradient(ellipse at 50% 70%,#434447 0%,#252628 47%,#191a1b 82%);border-radius:3px}
+#garage-stage #garage-preview {display:block}
+#game #overlay #rental-screen #garage-expand {
+  position:absolute;right:6px;top:6px;min-height:34px;padding:4px 10px;
+  font:500 13px/1.2 var(--sans);background:#101113bb;color:white;border:1px solid #ffffff47;border-radius:2px;
+}
+#game #overlay #garage-viewer:not([open]) {display:none}
+#game #overlay #garage-viewer[open] {
+  position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;
+  margin:0;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+  border:0;color:white;background:radial-gradient(ellipse at 50% 62%,#52565b,#252729 50%,#121314 90%);
+}
+#garage-viewer::backdrop {background:#111}
+#game #overlay #garage-viewer :is(header,footer) {display:flex;align-items:center;gap:10px;justify-content:center;width:100%}
+#game #overlay #garage-viewer header {justify-content:space-between}
+#game #overlay #garage-viewer button {
+  font:500 16px/1.2 var(--sans);padding:7px 13px;min-width:44px;min-height:42px;
+  background:#10111399;color:white;border:1px solid #ffffff55;border-radius:3px;
+}
+#game #overlay #garage-viewer button:hover {background:white;color:#111}
+#viewer-space {min-height:0;min-width:0;position:relative}
+#game #overlay #viewer-space #garage-preview {position:absolute;inset:0;width:100%;height:100%;display:block}
+#garage-preview:active {cursor:grabbing}
+@media(max-height:510px),(max-width:560px){
+  #game #overlay #rental-screen #garage-expand {min-height:30px;top:2px;right:2px;font-size:12px;padding:3px 7px}
+}

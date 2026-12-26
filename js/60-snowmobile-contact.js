@@ -1,10 +1,13 @@
 // Game-model contact dimensions in metres. The track's flat lower run is
 // between the rear/front rollers; raised ski tips only lightly touch snow.
 export const SKI_X=.45, SKI_Z=.95, TRACK_WIDTH=.47, MAX_SKI_ANGLE=.72;
+// Utility chassis uses one central runner and two 380 mm belts.
+export const UTILITY=Object.freeze({x:.92,y:.82,z:.79,ski:.95*.79,belt:.222,halfWidth:.19});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 export function skiYaw(steer,side){
   steer=clamp(Number(steer)||0,-1,1);
+  if(side===0)return -steer*.71;
   return -steer*MAX_SKI_ANGLE*(side>0?(steer>0?.87:1.10):(steer>0?1.10:.87));
 }
 // Pack snow rather than excavating it. A thin cover compacts by about half;
@@ -42,14 +45,15 @@ function contactStroke(a,b,halfWidth,edge){
 export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false,previous=null){
   const fx=Math.sin(yaw),fz=Math.cos(yaw);
   const sled=kind==='sled';
-  const skis=sled?[]:[-1,1].map(side=>{
+  const twin=kind==='utility',front=twin?UTILITY.ski:SKI_Z,width=twin?.127:.09;
+  const skis=sled?[]:(twin?[0]:[-1,1]).map(side=>{
     const a=skiYaw(steer,side);
     return {x:side*SKI_X,c:Math.cos(a),s:Math.sin(a)};
   });
   previous=previousContact(x,z,previous);
   const sweep=(r,f,w,edge)=>previous?contactStroke(
     contactCenter(previous.x,previous.z,previous.yaw,r,f),contactCenter(x,z,yaw,r,f),w,edge):null;
-  const skiSweeps=skis.map(ski=>sweep(ski.x,SKI_Z,.09,.06));
+  const skiSweeps=skis.map(ski=>sweep(ski.x,front,width,.06));
   const hullSweep=sled?sweep(0,0,.42,.085):null;
   const runnerSweeps=sled?[-.30,.30].map(r=>sweep(r,0,.029,.047)):[];
   return (px,pz)=>{
@@ -60,13 +64,15 @@ export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false,
         Math.max(contact(side-.30,along,.029,-.70,.57,.047,.09),contact(side+.30,along,.029,-.70,.57,.047,.09)));
       return Math.max(base,runner);
     }
-    let pressure=.93*contact(side,along,TRACK_WIDTH/2,-1.13,.37,.075,.105);
+    let pressure=twin
+      ?.93*contact(Math.abs(side)-UTILITY.belt,along,UTILITY.halfWidth,-.893,.292,.031,.08)
+      :.93*contact(side,along,TRACK_WIDTH/2,-1.13,.37,.075,.105);
     for(let i=0;i<skis.length;i++){
       const ski=skis[i];
       if(skiSweeps[i]){pressure=Math.max(pressure,.57*skiSweeps[i](px,pz));continue;}
-      const sx=side-ski.x,sz=along-SKI_Z;
+      const sx=side-ski.x,sz=along-front;
       const r=sx*ski.c-sz*ski.s,f=sx*ski.s+sz*ski.c;
-      pressure=Math.max(pressure,.57*contact(r,f,.09,-.36,.62,.06,.105));
+      pressure=Math.max(pressure,.57*contact(r,f,width,twin?-.25:-.36,twin?.45:.62,.06,.105));
     }
     return pressure;
   };
@@ -90,9 +96,19 @@ export function contactBounds(x,z,yaw,kind='vehicle',previous=null){
 function contactSupport(a,b,c){
   return (a+b+c)*.20+Math.max(a,b,c)*.40;
 }
-export function sampleSnowmobileSupport(height,x,z,yaw,steer=0){
+export function sampleSnowmobileSupport(height,x,z,yaw,steer=0,twin=false){
   const fx=Math.sin(yaw),fz=Math.cos(yaw);
   const at=(r,f,kind)=>height(x+fz*r+fx*f,z-fx*r+fz*f,kind);
+  if(twin){
+    const a=skiYaw(steer,0),sn=Math.sin(a),cs=Math.cos(a);
+    const tip=f=>at(sn*f,UTILITY.ski+cs*f,'ski');
+    const front=contactSupport(tip(-.2),tip(.14),tip(.367));
+    const belt=r=>contactSupport(at(r,-.74,'track'),at(r,-.33,'track'),at(r,.14,'track'));
+    const left=belt(UTILITY.belt),right=belt(-UTILITY.belt);
+    const rear=(left+right)*.5;
+    return {y:front*.31+rear*.69,pitch:clamp(-Math.atan2(front-rear,1.14),-.33,.33),
+      roll:clamp(Math.atan2(left-right,2*UTILITY.belt),-.21,.21)};
+  }
   function ski(side){
     const a=skiYaw(steer,side),s=Math.sin(a),c=Math.cos(a);
     return contactSupport(at(side*SKI_X+s*(-.25),SKI_Z+c*(-.25),'ski'),

@@ -214,3 +214,24 @@ test('original cleared route remains continuous all the way to the ice',()=>{
     }
   }
 });
+
+test('single ski utility sled rests on the centre runner and on two separate belts',()=>{
+  for(const yaw of [0,.8,Math.PI/2,-2.3]){
+    const mark=makeContactPressure(4,7,yaw,0,'utility');
+    const at=(r,f)=>mark(...contactCenter(4,7,yaw,r,f));
+    assert.ok(at(0,.75)>.5);
+    assert.equal(at(.45,.75),0);
+    assert.ok(at(.222,-.41)>.9);
+    assert.ok(at(-.222,-.41)>.9);
+    assert.equal(at(0,-.41),0);
+    assert.equal(at(.47,-.41),0);
+  }
+  const samples=[];
+  const flat=sampleSnowmobileSupport((r,f,k)=>{samples.push({r,f,k});return .31;},0,0,0,0,true);
+  assert.ok(Math.abs(flat.y-.31)<1e-7);
+  assert.ok(samples.filter(p=>p.k==='ski').every(p=>p.r===0));
+  const slope=sampleSnowmobileSupport(r=>r*.15,0,0,0,0,true);
+  assert.ok(Math.abs(slope.roll-Math.atan(.15))<1e-6);
+  assert.ok(Math.abs(slope.pitch)<1e-6);
+  assert.ok(Math.abs(skiYaw(1,0)+skiYaw(-1,0))<1e-9);
+});

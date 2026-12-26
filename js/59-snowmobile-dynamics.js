@@ -1,4 +1,4 @@
-import { MAX_SKI_ANGLE, skiYaw } from './60-snowmobile-contact.js?v=fix2';
+import { MAX_SKI_ANGLE, skiYaw } from './60-snowmobile-contact.js?v=fleet1';
 // Game-tuned track vehicle dynamics. SI units; no instantaneous surface-speed clamp.
 export const MAX_SPEED = 75 / 3.6;
 export const MAX_REVERSE = 4.1;

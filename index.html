@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="./holiday.css?v=gift1">
   <link rel="stylesheet" href="./mono.css?v=compactHud1">
   <link rel="stylesheet" href="./cafe.css?v=1">
-  <link rel="stylesheet" href="./career.css?v=1">
+  <link rel="stylesheet" href="./career.css?v=fleet1">
   <link rel="stylesheet" href="./guidance.css?v=1">
   <script type="importmap">
  {
@@ -33,7 +33,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=guide1"></script>
+  <script type="module" src="./03-game.js?v=fleet1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -709,7 +709,19 @@
           <section id="garage-pane" hidden>
             <div><p id="garage-rate"></p><div id="garage-list"></div></div>
             <article id="garage-details">
-              <canvas id="garage-preview" width="600" height="420" aria-label="Снегоход. Потяни для вращения"></canvas>
+              <div id="garage-stage">
+                <canvas id="garage-preview" width="600" height="420" aria-label="Снегоход. Потяни для вращения"></canvas>
+                <button id="garage-expand" type="button" aria-haspopup="dialog">Осмотреть ↗</button>
+              </div>
+              <dialog id="garage-viewer" aria-labelledby="viewer-model">
+                <header><h3 id="viewer-model"></h3><button id="viewer-close" type="button">Закрыть</button></header>
+                <div id="viewer-space"></div>
+                <footer>
+                  <button id="viewer-less" type="button" aria-label="Отдалить">−</button>
+                  <button id="viewer-reset" type="button">Сбросить вид</button>
+                  <button id="viewer-more" type="button" aria-label="Приблизить">+</button>
+                </footer>
+              </dialog>
               <h3 id="garage-model"></h3>
               <strong id="garage-spec"></strong>
               <p id="garage-info" role="status"></p>

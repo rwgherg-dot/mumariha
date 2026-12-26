@@ -1,22 +1,22 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=guide1';
 import {career,vehicleById} from './js/68-career.js';
-import {createCareerUI} from './js/70-career-ui.js?v=guide1';
+import {createCareerUI} from './js/70-career-ui.js?v=fleet1';
 import { createCafe, coolDown } from './js/67-cafe.js?v=1';
 import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
-import { createHoliday } from './js/49-holiday.js?v=guide1';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=fix2';
+import { createHoliday } from './js/49-holiday.js?v=fleet1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=fleet1';
 import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=guide1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=mobile1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=guide1';
+import { createWorld } from './js/04-world.js?v=fleet1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fleet1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=guide1';
+import { createTransport } from './js/11-transport.js?v=fleet1';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=guide1';
 import { createEquipment } from './js/10-equipment.js?v=mobile1';
-import { createNPCs } from './js/09-fishermen.js?v=guide1';
+import { createNPCs } from './js/09-fishermen.js?v=fleet1';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=career1';
 import { createAccount } from './js/24-account.js?v=career1';
@@ -731,6 +731,7 @@ function openFish(from) {
 }
 
 function escape() {
+  if(find('garage-viewer').open){find('garage-viewer').close();return;}
   if (screen === 'admin') changeScreen(adminReturn);
   else if (screen === 'holiday') closeHoliday();
   else if (screen === 'rental' || screen === 'cafe') changeScreen('playing');
@@ -1024,7 +1025,7 @@ function frame(now) {
     remoteTipUps.update(transport.getRenderRoster(), dt);
     if(simulationActive)game.snowTracks.update(dt,weather,{
       position:player.position,walking:playing&&!mode&&!game.helicopter.active&&Boolean(walk?.moving),
-      vehicle:{x:transport.vehiclePosition.x,z:transport.vehiclePosition.z,yaw:transport.vehicleYaw,steer:transport.vehicleSteer},
+      vehicle:{x:transport.vehiclePosition.x,z:transport.vehiclePosition.z,yaw:transport.vehicleYaw,steer:transport.vehicleSteer,edition:transport.vehicleEdition},
       sled:{...equipment.state,loaded:transport.sledOccupied},
       driving:mode==='driver'&&!game.helicopter.active,
     },transport.getRenderRoster());

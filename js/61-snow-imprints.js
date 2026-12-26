@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=fix2';
+import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=fleet1';
 
 // World-space imprint lookup. Each occupied 8m tile has 64 one-metre cells,
 // each holding only a handful of nearby contact records. The shader samples
@@ -119,9 +119,10 @@ export function createSnowImprints(area,{loadScans=true}={}){
     const record={born:uniforms.imprintClock.value,cells:[]};
     liveRecords[slot]=record;count++;
     const start=slot*RECORD_TEXELS*4;
-    const a=skiYaw(steer,1),b=skiYaw(steer,-1);
+    const twin=kind==='utility';
+    const a=skiYaw(steer,twin?0:1),b=skiYaw(steer,-1);
     recordData.set([x,z,Math.sin(yaw),Math.cos(yaw),
-      wrap(distance,SCAN_REPEAT),record.born,sled?2:1,loaded?1:0,
+      wrap(distance,SCAN_REPEAT),record.born,sled?2:twin?1.25:1,loaded?1:0,
       Math.sin(a),Math.cos(a),Math.sin(b),Math.cos(b),
       previous?.x??x,previous?.z??z,Math.sin(previous?.yaw??yaw),Math.cos(previous?.yaw??yaw)],start);
     dirtyRecords.add(Math.floor(slot*RECORD_TEXELS/RECORD_WIDTH));
@@ -256,16 +257,19 @@ vec2 imprintCentre(vec4 pose,float r,float f){
 // samples. Select the nearest piece at joints, never overlay several tread
 // phases on top of each other in turns.
 vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float packedSurface){
-  vec2 a=imprintCentre(previous,0.,-.38),b=imprintCentre(pose,0.,-.38);
-  float endPhase=data.x-.38;
+  bool twin=data.z>1.125;
+  float scaleZ=twin?.79:1.;
+  vec2 a=imprintCentre(previous,0.,-.38*scaleZ),b=imprintCentre(pose,0.,-.38*scaleZ);
+  float endPhase=data.x-.38*scaleZ;
   if(length(b-a)<.001){
-    a=imprintCentre(pose,0.,-1.13);b=imprintCentre(pose,0.,.37);endPhase=data.x+.37;
+    a=imprintCentre(pose,0.,-1.13*scaleZ);b=imprintCentre(pose,0.,.37*scaleZ);endPhase=data.x+.37*scaleZ;
   }
   vec2 axis=b-a;float len=max(.001,length(axis));vec2 direction=axis/len;
   vec2 delta=p-a;float along=dot(delta,direction);
   float directionSign=dot(direction,pose.zw)<0.?-1.:1.;
   float lateral=dot(delta,vec2(direction.y,-direction.x))*directionSign;
   float aa=clamp(pixel*.4,.005,.045);
+  if(twin)lateral=(abs(lateral)-.222)*1.237;
   float mask=(1.-smoothstep(.209-aa,.252+aa,abs(lateral)))*
     smoothstep(-.12,-.025,along)*(1.-smoothstep(len+.025,len+.12,along));
   if(mask<.001)return vec4(0.,-100.,0.,0.);
@@ -292,12 +296,13 @@ float imprintGrain(vec2 sw){
     mix(imprintHash(i+vec2(0.,1.)),imprintHash(i+vec2(1.,1.)),f.x),f.y);
 }
 float imprintSki(vec2 p,vec4 pose,vec4 previous,vec2 angle,float side,float packedSurface,float pixel,float grain){
-  vec2 a=imprintCentre(previous,side*.45,.95),b=imprintCentre(pose,side*.45,.95);
+  float f=side==0.?.7505:.95;
+  vec2 a=imprintCentre(previous,side*.45,f),b=imprintCentre(pose,side*.45,f);
   if(length(b-a)<.001){
     vec2 direction=vec2(pose.z*angle.y+pose.w*angle.x,pose.w*angle.y-pose.z*angle.x);
     a-=direction*.34;b+=direction*.56;
   }
-  float d=imprintStrokeDistance(p,a,b)+(grain-.5)*.014;
+  float d=imprintStrokeDistance(p,a,b)*(side==0.?.71:1.)+(grain-.5)*.014;
   float aa=clamp(pixel*.4,.005,.042);
   float body=1.-smoothstep(.067-aa,.102+aa,d);
   float keel=1.-smoothstep(.012-aa*.35,.044+aa*.35,d);
@@ -352,8 +357,12 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
       vec4 track=imprintTrack(sw,pose,previous,data,pixel,packedSurface);
       if(track.z>.001&&track.y>trackScore){trackScore=track.y;trackShade=track.x*fade;}
       vec4 angles=imprintRecord(ref,2.);
-      value=max(value,imprintSki(sw,pose,previous,angles.xy,1.,packedSurface,pixel,grain));
-      value=max(value,imprintSki(sw,pose,previous,angles.zw,-1.,packedSurface,pixel,grain));
+      if(data.z>1.125){
+        value=imprintSki(sw,pose,previous,angles.xy,0.,packedSurface,pixel,grain);
+      }else{
+        value=max(value,imprintSki(sw,pose,previous,angles.xy,1.,packedSurface,pixel,grain));
+        value=max(value,imprintSki(sw,pose,previous,angles.zw,-1.,packedSurface,pixel,grain));
+      }
     }else{
       value=imprintHull(sw,pose,previous,data.w,pixel,grain);
     }
