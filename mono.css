@@ -1,0 +1,278 @@
+/* Мумариха · монохромный интерфейс */
+@font-face {
+  font-family: Oswald;
+  src: url('./assets/fonts/oswald-cyrillic-wght-normal.woff2') format('woff2');
+  font-weight:200 700; font-display:swap; unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face {
+  font-family: Oswald;
+  src: url('./assets/fonts/oswald-latin-wght-normal.woff2') format('woff2');
+  font-weight:200 700; font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122;
+}
+#game {
+  --display: Oswald, "Arial Narrow", sans-serif;
+  --paper:#151515; --ink:#fff; --light:#fff; --field:#242424; --edge:#ffffff29;
+  --soft:#c7c7c7; --gold:#fff; --panel:#121212ed; --orange:#fff; --orange-hover:#ddd;
+  --pad:max(18px,2vw); --glass:linear-gradient(120deg,#111e,#111c);
+  color-scheme:dark; accent-color:white; scrollbar-color:#696969 #171717;
+}
+#game #overlay {
+  background:#0505058a; backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);
+}
+#game:is([data-screen=account],[data-screen=loading],[data-screen=start]) #overlay {
+  background:linear-gradient(90deg,#080808fa 0%,#080808e8 20%,#0808089e 34%,transparent 60%),
+    linear-gradient(0deg,#0007,transparent 30%),url('./assets/images/ice-dawn.webp') center 60% / cover no-repeat #101010;
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+#game #overlay .menu-card {
+  background:linear-gradient(125deg,#1c1c1cfb,#101010fc); color:#fff;
+  box-shadow:0 20px 72px #0008; border:1px solid #ffffff26; border-radius:5px;
+  font-family:var(--sans); scrollbar-color:#666 #161616;
+}
+#game #overlay .menu-card h2,#game #market-screen .market-inspect h3 {
+  font:500 clamp(25px,3vw,34px)/1.22 var(--display); color:#fff; letter-spacing:.018em;
+  -webkit-text-stroke:0; text-shadow:none; margin:0; text-transform:uppercase;
+}
+#game #overlay .menu-card :is(p,small,summary,label,dt,li,.online-status,.record-details small,.result-list span) {color:var(--soft)}
+#game #overlay .menu-card :is(output,dd,strong,.eyebrow,h3,summary.button) {color:white}
+#game #overlay .menu-card :is(button,summary.button,#rig-open) {
+  background-color:#ffffff0b; color:#f5f5f5; border:1px solid #ffffff25; border-radius:3px;
+  box-shadow:none; font-family:var(--sans); font-weight:550; letter-spacing:0; text-shadow:none;
+}
+#game #overlay .menu-card :is(button:enabled,summary.button):hover {background-color:#ffffff19;border-color:#ffffff73}
+#game #overlay .menu-card :is(.button-orange,#start,button[aria-pressed=true],#tree-submit,#style-action,.purchase-dock button:enabled) {
+  background:#f5f5f5; color:#111; font-weight:700; border-color:#f5f5f5;
+}
+#game #overlay .menu-card :is(.button-orange,#start,button[aria-pressed=true],#tree-submit,#style-action):enabled:hover {background:#ddd;color:#080808}
+#game #overlay .menu-card :is(.button-orange,#start,button[aria-pressed=true]) :is(b,strong,small,span,.glyph) {color:inherit}
+#game #overlay .menu-card button:disabled {opacity:.54}
+#game #overlay .menu-card :is(button,summary,input,select):focus-visible { outline:1px solid #fff;outline-offset:2px }
+#game #overlay .menu-card :is(input:not([type=range],[type=checkbox]),select) {
+  background-color:#111; color:#fff; border:1px solid #ffffff40; border-radius:3px;
+}
+#game #overlay .menu-card :is(input,select):focus {border-color:#fff;outline:none}
+#game #overlay .menu-card input::placeholder {color:#aaa}
+#game #overlay .menu-card :is(.record-entry,.forecast-context,.forecast-metrics>div,.forecast-future>div,.forecast-species li,.graphics-row) {
+  background:#ffffff08; color:#fff; border-color:var(--edge);border-radius:3px;
+}
+#game #overlay :is(.record-details strong,.record-entry strong,.record-place,.forecast-species .forecast-row,.forecast-metrics strong,.forecast-future strong) {color:white}
+#game #overlay .menu-card :is(.online-status,.eyebrow,.menu-section h3) {font-weight:500;color:#cecece}
+#game .menu-card .glyph {width:20px;height:20px;stroke-width:1.55}
+#game #overlay .menu-card kbd {color:#ddd;background:#0005;border-color:#ffffff38;margin-left:auto}
+#game #overlay .menu-card :is(button,summary) {transition:background-color .14s,border-color .14s,color .14s}
+#game #overlay :is(#loading,#account-screen,#start-screen) {
+  width:min(365px,39vw); justify-self:start;align-self:center; margin:0 0 0 clamp(26px,6.4vw,160px);
+  padding:6px; background:none; border:0; box-shadow:none; gap:12px;
+}
+#game #overlay .menu-card .lake-brand {
+  display:flex;align-items:center;gap:.28em;white-space:nowrap;font:600 clamp(38px,4.4vw,54px)/1.15 var(--display);
+  letter-spacing:.055em;color:#fff;text-transform:uppercase;padding:0;
+}
+.bay-mark {width:1.15em;height:1em;flex:none}
+#game #overlay #account-screen .lake-brand,#game #overlay #loading .lake-brand {
+  margin-bottom:clamp(14px,3vh,36px); padding-bottom:clamp(16px,3vh,28px);border-bottom:1px solid #fff4;
+}
+#game #overlay #account-title { font:500 25px/1.15 var(--display);letter-spacing:.03em }
+#game #overlay :is(#account-screen,#start-screen,#loading) p {font-size:14px;color:#ddd;line-height:1.45}
+#game #overlay #account-form {gap:9px}
+#game #overlay #account-form label {font-size:13px;font-weight:550;color:#eee;margin-top:5px}
+#game #overlay #account-form input {background:#0b0b0bb8;border-color:#ffffff45;padding:10px 14px;min-height:45px}
+#game #overlay #account-form input:focus {border-color:#eee;box-shadow:inset 3px 0 white}
+#game #overlay #account-login {margin-top:12px}
+#game #overlay #account-screen button {justify-content:center}
+#game #overlay #account-back {background:none;border-color:transparent;text-decoration:underline;text-underline-offset:5px;color:#ddd}
+#game #overlay #account-back:hover {color:white;background:#fff1}
+#game #overlay #start-screen .eyebrow {font:600 11px/1.45 var(--sans);letter-spacing:.19em;color:#ddd;margin:0 0 16px}
+#game #overlay :is(#account-register,#start-screen .button-ghost) {background:#09090995;border-color:#fff4}
+#game #overlay :is(#account-register,#start-screen .button-ghost):hover {background:#222}
+#game #overlay #start-screen .online-status {font-size:12px}
+#game #overlay #start {display:flex;justify-content:space-between}
+#game #overlay #pause-screen {width:min(780px,96%);padding:clamp(16px,2.5vw,36px)}
+#game #pause-screen .menu-sections {grid-template-columns:1fr 1fr;gap:clamp(16px,3vw,38px);padding:20px 0 0}
+#game #pause-screen .menu-section {gap:7px}
+#game #pause-screen .menu-section h3 {letter-spacing:.18em;margin-bottom:3px}
+#game #pause-screen .menu-section button {justify-content:start;min-height:44px;gap:12px;text-align:left}
+#game #pause-screen .menu-section .online-status {margin:0}
+@media(min-width:651px) and (min-height:541px) {
+  #game #pause-screen .menu-section p:has([data-menu-balance]) {min-height:30px}
+}
+#game #pause-screen #finish {order:2;color:#ccc}
+#game #pause-screen .menu-heading {padding-bottom:17px}
+#game #pause-screen #resume {min-width:155px}
+#game #gear-items {grid-template-columns:repeat(3,1fr);gap:6px}
+#game #gear-items button {padding-inline:4px;min-width:0;min-height:80px}
+#game #overlay .gear-items small {color:#bbb}
+#game #overlay #actions-screen .button {justify-content:space-between}
+#game #overlay .menu-card .glyph {color:inherit}
+#game #overlay #holiday-screen:not([hidden]) {border-radius:5px;background:#161616;color:#fff}
+#game #holiday-screen :is(#style-list,#style-card,#tree-body,#holiday-tabs,#style-detail,#holiday-note,#holiday-money) {background:transparent;color:#eee;border-color:#ffffff30}
+#game #holiday-screen #style-model {background:linear-gradient(#434343,#222);border-radius:3px}
+#game #graphics-screen :is(.graphics-row,.graphics-top,#graphics-status,.graphics-row summary,.graphics-row a) {color:#ddd;border-color:#ffffff30}
+#game #graphics-screen .graphics-row :is(select,output) {color:#fff}
+#game #specimen-screen :is(header,footer,dl,.catch-sparks,.catch-numbers) {filter:grayscale(1)}
+/* Catalogue. Product images stay in colour so that lure variations remain identifiable. */
+#game #overlay #market-screen {border-radius:5px}
+#game #overlay .menu-card input:is([type=range],[type=checkbox]) {accent-color:#eee}
+#game #market-screen .tackle-mark {color:#eee;border-color:#555}
+#game #overlay #market-title {margin-right:auto;font-size:clamp(22px,2.45vw,32px)}
+#game #market-screen :is(.market-heading,.market-toolbar,.market-sidebar,.market-filters,.catalog,.rig-setup,.market-inspect,.rod-categories,.market-extra-filters) {border-color:#ffffff24;color:#eee}
+#game #market-screen :is(.market-heading,.market-toolbar,.rig-setup,.market-extra-filters) {background:transparent}
+#game #overlay #market-screen :is(.market-filters,.rod-categories) button {border-radius:2px;white-space:nowrap;flex:none;font-size:14px}
+#game #overlay #market-screen .market-filters button {padding:7px 9px;min-height:36px}
+#game #overlay #market-screen .market-list .market-tile {background:#ffffff08;border:1px solid #ffffff20;color:white;border-radius:3px}
+#game #overlay #market-screen .market-list .market-tile:hover {background:#ffffff13;border-color:#aaa}
+#game #overlay #market-screen .market-list .market-tile[aria-pressed=true] {background:#ffffff14;color:#fff;border-color:#fff;box-shadow:inset 0 -2px white}
+#game #overlay #market-screen .market-tile :is(.market-tile-name,b,small) {color:#f5f5f5}
+#game #overlay #market-screen .market-tile small {color:#ccc}
+#game #market-screen .market-thumb {background-color:#c7c7c7;border-radius:2px}
+#game #market-screen .showcase {border-radius:3px;background:radial-gradient(ellipse at center,#eee,#a7a7a7)}
+#game #market-screen .market-inspect h3 {font-weight:500;font-size:23px;line-height:1.25;letter-spacing:.01em;margin:.45em 0;text-transform:none}
+#game #overlay #market-screen :is(.item-price,.market-inspect dd,.market-inspect dt,[data-wallet],.rig-setup dt,.market-status) {color:#eee}
+#game #overlay #market-screen .market-status:not(:empty) {background:#202020;border-left:2px solid white}
+#game #overlay #market-screen [data-search] {background-image:none;padding-left:12px}
+#game #overlay #market-screen [data-sort] {background-color:#eaeaea;color:transparent}
+#game #overlay #market-screen [data-sort] option {background:#181818;color:#fff}
+#game #market-screen .market-inspect dl div:before {filter:invert(1) grayscale(1)}
+#game #market-screen .market-inspect dl div {color:#ddd}
+#game #market-screen .market-list::-webkit-scrollbar-track {background:#202020}
+#game #market-screen .market-list::-webkit-scrollbar-thumb {background:#777}
+#game #overlay #market-screen [data-close] {background-color:#eee;color:#111}
+#game #overlay #market-screen :is(.market-extra-filters,.rig-setup) :is(input,select) {background-color:#191919;color:#eee}
+
+/* Lake view. Keep the middle of the screen clear for the rod tip. */
+#game .game-header {inset:max(18px,env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) auto max(var(--pad),env(safe-area-inset-left))}
+#game :is(.game-location,.hud-button,.control-card,.notice,.balance,.quick-keys,.touch-actions button),
+#game #hud :is(.gear-load-panel,.jig-panel) {
+  background:var(--glass);color:white;border:1px solid #fff2;border-radius:4px;
+  box-shadow:0 2px 8px #0002;backdrop-filter:none
+}
+#game .game-location {display:flex;align-items:center;gap:14px;padding:10px 17px}
+#game #lake-clock {font:500 29px/1 var(--display);font-variant-numeric:tabular-nums}
+#game .game-location>div {padding-left:14px;border-left:1px solid #fff4;display:grid;gap:3px}
+#game .game-location strong {font:500 15px/1.18 var(--display);letter-spacing:.11em;text-transform:uppercase}
+#game .game-location #weather-label {font-size:12px;color:#eee}
+#game .game-nav {gap:9px;align-items:stretch;flex-wrap:nowrap}
+#game .balance,#game .game-nav .hud-button {display:flex;align-items:center;justify-content:center;padding:0 14px;gap:9px;height:44px}
+#game .balance strong {font:500 17px var(--display)}
+#game .hud-button {font:600 14px var(--sans)}
+#game .hud-button:hover {background:#101010}
+#game #hud .stats {
+  inset:auto auto max(22px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
+  grid-template-columns:auto auto;gap:0;padding:11px 0
+}
+#game #hud .stats>div {grid-template-columns:auto auto;grid-template-rows:auto auto;gap:2px 12px;padding:0 16px;align-items:center}
+#game #hud .stats span {font:600 10px/1.3 var(--sans);letter-spacing:.15em;text-transform:uppercase;color:#ddd}
+#game #hud .stats strong {font:500 17px/1.2 var(--display);white-space:nowrap}
+#game #hud .stats b {font-weight:inherit}
+#game #hud .stats i {font-style:normal;color:#aaa;margin:0 3px}
+#game .stats .heat-ring,#game .stats .catch-summary>.glyph {grid-row:1/3;grid-column:1}
+#game .stats .catch-summary>.glyph {width:31px;height:31px;stroke-width:1.4}
+.heat-ring {position:relative;display:grid;place-items:center;width:38px;aspect-ratio:1}
+.heat-ring:before {
+  content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(white var(--heat,85%),#ffffff35 0);
+  mask:radial-gradient(circle closest-side,transparent 82%,black 85%)
+}
+#game .warmth meter {position:absolute;clip-path:inset(50%);width:1px;height:1px}
+#game #hud .quick-keys {display:flex;position:absolute;pointer-events:auto;bottom:max(22px,env(safe-area-inset-bottom));right:max(var(--pad),env(safe-area-inset-right));padding:8px 0}
+#game .quick-keys button {display:grid;grid-template-columns:auto auto;gap:3px 9px;align-items:center;justify-items:center;cursor:pointer;background:none;border:0;color:white;padding:0 13px;font:500 11px var(--sans)}
+#game .quick-keys button+button {border-left:1px solid #fff3}
+#game .quick-keys button:hover {background:#ffffff20}
+#game .quick-keys .glyph {grid-row:1;grid-column:1;width:21px;height:21px;stroke-width:1.6}
+#game .quick-keys kbd {grid-row:1;grid-column:2;font:600 10px/1.2 var(--sans);border:1px solid #fff6;background:#0002;padding:2px 4px;min-width:17px;border-radius:2px}
+#game .quick-keys button {grid-template-areas:"icon key" "caption caption"}
+#game .quick-keys button span {grid-area:caption}
+#game #hud:is(.riding,.is-touch) .quick-keys {display:none}
+#game #hud .game-bottom {bottom:max(22px,env(safe-area-inset-bottom));width:clamp(240px,calc(100vw - 632px),430px)}
+#game #hud .interaction {border-left:2px solid white;padding:12px 16px;column-gap:14px}
+#game #hud .interaction :is(#action-title,#action-value) {color:#fff;font:500 18px/1.2 var(--display)}
+#game #hud .interaction #action-detail {color:#ddd;font-size:12px;line-height:1.4}
+#game #hud .interaction #action-key {background:#fff;color:#111;font:600 16px/1.2 var(--display);min-width:34px;text-align:center;padding:6px 9px;border:0;border-bottom:3px solid #bfbfbf;border-radius:3px}
+#game #hud .interaction .action-meter,#game #hud .jig-track {background:#ffffff38;border-radius:0}
+#game #hud #action-fill,#game #hud #jig-fill {background:white}
+#game #hud .interaction[data-strain=high] #action-fill {background:repeating-linear-gradient(120deg,#fff 0 7px,#555 7px 10px)}
+#game #hud .interaction[data-phase=bite] {background:#fff;color:#111;border-color:#111}
+#game #hud .interaction[data-phase=bite] :is(#action-title,#action-value,#action-detail) {color:#101010}
+#game #hud .interaction[data-phase=bite] :is(#action-key,#action-fill) {background:#111;color:white}
+#game #hud .interaction[data-phase=bite] .action-meter {background:#bbb}
+#game #hud :is(.gear-load-panel,.jig-panel,.gear-load-panel b,.jig-title,#jig-status,#jig-hint,.jig-labels>*) {color:white}
+#game #hud .gear-load-panel progress {appearance:none;border:0;height:5px;background:#555;accent-color:white}
+#game #hud .gear-load-panel progress::-webkit-progress-bar {background:#555}
+#game #hud .gear-load-panel progress::-webkit-progress-value {background:white}
+#game #hud .gear-load-panel progress::-moz-progress-bar {background:white}
+#game #hud .gear-load-panel [data-over=true] {background:white;color:#111;padding:3px}
+#game #hud .gear-load-panel [data-over=true] b {color:#111}
+#game #hud .gear-load-panel [data-over=true] progress {filter:invert(1)}
+#game #hud .touch-actions .touch-primary {background:white;color:#111}
+#game #hud .notice {font-size:13px;padding:8px 14px}
+#game #graphics-fps {top:90px;left:var(--pad);right:auto}
+@media(max-width:940px) {
+  #game #hud .quick-keys {display:none}
+  #game #hud:not(.is-touch) .game-bottom {left:auto;right:var(--pad);transform:none;width:min(48%,410px)}
+}
+@media(max-width:800px),(max-height:510px) {
+  #game #overlay :is(#loading,#account-screen,#start-screen) {width:min(355px,48vw);margin-left:3vw}
+  #game #overlay .menu-card .lake-brand {font-size:clamp(30px,5vw,40px)}
+  #game #overlay #pause-screen {padding:16px}
+  #game #pause-screen .menu-section button {min-height:37px}
+  #game #overlay #market-screen .market-filters button {font-size:12px;min-height:35px}
+  #game #market-screen .market-inspect h3 {font-size:18px}
+  #game #overlay #market-title {font-size:21px}
+  #game #overlay .menu-card h2 {font-size:23px}
+  #game #overlay .menu-card {gap:9px}
+}
+@media(max-width:650px) {
+  #game:is([data-screen=account],[data-screen=loading],[data-screen=start]) #overlay {
+    background:linear-gradient(0deg,#060606 8%,#060606ed 44%,#060606b0 69%,#0003 99%),url('./assets/images/ice-dawn.webp') 73% 30% / cover no-repeat #111
+  }
+  #game #overlay :is(#loading,#account-screen,#start-screen) {margin:0;justify-self:center;width:min(100%,370px);align-self:center}
+  #game #overlay .menu-card .lake-brand {font-size:clamp(31px,9vw,44px)}
+  #game #overlay .menu-card button,#game #overlay #start-screen button {min-height:43px}
+  #game #overlay #pause-screen .menu-sections {grid-template-columns:1fr}
+  #game #overlay #pause-screen .menu-heading {position:sticky;background:#181818;z-index:1;top:-16px;padding-block:10px}
+  #game #overlay #pause-screen .menu-inner {overflow:visible}
+  #game #overlay #pause-screen #resume {min-width:114px}
+  #game #overlay #market-screen .market-heading {background:var(--paper);z-index:2}
+  #game #overlay #market-screen .market-list .market-tile {font-size:13px}
+  #game #overlay #market-screen .market-inspect {border-color:#ffffff28}
+  #game #overlay #actions-screen .button {font-size:12px;gap:4px;padding:8px}
+}
+@media(max-height:540px) {
+  #game #overlay :is(#loading,#account-screen,#start-screen) {gap:6px}
+  #game #overlay #account-form {gap:5px;grid-template-columns:2fr 3fr}
+  #game #overlay #account-form :is(input,label){grid-column:1/-1;min-height:0;margin:0}
+  #game #overlay #account-form button {font-size:12px;padding:6px 5px;min-height:36px;margin:3px 0}
+  #game #overlay #account-form input {padding:5px 10px}
+  #game #overlay #account-screen .lake-brand {margin-bottom:3px;padding-bottom:8px;font-size:28px}
+  #game #overlay #account-title {font-size:19px}
+  #game #overlay :is(#account-screen,#start-screen) p {font-size:12px;line-height:1.25}
+  #game #overlay #account-back {min-height:32px}
+  #game #overlay #pause-screen .menu-sections {padding-top:8px}
+  #game #overlay #start-screen .eyebrow {margin-bottom:0}
+}
+@media(max-width:650px),(pointer:coarse),(max-height:540px) {
+  #game .game-header {inset:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) auto 10px;justify-content:flex-end}
+  #game .game-header .game-location,#game .balance {display:none}
+  #game .game-header .hud-button {height:40px;min-height:40px;padding:6px 11px}
+  #game #hud .stats {padding:6px 0;top:max(10px,env(safe-area-inset-top));bottom:auto;left:max(10px,env(safe-area-inset-left));right:auto;grid-template-columns:auto auto}
+  #game #hud .stats>div {padding:0 9px;gap:1px 7px}
+  #game #hud .stats span {font-size:9px}
+  #game #hud .stats strong {font-size:14px}
+  #game #hud .heat-ring {width:29px}
+  #game #hud .stats .glyph {width:17px;height:17px}
+  #game #hud .quick-keys {display:none}
+  #game #hud .game-bottom {bottom:max(15px,env(safe-area-inset-bottom));width:44vw}
+  #game #hud.is-touch .interaction {padding:8px;gap:4px}
+  #game #hud.is-touch .interaction :is(#action-title,#action-value) {font-size:14px}
+  #game #graphics-fps {top:60px;left:10px}
+}
+@media(max-width:650px) and (orientation:portrait) {
+  #game #hud.is-touch .game-bottom {bottom:calc(115px + env(safe-area-inset-bottom));width:calc(100% - 28px)}
+  #game #hud:not(.is-touch) .game-bottom {width:calc(100% - 36px)}
+}
+@media(min-width:670px) and (pointer:coarse), (min-width:670px) and (max-height:540px) {
+  #game .game-header .game-location {display:flex!important;position:absolute;left:50%;transform:translateX(-50%);padding:6px 12px;height:43px}
+  #game .game-location strong {display:none}
+  #game #lake-clock {font-size:20px}
+  #game #weather-label {font-size:11px;max-width:154px}
+}

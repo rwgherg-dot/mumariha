@@ -36,6 +36,8 @@ export function createUI(document) {
   const fishCount = find('fish-count');
   const fishWeight = find('fish-weight');
   const heat = find('warmth');
+  const heatNumber = find('heat-number');
+  const clock = find('lake-clock');
   const weatherLabel = find('weather-label');
   const pauseWeather = find('pause-weather');
   const touchUse = find('touch-use');
@@ -214,7 +216,7 @@ export function createUI(document) {
 
     // Show an explicit bite cue as well as the animated nod.
     const lineDown = phase === 'waiting' || phase === 'bite';
-    action.hidden = (!isTouch && phase === 'idle' && !context.inventory.drill && headline === 'Возьми ледобур');
+    action.hidden = (!isTouch && !context.nearSled && phase === 'idle' && !context.inventory.drill && headline === 'Возьми ледобур');
     touchStrike.hidden = !isTouch || !lineDown;
     touchDepth.hidden = !isTouch || !lineDown;
     touchDepthDown.hidden = !isTouch || !lineDown;
@@ -250,11 +252,17 @@ export function createUI(document) {
     text(fishCount, String(fishing.catchCount || 0));
     text(fishWeight, weight(fishing.totalMassKg));
     heat.value = warmth;
-    text(heat, Math.round(warmth * 100) + '%');
+    const percent = Math.round(warmth * 100) + '%';
+    if (heatNumber.textContent !== percent) {
+      text(heat, percent);
+      text(heatNumber, percent);
+      heat.parentElement.style.setProperty('--heat', percent);
+    }
     const minutes = weather?.time ?? 480;
     const time = String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
     const weatherText = (weather?.label || 'Морозное утро') + ' · ' + time;
-    text(weatherLabel, weatherText);
+    text(clock, time);
+    text(weatherLabel, weather?.label || 'Морозное утро');
     if(pauseWeather)text(pauseWeather, weatherText);
     if (!notice.hidden && performance.now() >= noticeUntil) notice.hidden = true;
   }

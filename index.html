@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#eeeae6">
+  <meta name="theme-color" content="#101010">
   <title>Мумариха — зимняя 3D-рыбалка</title>
   <meta name="description" content="Зимняя рыбалка на Чебоксарском водохранилище. Бурите лунки, ловите рыбу и ведите дневник улова прямо в браузере.">
   <link rel="icon" type="image/png" href="./assets/images/favicon.png">
@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
   <link rel="stylesheet" href="./admin.css?v=odds1">
   <link rel="stylesheet" href="./holiday.css?v=gift1">
+  <link rel="stylesheet" href="./mono.css?v=ice1">
   <script type="importmap">
  {
     "imports": {
@@ -29,7 +30,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=night1"></script>
+  <script type="module" src="./03-game.js?v=ice1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -42,8 +43,12 @@
     <canvas id="viewport" tabindex="-1" aria-label="Игровое поле"></canvas>
     <div class="game-vignette"></div>
     <header class="game-header">
-      <div class="game-location"><strong><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 12Q14 2 23 12 14 22 7 12L1 7v10ZM18 11h.2M12 8l-1-3 5 2"/></svg>Мумариха</strong><span id="weather-label">Морозное утро</span></div>
+      <div class="game-location">
+        <time id="lake-clock">09:00</time>
+        <div><strong>Мумариха</strong><span id="weather-label">Морозное утро</span></div>
+      </div>
       <div class="game-nav">
+        <div class="balance"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5v4h5"/></svg><strong data-menu-balance>—</strong></div>
         <button id="pause" class="hud-button" type="button" disabled><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Меню</button>
         <button id="back" class="hud-button" type="button" hidden>Назад на сайт</button>
       </div>
@@ -52,10 +57,20 @@
     <div id="hud" class="game-hud" hidden>
       <span id="graphics-fps" hidden>— FPS</span>
       <section class="stats control-card" aria-label="Улов и тепло">
-        <div><span>Поймано</span><strong id="fish-count">0</strong></div>
-        <div><span>Вес</span><strong id="fish-weight">0,00 кг</strong></div>
-        <div class="warmth"><span>Тепло</span><meter id="warmth" min="0" max="1" value=".85">85%</meter></div>
+        <div class="warmth">
+          <div class="heat-ring"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 9v9m-1 0a1 1 0 1 1 2 0a1 1 0 1 1-2 0M18 6h2m-2 4h1"/></svg></div>
+          <span>Тепло</span><strong id="heat-number">85%</strong>
+          <meter id="warmth" min="0" max="1" value=".85" aria-label="Тепло">85%</meter>
+        </div>
+        <div class="catch-summary"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12C11 5 18 6 23 12C18 18 11 19 6 12L1 8V16ZM19 11h.1M16 8Q13 12 16 16M10 8L12 5L16 7"/></svg><span>Улов</span>
+          <strong><b id="fish-count">0</b> <i>·</i> <b id="fish-weight">0,00 кг</b></strong>
+        </div>
       </section>
+      <nav class="quick-keys" aria-label="Быстрые действия">
+        <button type="button" data-game-action="KeyQ"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18M7 11v3m10-3v3"/></svg><span>Корыто</span><kbd>Q</kbd></button>
+        <button type="button" data-game-action="KeyJ"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h15v17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M7 4v17M10 9h6M10 13h4"/></svg><span>Дневник</span><kbd>J</kbd></button>
+        <button type="button" data-game-action="Tab"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v5H5zM14 4h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg><span>Действия</span><kbd>Tab</kbd></button>
+      </nav>
       <div class="game-bottom">
         <p id="notice" class="notice" role="status" hidden></p>
         <p id="travel-hint" class="notice" hidden></p>
@@ -90,12 +105,12 @@
     <button id="restore-hud" class="hud-button" type="button" aria-label="Вернуть интерфейс">Вернуть интерфейс</button>
     <div id="overlay" class="overlay">
       <section id="loading" class="menu-card" aria-live="polite">
-        <p class="eyebrow">Мумариха</p><h2>Готовим снасти</h2><p id="loading-message">Загружаем зимний залив.</p>
+        <div class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</div><h2>Готовим снасти</h2><p id="loading-message">Загружаем зимний залив.</p>
       </section>
 
       <section id="start-screen" class="menu-card" hidden aria-labelledby="start-title">
+        <h2 id="start-title" class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</h2>
         <p class="eyebrow">Чебоксарское водохранилище</p>
-        <h2 id="start-title">Мумариха</h2>
         <p>На счету <strong data-menu-balance>—</strong></p>
         <p>Снасти лежат в корыте. Подойди к нему, чтобы взять ледобур и удочку.</p>
         <button id="start" class="button button-orange" type="button">Выйти на лёд<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
@@ -119,19 +134,16 @@
               <button class="button button-ghost" type="button" data-account><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
               <button class="button button-ghost" type="button" data-records><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10"/></svg>Рекорды</button>
               <button id="journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
-                  <button id="fish" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 12Q14 2 23 12 14 22 7 12L1 7v10ZM18 11h.2M12 8l-1-3 5 2"/></svg>Прогноз клёва / рыбы</button>
+                  <button id="fish" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 12Q14 2 23 12 14 22 7 12L1 7v10ZM18 11h.2M12 8l-1-3 5 2"/></svg>Прогноз клёва и виды рыб</button>
             </section>
             <section class="menu-section" aria-labelledby="menu-game-title">
-              <h3 id="menu-game-title">Игра</h3>
+              <h3 id="menu-game-title">Сессия</h3>
               <p class="online-status" data-online-status>Общий сервер: подключение…</p>
               <p id="pause-weather">Морозное утро</p>
               <button id="admin-menu" class="button button-ghost" type="button" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>Панель админа</button>
-              <button type="button" class="button button-ghost" id="open-styles">Скины и подарки</button>
-              <button id="pause-actions" class="button button-ghost" type="button">Действия</button>
-              <button id="finish" class="button button-ghost" type="button">Завершить сессию</button>
-            </section>
-            <section class="menu-section" aria-labelledby="menu-settings-title">
-              <h3 id="menu-settings-title">Настройки</h3>
+              <button type="button" class="button button-ghost" id="open-styles"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C3 9 5 0 9 4L12 8C21 9 19 0 15 4Z"/></svg>Скины и подарки</button>
+              <button id="pause-actions" class="button button-ghost" type="button"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v5H5zM14 4h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>Действия</button>
+              <button id="finish" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 22V3m0 1c6-5 9 5 15 0v10c-6 5-9-5-15 0"/></svg>Завершить сессию</button>
               <button id="settings" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 4v6h4V4ZM13 14v6h4v-6Z"/></svg>Настройки игры</button>
             </section>
           </div>
@@ -139,6 +151,7 @@
       </section>
 
       <section id="account-screen" class="menu-card" hidden aria-labelledby="account-title">
+        <div class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</div>
         <h2 id="account-title">Профиль</h2>
         <p id="account-status" role="status"></p>
         <div id="account-form">
