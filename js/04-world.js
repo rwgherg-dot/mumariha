@@ -11,8 +11,8 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=snowroads1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=lodge1';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js';
+import { createVillage, createTerrainClearance } from './19-village.js?v=rental2';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=rental2';
 
 const TAU = Math.PI * 2;
 const START_TIME = 9 * 60;

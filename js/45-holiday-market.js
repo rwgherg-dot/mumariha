@@ -57,7 +57,7 @@ function replaceWhenReady(root,fallback,name,scale=1,targetHeight=0) {
 }
 // Keep the interaction anchor alive even if the network or GLB fails.
 async function dressTrader(trader, kind) {
-  const [name, phase] = {fish:['Petrovich',0], tackle:['Alexey',1.6], map:['Marina',3.2]}[kind];
+  const [name, phase] = {fish:['Petrovich',0], tackle:['Alexey',1.6], map:['Marina',3.2], rental:['Alexey',.7]}[kind];
   const url = new URL('../assets/models/'+name+'.glb?v=vendors1', import.meta.url);
   const {scene} = await loader.loadAsync(url.href);
   function part(id) {
@@ -81,7 +81,8 @@ async function dressTrader(trader, kind) {
   });
   const rest = head.position.y;
   trader.userData.updateVendor = (player, dt, seconds) => {
-    const dx = player.x-trader.position.x-lod.position.x*trader.scale.x, dz = player.z-trader.position.z-lod.position.z*trader.scale.z;
+    const c=Math.cos(trader.rotation.y),s=Math.sin(trader.rotation.y),X=player.x-trader.position.x,Z=player.z-trader.position.z;
+    const dx=c*X-s*Z-lod.position.x*trader.scale.x,dz=s*X+c*Z-lod.position.z*trader.scale.z;
     const d2 = dx*dx+dz*dz;
     if (d2 > 100) return;
     const t = seconds+phase;
@@ -123,10 +124,10 @@ export function createHolidayStall(scene, colliders, height, x,z,kind) {
 
 // A trader anchored directly in the scene keeps the same targeting and shop
 // identifiers as the original stalls, even though several now share a roof.
-export function createLodgeTrader(scene,x,y,z,kind) {
+export function createLodgeTrader(scene,x,y,z,kind,yaw=0) {
   const trader=createTrader(kind==='tackle');
   trader.name=kind+'-trader';
-  trader.position.set(x,y,z);
+  trader.position.set(x,y,z);trader.rotation.y=yaw;
   if(kind==='map')trader.scale.setScalar(1.015);
   trader.userData.marketStall=kind;
   scene.add(trader);

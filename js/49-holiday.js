@@ -56,44 +56,6 @@ function showroom() {
   };
 }
 
-function receiver(scene,tree,world) {
-  const root=new T.Group();
-  const x=tree.position.x+4.4,z=tree.position.z-1.6;
-  root.position.set(x,world.surfaceHeight(x,z),z);
-  root.rotation.y=Math.PI*.81;
-  scene.add(root);
-  function block(c,x,y,z,w,h,d) {
-    const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));
-    mesh.position.set(x,y,z);
-    mesh.castShadow=true;root.add(mesh);return mesh;
-  }
-  block(0x865232,0,.39,0,1.06,.78,.62);
-  block(0xe4f0ff,0,.78,0,1.11,.065,.66);
-  block(0xad2921,0,1.055,0,.97,.49,.33);
-  block(0x21272a,0,1.06,.17,.895,.395,.037);
-  block(0x141619,0,1.43,0,.51,.04,.05);
-  for(const s of [-1,1]) {
-    block(0x141619,s*.235,1.355,0,.04,.13,.05);
-    const speaker=new T.Mesh(new T.CylinderGeometry(.156,.156,.036,20),new T.MeshStandardMaterial({color:0x111418}));
-    speaker.rotation.x=Math.PI/2;speaker.position.set(s*.258,1.06,.2);root.add(speaker);
-    for(let i=0;i<5;i++) block(0x41494b,s*.258,.956+i*.052,.22,.215,.012,.014);
-  }
-  block(0xb9c3cf,.382,1.593,0,.012,.68,.012).rotation.z=-.25;
-  const dial=block(0x8befcc,0,1.14,.2,.17,.09,.015);
-  const sign=document.createElement('canvas');sign.width=512;sign.height=128;
-  const ctx=sign.getContext('2d');
-  ctx.fillStyle='#13343c';ctx.fillRect(0,0,512,128);
-  ctx.strokeStyle='#92a79a';ctx.lineWidth=2;ctx.strokeRect(8,8,496,112);
-  ctx.fillStyle='#fff5db';ctx.font='bold 60px Bahnschrift, Arial, sans-serif';ctx.textAlign='center';
-  ctx.fillText('РАДИО',288,85);
-  ctx.fillStyle='#ffc05a';
-  [24,42,66,34,50].forEach((h,i)=>ctx.fillRect(73+i*12,64-h/2,7,h));
-  const map=new T.CanvasTexture(sign);map.colorSpace=T.SRGBColorSpace;
-  const label=new T.Mesh(new T.PlaneGeometry(1.03,.26),new T.MeshBasicMaterial({map,toneMapped:false}));
-  label.position.set(0,.46,.32);root.add(label);
-  return {root,light:on=>dial.material.emissive.setHex(on?0x47eab2:0x000000)};
-}
-
 // Radial sweeps attach ornaments to the real branches of the imported model.
 // The loading placeholder can be replaced while the event is already underway.
 function decorate(tree) {
@@ -191,18 +153,10 @@ function fireworks(scene,tree,audio) {
 
 export function createHoliday(scene,world,storage,account,audio,toast,exit,refreshMoney) {
   const tree=scene.getObjectByName('market-christmas-tree');
-  const radio=receiver(scene,tree,world);
   const decorateTree=decorate(tree),show=fireworks(scene,tree,audio);
   const fishList=el('tree-fish'),submit=el('tree-submit'),action=el('style-action');
-  let state,offset=0,online=false,busy=false,playing=false,tab='tree',item,preview;
-  let previousSecond=-1,notice='',radioOn=true,lastRound=0;
-  try {radioOn=localStorage.getItem('mumariha.radio')!=='off';} catch {}
-  radio.light(radioOn);
-  const parking=scene.getObjectByName('Расчищенная парковка');
-  const bounds=new T.Box3().setFromObject(parking);
-  // Include the player spawn and rental sleds just east of the cleared lot.
-  bounds.expandByPoint(world.getSpawnPoint());
-  const nearest=new T.Vector3();
+  let state,offset=0,online=false,busy=false,tab='tree',item,preview;
+  let previousSecond=-1,notice='',lastRound=0;
   const now=()=>Date.now()+offset;
   const remaining=()=>state?.finished?Math.max(0,state.finished+state.duration-now()):0;
   const count=()=>!state || (state.finished && !remaining())?0:state.count;
@@ -314,33 +268,16 @@ export function createHoliday(scene,world,storage,account,audio,toast,exit,refre
   };
   window.addEventListener('account-profile-updated',()=>{if(active())choose(tab);});
   return {
-    tree,radio:radio.root,receive,
+    tree,receive,
     connected(value){ online=value; if(!value)state=null; if(active())meter(); },
     open(atTree) {
       el('holiday-tabs').firstElementChild.hidden=!atTree;
       choose(atTree?'tree':'0');
       notice='';
     },
-    label(kind) {
-      return kind==='radio'?(radioOn?'Выключить радио':'Включить радио'):'Общая ёлка';
-    },
-    hint(kind) {
-      return kind==='radio'?'Новогодняя музыка у ёлки':state?'Игрушки  ·  '+count()+' / 25   ·   Скины и подарки':'Скины и подарки';
-    },
-    toggleRadio(){
-      radioOn=!radioOn;
-      try {localStorage.setItem('mumariha.radio',radioOn?'on':'off');} catch {}
-      radio.light(radioOn);
-      toast(radioOn?'Радио 31.12  ·  Новогодние мелодии':'Радио выключено');
-    },
-    update(position,live) {
-      if(radioOn || playing) {
-        const d=position.distanceTo(radio.root.position);
-        const outside=position.distanceTo(bounds.clampPoint(position,nearest));
-        const level=radioOn && live ? (1-.43*T.MathUtils.smoothstep(d,4,36))*
-          (1-T.MathUtils.smoothstep(outside,1,13)):0;
-        audio.radio(level);playing=level>0;
-      }
+    label() {return 'Общая ёлка';},
+    hint() {return state?'Игрушки  ·  '+count()+' / 25   ·   Скины и подарки':'Скины и подарки';},
+    update() {
       const second=Math.floor(now()/1000);
       if(second!==previousSecond) {
         previousSecond=second;

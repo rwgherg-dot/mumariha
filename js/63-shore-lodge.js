@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
-import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=lodge1';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeBounds, lodgeGap, worldPoint } from './63-lodge-layout.js';
+import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=rental2';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeBounds, lodgeGap, worldPoint } from './63-lodge-layout.js?v=rental2';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -258,9 +258,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
 
   // Sign atlas is new artwork for the game, not a crop from the reference.
   function makeSigns(){
-    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;
+    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1792;
     const ctx=canvas.getContext('2d');
-    const names=['ПРИЁМ РЫБЫ','РЫБОЛОВНЫЕ СНАСТИ','КАРТЫ КЛЁВА','СТОЯНКА СНЕГОХОДОВ'];
+    const names=['ПРИЁМ РЫБЫ','РЫБОЛОВНЫЕ СНАСТИ','КАРТЫ КЛЁВА','ПРОКАТ СНЕГОХОДОВ','СТОЯНКА','В ДЕРЕВНЮ','НА ЛЁД'];
     function glyph(i,x,y){
       ctx.save();ctx.translate(x,y);ctx.strokeStyle='#efcf8e';ctx.fillStyle='#efcf8e';ctx.lineWidth=7;ctx.lineJoin='round';ctx.lineCap='round';
       ctx.beginPath();
@@ -278,6 +278,10 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
         ctx.lineTo(15,35);ctx.lineTo(-15,23);ctx.lineTo(-46,31);ctx.closePath();ctx.stroke();
         ctx.beginPath();ctx.moveTo(-15,-32);ctx.lineTo(-15,23);ctx.moveTo(15,-19);ctx.lineTo(15,35);ctx.stroke();
         ctx.beginPath();ctx.arc(24,0,9,0,Math.PI*2);ctx.stroke();
+      }else if(i>=5){
+        const d=i===5?-1:1;
+        ctx.moveTo(-d*42,0);ctx.lineTo(d*40,0);
+        ctx.moveTo(d*8,-29);ctx.lineTo(d*40,0);ctx.lineTo(d*8,29);ctx.stroke();
       }else{
         ctx.moveTo(-40,20);ctx.lineTo(38,20);ctx.quadraticCurveTo(53,15,53,5);
         ctx.moveTo(-34,1);ctx.lineTo(-9,-12);ctx.lineTo(10,-12);ctx.lineTo(25,1);ctx.lineTo(39,1);
@@ -286,7 +290,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       }
       ctx.restore();
     }
-    for(let i=0;i<4;i++){
+    for(let i=0;i<7;i++){
       const y=i*256;
       const g=ctx.createLinearGradient(0,y,0,y+256);g.addColorStop(0,'#263b40');g.addColorStop(1,'#172a30');ctx.fillStyle=g;ctx.fillRect(0,y,1024,256);
       ctx.strokeStyle='#b89a67';ctx.lineWidth=3;ctx.strokeRect(17,y+17,990,222);
@@ -308,7 +312,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.wood,x,y,z,w+.20,h+.17,.115,0,yaw);
     const g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;
     for(let i=0;i<uv.count;i++){
-      const U=.008+.984*uv.getX(i),v=1-(id*256+5+(1-uv.getY(i))*246)/1024;
+      const U=.008+.984*uv.getX(i),v=1-(id*256+5+(1-uv.getY(i))*246)/1792;
       uv.setXY(i,U,v);
     }
     add(signs.mat,g.toNonIndexed(),x+Math.sin(yaw)*.064,y,z+Math.cos(yaw)*.064,0,yaw);
@@ -366,7 +370,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
 
   // The actual counter fronts are openings. There is no large invisible
   // outer model obstructing the existing trader interaction anchor.
-  wall(main.x,main.z,main.w,main.d,floor,h,[-1]);
+  wall(main.x,main.z,main.w,main.d,floor,h,[1]);
   box(m.siding,main.x,floor+h/2,back,main.w,h,.17);
   box(m.inside,main.x,floor+h/2,back+.20,main.w-.25,h-.08,.11);
   box(m.inside,main.x,floor+.08,main.z,main.w-.19,.095,main.d-.15);
@@ -467,7 +471,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   // keep their original shop/probability/economy logic.
   counter(centers[0],0,'fish');counter(centers[1],1,'tackle');counter(centers[2],2,'map');
   for(const cz of [main.z-1.45,main.z+1.45])
-    window(xMin-.105,floor+1.75,cz,1.57,1.35,-Math.PI/2,false);
+    window(xMax+.105,floor+1.75,cz,1.57,1.35,Math.PI/2,false);
   pitchedRoof(main.x,main.z,main.w,main.d,eave,rise,[-5.65,5.75],true);
 
   // Future cafe wing: part of the same building, finished exterior only.
@@ -493,7 +497,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   box(m.bronze,doorX+.46,floor+1.09,cafeFront+.298,.16,.035,.059);
   box(m.stone,doorX,floor-.025,cafeFront+.29,1.66,.19,.65);
   for(const z of [annex.z-2.31,annex.z+.91,annex.z+3.20])
-    window(annex.x+annex.w/2+.105,floor+1.56,z,1.6,1.40,Math.PI/2,true);
+    window(annex.x-annex.w/2-.105,floor+1.56,z,1.6,1.40,-Math.PI/2,true);
   pitchedRoof(annex.x,annex.z,annex.w,annex.d,cafeEave,cafeRise,[2.8],true);
   // A small sheltered entrance canopy and one practical exterior light.
   const awningY=floor+2.59;
@@ -596,7 +600,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
   }
 
-  // Open-sided covered rental parking. Its THREE real network bay positions
+  // Three sided covered garage, open only to the north and the shared exit.
+  // Its THREE real network bay positions
   // are the same coordinates used by the markings and the vehicle reset.
   const p=lodgePlan.parking,c=Math.cos(p.yaw),s=Math.sin(p.yaw);
   function bayAt(u,v){return [p.x+c*u+s*v,p.z-s*u+c*v];}
@@ -614,6 +619,27 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       box(m.wood,x,top-.10,z,.43,.25,.43,0,p.yaw);
       solid(x,z,.57,.57,p.yaw);
     }
+  }
+  // Three enclosed walls, with solid colliders along the outside edge.
+  // Leave the entire northern opening clear so the three bays can be driven into.
+  bayBox(m.stone,0,.19,-deep+.095,p.w,.38,.20);
+  bayBox(m.siding,0,(roofBack-.33+.37)/2,-deep+.095,p.w-.34,roofBack-.70,.18);
+  bayBox(m.wood,0,.42,-deep+.025,p.w,.15,.22);
+  bayBox(m.wood,0,roofBack-.35,-deep+.025,p.w,.18,.22);
+  {const [x,z]=bayAt(0,-deep+.095);solid(x,z,p.w,.22,p.yaw);}
+  for(const side of [-1,1]){
+    const u=side*(wide-.095);
+    bayBox(m.stone,u,.19,0,.20,.38,p.d-.18);
+    // Segments follow the sloping roof with narrow overlapping seams.
+    const n=20,step=(p.d-.23)/n;
+    for(let i=0;i<n;i++){
+      const vv=-deep+.115+(i+.5)*step;
+      const roof=roofBack+(roofFront-roofBack)*(vv+deep)/p.d;
+      const top=roof-.27;
+      bayBox(m.siding,u,(top+.37)/2,vv,.18,top-.37,step+.009);
+    }
+    bayBox(m.wood,u,.43,0,.22,.15,p.d-.20);
+    const [x,z]=bayAt(u,0);solid(x,z,.22,p.d-.18,p.yaw);
   }
   // Beams span the entire width (no posts splitting the three parking slots).
   bayBox(m.wood,0,roofFront-.18,deep-.13,p.w+.12,.30,.30);
@@ -637,7 +663,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   // so its slope follows the parking shed's local forward axis.
   roofSnow(p.x,p.z,bayBase+(roofBack+roofFront)*.5,roofRise*roofDepth/p.d,roofDepth,roofWidth,1,p.yaw-Math.PI/2,true,8);
   const [saX,saZ]=bayAt(0,deep+.063);
-  sign(3,saX,bayBase+roofFront-.50,saZ,3.70,.57,p.yaw);
+  sign(4,saX,bayBase+roofFront-.50,saZ,3.70,.57,p.yaw);
   const [laX,laZ]=bayAt(-wide+.27,deep-.04),[lbX,lbZ]=bayAt(wide-.27,deep-.04);
   festoon([laX,bayBase+roofFront-.36,laZ],[lbX,bayBase+roofFront-.36,lbZ],.18,.39);
   const [lpx,lpz]=bayAt(0,1.2);
@@ -676,6 +702,34 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.wood,x,y+.055,z,.15,.11,.74,0,p.yaw);
   }
 
+  // Rental cashier beside the western end of the garage. Face the parking
+  // apron rather than the fence, keeping the payment counter out of traffic.
+  const k=lodgePlan.rental, kf=cornerHeight(k.x,k.z,k.w,k.d).max+.10;
+  const kz=k.z-k.d/2,kh=2.76,ke=kf+kh;
+  foundation(k.x,k.z,k.w,k.d,kf);
+  solid(k.x,k.z,k.w+.12,k.d+.12);
+  wall(k.x,k.z,k.w,k.d,kf,kh);
+  box(m.siding,k.x,kf+kh/2,k.z+k.d/2,k.w,kh,.16);
+  box(m.inside,k.x,kf+kh/2,k.z+k.d/2-.12,k.w-.32,kh-.12,.10);
+  box(m.inside,k.x,kf+.07,k.z,k.w-.27,.10,k.d-.20);
+  box(m.siding,k.x,kf+.49,kz,k.w,.98,.18);
+  box(m.siding,k.x,kf+2.55,kz,k.w,.43,.18);
+  for(const side of [-1,1]){
+    box(m.wood,k.x+side*(k.w/2-.13),kf+1.48,kz,.26,2.94,.27);
+    box(m.wood,k.x+side*(k.w/2-.43),kf+1.76,kz,.13,1.51,.19);
+    box(m.wood,k.x+side*(k.w/2-.46),kf+.30,kz-.09,.52,.33,.10);
+  }
+  box(m.wood,k.x,kf+1.01,kz-.12,k.w-.33,.14,.67);
+  box(m.wood,k.x,kf+.82,kz-.26,k.w-.48,.12,.19);
+  box(m.iron,k.x+1.08,kf+1.16,kz,.34,.19,.28);
+  box(m.glass,k.x+1.08,kf+1.20,kz-.155,.22,.09,.028);
+  sign(3,k.x,kf+2.55,kz-.13,k.w-.45,.47,Math.PI);
+  pitchedRoof(k.x,k.z,k.w,k.d,ke,.98,[],false);
+  festoon([k.x-k.w/2+.09,ke-.10,kz-.30],[k.x+k.w/2-.09,ke-.10,kz-.30],.18,.34);
+  lamp(k.x,kf+2.20,kz-.15,27,5.6);
+  const [kxw,kzw]=lodgePoint(k.x,kz+.68);
+  createLodgeTrader(scene,kxw,kf+.035,kzw,'rental',Math.PI);
+
   const tree=lodgePlan.tree,[tx,tz]=lodgePoint(tree.x,tree.z),ty=ground(tree.x,tree.z);
   addHolidayTree(scene,tx,ty,tz,tree.height);
   solid(tree.x,tree.z,3.70,3.70);
@@ -693,23 +747,19 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     for(const side of [-1,1])sphere(m.tape,x+side*cx*.074,y+h+.036,z-side*sz*.074,.085,.043,.035,8);
     snowMound(x+.11,z-.12,.28,.10,a);
   }
-  // Warm low bollards and seating define pedestrian corners without blocking
-  // the clear line from the north side of the tree to the lake exit.
-  bench(-5.65,10.05,-.10);bench(6.65,10.2,.13);
-  bench(10.55,3.9,Math.PI/2);
-  planter(-8.80,9.95,1.28,.86,.04,2);
-  planter(9.43,10.15,1.31,.91,.08,4);
-  planter(14.75,5.80,1.42,.84,.02,6);
-  planter(-8.6,-4.05,.92,.60,0,1);
+  // A compact pedestrian corner around the tree, with open access to the
+  // shop fronts and to the one exit; no radio or its former collision box.
+  bench(-17.65,7.55,Math.PI/2);bench(-13.25,12.05,.08);
+  bench(-7.75,9.95,-.10);
+  planter(-19.1,10.0,1.25,.84,.04,2);
+  planter(-8.05,12.35,1.31,.91,.08,4);
+  planter(-17.9,-1.15,.92,.60,0,1);
   planter(7.85,-3.95,.93,.62,0,3);
-  postLantern(-9.45,7.85,1.04,false,0,true);
-  postLantern(10.0,7.55,1.04,false,0,true);
-  postLantern(-2.7,12.95,1.04,false,0,false);
-  postLantern(3.75,12.95,1.04,false,0,false);
-  postLantern(17.25,8.55,1.04,false,0,false);
-
-  // Existing radio has the same world anchor relative to the tree.
-  solid(tree.x+4.4,tree.z-1.6,1.10,.73,Math.PI*.81);
+  postLantern(-19.0,5.25,1.04,false,0,true);
+  postLantern(-7.9,6.20,1.04,false,0,true);
+  postLantern(-19.2,12.75,1.04,false,0,false);
+  postLantern(-5.3,12.65,1.04,false,0,false);
+  postLantern(21.3,11.8,1.04,false,0,false);
 
   // Separate approach columns, no overhead sign saying «Мумариха».
   // Place them beyond the actual road's snowbank, not in the drivable lane.
@@ -727,31 +777,46 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       break;
     }
   }
-  // Boundary fence only along the closed sides. Both the western village
-  // approach and the entire eastern exit stay open.
-  fence([[-23.05,-11.6],[-23.05,-7.3]]);
-  fence([[-23.05,-3.95],[-23.05,13.85],[17.25,13.85]]);
-  fence([[-22.95,-13.7],[-10.35,-13.7]]);
+  // Junction direction board, well beyond the ploughed road edge. The
+  // north branch goes to the village, the east branch to the lake.
+  const [jx,jz]=worldPoint(552,215),[ax,az]=worldPoint(548,214.5);
+  for(let off=6.5;off<13;off+=.35){
+    const X=jx-.9,Z=jz+off;
+    if(roadGap(X,Z)<1.4||collisions.blocks(X,Z,1.05))continue;
+    const x=X-lodgeOrigin.x,z=Z-lodgeOrigin.z,y=ground(x,z);
+    const yaw=Math.atan2(ax-X,az-Z);
+    box(m.stone,x,y+.16,z,.42,.33,.42,0,yaw);
+    box(m.wood,x,y+1.32,z,.18,2.52,.18,0,yaw);
+    sign(5,x,y+2.10,z,2.78,.53,yaw);
+    sign(6,x,y+1.39,z,2.78,.53,yaw);
+    solid(x,z,.45,.45,yaw);
+    break;
+  }
+  // The former direct village road is closed. Keep only the northeast
+  // opening for the shared junction and leave the right drive aisle unobstructed.
+  fence([[-23.05,-13.7],[-23.05,13.85],[9.1,13.85]]);
+  fence([[-23.05,-13.7],[15.8,-13.7]]);
+  fence([[20.0,13.85],[22.85,13.85],[22.85,8.05]]);
   // Small snow caps along the base of fence and building. Keep the front
   // access, rental lane and all bay exits completely unobstructed.
   for(let i=0;i<18;i++){
     const x=-22.85,z=-3.6+i*.96;
     if(fenceClear(x,z))snowMound(x,z,.30+.12*(i%3),.15+.05*Math.sin(i),i*2);
   }
-  for(const x of [-9.0,8.53,17.42]){
-    const z=x>10?cafeFront:front;
+  for(const x of [-18.5,-9.1,8.15]){
+    const z=x<-9.2?cafeFront:front;
     for(let i=0;i<3;i++)snowMound(x+.09*Math.sin(i*3),z-.44-i*.55,.36+.07*i,.19,i+x);
   }
 
   // A few sheltered string lights from the porch across the west seating
   // area, but none across the vehicle exit. Roof bulbs are the visual focus.
-  for(const [x,z] of [[-9.55,11.9],[13.2,12.0]]){
+  for(const [x,z] of [[-20.55,11.9],[-6.3,12.0]]){
     const y=ground(x,z);
     box(m.wood,x,y+1.64,z,.125,3.32,.125);
     box(m.iron,x,y+3.24,z,.19,.11,.19);
     box(m.snow,x,y+3.34,z,.22,.07,.22);
     solid(x,z,.23,.23);
-    const end=x<0?[main.x-8.25,eave-.12,front+.52]:[annex.x+3.95,cafeEave-.12,cafeFront+.50];
+    const end=x<-15?[annex.x-3.95,cafeEave-.12,cafeFront+.50]:[main.x-7.9,eave-.12,front+.52];
     festoon([x,y+3.19,z],end,.48,.46);
   }
 

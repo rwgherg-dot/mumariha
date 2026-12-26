@@ -1,21 +1,21 @@
 import { reflectGoggles } from './js/54-fisherman.js';
-import { createHoliday } from './js/49-holiday.js?v=lot1';
+import { createHoliday } from './js/49-holiday.js?v=rental2';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fix2';
 import { createFishingMap } from './js/39-map.js?v=polish1';
 import { createCatchView } from './js/31-catch.js?v=polish1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=lodge1';
+import { createWorld } from './js/04-world.js?v=rental2';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fix2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=polish1';
-import { createTransport } from './js/11-transport.js?v=lodge1';
+import { createTransport } from './js/11-transport.js?v=rental2';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=fix2';
 import { createEquipment } from './js/10-equipment.js?v=lodge1';
 import { createNPCs } from './js/09-fishermen.js?v=polish1';
-import { createGameAudio } from './js/16-audio.js?v=hook1';
-import { createStorage } from './js/17-storage.js?v=polish1';
-import { createAccount } from './js/24-account.js?v=polish1';
-import { createUI, bindTouch } from './js/15-ui.js?v=pages1';
+import { createGameAudio } from './js/16-audio.js?v=rental2';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=rental2';
+import { createAccount } from './js/24-account.js?v=rental2';
+import { createUI, bindTouch } from './js/15-ui.js?v=rental2';
 import { createMarketUI } from './js/23-market-ui.js?v=kit1';
 import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=lodge1';
@@ -60,6 +60,7 @@ const volume = find('volume');
 const sensitivity = find('sensitivity');
 const travelHint = find('travel-hint');
 const rentalHint = find('rental-hint');
+let rentalRefreshAt=-Infinity;
 let game;
 const graphics = createGraphics(() => {
   if (!game) return;
@@ -254,7 +255,7 @@ function buildGame() {
 
   const remotePlayers = createRemotePlayers(scene);
   const remoteTipUps = createRemoteTipUps(scene);
-  const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast);
+  const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast,storage,updateMenuBalance);
   const helicopter = createAdminHelicopter(scene, world, player, ui.toast);
   const admin = createAdminControls(storage, player, transport, helicopter, ui.toast, openAdmin);
   const holiday=createHoliday(scene,world,storage,account,audio,ui.toast,closeHoliday,updateMenuBalance);
@@ -270,7 +271,7 @@ function buildGame() {
     },
     onAdmin: desk.receive,
     onFishingRules: fishing.setFishingRules,
-    onServerTime: fishingMap.setServerTime,
+    onServerTime(epoch) {fishingMap.setServerTime(epoch);storage.setRentalServerTime(epoch);},
     onState(state) {
       holiday.connected(state.phase==='joined');
       roomState = state;
@@ -312,7 +313,7 @@ function buildGame() {
     fishingMap,snowTracks,holiday,
     traders: [
       {kind:'tree',model:holiday.tree},
-      {kind:'radio',model:holiday.radio},
+      {kind:'rental',model:scene.getObjectByName('rental-trader')},
       { kind:'map', model:fishingMap.seller },
       { kind: 'fish', model: scene.getObjectByName('fish-trader') },
       { kind: 'shop', model: scene.getObjectByName('tackle-trader') },
@@ -432,12 +433,63 @@ function aimedTrader(phase = game.fishing.state.phase) {
     const dx = stand.model.position.x-x;
     const dz = stand.model.position.z-z;
     const distance = Math.hypot(dx,dz);
+    if(stand.kind==='rental'&&z>=stand.model.position.z-.2)continue;
     if (distance >= closest || direction.x*dx+direction.z*dz < distance*.73) continue;
     closest = distance;
     kind = stand.kind;
   }
   return kind;
 }
+
+function rentalClock(ms){
+  const seconds=Math.max(0,Math.ceil(ms/1000));
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+function rentalGameClock(ms){
+  const minutes=Math.max(0,Math.ceil(ms/1000));
+  return Math.floor(minutes/60)+' ч '+String(minutes%60).padStart(2,'0')+' мин';
+}
+function rentalHud(lease=storage.rentalStatus()){
+  return !lease.active?'':lease.overdue?'Прокат: просрочка · '+lease.late+' ₽':'Прокат: '+rentalClock(lease.remaining)+' (реал.)';
+}
+function updateRentalScreen(){
+  if(!game)return;
+  const terms=SNOWMOBILE_RENTAL,q=storage.rentalStatus(),wallet=storage.state.market.cash;
+  const button=find('rental-confirm');
+  find('rental-money').textContent=formatMoney.format(wallet);
+  find('rental-terms').textContent=terms.price+' ₽ · '+terms.hours+' игровых часов ('+terms.hours+' реальных минут)';
+  find('rental-penalty').textContent='Просрочка: '+terms.latePerHour+' ₽ за начатый игровой час (1 реальная минута), максимум '+terms.maxLate+' ₽. Срок идёт и после выхода из игры.';
+  if(q.active){
+    find('rental-status').textContent=q.overdue?'Просрочено на '+rentalGameClock(q.overdue)+' · штраф '+q.late+' ₽':'Осталось '+rentalGameClock(q.remaining)+' ('+rentalClock(q.remaining)+' реального времени)';
+    button.textContent='Вернуть снегоход'+(q.late?' · '+q.late+' ₽':'');
+    button.disabled=!game.transport.canReturnRental();
+    find('rental-note').textContent='Верни снегоход на своё место под навесом, отцепи корыто, слезь и подтверди возврат здесь. Простая остановка не завершает аренду.';
+  }else if(q.debt){
+    find('rental-status').textContent='Долг за просрочку: '+q.debt+' ₽';
+    button.textContent='Погасить долг · '+Math.min(q.debt,wallet)+' ₽';
+    button.disabled=wallet<=0;
+    find('rental-note').textContent='Новая аренда недоступна, пока долг не погашен. Можно погасить частями.';
+  }else{
+    find('rental-status').textContent='Снегоход готов к выдаче';
+    button.textContent=wallet<terms.price?'Не хватает '+(terms.price-wallet)+' ₽':'Арендовать за '+terms.price+' ₽';
+    button.disabled=wallet<terms.price;
+    find('rental-note').textContent='После оплаты подойди к снегоходу и нажми M. Пешком к водоёму можно идти бесплатно.';
+  }
+}
+function openRental(){
+  changeScreen('rental');
+  if(document.pointerLockElement===canvas)document.exitPointerLock();
+  updateRentalScreen();
+}
+find('rental-close').onclick=()=>changeScreen('playing');
+find('rental-confirm').onclick=()=>{
+  if(screen!=='rental'||!game)return;
+  const q=storage.rentalStatus();
+  if(q.active){game.transport.returnRental();updateRentalScreen();}
+  else if(q.debt){const paid=storage.payRentalDebt();if(paid)ui.toast('Погашено: '+paid+' ₽');updateMenuBalance();updateRentalScreen();}
+  else if(storage.rentSnowmobile()){updateMenuBalance();changeScreen('playing');ui.toast('Снегоход арендован на 24 игровых часа · M — сесть');}
+  else updateRentalScreen();
+};
 
 function closeMarket() { changeScreen(marketReturn); }
 
@@ -470,7 +522,8 @@ function touchAction(state, trader) {
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && game.fishing.aimedIceFish) return {code:'KeyV',label:'Поднять рыбу',secondary:state.nearTipUp?{code:'KeyT',label:'Жерлица'}:null};
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state);
-  if (trader==='tree' || trader==='radio') return {code:'KeyE',label:game.holiday.label(trader)};
+  if (trader==='tree') return {code:'KeyE',label:game.holiday.label()};
+  if(trader==='rental')return {code:'KeyE',label:'Прокат снегоходов'};
   if (trader==='map') return {code:'KeyE', label:game.fishingMap.actionLabel()};
   if (trader) return { code: 'KeyE', label: trader === 'fish' ? 'Продать' : 'Магазин' };
   
@@ -512,7 +565,7 @@ function interact() {
   const { fishing, player, forward } = game;
   const trader = aimedTrader();
   if (trader==='tree') {openHoliday(true);return;}
-  if (trader==='radio') {game.holiday.toggleRadio();return;}
+  if (trader==='rental') {openRental();return;}
   if (trader==='map') { game.fishingMap.buy(); updateMenuBalance(); return; }
   if (trader) { openMarket(trader,'playing'); return; }
   const state = fishing.state;
@@ -663,6 +716,7 @@ function openFish(from) {
 function escape() {
   if (screen === 'admin') changeScreen(adminReturn);
   else if (screen === 'holiday') closeHoliday();
+  else if (screen === 'rental') changeScreen('playing');
   else if (screen === 'market') closeMarket();
   else if (screen === 'playing') changeScreen('pause');
   else if (screen === 'graphics') changeScreen('settings');
@@ -910,7 +964,9 @@ function frame(now) {
         aimedIceFish:fishing.aimedIceFish, nearSled:equipment.canAccess(player.position),
         nearNpc: npc.nearby(player.position),
         trader,
-        holidayHint:trader==='tree'||trader==='radio'?game.holiday.hint(trader):'',
+        holidayHint:trader==='tree'?game.holiday.hint():'',
+        rentalLabel:storage.rentalStatus().active?'Управление арендой':'Аренда снегохода',
+        rentalInfo:storage.rentalStatus().active?rentalHud():SNOWMOBILE_RENTAL.price+' ₽ / '+SNOWMOBILE_RENTAL.hours+' игровых часов',
         mapActive:game.fishingMap.active(),
         mapLabel:game.fishingMap.actionLabel(),
         mapHint:game.fishingMap.actionHint(),
@@ -921,7 +977,9 @@ function frame(now) {
         travelMode: mode,
         travelStatus: mode ? transport.hint() : '',
       });
-      rentalHint.hidden = !transport.rentalNearby();
+      const rentalText=rentalHud();
+      rentalHint.hidden=!rentalText;
+      if(rentalHint.textContent!==rentalText)rentalHint.textContent=rentalText;
       const hint = transport.hint();
       if (travelHint.textContent !== hint) travelHint.textContent = hint;
       travelHint.hidden = !hint || Boolean(mode);
@@ -936,6 +994,7 @@ function frame(now) {
       audio.setMovementSound(null);
       world.update(0, camera);
     }
+    if(screen==='rental'&&now-rentalRefreshAt>=1000){rentalRefreshAt=now;updateRentalScreen();}
     if(screen==='fish' && now-forecastUpdatedAt>=1000)refreshForecast(now);
     const networkPhase = mode === 'driver' ? 'vehicle' : currentFishing.phase === 'bite' ? 'waiting' : ['drilling', 'seated', 'waiting', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
     game.network.tick(now, () => ({ skins, x: player.position.x, y: player.position.y, z: player.position.z,

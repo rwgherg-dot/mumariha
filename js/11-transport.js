@@ -8,7 +8,7 @@ const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to -
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
 const HITCH_SPEED_LIMIT = 1.2;
 
-export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast) {
+export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast, storage, refreshMoney) {
   const vehicle = createSnowmobile(scene, world, spawn);
   const garage = vehicle.position.clone();
   const models = new Map();
@@ -28,7 +28,17 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const motion = createRosterInterpolator();
   let localId = null;
   let passengerOf = null;
-  let rented = false;
+  const hasLease=()=>storage.rentalStatus().active;
+  const atGarage=()=>Math.hypot(vehicle.position.x-garage.x,vehicle.position.z-garage.z)<1.9;
+  const canReturn=()=>hasLease()&&!vehicle.riding&&atGarage()&&equipment.state.tow!=='vehicle';
+  let warnedLate=false;
+  function returnRental(){
+    if(!canReturn())return false;
+    const result=storage.returnSnowmobile();if(!result)return false;
+    vehicle.parkAt(garage);refreshMoney();warnedLate=false;
+    toast(result.debt?'Снегоход возвращён · долг '+result.debt+' ₽':result.late?'Снегоход возвращён · штраф '+result.late+' ₽':'Снегоход возвращён в прокат');
+    return true;
+  }
   let braking = false;
   let previousYaw = null;
 
@@ -178,7 +188,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         if (distance > 0.2 && (dx * forward.x + dz * forward.z) / distance < 0.55) return;
         candidates.push({ code, label, distance });
       }
-      if (vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
+      if (hasLease() && vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
       const owner = nearestSeat();
       const sled = owner && models.get(owner.id)?.sled;
       if (sled) {
@@ -191,7 +201,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     setRoster(values, id, now, clockOffset) {
       const previousId = localId;
       roster = values; motion.push(values, now, clockOffset); localId = id ?? null;
-      if (localId && localId !== previousId && !vehicle.riding) {
+      if (localId && localId !== previousId && !vehicle.riding && (!hasLease() || atGarage())) {
         const slot = [...localId].reduce((a, c) => a + c.charCodeAt(0), 0) % 3;
         const spot = world.getParkingSpot(slot);
         vehicle.parkAt(spot);
@@ -214,23 +224,22 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       const spot = world.getParkingSpot(slot);
       vehicle.parkAt(spot);
       garage.copy(spot);
-      rented = false;
+      warnedLate=false;
       previousYaw = null;
     },
+    canReturnRental:canReturn,
+    returnRental,
     useVehicle() {
+      if (!vehicle.riding&&!hasLease()) {toast('Сначала оформи аренду в киоске рядом со стоянкой · E');return;}
       if (passengerOf) { toast('Сначала выйди из корыта · X'); return; }
       const result = vehicle.toggle(player.position);
       previousYaw = null;
       if (result === 'mounted') {
         if (equipment.state.tow === 'hand') equipment.toggle(player.position);
         player.face(vehicle.yaw, .23);
-        toast(rented ? 'Ты за рулём' : 'Снегоход взят напрокат');
-        rented = true;
+        toast('Ты за рулём');
       } else if (result === 'dismounted') {
-        if (vehicle.position.distanceTo(garage) < 2 && equipment.state.tow !== 'vehicle') {
-          rented = false;
-          toast('Снегоход возвращён в прокат');
-        } else toast('Снегоход припаркован');
+        toast(atGarage()&&equipment.state.tow!=='vehicle'?'Снегоход на стоянке · заверши аренду в киоске':'Снегоход припаркован');
       } else if (result === 'blocked') {
         toast('Подъедь к свободному месту, чтобы слезть');
       } else toast(result === 'moving' ? 'Остановись, прежде чем слезть' : 'Подойди к снегоходу у проката');
@@ -260,6 +269,9 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       network.requestRide(owner.id);
     },
     update(dt, playing) {
+      const lease=storage.rentalStatus();
+      if(lease.active&&lease.overdue&&!warnedLate){warnedLate=true;toast('Срок аренды истёк. Верни снегоход, начисляется штраф.');}
+      if(!lease.active||!lease.overdue)warnedLate=false;
       drawFriends(dt);
       let yaw;
       let eyeHeight;
@@ -324,20 +336,20 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     },
     snapshot() {
       const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;
-      const record = rented || tow === 'vehicle' ? vehicle.getSnapshot() : null;
+      const record = hasLease() || tow === 'vehicle' ? vehicle.getSnapshot() : null;
       return {
         sled: { x, y, z, yaw: wrapYaw(yaw), pitch, roll, tow, inventory, speed },
         vehicle: record && { ...record, yaw: wrapYaw(record.yaw) },
       };
     },
     rentalNearby() {
-      return !mode() && !rented && vehicle.inRange(player.position);
+      return !mode() && !hasLease() && vehicle.inRange(player.position);
     },
     hint() {
       if (vehicle.riding) return 'Shift / пробел — тормоз · L — фары · G — верёвка';
       if (passengerOf) return 'Ты в корыте · X — выйти после остановки';
       const nearby = [];
-      if (rented && vehicle.inRange(player.position)) nearby.push('M — сесть на снегоход');
+      if (hasLease() && vehicle.inRange(player.position)) nearby.push('M — сесть на снегоход');
       if (nearestSeat()) nearby.push('X — сесть в корыто друга');
       return nearby.join(' · ');
     },

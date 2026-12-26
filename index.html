@@ -30,7 +30,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=lodge1"></script>
+  <script type="module" src="./03-game.js?v=rental2"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -72,7 +72,7 @@
         <button type="button" data-game-action="Tab"><span>Действия</span><kbd>Tab</kbd></button>
       </nav>
       <div class="parking-hints">
-        <p id="rental-hint" hidden><kbd>M</kbd>Прокат снегохода</p>
+        <p id="rental-hint" hidden></p>
         <p id="auger-hint" hidden><kbd>Q</kbd>Взять ледобур из корыта</p>
       </div>
       <div class="game-bottom">
@@ -578,6 +578,17 @@
         </div>
       </section>
 
+      <section hidden id="rental-screen" class="menu-card" aria-labelledby="rental-title">
+        <h2 id="rental-title">Прокат снегоходов</h2>
+        <p>Баланс: <strong id="rental-money"></strong></p>
+        <p id="rental-terms"></p>
+        <p id="rental-penalty"></p>
+        <strong id="rental-status"></strong>
+        <p id="rental-note"></p>
+        <button type="button" class="primary" id="rental-confirm">Арендовать</button>
+        <button type="button" id="rental-close">Закрыть</button>
+      </section>
+
       <section hidden id="holiday-screen" class="menu-card" aria-labelledby="holiday-title">
         <header><h2 id="holiday-title">Зимняя коллекция</h2>
           <strong id="holiday-money"></strong>
@@ -699,7 +710,7 @@
             <button class="button button-ghost" type="button" data-game-action="KeyB">Поговорить <kbd>B</kbd></button>
           </section>
           <section><h3>Транспорт</h3>
-            <button class="button button-ghost" type="button" data-game-action="KeyM">Прокат / снегоход <kbd>M</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyM">Сесть / слезть <kbd>M</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyG">Взять / закрепить верёвку <kbd>G</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyX">Сесть в корыто друга / выйти <kbd>X</kbd></button>
             <h3>Экран</h3>
