@@ -1,6 +1,6 @@
 import { mobile } from './66-mobile.js';
-import { createShoreLodge } from './63-shore-lodge.js?v=mobile1';
-import { lodgeLaneDistance } from './63-lodge-layout.js?v=plaza2';
+import { createShoreLodge } from './63-shore-lodge.js?v=base27a';
+import { lodgeLaneDistance } from './63-lodge-layout.js?v=base27a';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite

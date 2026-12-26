@@ -4,7 +4,7 @@ import { festoonParts } from './65-festoon-model.js';
 import { worldSignMaterial,setWorldSignFiltering } from './65-world-signs.js';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=mobile1';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeBounds, lodgeGap, worldPoint } from './63-lodge-layout.js?v=plaza2';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, worldPoint } from './63-lodge-layout.js?v=base27a';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -31,8 +31,14 @@ function materials(){
     mat.userData.tile=size;mat.userData.vertical=vertical;scans.push({mat,normal,maps:[map,normal,rough]});
     return mat;
   }
-  const siding=scan('siding',0xffffff,2.4,.42,false,true);
-  const wood=scan('timber',0xffffff,1.15,.42);
+  // The old blue-painted boards remain in the project for other buildings.
+  // Local lodge palette follows the new warm timber reference, using the
+  // existing real wood scan rather than a solid flat brown.
+  const siding=scan('timber',0xe8c9a9,1.75,.39,false,false);
+  siding.userData.grain=true;
+  const verticalBoards=scan('timber',0xf0d4b8,1.22,.39,false,true);
+  verticalBoards.userData.grain=true;
+  const wood=scan('timber',0xf3ddc2,1.15,.42);
   wood.userData.grain=true;
   const stone=scan('stone',0xd3dbdf,1.9,.68);
   const roofing=scan('roof',0x70818a,2.7,.58,true);
@@ -51,7 +57,7 @@ function materials(){
   const gift=[standard(0x9d2936),standard(0x315e4f),standard(0x355d7a),standard(0xd7ae69)];
   const tape=standard(0xddb66c,.7,.04);
   const prop=[standard(0x31474e),standard(0x87523b),standard(0xc9bb9a),standard(0x596c51),standard(0x745464)];
-  return {siding,wood,stone,roofing,snow,packedSnow,dark,iron,bronze,cream,inside,shelf,glass,cafeGlass,shade,bulb,signFrame,festiveGlass,festiveSocket,lens,mark,trimMark,gift,tape,prop,scans};
+  return {siding,verticalBoards,wood,stone,roofing,snow,packedSnow,dark,iron,bronze,cream,inside,shelf,glass,cafeGlass,shade,bulb,signFrame,festiveGlass,festiveSocket,lens,mark,trimMark,gift,tape,prop,scans};
 }
 
 // A UV metre scale rather than stretching one scan across a whole building.
@@ -94,7 +100,6 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   ] : festoonParts();
   const closeDetails=[];
   const ground=(x,z)=>surfaceHeight(...lodgePoint(x,z))+.035;
-  const contact=(x,z)=>terrainHeight(...lodgePoint(x,z))+.063;
   const solid=(x,z,w,d,yaw=0)=>collisions.add(...lodgePoint(x,z),w/2,d/2,yaw);
   const cornerHeight=(x,z,w,d,yaw=0)=>{
     const c=Math.cos(yaw),s=Math.sin(yaw),values=[ground(x,z)];
@@ -231,8 +236,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     add(material,rawGeometry(p,uv,front?[0,1,2]:[2,1,0]));
   }
 
-  function pitchedRoof(cx,cz,w,d,eave,rise,chimneyXs=[],frontDecor=true,overhangX=.84) {
-    const overW=w+overhangX,overD=d+.9,run=overW/2,actualRise=rise*overW/w;
+  function pitchedRoof(cx,cz,w,d,eave,rise,chimneyXs=[],frontDecor=true,overhangX=.84,overhangZ=.9) {
+    const overW=w+overhangX,overD=d+overhangZ,run=overW/2,actualRise=rise*overW/w;
     const actualEave=eave+rise-actualRise;
     const angle=Math.atan2(actualRise,run),length=Math.hypot(run,actualRise);
     for(const side of [-1,1]){
@@ -298,6 +303,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   function wall(cx,cz,w,d,floor,h,sides=[1,-1]){
     for(const side of sides){
       box(m.siding,cx+side*w/2,floor+h/2,cz,.16,h,d);
+      // Horizontal joints in the stained plank cladding are shallow geometry,
+      // not a repeated decal. Bottom and top rails give the facade depth.
+      for(let y=.43;y<h-.24;y+=.31)box(m.dark,cx+side*(w/2+.083),floor+y,cz,.012,.014,d-.24);
       for(const off of [-d/2+.10,d/2-.10])
         box(m.wood,cx+side*(w/2+.025),floor+h/2,cz+off,.22,h,.22);
       box(m.wood,cx+side*(w/2+.024),floor+.21,cz,.20,.16,d+.05);
@@ -329,23 +337,22 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   }
 
   const main=lodgePlan.main,annex=lodgePlan.cafe;
-  const front=main.z+main.d/2,back=main.z-main.d/2;
-  const xMin=main.x-main.w/2,xMax=main.x+main.w/2;
-  const floor=Math.max(cornerHeight(main.x,main.z,main.w,main.d).max,
-    cornerHeight(annex.x,annex.z,annex.w,annex.d).max)+.09;
-  // Three genuinely separate one-storey stalls: shallow rooms, their own
-  // partitions and gables, joined by common foundations/side walls.
-  const h=2.53,eave=floor+h,rise=.69;
-  const bayW=main.w/3,opening=3.65,centers=[main.x-bayW,main.x,main.x+bayW];
+  const front=lodgeServiceFront,back=main.z-main.d/2;
+  const floor=cornerHeight(main.x,main.z,main.w,main.d).max+.055;
+  const cafeFloor=cornerHeight(annex.x,annex.z,annex.w,annex.d).max+.065;
+  // Three independently readable service bays, a shared vaulted roof and
+  // continuous timber/foundation lines. No over-sized second floor.
+  const h=2.78,eave=floor+h,rise=1.38;
+  const bayW=main.w/3,opening=3.70,centers=lodgeBayCenters;
   foundation(main.x,main.z,main.w,main.d,floor);
-  foundation(annex.x,annex.z,annex.w,annex.d,floor);
-  solid(main.x,main.z+.18,main.w+.18,main.d+.45);
-  solid(annex.x,annex.z,annex.w+.22,annex.d+.20);
+  foundation(annex.x,annex.z,annex.w,annex.d,cafeFloor);
+  solid(main.x,main.z+.28,main.w+.18,main.d+.75);
+  solid(annex.x,annex.z+.06,annex.w+.22,annex.d+.32);
   box(m.siding,main.x,floor+h/2,back,main.w,h,.17);
   box(m.inside,main.x,floor+h/2,back+.12,main.w-.13,h-.08,.09);
   box(m.inside,main.x,floor+.075,main.z,main.w-.12,.095,main.d-.15);
   // One common end wall on each end, plus solid partitions between services.
-  wall(main.x,main.z,main.w,main.d,floor,h,[1]);
+  wall(main.x,main.z,main.w,main.d,floor,h,[1,-1]);
   for(const x of [main.x-bayW/2,main.x+bayW/2]){
     box(m.wood,x,floor+h/2,main.z,.20,h,main.d-.12);
     box(m.inside,x-.12,floor+h/2,main.z,.055,h-.10,main.d-.15);
@@ -358,31 +365,31 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     // The countertop and shopkeeper are visible from normal standing height.
     for(const side of [-1,1]){
       const x=cx+side*(opening/2+flank/2);
-      box(m.siding,x,sy+1.24,z,flank,2.48,.18);
-      box(m.wood,cx+side*(opening/2+.065),sy+1.24,z+.11,.17,2.48,.19);
+      box(m.siding,x,sy+h/2,z,flank,h,.18);
+      box(m.wood,cx+side*(opening/2+.065),sy+h/2,z+.11,.18,h,.23);
       box(m.stone,cx+side*(opening/2+.065),sy+.17,z+.13,.29,.34,.29);
       box(m.iron,cx+side*(opening/2+.065),sy+.38,z+.15,.205,.10,.215);
-      box(m.wood,cx+side*(bayW/2-.085),sy+1.24,z+.10,.17,2.48,.20);
+      box(m.wood,cx+side*(bayW/2-.09),sy+h/2,z+.10,.16,h,.21);
       // The posts support the roof; no diagonal braces cover the fascia.
       box(m.wood,cx+side*(opening/2-.105),sy+1.43,z+.09,.08,1.10,.10);
     }
-    box(m.siding,cx,sy+.40,z,opening,.80,.17);
-    box(m.wood,cx,sy+.79,z+.15,opening+.06,.13,.69);
-    box(m.wood,cx,sy+.65,z+.30,opening-.08,.075,.22);
+    box(m.stone,cx,sy+.16,z,opening,.32,.19);
+    box(m.verticalBoards,cx,sy+.55,z,opening,.56,.17);
+    box(m.wood,cx,sy+.88,z+.18,opening+.08,.14,.76);
+    box(m.wood,cx,sy+.745,z+.33,opening-.08,.085,.23);
     for(let n=-1;n<=1;n++){
       const x=cx+n*(opening/3);
-      box(m.wood,x,sy+.36,z+.105,opening/3-.08,.57,.11);
-      box(m.siding,x,sy+.36,z+.17,opening/3-.23,.41,.035);
-      box(m.wood,x,sy+.19,z+.195,opening/3-.20,.045,.055);
+      box(m.wood,x,sy+.54,z+.105,opening/3-.085,.45,.11);
+      box(m.verticalBoards,x,sy+.54,z+.17,opening/3-.24,.31,.035);
     }
-    box(m.siding,cx,sy+2.33,z,bayW-.11,.39,.19);
-    box(m.wood,cx,sy+2.13,z+.09,opening+.12,.12,.20);
-    box(m.wood,cx,sy+2.50,z+.10,bayW+.03,.16,.21);
-    sign(i,cx,sy+2.33,z+.212,opening-.12,.39);
+    box(m.siding,cx,sy+2.44,z,bayW-.11,.57,.19);
+    box(m.wood,cx,sy+2.12,z+.10,opening+.13,.12,.22);
+    box(m.wood,cx,sy+2.74,z+.10,bayW+.03,.16,.21);
+    sign(i,cx,sy+2.43,z+.225,opening-.10,.47);
 
     // Low ceiling and shallow, individual rear shelves inside each booth.
     box(m.inside,cx,sy+h-.10,main.z,bayW-.22,.13,main.d-.17);
-    const shelfZ=back+.38,shelfW=3.10;
+    const shelfZ=z-1.48,shelfW=3.08;
     box(m.wood,cx,sy+1.15,shelfZ,shelfW,2.04,.24);
     box(m.inside,cx,sy+1.15,shelfZ+.15,shelfW-.20,1.87,.08);
     for(const side of [-1,1])box(m.wood,cx+side*(shelfW/2-.05),sy+1.15,shelfZ+.22,.105,2.03,.39);
@@ -407,72 +414,96 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       }
     }
     // Warm work lights and small counter props; each kiosk has its own look.
-    tube(m.iron,[cx,sy+2.39,z-.50],[cx,sy+2.11,z-.50],.018);
-    cylinder(m.shade,cx,sy+2.09,z-.50,.18,.13,.08,16);
-    cylinder(m.bulb,cx,sy+2.005,z-.50,.096,.035,.096,12);
-    glow(cx,sy+1.98,z-.50,.039);
-    lamp(cx,sy+2.47,z+.92,18,11,0xffd4a0);
+    tube(m.iron,[cx,sy+2.67,z-.42],[cx,sy+2.48,z-.42],.018);
+    cylinder(m.shade,cx,sy+2.43,z-.42,.16,.12,.075,14);
+    cylinder(m.bulb,cx,sy+2.355,z-.42,.086,.025,.086,12);
+    // Warm downward source outside the face of the shop; no glare on the NPC.
+    lamp(cx,sy+2.61,z+.82,17,11,0xffd4a0);
     const a=cx+(i===1?1.26:-1.23);
     if(i===0){
-      box(m.iron,a,sy+.88,z+.04,.35,.075,.28);
-      box(m.dark,a,sy+.99,z-.04,.25,.16,.13);
-      box(m.glass,a,sy+1.03,z+.044,.18,.07,.012);
+      box(m.iron,a,sy+.98,z+.04,.35,.075,.28);
+      box(m.dark,a,sy+1.08,z-.04,.25,.16,.13);
+      box(m.glass,a,sy+1.12,z+.044,.18,.07,.012);
     }else if(i===1){
-      box(m.iron,a,sy+.88,z+.075,.34,.083,.26);
-      box(m.dark,a,sy+.99,z-.014,.27,.20,.06,-.20);
-      box(m.trimMark,a,sy+.99,z+.03,.23,.15,.012,-.20);
+      box(m.iron,a,sy+.98,z+.075,.34,.083,.26);
+      box(m.dark,a,sy+1.08,z-.014,.27,.20,.06,-.20);
+      box(m.trimMark,a,sy+1.08,z+.03,.23,.15,.012,-.20);
     }else{
-      for(let j=0;j<3;j++)box(m.cream,a+.02*j,sy+.88+j*.024,z+.075,.38,.021,.27,0,j*.08);
-      box(m.prop[3],a+.34,sy+.94,z+.10,.10,.15,.10);
+      for(let j=0;j<3;j++)box(m.cream,a+.02*j,sy+.98+j*.024,z+.075,.38,.021,.27,0,j*.08);
+      box(m.prop[3],a+.34,sy+1.04,z+.10,.10,.15,.10);
     }
-    const [wx,wz]=lodgePoint(cx,z-.65);
+    const [wx,wz]=lodgePoint(...lodgeServices[i===0?'fish':i===1?'shop':'map']);
     createLodgeTrader(scene,wx,sy+.025,wz,kind);
-    // Every stall has a small roof gable of its own. Continuous fascia and
-    // folded metal valleys connect them, rather than a giant upper attic.
-    pitchedRoof(cx,main.z,bayW,main.d,eave,rise,[],true,.08);
+    // Shared roof added once below, leaving each stall its own fascia.
   }
   counter(centers[0],0,'fish');counter(centers[1],1,'tackle');counter(centers[2],2,'map');
-  for(const x of [main.x-bayW/2,main.x+bayW/2]){
-    box(m.iron,x,eave+.025,main.z,.16,.09,main.d+.87);
-    box(m.wood,x,floor+1.23,front+.16,.18,2.45,.24);
+  // Three equal shelter bays with a common deck, floor, back wall and
+  // continuous horizontal fascia. Roof valleys are closed by metal flashing:
+  // readable individual gables, not a row of unrelated sheds or one huge attic.
+  for(const cx of centers){
+    pitchedRoof(cx,main.z,bayW,main.d,eave,.95,[],true,.08,1.47);
   }
+  for(const x of [main.x-bayW/2,main.x+bayW/2]){
+    box(m.iron,x,eave+.025,main.z,.20,.10,main.d+1.48);
+    box(m.wood,x,floor+h/2,front+.16,.20,h,.26);
+    box(m.stone,x,floor+.19,front+.19,.29,.38,.31);
+  }
+  // An accessible low timber apron under the roof, with individually cut
+  // plank seams and a dark nosing. Keep it close to the facade, not a stage.
+  box(m.wood,main.x,floor+.008,front+.47,main.w+.10,.125,.81);
+  for(let x=main.x-main.w/2+.11;x<main.x+main.w/2;x+=.21)
+    box(m.dark,x,floor+.074,front+.48,.012,.009,.74);
+  box(m.wood,main.x,eave-.135,front+.11,main.w+.13,.19,.29);
+  // Narrow roof overhangs frame the signs without blocking them.
+  box(m.iron,main.x,eave-.25,front+.73,main.w+.36,.055,.075);
 
-  // Cafe shares the kiosks' west wall and the common foundation level.
-  // Its door is closed and no fake shop interaction is installed.
-  const cafeFront=annex.z+annex.d/2,cafeBack=annex.z-annex.d/2;
-  const cafeH=3.17,cafeEave=floor+cafeH,cafeRise=1.48;
-  wall(annex.x,annex.z,annex.w,annex.d,floor,cafeH);
-  box(m.siding,annex.x,floor+cafeH/2,cafeBack,annex.w,cafeH,.18);
-  box(m.siding,annex.x,floor+cafeH/2,cafeFront,annex.w,cafeH,.18);
-  box(m.wood,annex.x,floor+.18,cafeFront+.11,annex.w,.14,.16);
+  // Cafe is a distinct, cozy side cottage behind the trading apron.
+  // The closed front entrance opens the existing cafe menu via its service target.
+  const cafeFront=lodgeCafeFront,cafeBack=annex.z-annex.d/2;
+  const cafeH=2.91,cafeEave=cafeFloor+cafeH,cafeRise=1.13;
+  wall(annex.x,annex.z,annex.w,annex.d,cafeFloor,cafeH);
+  box(m.siding,annex.x,cafeFloor+cafeH/2,cafeBack,annex.w,cafeH,.18);
+  box(m.siding,annex.x,cafeFloor+cafeH/2,cafeFront,annex.w,cafeH,.18);
+  box(m.wood,annex.x,cafeFloor+.18,cafeFront+.11,annex.w,.14,.16);
   box(m.wood,annex.x,cafeEave-.10,cafeFront+.11,annex.w+.06,.19,.20);
   for(const side of [-1,1]){
-    box(m.wood,annex.x+side*(annex.w/2-.045),floor+cafeH/2,cafeFront+.09,.21,cafeH,.25);
-    window(annex.x+side*2.7,floor+1.57,cafeFront+.112,1.89,1.47,0,true);
+    box(m.wood,annex.x+side*(annex.w/2-.045),cafeFloor+cafeH/2,cafeFront+.09,.21,cafeH,.25);
+    window(annex.x+side*2.49,cafeFloor+1.49,cafeFront+.112,1.78,1.36,0,true);
   }
   const doorX=annex.x;
-  box(m.dark,doorX,floor+1.14,cafeFront+.115,1.52,2.30,.14);
-  box(m.wood,doorX,floor+1.11,cafeFront+.19,1.16,2.17,.085);
-  box(m.cafeGlass,doorX,floor+1.58,cafeFront+.24,.80,.78,.025);
-  box(m.wood,doorX,floor+1.58,cafeFront+.265,.055,.78,.028);
-  box(m.wood,doorX,floor+1.58,cafeFront+.265,.8,.060,.028);
-  box(m.iron,doorX+.43,floor+1.05,cafeFront+.272,.057,.16,.037);
-  box(m.bronze,doorX+.46,floor+1.09,cafeFront+.298,.16,.035,.059);
-  box(m.stone,doorX,floor-.025,cafeFront+.29,1.66,.19,.65);
-  for(const z of [annex.z-2.31,annex.z+.91,annex.z+3.20])
-    window(annex.x-annex.w/2-.105,floor+1.56,z,1.6,1.40,-Math.PI/2,true);
-  pitchedRoof(annex.x,annex.z,annex.w,annex.d,cafeEave,cafeRise,[2.8],true);
+  box(m.dark,doorX,cafeFloor+1.14,cafeFront+.115,1.52,2.30,.14);
+  box(m.wood,doorX,cafeFloor+1.11,cafeFront+.19,1.16,2.17,.085);
+  box(m.cafeGlass,doorX,cafeFloor+1.58,cafeFront+.24,.80,.78,.025);
+  box(m.wood,doorX,cafeFloor+1.58,cafeFront+.265,.055,.78,.028);
+  box(m.wood,doorX,cafeFloor+1.58,cafeFront+.265,.8,.060,.028);
+  box(m.iron,doorX+.43,cafeFloor+1.05,cafeFront+.272,.057,.16,.037);
+  box(m.bronze,doorX+.46,cafeFloor+1.09,cafeFront+.298,.16,.035,.059);
+  box(m.stone,doorX,cafeFloor-.025,cafeFront+.29,1.66,.19,.65);
+  for(const z of [annex.z-1.62,annex.z+1.62])
+    window(annex.x-annex.w/2-.105,cafeFloor+1.56,z,1.6,1.40,-Math.PI/2,true);
+  pitchedRoof(annex.x,annex.z,annex.w,annex.d,cafeEave,cafeRise,[-2.42],true,.45,1.0);
   // A small sheltered entrance canopy and one practical exterior light.
-  const awningY=floor+2.59;
+  const awningY=cafeFloor+2.48;
   box(m.roofing,doorX,awningY,cafeFront+.43,2.17,.14,.86,.19);
   box(m.snow,doorX,awningY+.135,cafeFront+.43,2.09,.12,.80,.19);
   for(const side of [-1,1]){
-    timberBeam([doorX+side*.89,floor+2.12,cafeFront+.13],[doorX+side*.89,awningY-.085,cafeFront+.79],.105);
+    timberBeam([doorX+side*.89,cafeFloor+2.12,cafeFront+.13],[doorX+side*.89,awningY-.085,cafeFront+.79],.105);
   }
-  sign(7,doorX,floor+2.91,cafeFront+.24,2.38,.36);
-  // One joined building, with a metal flashing over the roof/wall transition.
-  box(m.iron,main.x-main.w/2+.065,eave+.025,main.z,.20,.12,main.d+.88);
+  sign(7,doorX,cafeFloor+2.76,cafeFront+.25,2.30,.42);
+  box(m.wood,annex.x,cafeFloor+.008,cafeFront+.39,annex.w+.10,.12,.65);
+  for(let x=annex.x-annex.w/2+.11;x<annex.x+annex.w/2;x+=.21)
+    box(m.dark,x,cafeFloor+.073,cafeFront+.40,.012,.009,.58);
   lamp(doorX,awningY+.22,cafeFront+.91,26,12,0xffd19a);
+  // An open covered link joins the two buildings while retaining their
+  // separate silhouettes and a walkable passage between front and back.
+  const linkLeft=main.x+main.w/2,linkRight=annex.x-annex.w/2;
+  const linkX=(linkLeft+linkRight)/2,linkWidth=linkRight-linkLeft;
+  const linkZ=-8.35,linkY=Math.min(eave,cafeEave)-.13;
+  box(m.wood,linkX,linkY-.12,linkZ,linkWidth+.12,.20,1.97);
+  box(m.roofing,linkX,linkY+.035,linkZ,linkWidth+.23,.12,2.15);
+  box(m.snow,linkX,linkY+.135,linkZ,linkWidth+.20,.12,2.05);
+  box(m.wood,linkX,linkY-.28,linkZ+.96,linkWidth+.12,.18,.16);
+  box(m.wood,linkX,linkY-.28,linkZ-.96,linkWidth+.12,.18,.16);
 
   // Furniture is placed on snow with a small footprint collider. No bench,
   // stone, ticket board or pillar is allowed to protrude into the drive lane.
@@ -530,7 +561,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       const dx=a*(w/2-.055),dz=b*(d/2-.045);
       box(m.iron,x+c*dx+s*dz,y+.25,z-s*dx+c*dz,.065,.40,.065,0,yaw);
     }
-    for(let i=0;i<9;i++){
+    for(let i=0;i<6;i++){
       const a=i*2.399+seed,dx=(.14+.09*(i%3))*Math.cos(a),dz=(.12+.05*(i%3))*Math.sin(a);
       const X=x+c*dx+s*dz,Z=z-s*dx+c*dz,H=.22+(i%4)*.068;
       const end=[X+dx*.92,y+.54+H,Z+dz*.93];
@@ -641,31 +672,14 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.bulb,x,bayBase+2.851,z,.427,.036,.158,0,p.yaw);
     haloPositions.push(x,bayBase+2.83,z);new T.Color(0xffd28a).toArray(haloColors,haloColors.length);
   }
-  // The stripes are tessellated onto the exact snow surface, not floating
-  // planes. They mark actual usable parking bays, never fake snowmobiles.
-  function line(a,b,width=.10){
-    const [ax,az]=a,[bx,bz]=b,dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);
-    const n=Math.max(1,Math.ceil(len/.48)),nx=-dz/len*width/2,nz=dx/len*width/2;
-    const pos=[],uv=[],idx=[];
-    for(let i=0;i<=n;i++){
-      const t=i/n,x=ax+t*dx,z=az+t*dz;
-      for(const side of [-1,1]){
-        const X=x+side*nx,Z=z+side*nz;
-        pos.push(X,contact(X,Z)+.010,Z);uv.push((side+1)*.5,t);
-      }
-      if(i<n){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
+  // The snow remains untouched: no baked tracks or long stripes. Small
+  // timber stops at the back identify the bays without entering the driving
+  // footprint or suggesting a fake vehicle trail.
+  for(const u of p.slots){
+    for(const side of [-1,1]){
+      const [x,z]=bayAt(u+side*.69,-deep+.34),y=ground(x,z);
+      box(m.wood,x,y+.055,z,.24,.11,.44,0,p.yaw);
     }
-    // Raw mark faces are double-sided, so their normal never disappears on a
-    // steep bank. They remain entirely on the ploughed apron.
-    add(m.mark,rawGeometry(pos,uv,idx));
-  }
-  m.mark.side=T.DoubleSide;
-  for(const u of [-3.47,-1.15,1.15,3.47])
-    line(bayAt(u,-2.16),bayAt(u,2.32),.11);
-  for(const u of [-2.3,0,2.3]){
-    line(bayAt(u-.72,-2.12),bayAt(u+.72,-2.12),.11);
-    const [x,z]=bayAt(u,-2.54),y=ground(x,z);
-    box(m.wood,x,y+.055,z,.15,.11,.74,0,p.yaw);
   }
 
   // Rental office is attached to the garage's western wall. Its window
@@ -711,17 +725,17 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   box(m.wood,joinX,(joinY+kf)/2,kz-.06,.24,joinY-kf,.27);
   festoon([k.x-k.w/2+.09,kRoofFront-.18,kz-.29],[joinX-.08,kRoofFront-.18,kz-.29],.15,.34);
   lamp(k.x,kf+2.48,kz-.91,20,11,0xffd39c);
-  const [kxw,kzw]=lodgePoint(k.x,kz+.64);
+  const [kxw,kzw]=lodgePoint(...lodgeServices.rental);
   createLodgeTrader(scene,kxw,kf+.025,kzw,'rental',Math.PI);
 
   const tree=lodgePlan.tree,[tx,tz]=lodgePoint(tree.x,tree.z),ty=ground(tree.x,tree.z);
   addHolidayTree(scene,tx,ty,tz,tree.height);
-  solid(tree.x,tree.z,3.70,3.70);
+  solid(tree.x,tree.z,tree.coreWidth,tree.coreWidth);
   // No raised wooden stage. The tree stands in the snow with low snow banks
   // and a handful of presents clustered where branches hang, leaving a broad
   // open ring for players celebrating or approaching the shared tree event.
-  for(let i=0;i<9;i++){
-    const a=i*2.399+1.3,dist=1.64+.29*(i%3);
+  for(let i=0;i<6;i++){
+    const a=i*2.399+1.3,dist=1.45+.19*(i%3);
     const x=tree.x+Math.cos(a)*dist,z=tree.z+Math.sin(a)*dist;
     const w=.43+.075*(i%3),d=.39+.058*(i%2),h=.32+.115*(i%3),y=ground(x,z);
     box(m.gift[i%m.gift.length],x,y+h/2,z,w,h,d,0,a);
@@ -731,19 +745,11 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     for(const side of [-1,1])sphere(m.tape,x+side*cx*.074,y+h+.036,z-side*sz*.074,.085,.043,.035,8);
     snowMound(x+.11,z-.12,.28,.10,a);
   }
-  // A compact pedestrian corner around the tree, with open access to the
-  // shop fronts and to the one exit; no radio or its former collision box.
-  bench(-17.65,7.55,Math.PI/2);bench(-13.25,12.05,.08);
-  bench(-7.75,9.95,-.10);
-  planter(-19.1,10.0,1.25,.84,.04,2);
-  planter(-8.05,12.35,1.31,.91,.08,4);
-  planter(-17.9,-1.15,.92,.60,0,1);
-  planter(7.85,-3.95,.93,.62,0,3);
-  postLantern(-19.0,5.25,1.04,false,0,true);
-  postLantern(-7.9,6.20,1.04,false,0,true);
-  postLantern(-19.2,12.75,1.04,false,0,false);
-  postLantern(-5.3,12.65,1.04,false,0,false);
-  postLantern(21.3,11.8,1.04,false,0,false);
+  // A quiet pedestrian lounge faces the tree; all benches sit outside the
+  // central circulation loop. No objects at the doors or in the garage aisle.
+  for(const [x,z,yaw] of lodgePlan.benches)bench(x,z,yaw);
+  for(const [x,z,w,d,yaw] of lodgePlan.planters)planter(x,z,w,d,yaw,x);
+  for(const [x,z,h,actual] of lodgePlan.lanterns)postLantern(x,z,h,false,0,actual);
 
   // Separate approach columns, no overhead sign saying «Мумариха».
   // Place them beyond the actual road's snowbank, not in the drivable lane.
@@ -778,32 +784,30 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   }
   // The former direct village road is closed. Keep only the northeast
   // opening for the shared junction and leave the right drive aisle unobstructed.
-  fence([[-23.05,-13.7],[-23.05,13.85],[9.1,13.85]]);
-  fence([[-23.05,-13.7],[15.8,-13.7]]);
-  fence([[20.0,13.85],[22.85,13.85],[22.85,8.05]]);
+  for(const span of lodgePlan.fences)fence(span);
   // Small snow caps along the base of fence and building. Keep the front
   // access, rental lane and all bay exits completely unobstructed.
   for(let i=0;i<18;i++){
     const x=-22.85,z=-3.6+i*.96;
     if(fenceClear(x,z))snowMound(x,z,.30+.12*(i%3),.15+.05*Math.sin(i),i*2);
   }
-  for(const x of [-18.5,-9.1,8.15]){
-    const z=x<-9.2?cafeFront:front;
+  for(const x of [annex.x-annex.w/2-.17,main.x+main.w/2+.22]){
+    const z=x<main.x?front:cafeFront;
     for(let i=0;i<3;i++)snowMound(x+.09*Math.sin(i*3),z-.44-i*.55,.36+.07*i,.19,i+x);
   }
 
   // A few sheltered string lights from the porch across the west seating
   // area, but none across the vehicle exit. Roof bulbs are the visual focus.
-  for(const [x,z] of [[-20.55,11.9],[-6.3,12.0]]){
+  for(const [x,z] of lodgePlan.festoonPoles){
     const y=ground(x,z);
     box(m.wood,x,y+1.64,z,.125,3.32,.125);
     box(m.iron,x,y+3.24,z,.19,.11,.19);
     box(m.snow,x,y+3.34,z,.22,.07,.22);
     solid(x,z,.23,.23);
-    const end=x<-15?[annex.x-3.95,cafeEave-.12,cafeFront+.50]:[main.x-main.w/2+.18,eave-.15,front+.52];
+    const end=x<-15?[centers[0]-bayW/2+.24,eave-.18,front+.74]:[annex.x-2.7,cafeEave+.25,cafeFront+.52];
     festoon([x,y+3.19,z],end,.48,.34);
     // Actual courtyard lighting comes from the overhead pole, not each bulb.
-    const tx=x<-15?-12:-1,tz=3.0;
+    const tx=x<-15?-13:-1,tz=3.0;
     cylinder(m.iron,x,y+3.12,z,.13,.06,.10,12);
     cylinder(m.bulb,x,y+3.078,z,.088,.028,.088,12);
     if(!mobile)areaLamp(x,y+3.075,z,tx,ground(tx,tz),tz,225,25,1.10);
@@ -818,8 +822,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     box(m.bulb,x,y-.085,z,.25,.034,.18,-.28);
     areaLamp(x,y-.10,z,tx,ground(tx,tz),tz,power,reach,1.12);
   }
-  porchFlood(-9.8,cafeEave+.03,cafeFront+.70,cafeFront+.15,-7,2,195,23);
-  porchFlood(5.2,eave+.03,front+.71,front+.24,2,3.8,220,24);
+  porchFlood(main.x-3.0,eave+.03,front+.75,front+.24,-10.0,2.2,195,22);
+  porchFlood(annex.x+2.7,cafeEave+.03,cafeFront+.70,cafeFront+.15,3.3,3.8,220,24);
   // Tiny source meshes are merged, so no extra draw call per bulb.
   glassModel.dispose();socketModel.dispose();
   // Geometry helpers all supply position, normal, uv and indices. For the
