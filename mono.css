@@ -215,7 +215,12 @@
 #game #hud .gear-load-panel [data-over=true] progress {filter:invert(1)}
 #game #hud .touch-actions .touch-primary {background:white;color:#111}
 #game #hud .notice {font-size:13px;padding:8px 14px}
-#game #graphics-fps {top:90px;left:var(--pad);right:auto}
+#game #graphics-fps {
+  transform:none;left:auto;right:max(var(--pad),env(safe-area-inset-right));
+  top:calc(max(18px,env(safe-area-inset-top)) + 54px);
+  min-width:60px;text-align:center;border-radius:3px;white-space:nowrap;
+  color:white;background:rgba(10,10,10,.78);font-variant-numeric:tabular-nums;
+}
 @media(max-width:940px) {
   #game #hud .quick-keys {display:none}
   #game #hud:not(.is-touch) .game-bottom {left:auto;right:var(--pad);transform:none;width:min(48%,410px)}
@@ -266,7 +271,13 @@
   #game #hud .game-bottom {bottom:max(15px,env(safe-area-inset-bottom));width:44vw}
   #game #hud.is-touch .interaction {padding:8px;gap:4px}
   #game #hud.is-touch .interaction :is(#action-title,#action-value) {font-size:14px}
-  #game #graphics-fps {top:60px;left:10px}
+  #game #graphics-fps {
+    top:calc(max(10px,env(safe-area-inset-top)) + 46px);
+    right:max(10px,env(safe-area-inset-right));font-size:11px;padding:3px 6px;
+  }
+}
+@media(max-width:669px){
+  #game:has(#ride-status:not([hidden])) #graphics-fps {top:calc(max(10px,env(safe-area-inset-top)) + 84px)}
 }
 @media(max-width:650px) and (orientation:portrait) {
   #game #hud.is-touch .game-bottom {bottom:calc(115px + env(safe-area-inset-bottom));width:calc(100% - 28px)}

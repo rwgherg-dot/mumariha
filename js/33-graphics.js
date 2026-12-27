@@ -28,7 +28,7 @@ presets.super = {
   ...presets.extreme, cinematic:1, scale:mobile?70:100, trees:mobile?75:100,
   distance:mobile?1000:2000, snowQuality:mobile?2:3,
 };
-const defaults = { ...presets[mobile ? 'fast' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 0 };
+const defaults = { ...presets[mobile ? 'fast' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 1 };
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
 const groups = [
   ['Экран', [
@@ -84,6 +84,9 @@ export function createGraphics(onChange) {
   try { saved = JSON.parse(localStorage.getItem(storageKey)); }
   catch { saved = null; }
 
+  // Old profiles included counter:0 even when only quality was changed.
+  // Enable the new HUD once, then remember the player's choice.
+  if (saved && !saved.fpsHudVersion) delete saved.counter;
   // Upgrade already-saved Extreme profiles without changing other presets.
   if (saved?.extreme === 1 && saved.shaders === undefined) settings.shaders = presets.extreme.shaders;
   if (saved && saved.snowQuality === undefined) settings.snowQuality = saved.extreme === 1 ? 3 : 0;
@@ -156,7 +159,7 @@ export function createGraphics(onChange) {
         }
         if (key==='extreme' && !settings.extreme) settings.cinematic=0;
         if (key==='planar' && settings.planar) settings.reflections=1;
-        commit();
+        commit(key === "counter");
       });
       fields.push(() => {
         if (key in cinemaDefaults && key !== 'cinematic') {
@@ -191,9 +194,10 @@ export function createGraphics(onChange) {
       : 'Изменения сохраняются на этом устройстве.';
     if (settings.snowQuality === 3 && settings.snow > 0) status.textContent += ' Снег «Экстрим» повышает нагрузку на GPU.';
   }
-  function commit() {
-    try { localStorage.setItem(storageKey, JSON.stringify(settings)); persistent = true; }
+  function commit(counterOnly=false) {
+    try { localStorage.setItem(storageKey, JSON.stringify({...settings,fpsHudVersion:1})); persistent = true; }
     catch { persistent = false; }
+    if(counterOnly){refresh();return;}
     scaleFactor = 1;
     sampleAt = rendered = stable = nextDraw = 0;
     refresh();
@@ -310,6 +314,7 @@ export function createGraphics(onChange) {
         sampleAt = rendered = stable = 0;
         nextDraw = frames = 0;
         sampleStart = now;
+        if (settings.counter && screen === 'playing') counter.textContent = '— FPS';
       }
       if (covered) return false;
       const menuLimit=screen==='playing'?0:screen==='specimen'?45:mobile?10:20;
@@ -320,9 +325,10 @@ export function createGraphics(onChange) {
         nextDraw = nextDraw && now - nextDraw < interval ? nextDraw + interval : now + interval;
       }
       if (settings.counter && screen === 'playing') {
-        frames++;
+        if (now > sampleStart) frames++;
         if (now - sampleStart >= 750) {
-          counter.textContent = Math.round(frames * 1000 / (now - sampleStart)) + ' FPS';
+          const reading = Math.round(frames * 1000 / (now - sampleStart)) + ' FPS';
+          if (counter.textContent !== reading) counter.textContent = reading;
           sampleStart = now;
           frames = 0;
         }

@@ -25,7 +25,7 @@ import { createMarketUI } from './js/23-market-ui.js?v=roads5';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=stream7';
+import { createGraphics } from './js/33-graphics.js?v=fps11';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 
