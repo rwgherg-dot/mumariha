@@ -5,7 +5,7 @@ import { standardRules, contextualCatchShares, fishingWeather, forecastShares, c
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createInteractionOutline } from './62-interaction-outline.js';
-import { createTipUpModel } from './21-tackle-models.js?v=nodphysics1';
+import { createTipUpModel } from './21-tackle-models.js?v=tackle1';
 import { createGameAudio } from './16-audio.js?v=lake28a';
 import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, rigHookStrength, fishForce, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=betaBalance1';
 import { createDrillMinigame } from './07-drilling.js?v=lake28a';

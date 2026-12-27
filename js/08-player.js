@@ -5,7 +5,7 @@ import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
 import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=hudFlags28';
-import { createRodHandle } from './21-tackle-models.js?v=nodphysics1';
+import { createRodHandle, disposeTacklePreview } from './21-tackle-models.js?v=tackle1';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ROD_AXIS = new THREE.Vector3(0, 0, 1);
@@ -174,7 +174,7 @@ function makeRod(parent, m) {
   const collar = bar(rod,m.rubber,[0,0,0],[0,0,.022],.008);
   let coils;
   const coilPose = new THREE.Object3D();
-  let activeRod, activeNod, activeCrank;
+  let activeRod, activeNod, activeCrank, activeHandleKey;
   const handles = new Map();
   const positions = new Float32Array((sections + 1) * sides * 3);
   const normals = new Float32Array(positions.length);
@@ -209,12 +209,16 @@ function makeRod(parent, m) {
   const tubeSide = new THREE.Vector3();
   const center = new THREE.Vector3();
 
-  function configure(item, indicator) {
-    if (activeRod !== item) {
-      handles.get(activeRod)?.removeFromParent();
+  function configure(item, indicator,reel) {
+    const key=item.id+':'+(reel?.id||'default');
+    if (activeHandleKey !== key) {
+      handles.get(activeHandleKey)?.removeFromParent();
       activeRod = item;
-      if (!handles.has(item)) handles.set(item,createRodHandle(item));
-      const handle = handles.get(item);
+      activeHandleKey=key;
+      if (!handles.has(key)) handles.set(key,createRodHandle(item,reel));
+      const handle = handles.get(key);
+      handles.delete(key); handles.set(key,handle);
+      if(handles.size>6){const [oldKey,oldHandle]=handles.entries().next().value;disposeTacklePreview(oldHandle);handles.delete(oldKey);}
       activeCrank = handle.getObjectByName('crank');
       rod.add(handle);
       stockHandle.visible = false;
@@ -1084,7 +1088,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       rod.quaternion.setFromUnitVectors(ROD_AXIS, aim);
     }
     crankSpeed = THREE.MathUtils.damp(crankSpeed, reeling && reelHeld ? 6.8 : 0, 13, dt);
-    tackle.crank.rotation.x -= dt * crankSpeed;
+    tackle.turnHandle(dt,crankSpeed);
   }
 
   animateAvatar(1);
@@ -1177,7 +1181,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     getForward(out = new THREE.Vector3()) {
       return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
     },
-    setTackle(rod, nod) { rodFlex=rod.flex; firstPersonTackle.configure(rod,nod); tackle.configure(rod,nod); },
+    setTackle(rod, nod, reel) { rodFlex=rod.flex; firstPersonTackle.configure(rod,nod,reel); tackle.configure(rod,nod,reel); },
     getRodTip(out = new THREE.Vector3()) {
       if(handPull!==null) return camera.localToWorld(out.copy(handGuide));
       return firstPersonTackle.tip.getWorldPosition(out);
@@ -1481,7 +1485,7 @@ export function createRemotePlayers(scene) {
           } else a.rod.rotation.set(a.phase === 'reeling' ? -.49 : -.20, -.15, 0);
           a.nod = THREE.MathUtils.damp(a.nod ?? 0, a.action?.jigNod ?? 0, 24, animDt);
           a.tackle.flex(a.phase === 'reeling' ? .43 + (a.action?.tension ?? 0) : .15, pull, a.nod);
-          if (a.phase === 'reeling' && a.action?.reelHeld) a.tackle.crank.rotation.x -= animDt * 6.8;
+          if (a.phase === 'reeling' && a.action?.reelHeld) a.tackle.turnHandle(animDt,6.8);
           if (a.line.visible) {
             a.root.updateMatrixWorld(true);
             (byHand?a.arms[0].mitten:a.tackle.tip).getWorldPosition(delta);

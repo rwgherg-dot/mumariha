@@ -1,0 +1,14 @@
+{
+  "count": 334,
+  "slots": {
+    "rod": 50,
+    "reel": 18,
+    "supply": 10,
+    "lure": 256
+  },
+  "maxTriangles": 20428,
+  "maxDraws": 22,
+  "atlasBytes": 926922,
+  "renderedCells": 334,
+  "oldAtlasUntouched": true
+}

@@ -3,7 +3,7 @@ import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights, canKeepMinnow, tackleTiming, rigHookStrength } from './20-tackle.js?v=betaBalance1';
-import { createTackleModel, disposeTacklePreview } from './21-tackle-models.js?v=nodphysics1';
+import { createTackleModel, disposeTacklePreview } from './21-tackle-models.js?v=tackle1';
 
 import { fitsMarket, targetScore } from './42-market-filters.js?v=betaBalance1';
 
@@ -11,6 +11,24 @@ const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
 const price = value => rubles.format(value) + ' ₽';
 const mass = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
+
+function tackleStudioEnvironment(){
+  const w=128,h=64,data=new Uint8Array(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x/w,v=y/h;
+    const panel=(cx,cy,sw,sh)=>Math.exp(-((Math.min(Math.abs(u-cx),1-Math.abs(u-cx))/sw)**6+((v-cy)/sh)**6));
+    const key=panel(.22,.31,.095,.15),fill=panel(.70,.40,.13,.20),rim=panel(.95,.50,.045,.30);
+    const base=37+45*Math.sin(Math.PI*(1-v))**2;
+    const i=(y*w+x)*4;
+    data[i]=Math.min(255,base+190*key+120*fill+145*rim);
+    data[i+1]=Math.min(255,base+174*key+133*fill+155*rim);
+    data[i+2]=Math.min(255,base+150*key+150*fill+178*rim);data[i+3]=255;
+  }
+  const map=new THREE.DataTexture(data,w,h);
+  map.mapping=THREE.EquirectangularReflectionMapping;map.colorSpace=THREE.SRGBColorSpace;
+  map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
+  return map;
+}
 
 function createPreview(canvas) {
   let renderer, unavailable = false, current, active = false, gesture;
@@ -23,7 +41,11 @@ function createPreview(canvas) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .001, 50);
   const sun = new THREE.DirectionalLight(0xffead6, 2.2);
   sun.position.set(3, 4, 2);
-  scene.add(sun, new THREE.HemisphereLight(0xe5edfc, 0x6d6358, 1.6));
+  const rim = new THREE.DirectionalLight(0xc9dfff,1.25);
+  rim.position.set(-4,2,-3);
+  scene.add(sun,rim,new THREE.HemisphereLight(0xe5edfc, 0x6d6358, 1.25));
+  scene.environment=tackleStudioEnvironment();
+  scene.environmentIntensity=.8;
 
   function draw() {
     if (!active || !current || !renderer) return;
@@ -93,8 +115,10 @@ function createPreview(canvas) {
       rig.add(mesh);
       cache.set(item.id, { rig, bounds: new THREE.Box3().setFromObject(rig) });
     }
+    const next=cache.get(item.id);
+    if(current!==next)yaw=item.slot==='lure'&&item.shape!=='balance'?1.17:item.slot==='lure'?.25:.60;
     current?.rig.removeFromParent();
-    current = cache.get(item.id);cache.delete(item.id);cache.set(item.id,current);
+    current = next;cache.delete(item.id);cache.set(item.id,current);
     if(cache.size>24){for(const [id,old] of cache){if(id===item.id)continue; if(ITEMS[id]?.slot!=='light')disposeTacklePreview(old.rig);cache.delete(id);break;}}
     if (setup && item.slot==='nod') {
       const mesh=current.rig.children[0];
@@ -116,7 +140,9 @@ function setThumbnail(element,item){
   const index=thumbnailIndices.get(item.id);
   if(index===undefined){element.classList.add('market-thumb-missing');element.textContent='Нет изображения';return;}
   const cell=index%108;
-  element.style.backgroundImage='url("./assets/images/market-thumbs-'+Math.floor(index/108)+'.webp?v=market4")';
+  const redesigned=['rod','reel','lure','supply'].includes(item.slot);
+  const atlas=redesigned?'tackle-thumbs-':'market-thumbs-';
+  element.style.backgroundImage='url("./assets/images/'+atlas+Math.floor(index/108)+'.webp?v='+(redesigned?'tackle1':'market4')+'")';
   element.style.backgroundPosition=(cell%12)*100/11+'% '+Math.floor(cell/12)*100/8+'%';
 }
 
@@ -444,6 +470,7 @@ export function createMarketUI(document, storage, close, getTipUpStock=()=>null)
     });favorite.dataset.favoriteToggle='true';favorite.setAttribute('aria-pressed',String(favorites.has(item.id)));
     if (item.price) node('strong', 'Цена: ' + price(item.price), detail).className = 'item-price';
     if (item.slot === 'rod') {
+      node('p', 'Катушка показана для примера и приобретается отдельно.', detail);
       const specs = node('dl', '', detail);
       for (const [label, value] of [
         ['Длина удочки', Math.round(item.length * 100) + ' см'],
