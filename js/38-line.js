@@ -94,7 +94,7 @@ export function fightMotion(species, line, holeDepth, reelSpeed=1, clean=false) 
     const load=clamp((.81+.21*power)*(.10/gauge)**.32,.68,1.52);
     const target=reeling ? .43+.11*load+.60*pull*load:.14+.33*pull;
     turn=approach(turn,direction*(.58+pull*2.35),5,dt);
-    const gain=(recovery>0 ? 1.42 : 1)*reelSpeed*species.liftRate*clamp(1.29-.92*pull-.065*power,.11,1.12);
+    const gain=(recovery>0 ? 1.42 : 1)*(species.massKg<.8?1.25:1)*reelSpeed*species.liftRate*clamp(1.29-.92*pull-.065*power,.11,1.12);
     const dive=(.055+pull*.22)*(bottomFish?1.38:1);
     const run=predator && energy>.38 ? Math.max(0,burst-.62)*.72 : 0;
     const change=reeling ? -gain+run : dive+run;

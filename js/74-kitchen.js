@@ -1,4 +1,4 @@
-import {FISH_STOCK,fishPrice} from './20-tackle.js?v=market3';
+import {FISH_STOCK,fishPrice} from './20-tackle.js?v=betaBalance1';
 
 const DAY=86400000;
 const rotation=['perch','roach','bream','ruff','silver-bream','ide'];

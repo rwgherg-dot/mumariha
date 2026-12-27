@@ -1,6 +1,6 @@
 import {keyName,steeringAdvice} from './71-guidance.js?v=lake3';
-import { createForecastUI } from './54-forecast-ui.js?v=bitefix1';
-import { FISH_STOCK, fishDiet } from './20-tackle.js?v=market3';
+import { createForecastUI } from './54-forecast-ui.js?v=betaBalance1';
+import { FISH_STOCK, fishDiet } from './20-tackle.js?v=betaBalance1';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
@@ -16,7 +16,7 @@ export function createUI(document) {
   const hud = find('hud');
   const gearLoad=document.createElement('section');
   gearLoad.className='gear-load-panel'; hide(gearLoad,true);
-  const gearLoadRows=Object.entries({rod:'Удилище',reel:'Катушка',line:'Леска'}).map(([id,label])=>{
+  const gearLoadRows=Object.entries({rod:'Удилище',reel:'Катушка',line:'Леска',hook:'Крючок'}).map(([id,label])=>{
     const row=document.createElement('div'), head=document.createElement('span'), value=document.createElement('b'), meter=document.createElement('progress');
     head.textContent=label;meter.max=100;meter.value=0;meter.setAttribute('aria-label',label);
     row.append(head,value,meter);gearLoad.append(row);return {id,row,value,meter};
@@ -87,7 +87,7 @@ export function createUI(document) {
   touchHitch.parentElement.appendChild(touchHeadlight);
   const pause = find('pause');
   const gearButtons = Array.from(find('gear-items').querySelectorAll('[data-item]'));
-   const screens = new Map(['loading', 'start', 'pause', 'admin', 'settings', 'graphics', 'tutorial', 'account', 'records', 'catch', 'journal', 'fish', 'gear', 'drink', 'actions', 'rooms', 'market', 'holiday', 'cafe', 'rental', 'specimen']
+   const screens = new Map(['loading', 'start', 'pause', 'admin', 'settings', 'graphics', 'tutorial', 'account', 'records', 'catch', 'journal', 'fish', 'gear', 'drink', 'actions', 'rooms', 'market', 'holiday', 'cafe', 'rental', 'mapshop', 'specimen']
     .map((name) => [name, find(name === 'loading' ? name : name + '-screen')]));
   let noticeUntil = 0;
   let lastPhase = '';
@@ -138,7 +138,7 @@ export function createUI(document) {
     const { phase, nearHole, tension = 0 } = fishing;
     hide(gearLoad,phase!=='reeling'||!fishing.gearLoads);
     if(!gearLoad.hidden) for(const {id,row,value,meter} of gearLoadRows){
-      const n=Math.round(fishing.gearLoads[id]*100);text(value,n+'%');
+      const n=Math.round((fishing.gearLoads[id]||0)*100);text(value,n+'%');
       if(meter.value!==Math.min(100,n))meter.value=Math.min(100,n);
       if(row.dataset.over!==String(n>=100))row.dataset.over=String(n>=100);
     }

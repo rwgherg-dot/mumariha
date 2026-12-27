@@ -50,3 +50,30 @@ export const TROPHY_SPOTS=[[-650,-650],[-550,-450],[-450,-750],[-350,-350],[-250
 
 export const DEEP_SPOT=[-350,-550];
 export const DEEP_RADIUS=60;
+
+// Deep trophy sites rotate with the same server schedule but are independent purchases.
+export const DEEP_TROPHY_RADIUS=50;
+export const DEEP_TROPHY_SPOTS=[[-300,-500],[-250,-550],[-250,-450],[-450,-550],[-450,-450],[-400,-600],[-450,-500],[-300,-600],[-250,-450],[-250,-500],[-450,-550],[-450,-450]];
+export const DEEP_TROPHY_SPECIES=['zander','berch','burbot','bream','silver-bream','ruff','whitefish','crucian'];
+export const PEACEFUL_SPECIES=['roach','bream','silver-bream','ide','dace','rudd','bleak','crucian','whitefish','ruff'];
+export function speciesHotspot(id,ordinary,deep){
+  return DEEP_TROPHY_SPECIES.includes(id)?deep:ordinary;
+}
+export function zoneAffinity(weights,ordinary,deep){
+  return Object.entries(weights).reduce((sum,[id,w])=>sum+(speciesHotspot(id,ordinary,deep)?w:0),0);
+}
+export function weightedHotspotGrades(grades,weights,ordinary,deep){
+  const special=hotspotGrades(grades,true),share=Math.min(1,Math.max(0,zoneAffinity(weights,ordinary,deep)));
+  return grades.map((n,i)=>n+(special[i]-n)*share);
+}
+export const FEED_DELAY_MS=60000,FEED_DURATION_MS=420000;
+export function feedWindow(now){return {fedFrom:now+FEED_DELAY_MS,fedUntil:now+FEED_DELAY_MS+FEED_DURATION_MS};}
+export function feedMultiplier(hole,now,weights){
+  if(!hole||now<hole.fedFrom||now>=hole.fedUntil||!hole.fedUntil)return 1;
+  return 1/(1+PEACEFUL_SPECIES.reduce((sum,id)=>sum+(weights[id]||0),0)/3);
+}
+export function fedShares(hole,now,weights){
+  const rate=feedMultiplier(hole,now,weights);
+  if(rate===1)return weights;
+  return Object.fromEntries(Object.entries(weights).map(([id,w])=>[id,w*rate*(PEACEFUL_SPECIES.includes(id)?4/3:1)]));
+}

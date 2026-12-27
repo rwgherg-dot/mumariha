@@ -1,4 +1,4 @@
-import { FISH_STOCK, TACKLE } from './20-tackle.js?v=market3';
+import { FISH_STOCK, TACKLE } from './20-tackle.js?v=betaBalance1';
 const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const percent=n=>n>0&&n<.001?'<0,1%':number.format(n*100)+'%';
 const clock=min=>String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0');
@@ -50,10 +50,10 @@ export function createForecastUI(document){
     }
     find('forecast-preview-label').hidden=preview.hidden=Boolean(f.tipUp);
     text(find('forecast-bait'),f.rod+' · '+(f.lureCategory?f.lureCategory+' — ':'')+f.bait);
-    text(find('forecast-location'),f.tipUp?(f.hasWater?'Расчёт для новой жерлицы · '+(f.hotspot?'трофейная зона':'обычная зона'):'На суше: базовый расчёт для жерлицы.') : f.hasWater?
-      (f.hypothetical?'Сравнение приманки':f.current?'Текущая снасть':'Расчёт для следующего заброса')+' · глубина '+number.format(f.bottom)+' м · над дном '+number.format(Math.max(0,f.height))+' м · '+(f.hotspot?'трофейная зона'+(f.deepZone?' и глубинная зона':''):f.deepZone?'глубинная зона':'обычная зона')
+    text(find('forecast-location'),f.tipUp?(f.hasWater?'Расчёт для новой жерлицы · '+(f.deepTrophy?'трофеи глубин':f.hotspot?'трофейная зона':'обычная зона'):'На суше: базовый расчёт для жерлицы.') : f.hasWater?
+      (f.hypothetical?'Сравнение приманки':f.current?'Текущая снасть':'Расчёт для следующего заброса')+' · глубина '+number.format(f.bottom)+' м · над дном '+number.format(Math.max(0,f.height))+' м · '+(f.deepTrophy?'трофейная зона глубин':f.hotspot?'трофейная зона'+(f.deepZone?' и глубинная зона':''):f.deepZone?'глубинная зона':'обычная зона')
       :'На суше: базовый расчёт без глубины и зон.');
-    text(find('forecast-conditions'),clock(w.time)+' · '+weatherName(w)+(f.school?' · косяк у приманки':'')+(f.colorMatch?' · цвет приманки подходит погоде':''));
+    text(find('forecast-conditions'),clock(w.time)+' · '+weatherName(w)+(f.feeding?' · прикормка действует':'')+(f.school?' · косяк у приманки':'')+(f.colorMatch?' · цвет приманки подходит погоде':''));
     const note=[f.empty?(f.tipUp?'Нет свободного живца для новой жерлицы.':'Выбранная наживка закончилась: при забросе используется искусственная приманка.'):'',f.fallback?'Нет совместимых видов по заданным весам; игра использует резервный вид (окунь).':''].filter(Boolean).join(' ');
     find('forecast-note').hidden=!note;text(find('forecast-note'),note);
     text(find('forecast-real'),percent(f.realChance));

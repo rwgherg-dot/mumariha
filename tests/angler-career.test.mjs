@@ -17,7 +17,7 @@ test('new species, weight and personal bests accelerate early levels',()=>{
   catchFish('bream',2.45);
   assert.equal(career(a).level,5);
   assert.equal(career(a).discount,2);
-  assert.equal(priceFor(fleet[2],a),83300);
+  assert.equal(priceFor(fleet[2],a),14700);
   const old=career(a);
   catchFish('pike',6.8);
   assert.equal(career(a).xp,old.xp+15);
@@ -31,22 +31,22 @@ test('purchase is permanent, exclusive with rentals, and survives local and remo
   globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
   try{
     const s=createStorage();
-    s.state.market.cash=50000;
+    s.state.market.cash=11875;
     assert.ok(!s.selectVehicle('tour',1));
-    assert.ok(!s.selectVehicle('sport',150000));
-    assert.ok(s.selectVehicle('tour',35000));
-    assert.ok(!s.selectVehicle('tour',35000));
+    assert.ok(!s.selectVehicle('sport',25000));
+    assert.ok(s.selectVehicle('tour',8125));
+    assert.ok(!s.selectVehicle('tour',8125));
     assert.ok(!s.rentSnowmobile());
     const next=createStorage();
     assert.equal(next.state.market.career.active,'tour');
-    assert.equal(next.state.market.cash,15000);
-    assert.ok(next.selectVehicle('trail',15000));
+    assert.equal(next.state.market.cash,3750);
+    assert.ok(next.selectVehicle('trail',3750));
     assert.ok(next.selectVehicle('tour'));
     assert.equal(next.state.market.cash,0);
     assert.ok(s.applyRemote(next.state));
     assert.deepEqual(s.state.market.career.owned,['trail','tour']);
     assert.ok(s.selectVehicle(''));
-    s.state.market.cash=120;
+    s.state.market.cash=180;
     assert.ok(s.rentSnowmobile());
     assert.ok(!s.selectVehicle('trail'));
   }finally{delete globalThis.localStorage;}

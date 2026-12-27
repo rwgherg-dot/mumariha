@@ -1,5 +1,5 @@
-import { TIPUP_CHECK_SECONDS, NORMAL_GRADES } from './40-economy-rules.js?v=econ2';
-import { FISH_STOCK, fishWeights } from './20-tackle.js?v=market3';
+import { TIPUP_CHECK_SECONDS, NORMAL_GRADES, speciesHotspot } from './40-economy-rules.js?v=betaBalance1';
+import { FISH_STOCK, fishWeights } from './20-tackle.js?v=betaBalance1';
 
 // Grade probabilities use tenths of a percent. Species multipliers apply only
 // to compatible baits, after the night restriction has been applied.
@@ -30,11 +30,11 @@ export function catchGrade(grades) {
 
 
 // The same conditional species distribution drives the real catch and the guide.
-export function contextualCatchShares(tackle,dark,rules,water=null,hotspot=false,deepZone=false,school=null) {
+export function contextualCatchShares(tackle,dark,rules,water=null,hotspot=false,deepZone=false,school=null,deepTrophy=false) {
   const weights = {...catchShares(tackle, dark, rules)};
-  if (hotspot) {
+  if (hotspot||deepTrophy) {
     let total = 0;
-    for (const id of Object.keys(weights)) total += weights[id] *= FISH_STOCK[id].rate >= 200 ? 1.2 : 1;
+    for (const id of Object.keys(weights)) total += weights[id] *= speciesHotspot(id,hotspot,deepTrophy) ? 1.2 : 1;
     if (total > 0) for (const id of Object.keys(weights)) weights[id] /= total;
   }
   if(deepZone){let total=0;for(const id of Object.keys(weights))total+=weights[id]*=['zander','berch','burbot','bream','silver-bream','ruff'].includes(id)?1.35:1; if(total>0)for(const id of Object.keys(weights))weights[id]/=total;}

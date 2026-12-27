@@ -21,8 +21,8 @@
 #game #overlay #rent-pane {max-width:780px;display:grid;gap:clamp(12px,2.4vh,30px)}
 #game #overlay #rent-pane #rental-penalty {font-size:14px;color:#aaa}
 #game #overlay #rental-status {padding-top:2vh;border-top:1px solid #fff3;font:500 22px var(--display)}
-#game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page button.career-cta {background:#f3f2ef;color:#111;min-height:45px;padding:10px 24px;font:500 18px var(--display);border:none;max-width:380px;width:100%;border-radius:2px}
-#game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page button.career-cta:disabled {background:#333;color:#bbb}
+#game #overlay :is(#records-screen,#rental-screen,#mapshop-screen).menu-card.lake-page button.career-cta {background:#f3f2ef;color:#111;min-height:45px;padding:10px 24px;font:500 18px var(--display);border:none;max-width:380px;width:100%;border-radius:2px}
+#game #overlay :is(#records-screen,#rental-screen,#mapshop-screen).menu-card.lake-page button.career-cta:disabled {background:#333;color:#bbb}
 #game #overlay .career-summary {display:grid;gap:12px}
 #game #overlay .career-summary h3 {font:500 clamp(21px,1.9vw,30px)/1.3 var(--display);margin:0;color:white}
 #game #overlay .career-summary h3:nth-of-type(2) {border-top:1px solid #fff3;padding-top:20px;margin-top:8px}
@@ -62,7 +62,7 @@
   #game #overlay #rental-screen .page-body {gap:8px}
   #game #overlay #garage-details h3 {font-size:20px}
   #game #overlay #rental-screen.menu-card #garage-list button {padding:5px 9px}
-  #game #overlay :is(#records-screen,#rental-screen).menu-card.lake-page button.career-cta {padding:6px;min-height:38px;font-size:16px}
+  #game #overlay :is(#records-screen,#rental-screen,#mapshop-screen).menu-card.lake-page button.career-cta {padding:6px;min-height:38px;font-size:16px}
 }
 
 #garage-stage {position:relative;width:100%;min-width:0;background:radial-gradient(ellipse at 50% 70%,#434447 0%,#252628 47%,#191a1b 82%);border-radius:3px}
@@ -113,3 +113,8 @@
 @media(max-width:620px){
   #game #overlay #rental-screen.menu-card.lake-page #return-vehicle {width:100%}
 }
+
+#rental-model{display:block;width:min(100%,30rem);margin:.6rem 0 1rem;background:#202020;color:#fff;padding:.65rem}
+.mapshop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+.mapshop-grid article{display:flex;flex-direction:column;justify-content:space-between;padding:18px;border:1px solid #444;background:#222}
+.mapshop-grid article p{line-height:1.55}.mapshop-grid .career-cta{margin-top:auto}

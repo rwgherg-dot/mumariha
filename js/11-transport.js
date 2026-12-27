@@ -1,5 +1,5 @@
 import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from './69-lodge-parking.js?v=base27r';
-import {vehicleById} from './68-career.js';
+import {vehicleById} from './68-career.js?v=betaBalance1';
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
 import {createVehicleLights} from './77-vehicle-lights.js?v=frame13';
@@ -12,7 +12,7 @@ const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
 const HITCH_SPEED_LIMIT = 1.2;
 
 export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast, storage, refreshMoney) {
-  const vehicle = createSnowmobile(scene, world, spawn,vehicleById(storage.state.market.career.active));
+  const vehicle = createSnowmobile(scene, world, spawn,vehicleById(storage.state.market.career.active||storage.rentalStatus().model));
   const garage = vehicle.position.clone();
   const parkingSpots=Array.from({length:world.parkingCapacity||3},(_,i)=>world.getParkingSpot(i));
   const starterSpots=Array.from({length:world.starterSledCapacity||0},(_,i)=>world.getStarterSledSpot(i));
@@ -35,7 +35,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   let passengerOf = null;
   const hasVehicle=lease=>Boolean(storage.state.market.career.active)||(lease??storage.rentalStatus()).active;
   const syncVehicle=()=>{
-    if(hasVehicle())vehicle.setEdition(vehicleById(storage.state.market.career.active));
+    if(hasVehicle())vehicle.setEdition(vehicleById(storage.state.market.career.active||storage.rentalStatus().model));
     vehicle.setAvailable(hasVehicle());
   };
   syncVehicle();

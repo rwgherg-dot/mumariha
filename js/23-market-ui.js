@@ -1,11 +1,11 @@
-import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=econ2';
+import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=betaBalance1';
 import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=nodphysics1';
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights, canKeepMinnow } from './20-tackle.js?v=market3';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights, canKeepMinnow, tackleTiming, rigHookStrength } from './20-tackle.js?v=betaBalance1';
 import { createTackleModel, disposeTacklePreview } from './21-tackle-models.js?v=nodphysics1';
 
-import { fitsMarket, targetScore } from './42-market-filters.js?v=market3';
+import { fitsMarket, targetScore } from './42-market-filters.js?v=betaBalance1';
 
 const rubles = new Intl.NumberFormat('ru-RU');
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
@@ -444,7 +444,7 @@ export function createMarketUI(document, storage, close) {
         ['Длина удочки', Math.round(item.length * 100) + ' см'],
         ['Чувствительность', item.sensitivity + '/10'],
         ['Комфортное вываживание', 'до ' + mass.format(item.comfort) + ' кг, зависит от всей оснастки'],
-        ['Бонус к скорости клёва',  percent.format(item.biteBonus)],
+        ['Предельная нагрузка', item.maxLine+' кгс'],
       ]) {
         const cell = node('div', '', specs);
         node('dt', label + ': ', cell);
@@ -454,14 +454,20 @@ export function createMarketUI(document, storage, close) {
     node('p', item.description, detail);
     const rig=storage.getRig();
     const candidate={...rig,[item.slot]:item};
-    if(['rod','line','reel'].includes(item.slot)){
-      const loads={Удилище:candidate.rod.maxLine,Катушка:candidate.reel.maxDrag,Леска:candidate.line.strength};
+    if(['rod','line','reel','hook','lure'].includes(item.slot)){
+      const loads={Удилище:candidate.rod.maxLine,Катушка:candidate.reel.maxDrag,Леска:candidate.line.strength,Крючок:rigHookStrength(candidate,market.bait)};
       const min=Math.min(...Object.values(loads)), weakest=Object.entries(loads).filter(([,v])=>v===min).map(([k])=>k).join(', ');
       node('p','Запас оснастки: '+min+' кгс. Ограничивает: '+weakest+'. '+(item.slot!=='line' && item.price && min<(item.maxLine||item.maxDrag)?'Для использования всей мощности потребуется усилить другие детали.':''),detail);
       if(rig[item.slot]?.id!==item.id){
-        const previous=Math.min(rig.rod.maxLine,rig.reel.maxDrag,rig.line.strength),delta=min-previous;
+        const previous=Math.min(rig.rod.maxLine,rig.reel.maxDrag,rig.line.strength,rigHookStrength(rig,market.bait)),delta=min-previous;
         node('p','Сейчас: '+rig[item.slot].name+' · запас всей оснастки '+mass.format(previous)+' кгс. После замены: '+mass.format(min)+' кгс ('+(delta>0?'+':'')+mass.format(delta)+').',detail);
       }
+    }
+    if(['rod','line','nod','leader','hook','lure','sinker'].includes(item.slot)){
+      const bait=item.slot==='lure'?'jig':market.bait;
+      const before=tackleTiming(rig,bait),after=tackleTiming(candidate,bait);
+      const delta=Math.round(100*(after/before-1));
+      node('p','Интервал клёва с '+(bait==='jig'?'искусственной приманкой':'текущей наживкой')+': '+(delta>0?'+':'')+delta+'% после замены. Меньше — быстрее.',detail);
     }
     if(item.slot==='lure' && item.profile==='heavy' && rig.rod.action==='light') node('p','Тяжёлая приманка хуже работает с установленной лёгкой удочкой.',detail);
     if(item.slot==='sinker' && market.bait==='jig')node('p','Грузило не влияет на искусственную приманку: у неё собственный вес.',detail);

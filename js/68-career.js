@@ -1,8 +1,8 @@
 export const fleet=[
-  {id:'trail',color:0x7d9957,name:'Буран 45',type:'Базовый',kmh:45,price:15000,power:5.8},
-  {id:'tour',color:0xe9a61d,name:'Тайга 70',type:'Туристический',kmh:70,price:35000,power:7.6},
-  {id:'pro',color:0x239ac6,name:'Север 100',type:'Профессиональный',kmh:100,price:85000,power:9.2},
-  {id:'sport',color:0xc92d39,name:'Шторм 130',type:'Спортивный',kmh:130,price:150000,power:11}
+  {id:'trail',color:0x7d9957,name:'Буран 45',type:'Базовый',kmh:45,price:3750,rent:180,power:5.8},
+  {id:'tour',color:0xe9a61d,name:'Тайга 70',type:'Туристический',kmh:70,price:8125,rent:350,power:7.6},
+  {id:'pro',color:0x239ac6,name:'Север 100',type:'Профессиональный',kmh:100,price:15000,rent:600,power:9.2},
+  {id:'sport',color:0xc92d39,name:'Шторм 130',type:'Спортивный',kmh:130,price:25000,rent:900,power:11}
 ];
 export const vehicleById=id=>fleet.find(m=>m.id===id);
 const count=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,1e9):0;

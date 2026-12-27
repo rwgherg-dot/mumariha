@@ -1,5 +1,5 @@
 import {recordComparison} from './73-records.js?v=book3';
-import { createFreshProfile } from './17-storage.js?v=kitchen4';
+import { createFreshProfile } from './17-storage.js?v=betaBalance1';
 const API = 'https://mumariha-rwgherg-7qfs.onreza.app/api/';
 const ACCOUNT_KEY = 'mumarikha.account.v1';
 const GAME_KEY = 'mumarikha.journal.v1';
@@ -18,7 +18,7 @@ function loadAccount() {
 
 export function createAccount(document, storage) {
   let account = loadAccount();
-  let saving = false;
+  let saving = false, saveGeneration=0;
   let switching = false;
   let recovering = false;
   let conflict = false;
@@ -64,10 +64,12 @@ export function createAccount(document, storage) {
     saving = true;
     try {
       while (account?.dirty) {
-        const snapshot = JSON.stringify(storage.state);
+        const snapshot = JSON.stringify(storage.state), sentGeneration=saveGeneration;
         const result = await call('profile', { body: { revision: account.revision, state: JSON.parse(snapshot) } });
         account.revision = Number(result.revision);
-        account.dirty = snapshot !== JSON.stringify(storage.state);
+        // The rental clock changes in memory each frame, but only committed saves
+        // should schedule another network write.
+        account.dirty = sentGeneration !== saveGeneration;
         persist();
       }
       // Keep catches rejected by a previous relay version for the next sync.
@@ -105,6 +107,7 @@ export function createAccount(document, storage) {
     } finally { saving = false; }
   }
   storage.onSave(() => {
+    saveGeneration++;
     if (!account || switching || recovering) return;
     account.dirty = true;
     persist();
@@ -275,7 +278,7 @@ export function createAccount(document, storage) {
     try {
       const remote = await call('profile');
       if (current!==account||switching||account.revision!==startRevision)return;
-      if (remote.profile && !account.dirty && !saving && (recovering||Number(remote.profile.revision)>=account.revision) &&
+      if (remote.profile && !account.dirty && !saving && !storage.hasRentalTime?.() && (recovering||Number(remote.profile.revision)>=account.revision) &&
         (Number(remote.profile.revision)!==account.revision||localStorage.getItem(OWNER_KEY)!==String(account.playerId)||
           JSON.stringify(canonical(remote.profile.state))!==JSON.stringify(canonical(storage.state)))) {
         if (!storage.applyRemote(remote.profile.state)) throw new Error('Не удалось загрузить профиль');

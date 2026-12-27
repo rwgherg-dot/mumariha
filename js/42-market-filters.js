@@ -1,4 +1,4 @@
-import { fishWeights } from './20-tackle.js?v=market3';
+import { fishWeights } from './20-tackle.js?v=betaBalance1';
 export const PREDATORS=['perch','pike','zander','berch','burbot','chub'];
 export function targetScore(item,fish){
  if(!fish||fish==='all')return 0;

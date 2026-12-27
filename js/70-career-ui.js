@@ -1,6 +1,6 @@
 import {personalRecords,recordLines} from './73-records.js?v=book3';
-import {showroom} from './49-holiday.js?v=lamp12';
-import {career, fleet, priceFor, vehicleById} from './68-career.js';
+import {showroom} from './49-holiday.js?v=betaBalance1';
+import {career, fleet, priceFor, vehicleById} from './68-career.js?v=betaBalance1';
 
 const el=id=>document.getElementById(id);
 const rub=n=>n.toLocaleString('ru-RU')+' ₽';
@@ -73,7 +73,7 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
     el('rent-pane').hidden=!rent;
     el('garage-pane').hidden=rent;
     el('return-vehicle').hidden=!active&&!q.active;
-    el('garage-caption').textContent=active?(waiting?'Ожидает места · ':'На стоянке · ')+active.name:q.active?'В аренде':'Снегоходы';
+    el('garage-caption').textContent=active?(waiting?'Ожидает места · ':'На стоянке · ')+active.name:q.active?'В аренде · '+(vehicleById(q.model)?.name||'Снегоход'):'Снегоходы';
     el('garage-rate').textContent='Ваш гараж  '+c.owned.length+' / '+fleet.length+'   ·   Скидка '+a.discount+'%';
     if(rent)return;
     const list=el('garage-list');
