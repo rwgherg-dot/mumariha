@@ -53,6 +53,18 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     batches.get(key).push(p);
   }
 
+  // Base landscaping uses the same licensed tree assets and instance
+  // machinery. These fixed trunks also have actual village colliders, so
+  // they remain visible when the decorative woodland density is reduced.
+  for(const [i,t] of (village.lodgeTrees||[]).entries()){
+    const {x,z,height:scale,variant:v}=t;
+    const p={x,y:height(x,z)-.06,z,height:scale,width:.88+(i%4)*.08,
+      angle:i*2.399,lean:(i%3-1)*.025,v,tone:.88+(i%3)*.06};
+    points.push(p);
+    const key=v+'/lodge';
+    if(!batches.has(key))batches.set(key,[]);
+    batches.get(key).push(p);
+  }
   function poseAt(p){
     pose.position.set(p.x,p.y,p.z);
     pose.rotation.set(p.lean,p.angle,0);
@@ -114,7 +126,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
   const cells=[];
   let view=null, lastX=Infinity, lastZ=Infinity, lastRadius=-1;
   function configure(mesh){
-    mesh.count=Math.round(mesh.userData.treeCount*options.trees/100);
+    mesh.count=mesh.userData.lodgeLandscape?mesh.userData.treeCount:Math.round(mesh.userData.treeCount*options.trees/100);
     mesh.visible=mesh.count>0;
     mesh.castShadow=Boolean(options.shadows);
     if(mesh.material.map)mesh.material.map.anisotropy=Math.min(4,options.filtering||1);
@@ -123,6 +135,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     const {asset,trees,type}=cell;
     const mesh=new THREE.InstancedMesh(asset.geometry,asset.material,trees.length);
     mesh.userData.treeCount=trees.length;
+    mesh.userData.lodgeLandscape=cell.lodgeLandscape;
     mesh.userData.forestShade=true;
     mesh.name='Mapped woodland '+type;
     for(let i=0;i<trees.length;i++){
@@ -160,7 +173,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     for(const cell of cells){
       const dx=Math.max(0,cell.minX-x,x-cell.maxX),dz=Math.max(0,cell.minZ-z,z-cell.maxZ);
       const range=radius+(cell.mesh?120:56);
-      const wanted=options.trees>0&&dx*dx+dz*dz<=range*range;
+      const wanted=(cell.lodgeLandscape||options.trees>0)&&dx*dx+dz*dz<=range*range;
       if(wanted&&!cell.mesh)attach(cell);
       if(!wanted&&cell.mesh)detach(cell);
     }
@@ -187,7 +200,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
           minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);
           minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);
         }
-        cells.push({type,asset,trees,minX,maxX,minZ,maxZ,mesh:null});
+        cells.push({type,asset,trees,minX,maxX,minZ,maxZ,mesh:null,lodgeLandscape:key.endsWith("/lodge")});
       }
       lowLoaded=true;
       apply(options);

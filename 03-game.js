@@ -1,8 +1,8 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,vehicleById} from './js/68-career.js';
-import {createCareerUI} from './js/70-career-ui.js?v=return9';
+import {createCareerUI} from './js/70-career-ui.js?v=base27s';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
-import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
+import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27r';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
 import { createHoliday } from './js/49-holiday.js?v=return9';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=stream7';
@@ -10,12 +10,12 @@ import { createFishingMap } from './js/39-map.js?v=winter2';
 import { createCatchView } from './js/31-catch.js?v=ice6';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=stream7';
+import { createWorld } from './js/04-world.js?v=base27r';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ice6';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=return9';
+import { createTransport } from './js/11-transport.js?v=base27s';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=ice6';
-import { createEquipment } from './js/10-equipment.js?v=winter2';
+import { createEquipment } from './js/10-equipment.js?v=base27r';
 import { createNPCs } from './js/09-fishermen.js?v=ice6';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=kitchen4';
@@ -24,7 +24,6 @@ import { createUI, bindTouch } from './js/15-ui.js?v=ice6';
 import { createMarketUI } from './js/23-market-ui.js?v=roads5';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
-import { spawnPoint } from './js/18-shoreline.js';
 
 import { createGraphics } from './js/33-graphics.js?v=stream7';
 
@@ -37,7 +36,7 @@ const ui = createUI(document);
 const storage = createStorage();
 const account = createAccount(document, storage);
 const openCafe=createCafe(storage,updateMenuBalance,()=>changeScreen('playing'));
-const [cafeX,cafeZ]=lodgePoint(lodgePlan.cafe.x,lodgePlan.cafe.z+lodgePlan.cafe.d/2+.3);
+const [cafeX,cafeZ]=lodgePoint(...lodgeServices.cafe);
 const progression=createCareerUI(storage,account,()=>game,updateMenuBalance);
 const marketUI = createMarketUI(document,storage,closeMarket);
 const menuBalances = document.querySelectorAll('[data-menu-balance]');
@@ -286,7 +285,7 @@ function buildGame() {
   const campLights = createCampLights(scene,world,storage);
   const audio = createGameAudio();
   const player = createPlayer(scene, camera, canvas);
- const spawn = world.getSpawnPoint();
+  const spawn = world.getSpawnPoint();
   player.position.copy(spawn);
   player.face(world.parkingYaw,.22);
   const equipment = createEquipment(scene, world, spawn);
@@ -557,8 +556,7 @@ function aimedTrader(phase = game.fishing.state.phase) {
     const dx = stand.model.position.x-x;
     const dz = stand.model.position.z-z;
     const distance = Math.hypot(dx,dz);
-    if(stand.kind==='cafe'&&(dz>.2||Math.abs(dx)>2.35||distance>3.25))continue;
-    if(stand.kind==='rental'&&z>=stand.model.position.z-.2)continue;
+    if(!lodgeServiceApproach(stand.kind,x,z))continue;
     if (distance >= closest || direction.x*dx+direction.z*dz < distance*.73) continue;
     closest = distance;
     kind = stand.kind;
@@ -602,11 +600,15 @@ function updateRentalScreen(){
     button.textContent='Погасить долг · '+Math.min(q.debt,wallet)+' ₽';
     button.disabled=wallet<=0;
     find('rental-note').textContent='Новая аренда недоступна, пока долг не погашен. Можно погасить частями.';
+  }else if(!game.transport.canRentNow()){
+    find('rental-status').textContent='Все места на стоянке заняты';
+    button.disabled=true;button.textContent='Ожидаем свободное место';
+    find('rental-note').textContent='Плата не списывается. Аренда станет доступна, когда появится свободное место.';
   }else{
     find('rental-status').textContent='Снегоход готов к выдаче';
     button.textContent=wallet<terms.price?'Не хватает '+(terms.price-wallet)+' ₽':'Арендовать за '+terms.price+' ₽';
     button.disabled=wallet<terms.price;
-    find('rental-note').textContent='После оплаты подойди к снегоходу и нажми M. Пешком к водоёму можно идти бесплатно.';
+    find('rental-note').textContent='Место '+game.transport.parkingLabel+'. После оплаты подойди к снегоходу и нажми M.';
   }
 }
 function openRental(){
@@ -627,7 +629,7 @@ find('rental-confirm').onclick=()=>{
   const q=storage.rentalStatus();
   if(q.active||storage.state.market.career.active)return;
   if(q.debt){const paid=storage.payRentalDebt();if(paid)ui.toast('Погашено: '+paid+' ₽');updateMenuBalance();updateRentalScreen();}
-  else if(storage.rentSnowmobile()){game.transport.syncVehicle();updateMenuBalance();changeScreen('playing');ui.toast('Аренда оформлена на 24 игровых часа');}
+  else if(game.transport.prepareRental()&&storage.rentSnowmobile()){game.transport.syncVehicle();updateMenuBalance();changeScreen('playing');ui.toast('Аренда оформлена на 24 игровых часа');}
   else updateRentalScreen();
 };
 

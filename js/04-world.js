@@ -1,4 +1,4 @@
-import { createMappedForest } from './58-mapped-forest.js?v=stream7';
+import { createMappedForest } from './58-mapped-forest.js?v=base27r';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=fleet1';
@@ -14,8 +14,8 @@ import { waterOutline } from './18-shoreline.js';
 import { mobile } from './66-mobile.js';
 import { createTerrainStream } from './76-terrain-stream.js?v=stream7';
 import { createRoadVisibility } from './75-road-visibility.js?v=roads5';
-import { createVillage, createTerrainClearance } from './19-village.js?v=mobile1';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=plaza2';
+import { createVillage, createTerrainClearance } from './19-village.js?v=base27r';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 
@@ -457,8 +457,9 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     coast[index]=distance;
     // Keep the entire ice plane at y=0, including the shoreline transition.
     const bank=distance>1?clearance.bankWeight(x,z)*THREE.MathUtils.smoothstep(distance,1,7):0;
-    bankWeights[index]=bank;
-    const bankHeight=bank*(.40+.36*noise(x*.24+3,z*.29-7));
+    const lodgeBank=distance>1?lodgeEdgeBankWeight(x,z):0;
+    bankWeights[index]=Math.max(bank,lodgeBank);
+    const bankHeight=bank*(.40+.36*noise(x*.24+3,z*.29-7))+lodgeBank*(.21+.23*noise(x*.27,z*.31));
     const loose=distance>0 ? THREE.MathUtils.smoothstep(distance,2,12)*clearance(x,z)*(.18+.21*noise(x*.052+5,z*.063)) : 0;
     const grade=distance>0&&Math.abs(x-lodgeOrigin.x)<34&&Math.abs(z-lodgeOrigin.z)<25
       ? 1-THREE.MathUtils.smoothstep(lodgeOuterDistance(x,z),0,8):0;
@@ -787,16 +788,17 @@ export function createWorld(scene) {
   const imprints=createSnowImprints(area);
   const snowLayers={freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null}};
-  const { updateTerrain, terrainHeight, surfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
+  const { updateTerrain, terrainHeight, surfaceHeight:groundSurfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
-  const village = createVillage(scene, surfaceHeight, terrainHeight,clearance);
+  const village = createVillage(scene, groundSurfaceHeight, terrainHeight,clearance);
+  const surfaceHeight=(x,z)=>{const ground=groundSurfaceHeight(x,z);const deck=village.deckHeight(x,z);return deck===null?ground:Math.max(ground,deck);};
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
   const updateRoads=mobile?createRoadVisibility(scene.getObjectByName('Дороги Мумарихи').geometry):null;
   for(const mesh of packedSurfaces){
     const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);
     for(let i=0;i<points.count;i++){uv[i*2]=points.getX(i)/2.5;uv[i*2+1]=points.getZ(i)/2.5;}
     mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-    mesh.geometry.setAttribute('snowBank',new THREE.BufferAttribute(new Float32Array(points.count),1));
+    if(!mesh.geometry.hasAttribute('snowBank'))mesh.geometry.setAttribute('snowBank',new THREE.BufferAttribute(new Float32Array(points.count),1));
     // Keep packed snow light; contact impressions are a separate multiply pass.
     const colors=mesh.geometry.attributes.color;
     for(let i=0;colors&&i<colors.count;i++){
@@ -1150,7 +1152,8 @@ export function createWorld(scene) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);
     },
-    parkingYaw,
+    parkingYaw,parkingCapacity:lodgeParkingCount,
+    getParkingYaw(index=0){return lodgeParkingPose(index).yaw;},
     getSpawnPoint() {
       return new THREE.Vector3(spawnX, surfaceHeight(spawnX, spawnZ), spawnZ);
     },
@@ -1158,10 +1161,8 @@ export function createWorld(scene) {
       const [x,z]=lodgeParkingPoint(index);
       return new THREE.Vector3(x,surfaceHeight(x,z),z);
     },
-    getStarterSledSpot(){
-      const q=lodgePlan.sled,[x,z]=lodgePoint(q.x,q.z);
-      return {x,z,yaw:q.yaw};
-    },
+    starterSledCapacity:lodgeSledCount,
+    getStarterSledSpot(index=0){return lodgeSledPose(index);},
     update(dt, camera) {
       sky.position.copy(camera.position);
       updateWeather(dt, camera);

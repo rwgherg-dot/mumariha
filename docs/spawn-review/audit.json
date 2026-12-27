@@ -1,0 +1,4424 @@
+{
+  "sourceRevision": "051e24eaf75416fc6818950993b9059878e3c1e6",
+  "description": "Actual Three.js world geometry, deterministic simulation and ray tests. No WebGL or live multiplayer benchmark.",
+  "command": "LODGE_AUDIT=1 node --experimental-loader ./tests/three-loader.mjs --test --test-concurrency=2 tests/lodge-world-{desktop,mobile}.test.mjs",
+  "fullSuite": {
+    "tests": 115,
+    "passed": 115,
+    "failed": 0
+  },
+  "platforms": [
+    {
+      "mobile": false,
+      "curve": [
+        {
+          "slot": 0,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 1,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 2,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 3,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 4,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 5,
+          "blocked": 0,
+          "peerBlocked": 0
+        }
+      ],
+      "driver": [
+        {
+          "edition": "rental",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.68,
+          "progress": 0.9725274725274725,
+          "maxError": 0.391,
+          "x": -114.4666667265601,
+          "z": -1.8326576173458613,
+          "remaining": 0.7394966709537445
+        },
+        {
+          "edition": "rental",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.58,
+          "progress": 0.9720670391061452,
+          "maxError": 0.121,
+          "x": -114.46778520218112,
+          "z": -1.8406955230225492,
+          "remaining": 0.7315176765929288
+        },
+        {
+          "edition": "rental",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 13.1,
+          "progress": 0.9732620320855615,
+          "maxError": 0.268,
+          "x": -114.46950148599605,
+          "z": -1.8397051054600286,
+          "remaining": 0.732588402781416
+        },
+        {
+          "edition": "rental",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.67,
+          "progress": 0.9671052631578947,
+          "maxError": 0.402,
+          "x": -114.44000918874616,
+          "z": -1.822417132573998,
+          "remaining": 0.7490362464674761
+        },
+        {
+          "edition": "rental",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 9.32,
+          "progress": 0.9624060150375939,
+          "maxError": 0.401,
+          "x": -114.4471088303598,
+          "z": -1.8305714361115388,
+          "remaining": 0.7409746444660192
+        },
+        {
+          "edition": "rental",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.95,
+          "progress": 0.9557522123893806,
+          "maxError": 0.63,
+          "x": -114.47281677499403,
+          "z": -1.8299975012042038,
+          "remaining": 0.7424510301830443
+        },
+        {
+          "edition": "trail",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.92,
+          "progress": 0.9725274725274725,
+          "maxError": 0.38,
+          "x": -114.50203917883938,
+          "z": -1.8329224021222317,
+          "remaining": 0.7416417817401701
+        },
+        {
+          "edition": "trail",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.83,
+          "progress": 0.9720670391061452,
+          "maxError": 0.121,
+          "x": -114.50185900715526,
+          "z": -1.8376442824290138,
+          "remaining": 0.7369233588118583
+        },
+        {
+          "edition": "trail",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 13.35,
+          "progress": 0.9732620320855615,
+          "maxError": 0.203,
+          "x": -114.5032471454353,
+          "z": -1.8287483019244215,
+          "remaining": 0.7459096462742073
+        },
+        {
+          "edition": "trail",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.77,
+          "progress": 0.9671052631578947,
+          "maxError": 0.453,
+          "x": -114.47842956622299,
+          "z": -1.838911171474805,
+          "remaining": 0.7338688316261088
+        },
+        {
+          "edition": "trail",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 9.37,
+          "progress": 0.9624060150375939,
+          "maxError": 0.46,
+          "x": -114.4807740932329,
+          "z": -1.8338136230677902,
+          "remaining": 0.7391020024525347
+        },
+        {
+          "edition": "trail",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.88,
+          "progress": 0.9557522123893806,
+          "maxError": 0.528,
+          "x": -114.48851674861795,
+          "z": -1.8303485102454111,
+          "remaining": 0.7430889729353959
+        },
+        {
+          "edition": "tour",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.62,
+          "progress": 0.9725274725274725,
+          "maxError": 0.393,
+          "x": -114.46686762425689,
+          "z": -1.8291999912026433,
+          "remaining": 0.742959803554983
+        },
+        {
+          "edition": "tour",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.52,
+          "progress": 0.9720670391061452,
+          "maxError": 0.12,
+          "x": -114.46835918987128,
+          "z": -1.8327921554246718,
+          "remaining": 0.7394391740017443
+        },
+        {
+          "edition": "tour",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 13.03,
+          "progress": 0.9732620320855615,
+          "maxError": 0.271,
+          "x": -114.46958560564266,
+          "z": -1.8371083443425433,
+          "remaining": 0.7351861856693283
+        },
+        {
+          "edition": "tour",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.63,
+          "progress": 0.9671052631578947,
+          "maxError": 0.4,
+          "x": -114.43952317155505,
+          "z": -1.8337650183048904,
+          "remaining": 0.737684886075384
+        },
+        {
+          "edition": "tour",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 9.28,
+          "progress": 0.9624060150375939,
+          "maxError": 0.4,
+          "x": -114.44677211529586,
+          "z": -1.8369988369749852,
+          "remaining": 0.7345423000600688
+        },
+        {
+          "edition": "tour",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.92,
+          "progress": 0.9557522123893806,
+          "maxError": 0.633,
+          "x": -114.47327133491144,
+          "z": -1.8250322088791657,
+          "remaining": 0.7474333449421994
+        },
+        {
+          "edition": "pro",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.45,
+          "progress": 0.9725274725274725,
+          "maxError": 0.392,
+          "x": -114.46626883760794,
+          "z": -1.833142031916747,
+          "remaining": 0.7389952042050568
+        },
+        {
+          "edition": "pro",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.35,
+          "progress": 0.9720670391061452,
+          "maxError": 0.124,
+          "x": -114.46757375569477,
+          "z": -1.8390667298030197,
+          "remaining": 0.7331349879906562
+        },
+        {
+          "edition": "pro",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.87,
+          "progress": 0.9732620320855615,
+          "maxError": 0.268,
+          "x": -114.46904515890256,
+          "z": -1.8403761749863614,
+          "remaining": 0.7318960799717756
+        },
+        {
+          "edition": "pro",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.47,
+          "progress": 0.9671052631578947,
+          "maxError": 0.413,
+          "x": -114.43944715876842,
+          "z": -1.8300550750800575,
+          "remaining": 0.7413941512583068
+        },
+        {
+          "edition": "pro",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 9.13,
+          "progress": 0.9624060150375939,
+          "maxError": 0.411,
+          "x": -114.4471664484027,
+          "z": -1.825145411812232,
+          "remaining": 0.7464008353887326
+        },
+        {
+          "edition": "pro",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.8,
+          "progress": 0.9557522123893806,
+          "maxError": 0.648,
+          "x": -114.47405957436574,
+          "z": -1.824134815213681,
+          "remaining": 0.7483713663817054
+        },
+        {
+          "edition": "sport",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.28,
+          "progress": 0.9725274725274725,
+          "maxError": 0.42,
+          "x": -114.46777492182194,
+          "z": -1.8273697413826127,
+          "remaining": 0.7448289530988238
+        },
+        {
+          "edition": "sport",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.2,
+          "progress": 0.9720670391061452,
+          "maxError": 0.119,
+          "x": -114.47073531533499,
+          "z": -1.826088709474684,
+          "remaining": 0.7462488790759404
+        },
+        {
+          "edition": "sport",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.7,
+          "progress": 0.9732620320855615,
+          "maxError": 0.27,
+          "x": -114.47234180554504,
+          "z": -1.833444921305069,
+          "remaining": 0.7389835164626883
+        },
+        {
+          "edition": "sport",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.3,
+          "progress": 0.9671052631578947,
+          "maxError": 0.453,
+          "x": -114.43843445159978,
+          "z": -1.8243878117128642,
+          "remaining": 0.7470544423320045
+        },
+        {
+          "edition": "sport",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 8.97,
+          "progress": 0.9624060150375939,
+          "maxError": 0.452,
+          "x": -114.44556970143798,
+          "z": -1.82293694822545,
+          "remaining": 0.7485823853658281
+        },
+        {
+          "edition": "sport",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.63,
+          "progress": 0.9557522123893806,
+          "maxError": 0.608,
+          "x": -114.46826225386883,
+          "z": -1.8225249151779155,
+          "remaining": 0.7496909727347777
+        }
+      ],
+      "pedestrian": {
+        "reachable": 6726,
+        "fish": [
+          true,
+          true,
+          true
+        ],
+        "shop": [
+          true,
+          true,
+          true
+        ],
+        "map": [
+          true,
+          true,
+          true
+        ],
+        "cafe": [
+          true,
+          true,
+          true
+        ],
+        "rental": [
+          true,
+          true,
+          true
+        ],
+        "tree": [
+          true,
+          true,
+          true
+        ]
+      },
+      "terraces": [
+        {
+          "count": 376,
+          "miss": 0,
+          "maxHeightError": 0.01777459144846638
+        },
+        {
+          "count": 182,
+          "miss": 0,
+          "maxHeightError": 0.02016066317904963
+        }
+      ],
+      "lights": [
+        {
+          "p": [
+            2.8,
+            3.7
+          ],
+          "night": 1.4225404478957224,
+          "day": 0.13129353420111375
+        },
+        {
+          "p": [
+            0,
+            0
+          ],
+          "night": 1.6393052975582507,
+          "day": 0.14808152232493008
+        },
+        {
+          "p": [
+            -6,
+            0
+          ],
+          "night": 1.1083063602499952,
+          "day": 0.10815395664577007
+        },
+        {
+          "p": [
+            -11,
+            1
+          ],
+          "night": 2.1557179099317074,
+          "day": 0.20013811476105234
+        },
+        {
+          "p": [
+            9,
+            1
+          ],
+          "night": 1.205426692329751,
+          "day": 0.11202125510927044
+        },
+        {
+          "p": [
+            15.1,
+            4
+          ],
+          "night": 2.1091080558550597,
+          "day": 0.2314632383045755
+        },
+        {
+          "p": [
+            15.1,
+            10.25
+          ],
+          "night": 1.6803776950680767,
+          "day": 0.5651700645317904
+        },
+        {
+          "p": [
+            -9.8,
+            9.5
+          ],
+          "night": 0.718849858848777,
+          "day": 0.0701120419668984
+        },
+        {
+          "p": [
+            35,
+            0
+          ],
+          "night": 0,
+          "day": 0
+        },
+        {
+          "p": [
+            90,
+            0
+          ],
+          "night": 0,
+          "day": 0
+        }
+      ],
+      "materials": {
+        "initialNormals": 3,
+        "detailNormals": 3
+      },
+      "road": {
+        "total": 87456,
+        "visible": 87456,
+        "entranceVisible": true,
+        "sharedOverlay": true,
+        "restored": true,
+        "plazaUnchanged": true
+      },
+      "scene": {
+        "meshes": 35,
+        "triangles": 95952,
+        "lights": 17,
+        "printed": [
+          {
+            "id": 0,
+            "vertices": 4
+          },
+          {
+            "id": 1,
+            "vertices": 4
+          },
+          {
+            "id": 2,
+            "vertices": 4
+          },
+          {
+            "id": 7,
+            "vertices": 4
+          },
+          {
+            "id": 4,
+            "vertices": 4
+          },
+          {
+            "id": 3,
+            "vertices": 4
+          },
+          {
+            "id": 5,
+            "vertices": 4
+          },
+          {
+            "id": 6,
+            "vertices": 4
+          }
+        ],
+        "signVisibility": [
+          {
+            "id": 0,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.7933641235295426,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.823376785867608,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.8589366543971,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.665912129904648,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.696739294627468,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.733250658341989,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.7933641235295426,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.823376785867608,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.8589366543971,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.100348324143429,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.116192385993537,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.135056946261676,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.03386606077328,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.049826517768047,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.068829130306451,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.100348324143429,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.116192385993537,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.135056946261676,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.8153233124771,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.849502560001008,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.889139939756069,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.688468298595676,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.723565545507707,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.7642508050866885,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.8153233124771,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.849502560001008,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.889139939756069,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.111933856415192,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.130042446749979,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.151157814753168,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.045536743993505,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.06377799059021,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.08504737102505,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.111933856415192,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.130042446749979,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.151157814753168,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.840411954445948,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.878692123980526,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.922333144731953,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.714232063933474,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.753528468881283,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.798307998826459,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.840411954445948,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.878692123980526,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.922333144731953,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.125217142005074,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.145580180644071,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.168934702991768,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.058917371994209,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.079429106748114,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.102953347765876,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.125217142005074,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.145580180644071,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.168934702991768,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 7,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.019627605080562,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.077431765353047,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.138913017954149,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.970368096336524,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.028738514897082,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.0908078657018425,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.019627605080562,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.077431765353047,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.138913017954149,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.221532480758652,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.253124517254491,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.287003122972374,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.194811526784003,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.226495057778404,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.260471085505952,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.221532480758652,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.253124517254491,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.287003122972374,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.809484561576062,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.848722453227654,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.896015529605808,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.675214323733442,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.715569600084158,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.764184640727635,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.809484561576062,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.848722453227654,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.896015529605808,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.108849639116812,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.129628110083894,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.154833044143473,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.038674071612625,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — detail",
+                "distance": 9.063136661255419,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.085012674231397,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.108849639116812,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.129628110083894,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.154833044143473,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.810659723544663,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.83751228285016,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.869004744863955,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.664376907186323,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.692066713430704,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.724528776721118,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.810659723544659,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.837512282850157,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.869004744863951,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.109470180846678,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.123679361240518,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.140416139624481,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.033073227439987,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.047402392028577,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.064280013441,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.109470180846676,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.123679361240516,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.14041613962448,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 5,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.686710756709592,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.702256434579783,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.725248595235677,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.60937297126883,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.625178593326088,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.648551999216126,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.686709870750999,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.702255545682492,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.725247701992019,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.040247461706535,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.043962258646312,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.051587338524838,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.000396207727338,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.004127445594568,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.01178622994921,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.04024658825073,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.043961384831588,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.051586463973392,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.695972738100275,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.683048661505972,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.677662923493398,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.618790037635351,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.605649383499086,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.600173030772602,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.695971850390832,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.683047776239648,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.677662039245174,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.061470877679916,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.05042875272893,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.043288538667813,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.021713371477919,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.010622526640871,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.003450744879347,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.061470002173534,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.050427878289423,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.043287664918184,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          }
+        ],
+        "parkingNumberVisibility": [
+          {
+            "index": 0,
+            "height": 1.65,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 1.65,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 1.65,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 2.4,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 2.4,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 2.4,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 1.65,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 1.65,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 1.65,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 2.4,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 2.4,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 2.4,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 1.65,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 1.65,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 1.65,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 2.4,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 2.4,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 2.4,
+            "x": 17.6,
+            "visible": true
+          }
+        ],
+        "left": -27.641693408608603,
+        "right": 1.2640351162444692,
+        "imprints": 0,
+        "woodRack": true,
+        "treeMeshes": 4,
+        "treeLights": 45,
+        "treeTriangles": 4136
+      },
+      "deformation": {
+        "packed": {
+          "x": 15.1,
+          "z": 4,
+          "cleared": true,
+          "changed": 0,
+          "sink": 0,
+          "Y": 2.2985640299752137
+        },
+        "loose": {
+          "x": -25,
+          "z": -2,
+          "cleared": false,
+          "changed": 3,
+          "sink": 0.05826439946334583,
+          "Y": 3.439595975761334,
+          "outside": 0,
+          "restored": 0
+        }
+      },
+      "maxGrade": 0.012655037350903823,
+      "starters": [
+        {
+          "i": 0,
+          "x": 4.550000000000011,
+          "z": 4.850000000000001,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.177864229964174,
+          "vehicleMoved": 4.201930892864638,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 23.416666666666668,
+            "progress": 0.9818840579710145,
+            "maxError": 0.33475517919199727,
+            "vehicle": [
+              27.922605365610153,
+              -27.188562851322146
+            ],
+            "sled": [
+              25.247172112366513,
+              -21.99289239559264
+            ]
+          }
+        },
+        {
+          "i": 1,
+          "x": 0.09999999999999432,
+          "z": 8,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.1406542877183896,
+          "vehicleMoved": 4.201930892864651,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 27.4,
+            "progress": 0.9843260188087775,
+            "maxError": 0.5577190749219371,
+            "vehicle": [
+              27.927360437575075,
+              -27.197948517534687
+            ],
+            "sled": [
+              25.252509024357522,
+              -22.003181688902586
+            ]
+          }
+        },
+        {
+          "i": 2,
+          "x": 2.3000000000000114,
+          "z": 8,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.1406542841229816,
+          "vehicleMoved": 4.201930892864651,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 26.15,
+            "progress": 0.9835526315789473,
+            "maxError": 0.5753595987907538,
+            "vehicle": [
+              27.927469389551476,
+              -27.198187398812486
+            ],
+            "sled": [
+              25.252156592699606,
+              -22.00253528247944
+            ]
+          }
+        },
+        {
+          "i": 3,
+          "x": 4.5,
+          "z": 8,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.1406542916769844,
+          "vehicleMoved": 4.201930892864651,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 24.883333333333333,
+            "progress": 0.9827586206896551,
+            "maxError": 0.6161125390380413,
+            "vehicle": [
+              27.92373700346691,
+              -27.19084225242451
+            ],
+            "sled": [
+              25.24885190773324,
+              -21.99609088942193
+            ]
+          }
+        },
+        {
+          "i": 4,
+          "x": 0.09999999999999432,
+          "z": 11.2,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.140654287718404,
+          "vehicleMoved": 4.201930892864667,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 27.05,
+            "progress": 0.9843260188087775,
+            "maxError": 0.6266955994514226,
+            "vehicle": [
+              27.926160714967537,
+              -27.195640402446706
+            ],
+            "sled": [
+              25.251201797995662,
+              -22.000921006996897
+            ]
+          }
+        },
+        {
+          "i": 5,
+          "x": 2.3000000000000114,
+          "z": 11.2,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.1406542841229994,
+          "vehicleMoved": 4.201930892864667,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 25.8,
+            "progress": 0.9836065573770492,
+            "maxError": 0.651691902151865,
+            "vehicle": [
+              27.92442414536994,
+              -27.19220904056595
+            ],
+            "sled": [
+              25.249498065414343,
+              -21.997479833313992
+            ]
+          }
+        },
+        {
+          "i": 6,
+          "x": 4.5,
+          "z": 11.2,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.140654291677002,
+          "vehicleMoved": 4.201930892864667,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 24.566666666666666,
+            "progress": 0.9828178694158075,
+            "maxError": 0.7068627698124959,
+            "vehicle": [
+              27.928941948985425,
+              -27.201078954714973
+            ],
+            "sled": [
+              25.25366608443082,
+              -22.0054264369516
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mobile": true,
+      "curve": [
+        {
+          "slot": 0,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 1,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 2,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 3,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 4,
+          "blocked": 0,
+          "peerBlocked": 0
+        },
+        {
+          "slot": 5,
+          "blocked": 0,
+          "peerBlocked": 0
+        }
+      ],
+      "driver": [
+        {
+          "edition": "rental",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.68,
+          "progress": 0.9725274725274725,
+          "maxError": 0.391,
+          "x": -114.4666667265601,
+          "z": -1.8326576173458613,
+          "remaining": 0.7394966709537445
+        },
+        {
+          "edition": "rental",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.58,
+          "progress": 0.9720670391061452,
+          "maxError": 0.121,
+          "x": -114.46778520218112,
+          "z": -1.8406955230225492,
+          "remaining": 0.7315176765929288
+        },
+        {
+          "edition": "rental",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 13.1,
+          "progress": 0.9732620320855615,
+          "maxError": 0.268,
+          "x": -114.46950148599605,
+          "z": -1.8397051054600286,
+          "remaining": 0.732588402781416
+        },
+        {
+          "edition": "rental",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.67,
+          "progress": 0.9671052631578947,
+          "maxError": 0.402,
+          "x": -114.44000918874616,
+          "z": -1.822417132573998,
+          "remaining": 0.7490362464674761
+        },
+        {
+          "edition": "rental",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 9.32,
+          "progress": 0.9624060150375939,
+          "maxError": 0.401,
+          "x": -114.4471088303598,
+          "z": -1.8305714361115388,
+          "remaining": 0.7409746444660192
+        },
+        {
+          "edition": "rental",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.95,
+          "progress": 0.9557522123893806,
+          "maxError": 0.63,
+          "x": -114.47281677499403,
+          "z": -1.8299975012042038,
+          "remaining": 0.7424510301830443
+        },
+        {
+          "edition": "trail",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.92,
+          "progress": 0.9725274725274725,
+          "maxError": 0.38,
+          "x": -114.50203917883938,
+          "z": -1.8329224021222317,
+          "remaining": 0.7416417817401701
+        },
+        {
+          "edition": "trail",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.83,
+          "progress": 0.9720670391061452,
+          "maxError": 0.121,
+          "x": -114.50185900715526,
+          "z": -1.8376442824290138,
+          "remaining": 0.7369233588118583
+        },
+        {
+          "edition": "trail",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 13.35,
+          "progress": 0.9732620320855615,
+          "maxError": 0.203,
+          "x": -114.5032471454353,
+          "z": -1.8287483019244215,
+          "remaining": 0.7459096462742073
+        },
+        {
+          "edition": "trail",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.77,
+          "progress": 0.9671052631578947,
+          "maxError": 0.453,
+          "x": -114.47842956622299,
+          "z": -1.838911171474805,
+          "remaining": 0.7338688316261088
+        },
+        {
+          "edition": "trail",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 9.37,
+          "progress": 0.9624060150375939,
+          "maxError": 0.46,
+          "x": -114.4807740932329,
+          "z": -1.8338136230677902,
+          "remaining": 0.7391020024525347
+        },
+        {
+          "edition": "trail",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.88,
+          "progress": 0.9557522123893806,
+          "maxError": 0.528,
+          "x": -114.48851674861795,
+          "z": -1.8303485102454111,
+          "remaining": 0.7430889729353959
+        },
+        {
+          "edition": "tour",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.62,
+          "progress": 0.9725274725274725,
+          "maxError": 0.393,
+          "x": -114.46686762425689,
+          "z": -1.8291999912026433,
+          "remaining": 0.742959803554983
+        },
+        {
+          "edition": "tour",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.52,
+          "progress": 0.9720670391061452,
+          "maxError": 0.12,
+          "x": -114.46835918987128,
+          "z": -1.8327921554246718,
+          "remaining": 0.7394391740017443
+        },
+        {
+          "edition": "tour",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 13.03,
+          "progress": 0.9732620320855615,
+          "maxError": 0.271,
+          "x": -114.46958560564266,
+          "z": -1.8371083443425433,
+          "remaining": 0.7351861856693283
+        },
+        {
+          "edition": "tour",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.63,
+          "progress": 0.9671052631578947,
+          "maxError": 0.4,
+          "x": -114.43952317155505,
+          "z": -1.8337650183048904,
+          "remaining": 0.737684886075384
+        },
+        {
+          "edition": "tour",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 9.28,
+          "progress": 0.9624060150375939,
+          "maxError": 0.4,
+          "x": -114.44677211529586,
+          "z": -1.8369988369749852,
+          "remaining": 0.7345423000600688
+        },
+        {
+          "edition": "tour",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.92,
+          "progress": 0.9557522123893806,
+          "maxError": 0.633,
+          "x": -114.47327133491144,
+          "z": -1.8250322088791657,
+          "remaining": 0.7474333449421994
+        },
+        {
+          "edition": "pro",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.45,
+          "progress": 0.9725274725274725,
+          "maxError": 0.392,
+          "x": -114.46626883760794,
+          "z": -1.833142031916747,
+          "remaining": 0.7389952042050568
+        },
+        {
+          "edition": "pro",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.35,
+          "progress": 0.9720670391061452,
+          "maxError": 0.124,
+          "x": -114.46757375569477,
+          "z": -1.8390667298030197,
+          "remaining": 0.7331349879906562
+        },
+        {
+          "edition": "pro",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.87,
+          "progress": 0.9732620320855615,
+          "maxError": 0.268,
+          "x": -114.46904515890256,
+          "z": -1.8403761749863614,
+          "remaining": 0.7318960799717756
+        },
+        {
+          "edition": "pro",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.47,
+          "progress": 0.9671052631578947,
+          "maxError": 0.413,
+          "x": -114.43944715876842,
+          "z": -1.8300550750800575,
+          "remaining": 0.7413941512583068
+        },
+        {
+          "edition": "pro",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 9.13,
+          "progress": 0.9624060150375939,
+          "maxError": 0.411,
+          "x": -114.4471664484027,
+          "z": -1.825145411812232,
+          "remaining": 0.7464008353887326
+        },
+        {
+          "edition": "pro",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.8,
+          "progress": 0.9557522123893806,
+          "maxError": 0.648,
+          "x": -114.47405957436574,
+          "z": -1.824134815213681,
+          "remaining": 0.7483713663817054
+        },
+        {
+          "edition": "sport",
+          "slot": 0,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.28,
+          "progress": 0.9725274725274725,
+          "maxError": 0.42,
+          "x": -114.46777492182194,
+          "z": -1.8273697413826127,
+          "remaining": 0.7448289530988238
+        },
+        {
+          "edition": "sport",
+          "slot": 1,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.2,
+          "progress": 0.9720670391061452,
+          "maxError": 0.119,
+          "x": -114.47073531533499,
+          "z": -1.826088709474684,
+          "remaining": 0.7462488790759404
+        },
+        {
+          "edition": "sport",
+          "slot": 2,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 12.7,
+          "progress": 0.9732620320855615,
+          "maxError": 0.27,
+          "x": -114.47234180554504,
+          "z": -1.833444921305069,
+          "remaining": 0.7389835164626883
+        },
+        {
+          "edition": "sport",
+          "slot": 3,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 10.3,
+          "progress": 0.9671052631578947,
+          "maxError": 0.453,
+          "x": -114.43843445159978,
+          "z": -1.8243878117128642,
+          "remaining": 0.7470544423320045
+        },
+        {
+          "edition": "sport",
+          "slot": 4,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 8.97,
+          "progress": 0.9624060150375939,
+          "maxError": 0.452,
+          "x": -114.44556970143798,
+          "z": -1.82293694822545,
+          "remaining": 0.7485823853658281
+        },
+        {
+          "edition": "sport",
+          "slot": 5,
+          "mount": "mounted",
+          "done": true,
+          "seconds": 7.63,
+          "progress": 0.9557522123893806,
+          "maxError": 0.608,
+          "x": -114.46826225386883,
+          "z": -1.8225249151779155,
+          "remaining": 0.7496909727347777
+        }
+      ],
+      "pedestrian": {
+        "reachable": 6726,
+        "fish": [
+          true,
+          true,
+          true
+        ],
+        "shop": [
+          true,
+          true,
+          true
+        ],
+        "map": [
+          true,
+          true,
+          true
+        ],
+        "cafe": [
+          true,
+          true,
+          true
+        ],
+        "rental": [
+          true,
+          true,
+          true
+        ],
+        "tree": [
+          true,
+          true,
+          true
+        ]
+      },
+      "terraces": [
+        {
+          "count": 376,
+          "miss": 0,
+          "maxHeightError": 0.01777459144846638
+        },
+        {
+          "count": 182,
+          "miss": 0,
+          "maxHeightError": 0.02016066317904963
+        }
+      ],
+      "lights": [
+        {
+          "p": [
+            2.8,
+            3.7
+          ],
+          "night": 0.7248185819342235,
+          "day": 0.06849856626457886
+        },
+        {
+          "p": [
+            0,
+            0
+          ],
+          "night": 1.2615815299342852,
+          "day": 0.11354233769408567
+        },
+        {
+          "p": [
+            -6,
+            0
+          ],
+          "night": 0.7277747216308827,
+          "day": 0.07390610917004994
+        },
+        {
+          "p": [
+            -11,
+            1
+          ],
+          "night": 1.8436117752777033,
+          "day": 0.17204856264219198
+        },
+        {
+          "p": [
+            9,
+            1
+          ],
+          "night": 1.1070606277932704,
+          "day": 0.10316830930098717
+        },
+        {
+          "p": [
+            15.1,
+            4
+          ],
+          "night": 2.103444074075382,
+          "day": 0.23095347994440446
+        },
+        {
+          "p": [
+            15.1,
+            10.25
+          ],
+          "night": 3.5464958348210027,
+          "day": 1.058775734941562
+        },
+        {
+          "p": [
+            -9.8,
+            9.5
+          ],
+          "night": 0.3770927753854008,
+          "day": 0.03935390445519455
+        },
+        {
+          "p": [
+            35,
+            0
+          ],
+          "night": 0,
+          "day": 0
+        },
+        {
+          "p": [
+            90,
+            0
+          ],
+          "night": 0,
+          "day": 0
+        }
+      ],
+      "materials": {
+        "initialNormals": 0,
+        "detailNormals": 3
+      },
+      "road": {
+        "total": 43728,
+        "visible": 1920,
+        "entranceVisible": true,
+        "sharedOverlay": true,
+        "restored": true,
+        "plazaUnchanged": true
+      },
+      "scene": {
+        "meshes": 35,
+        "triangles": 47304,
+        "lights": 10,
+        "printed": [
+          {
+            "id": 0,
+            "vertices": 4
+          },
+          {
+            "id": 1,
+            "vertices": 4
+          },
+          {
+            "id": 2,
+            "vertices": 4
+          },
+          {
+            "id": 7,
+            "vertices": 4
+          },
+          {
+            "id": 4,
+            "vertices": 4
+          },
+          {
+            "id": 3,
+            "vertices": 4
+          },
+          {
+            "id": 5,
+            "vertices": 4
+          },
+          {
+            "id": 6,
+            "vertices": 4
+          }
+        ],
+        "signVisibility": [
+          {
+            "id": 0,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.7933641235295426,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.823376785867608,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.8589366543971,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.665912129904648,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.696739294627468,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.733250658341989,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.7933641235295426,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.823376785867608,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.8589366543971,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.100348324143429,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.116192385993537,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.135056946261676,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.03386606077328,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.049826517768047,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.068829130306451,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.100348324143429,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.116192385993537,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.135056946261676,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.8153233124771,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.849502560001008,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.889139939756069,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.688468298595676,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.723565545507707,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.7642508050866885,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.8153233124771,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.849502560001008,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.889139939756069,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.111933856415192,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.130042446749979,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.151157814753168,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.045536743993505,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.06377799059021,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.08504737102505,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.111933856415192,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.130042446749979,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.151157814753168,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.840411954445948,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.878692123980526,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.922333144731953,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.714232063933474,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.753528468881283,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.798307998826459,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.840411954445948,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.878692123980526,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.922333144731953,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.125217142005074,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.145580180644071,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.168934702991768,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.058917371994209,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.079429106748114,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.102953347765876,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.125217142005074,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.145580180644071,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.168934702991768,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 7,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.019627605080562,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.077431765353047,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.138913017954149,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.970368096336524,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.028738514897082,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.0908078657018425,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.019627605080562,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.077431765353047,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 5.138913017954149,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.221532480758652,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.253124517254491,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.287003122972374,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.194811526784003,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.226495057778404,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.260471085505952,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.221532480758652,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.253124517254491,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.287003122972374,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.809484561576062,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.848722453227654,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.896015529605808,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.675214323733442,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.715569600084158,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.764184640727635,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.809484561576062,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.848722453227654,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.896015529605808,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.108849639116812,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.129628110083894,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.154833044143473,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.038674071612625,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — detail",
+                "distance": 9.063136661255419,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.085012674231397,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.108849639116812,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.129628110083894,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.154833044143473,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.810659723544663,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.83751228285016,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.869004744863955,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.664376907186323,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.692066713430704,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.724528776721118,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.810659723544659,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.837512282850157,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.869004744863951,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.109470180846678,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.123679361240518,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.140416139624481,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.033073227439987,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.047402392028577,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.064280013441,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.109470180846676,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.123679361240516,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.14041613962448,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 5,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.686710756709592,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.702256434579783,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.725248595235677,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.60937297126883,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.625178593326088,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.648551999216126,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.686709870750999,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.702255545682492,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.725247701992019,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.040247461706535,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.043962258646312,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.051587338524838,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.000396207727338,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.004127445594568,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.01178622994921,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.04024658825073,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.043961384831588,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.051586463973392,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "hits": [
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.695972738100275,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.683048661505972,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.677662923493398,
+                "view": 4.6,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.618790037635351,
+                "view": 4.6,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.605649383499086,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.600173030772602,
+                "view": 4.6,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.695971850390832,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.683047776239648,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 4.677662039245174,
+                "view": 4.6,
+                "offset": 0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.061470877679916,
+                "view": 9,
+                "offset": -0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.05042875272893,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.043288538667813,
+                "view": 9,
+                "offset": -0.61,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.021713371477919,
+                "view": 9,
+                "offset": 0,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.010622526640871,
+                "view": 9,
+                "offset": 0,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.003450744879347,
+                "view": 9,
+                "offset": 0,
+                "vert": 0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.061470002173534,
+                "view": 9,
+                "offset": 0.61,
+                "vert": -0.71
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.050427878289423,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0
+              },
+              {
+                "visible": true,
+                "blocker": "Base — service signs",
+                "distance": 9.043287664918184,
+                "view": 9,
+                "offset": 0.61,
+                "vert": 0.71
+              }
+            ]
+          }
+        ],
+        "parkingNumberVisibility": [
+          {
+            "index": 0,
+            "height": 1.65,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 1.65,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 1.65,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 2.4,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 2.4,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 0,
+            "height": 2.4,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 1.65,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 1.65,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 1.65,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 2.4,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 2.4,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 1,
+            "height": 2.4,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 1.65,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 1.65,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 1.65,
+            "x": 17.6,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 2.4,
+            "x": 13.5,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 2.4,
+            "x": 15.1,
+            "visible": true
+          },
+          {
+            "index": 2,
+            "height": 2.4,
+            "x": 17.6,
+            "visible": true
+          }
+        ],
+        "left": -27.641693408608603,
+        "right": 1.2640351162444692,
+        "imprints": 0,
+        "woodRack": true,
+        "treeMeshes": 4,
+        "treeLights": 45,
+        "treeTriangles": 4136
+      },
+      "deformation": {
+        "packed": {
+          "x": 15.1,
+          "z": 4,
+          "cleared": true,
+          "changed": 0,
+          "sink": 0,
+          "Y": 2.2985640299752137
+        },
+        "loose": {
+          "x": -25,
+          "z": -2,
+          "cleared": false,
+          "changed": 3,
+          "sink": 0.05826439946334583,
+          "Y": 3.439595975761334,
+          "outside": 0,
+          "restored": 0
+        }
+      },
+      "maxGrade": 0.012655037350903823,
+      "starters": [
+        {
+          "i": 0,
+          "x": 4.550000000000011,
+          "z": 4.850000000000001,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.177864229964174,
+          "vehicleMoved": 4.201930892864638,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 23.416666666666668,
+            "progress": 0.9818840579710145,
+            "maxError": 0.33475517919199727,
+            "vehicle": [
+              27.922605365610153,
+              -27.188562851322146
+            ],
+            "sled": [
+              25.247172112366513,
+              -21.99289239559264
+            ]
+          }
+        },
+        {
+          "i": 1,
+          "x": 0.09999999999999432,
+          "z": 8,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.1406542877183896,
+          "vehicleMoved": 4.201930892864651,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 27.4,
+            "progress": 0.9843260188087775,
+            "maxError": 0.5577190749219371,
+            "vehicle": [
+              27.927360437575075,
+              -27.197948517534687
+            ],
+            "sled": [
+              25.252509024357522,
+              -22.003181688902586
+            ]
+          }
+        },
+        {
+          "i": 2,
+          "x": 2.3000000000000114,
+          "z": 8,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.1406542841229816,
+          "vehicleMoved": 4.201930892864651,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 26.15,
+            "progress": 0.9835526315789473,
+            "maxError": 0.5753595987907538,
+            "vehicle": [
+              27.927469389551476,
+              -27.198187398812486
+            ],
+            "sled": [
+              25.252156592699606,
+              -22.00253528247944
+            ]
+          }
+        },
+        {
+          "i": 3,
+          "x": 4.5,
+          "z": 8,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.1406542916769844,
+          "vehicleMoved": 4.201930892864651,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 24.883333333333333,
+            "progress": 0.9827586206896551,
+            "maxError": 0.6161125390380413,
+            "vehicle": [
+              27.92373700346691,
+              -27.19084225242451
+            ],
+            "sled": [
+              25.24885190773324,
+              -21.99609088942193
+            ]
+          }
+        },
+        {
+          "i": 4,
+          "x": 0.09999999999999432,
+          "z": 11.2,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.140654287718404,
+          "vehicleMoved": 4.201930892864667,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 27.05,
+            "progress": 0.9843260188087775,
+            "maxError": 0.6266955994514226,
+            "vehicle": [
+              27.926160714967537,
+              -27.195640402446706
+            ],
+            "sled": [
+              25.251201797995662,
+              -22.000921006996897
+            ]
+          }
+        },
+        {
+          "i": 5,
+          "x": 2.3000000000000114,
+          "z": 11.2,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.1406542841229994,
+          "vehicleMoved": 4.201930892864667,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 25.8,
+            "progress": 0.9836065573770492,
+            "maxError": 0.651691902151865,
+            "vehicle": [
+              27.92442414536994,
+              -27.19220904056595
+            ],
+            "sled": [
+              25.249498065414343,
+              -21.997479833313992
+            ]
+          }
+        },
+        {
+          "i": 6,
+          "x": 4.5,
+          "z": 11.2,
+          "fit": true,
+          "playerReach": true,
+          "hitchNorth": true,
+          "matching": true,
+          "mount": "mounted",
+          "hitched": true,
+          "snagged": false,
+          "tow": "vehicle",
+          "moved": 2.140654291677002,
+          "vehicleMoved": 4.201930892864667,
+          "locked": true,
+          "exit": {
+            "done": true,
+            "elapsed": 24.566666666666666,
+            "progress": 0.9828178694158075,
+            "maxError": 0.7068627698124959,
+            "vehicle": [
+              27.928941948985425,
+              -27.201078954714973
+            ],
+            "sled": [
+              25.25366608443082,
+              -22.0054264369516
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "vendorLineOfSight": {
+    "desktop": [
+      {
+        "kind": "fish",
+        "dx": -1.25,
+        "visible": true,
+        "distance": 2.116743692648204,
+        "hit": null
+      },
+      {
+        "kind": "fish",
+        "dx": 0,
+        "visible": true,
+        "distance": 1.8420379638774955,
+        "hit": null
+      },
+      {
+        "kind": "fish",
+        "dx": 1.25,
+        "visible": true,
+        "distance": 2.330365606587504,
+        "hit": null
+      },
+      {
+        "kind": "shop",
+        "dx": -1.25,
+        "visible": true,
+        "distance": 2.1216869198928876,
+        "hit": null
+      },
+      {
+        "kind": "shop",
+        "dx": 0,
+        "visible": true,
+        "distance": 1.8475277618731523,
+        "hit": null
+      },
+      {
+        "kind": "shop",
+        "dx": 1.25,
+        "visible": true,
+        "distance": 2.3345582613718316,
+        "hit": null
+      },
+      {
+        "kind": "map",
+        "dx": -1.25,
+        "visible": true,
+        "distance": 2.1031442220703305,
+        "hit": null
+      },
+      {
+        "kind": "map",
+        "dx": 0,
+        "visible": true,
+        "distance": 1.8342135319227888,
+        "hit": null
+      },
+      {
+        "kind": "map",
+        "dx": 1.25,
+        "visible": true,
+        "distance": 2.330335371260868,
+        "hit": null
+      },
+      {
+        "kind": "rental",
+        "dx": -1.25,
+        "visible": true,
+        "distance": 2.6166280743340318,
+        "hit": null
+      },
+      {
+        "kind": "rental",
+        "dx": 0,
+        "visible": true,
+        "distance": 2.195222467601642,
+        "hit": null
+      },
+      {
+        "kind": "rental",
+        "dx": 1.25,
+        "visible": true,
+        "distance": 2.432737954543851,
+        "hit": null
+      }
+    ],
+    "mobile": [
+      {
+        "kind": "fish",
+        "dx": -1.25,
+        "visible": true,
+        "distance": 2.116743692648204,
+        "hit": null
+      },
+      {
+        "kind": "fish",
+        "dx": 0,
+        "visible": true,
+        "distance": 1.8420379638774955,
+        "hit": null
+      },
+      {
+        "kind": "fish",
+        "dx": 1.25,
+        "visible": true,
+        "distance": 2.330365606587504,
+        "hit": null
+      },
+      {
+        "kind": "shop",
+        "dx": -1.25,
+        "visible": true,
+        "distance": 2.1216869198928876,
+        "hit": null
+      },
+      {
+        "kind": "shop",
+        "dx": 0,
+        "visible": true,
+        "distance": 1.8475277618731523,
+        "hit": null
+      },
+      {
+        "kind": "shop",
+        "dx": 1.25,
+        "visible": true,
+        "distance": 2.3345582613718316,
+        "hit": null
+      },
+      {
+        "kind": "map",
+        "dx": -1.25,
+        "visible": true,
+        "distance": 2.1031442220703305,
+        "hit": null
+      },
+      {
+        "kind": "map",
+        "dx": 0,
+        "visible": true,
+        "distance": 1.8342135319227888,
+        "hit": null
+      },
+      {
+        "kind": "map",
+        "dx": 1.25,
+        "visible": true,
+        "distance": 2.330335371260868,
+        "hit": null
+      },
+      {
+        "kind": "rental",
+        "dx": -1.25,
+        "visible": true,
+        "distance": 2.6166280743340318,
+        "hit": null
+      },
+      {
+        "kind": "rental",
+        "dx": 0,
+        "visible": true,
+        "distance": 2.195222467601642,
+        "hit": null
+      },
+      {
+        "kind": "rental",
+        "dx": 1.25,
+        "visible": true,
+        "distance": 2.432737954543851,
+        "hit": null
+      }
+    ]
+  }
+}
