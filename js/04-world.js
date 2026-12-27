@@ -14,7 +14,7 @@ import { waterOutline } from './18-shoreline.js';
 import { mobile } from './66-mobile.js';
 import { createTerrainStream } from './76-terrain-stream.js?v=stream7';
 import { createRoadVisibility } from './75-road-visibility.js?v=roads5';
-import { createVillage, createTerrainClearance } from './19-village.js?v=base27r';
+import { createVillage, createTerrainClearance } from './19-village.js?v=warm10';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
@@ -1152,6 +1152,7 @@ export function createWorld(scene) {
       const offshore = Math.max(0, -shoreDistance(x, z));
       return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);
     },
+    prepareLighting:village.prepareLighting,
     parkingYaw,parkingCapacity:lodgeParkingCount,
     getParkingYaw(index=0){return lodgeParkingPose(index).yaw;},
     getSpawnPoint() {

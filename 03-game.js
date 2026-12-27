@@ -10,7 +10,7 @@ import { createFishingMap } from './js/39-map.js?v=winter2';
 import { createCatchView } from './js/31-catch.js?v=ice6';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=base27r';
+import { createWorld } from './js/04-world.js?v=warm10';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ice6';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=base27s';
@@ -242,6 +242,51 @@ async function launch() {
     player.update(0,{busy:true,canWalk:world.canWalk,surfaceHeight:world.surfaceHeight,speedFactor:1});
     world.update(0,camera);
     graphics.render(game);
+    const {renderer,scene}=game;
+    if(renderer.compileAsync){
+      try{
+        // Use the live scene for lighting. Visit only active renderables,
+        // including those behind the camera, without attaching them twice.
+        const batch=new THREE.Group();
+        const objects=new Set(),lods=[];
+        function collect(obj){
+          if(obj.material&&obj.geometry?.attributes.position)objects.add(obj);
+        }
+        scene.traverseVisible(obj=>{
+          // A preview camera can switch LOD between passes. Include both
+          // levels without allocating any unloaded terrain buffers.
+          if(obj.isLOD){lods.push(obj);obj.traverse(collect);}
+          else collect(obj);
+        });
+        batch.traverse=visit=>objects.forEach(visit);
+        // One overhead view uploads the base geometry and textures that are
+        // behind the player. Keep rasterization to a single covered pixel.
+        const overview=new THREE.PerspectiveCamera(86,1,1,180);
+        overview.position.copy(camera.position);
+        overview.position.y+=72;
+        overview.lookAt(camera.position);
+        const scissor=renderer.getScissor(new THREE.Vector4());
+        const test=renderer.getScissorTest(),shadows=renderer.shadowMap.autoUpdate;
+        await world.prepareLighting(async level=>{
+          label.textContent=['Озеро','Берег','База'][level]+' · '+(3-level)+' / 3';
+          await nextPaint();
+          await renderer.compileAsync(batch,camera,scene);
+          try{
+            renderer.shadowMap.autoUpdate=false;
+            renderer.setScissor(0,0,1,1);
+            renderer.setScissorTest(true);
+            renderer.render(scene,overview);
+          }finally{
+            for(const lod of lods)if(lod.autoUpdate)lod.update(camera);
+            renderer.setScissor(scissor);
+            renderer.setScissorTest(test);
+            renderer.shadowMap.autoUpdate=shadows;
+          }
+        });
+      }catch(error){
+        console.warn('Deferred shader compilation',error);
+      }
+    }
     if (account.hasAccount()) changeScreen('start');
     else {
       accountReturn = 'start';

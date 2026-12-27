@@ -139,6 +139,16 @@ for(const [b,front,depth] of [[lodgePlan.main,lodgeServiceFront,2.05],[lodgePlan
 // Three point/spot attenuation at ground level. This is diagnostic only,
 // not a renderer FPS/brightness measurement.
 const lightObjs=lodge.children.filter(o=>o.isLight);
+ const lighting=()=>lightObjs.map(l=>l.visible);
+ const original=lighting();
+ const levels=[];
+ await world.prepareLighting(()=>levels.push(lighting().filter(Boolean).length));
+ if(levels.length!==3||levels[0]<levels[1]||levels[1]<=levels[2]||String(original)!==String(lighting()))
+   throw Error('Unexpected warmup light levels or lost lighting state: '+levels);
+ const aborted=new Error('compile aborted');
+ try{await world.prepareLighting(level=>{if(level===0)throw aborted;});}
+ catch(error){if(error!==aborted)throw error;}
+ if(String(original)!==String(lighting()))throw Error('Lost lighting state on shader failure');
 function lux(x,z,day){
  world.setNetworkClock(0,day?180:-540,{snow:0,wind:0});world.update(.2,cam);scene.updateMatrixWorld(true);
  const [X,Z]=lodgePoint(x,z),p=new T.Vector3(X,world.surfaceHeight(X,Z),Z);

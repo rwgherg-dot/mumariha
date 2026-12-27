@@ -1332,6 +1332,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     if(m.logEnd.map.anisotropy!==anisotropy){m.logEnd.map.anisotropy=anisotropy;m.logEnd.map.needsUpdate=true;}
     setWorldSignFiltering(anisotropy);
   }
+  const wideLight=({intensity,light})=>intensity>=45||light.distance>=12;
   let localLightsActive=true,closeLightsActive=true;
   function updateLighting(day,camera){
     const darkness=1-day;
@@ -1343,8 +1344,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       if(localLightsActive&&far>(mobile?65:115))localLightsActive=false;
       else if(!localLightsActive&&far<(mobile?55:95))localLightsActive=true;
     }
-    for(const {light,intensity,dayFloor} of lightFixtures){
-      light.visible=localLightsActive&&(closeLightsActive||intensity>=45||light.distance>=12);
+    for(const fixture of lightFixtures){
+      const {light,intensity,dayFloor}=fixture;
+      light.visible=localLightsActive&&(closeLightsActive||wideLight(fixture));
       light.intensity=intensity*(dayFloor+(1-dayFloor)*darkness);
     }
     m.bulb.emissiveIntensity=.48+.72*darkness;
@@ -1353,6 +1355,19 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     m.cafeGlass.emissiveIntensity=mobile?.12+.59*darkness:.015+.065*darkness;
     haloMat.opacity=.10+.24*darkness;
   }
+  // Three.js specializes the shaders for each number of point and spot lights.
+  // Prepare the same combinations used by the distance switches above.
+  async function prepareLighting(compile){
+    const saved=lightFixtures.map(({light})=>light.visible);
+    try{
+      for(const level of [2,1,0]){
+        for(const fixture of lightFixtures)fixture.light.visible=level===2||level===1&&wideLight(fixture);
+        await compile(level);
+      }
+    }finally{
+      lightFixtures.forEach(({light},i)=>{light.visible=saved[i];});
+    }
+  }
   updateLighting(1);
-  return {root,applyGraphics,updateLighting,landscape,deckVehicleBounds,deckHeight(x,z){const X=x-lodgeOrigin.x,Z=z-lodgeOrigin.z;for(const profile of deckProfiles){const h=profile(X,Z);if(h!==null)return h;}return null;}};
+  return {root,applyGraphics,updateLighting,prepareLighting,landscape,deckVehicleBounds,deckHeight(x,z){const X=x-lodgeOrigin.x,Z=z-lodgeOrigin.z;for(const profile of deckProfiles){const h=profile(X,Z);if(h!==null)return h;}return null;}};
 }
