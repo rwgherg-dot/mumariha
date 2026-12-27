@@ -1,4 +1,4 @@
-import { createMappedForest } from './58-mapped-forest.js?v=base27n';
+import { createMappedForest } from './58-mapped-forest.js?v=base27q';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=fleet1';
@@ -13,8 +13,8 @@ import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepar
 import { waterOutline } from './18-shoreline.js';
 import { mobile } from './66-mobile.js';
 import { createRoadVisibility } from './75-road-visibility.js?v=roads5';
-import { createVillage, createTerrainClearance } from './19-village.js?v=base27n';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27n';
+import { createVillage, createTerrainClearance } from './19-village.js?v=base27q';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27q';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 

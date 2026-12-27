@@ -2,10 +2,10 @@ import { mobile } from './66-mobile.js';
 import * as T from 'three';
 import { loadWinterMaterial } from './43-winter-materials.js?v=plaza2';
 import { festoonParts } from './65-festoon-model.js';
-import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27n';
+import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27q';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
-import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27n';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27n';
+import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27q';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27q';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -1087,7 +1087,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   }
   for(const [index,u] of p.slots.entries()){
     const [x,z]=bayAt(u,-deep+.245);
-    parkingPlate(index,x,bayBase+1.93,z,p.yaw);
+    // The large front sign must not hide the smaller bay numbers.
+    parkingPlate(index,x,bayBase+1.66,z,p.yaw);
   }
   // Signs identify open overflow spots without painted tire or ski trails.
   // Their supports are behind the actual parking envelope (facing south).
@@ -1151,7 +1152,11 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   box(m.wood,k.x,kf+.69,kz-.26,k.w-.48,.12,.19);
   box(m.iron,k.x+1.08,kf+1.00,kz,.34,.19,.28);
   box(m.glass,k.x+1.08,kf+1.04,kz-.155,.22,.09,.028);
-  sign(3,k.x,kf+2.36,kz-.22,k.w-.44,.43,Math.PI);
+  // The fascia extends in front of the booth. Mount the lettering on
+  // two short hidden timber brackets ahead of that overhang: the top row
+  // stays visible even from eye level across the forecourt.
+  for(const side of [-1,1])box(m.wood,k.x+side*1.48,kf+2.34,kz-.23,.16,.16,.40);
+  sign(3,k.x,kf+2.34,kz-.44,k.w-.44,.43,Math.PI);
   const kd=k.d+.52,kw=k.w+.42,kr=slopeK*kd,kangle=Math.atan(slopeK);
   const mid=(kRoofFront+kRoofBack)*.5;
   box(m.roofing,k.x,mid,k.z,kw,.14,kd,-kangle);

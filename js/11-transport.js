@@ -1,10 +1,10 @@
-import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from './69-lodge-parking.js?v=base27n';
+import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from './69-lodge-parking.js?v=base27q';
 import {vehicleById} from './68-career.js';
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
-import { createRemoteSled } from './10-equipment.js?v=base27n';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27n';
+import { createRemoteSled } from './10-equipment.js?v=base27q';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27q';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));

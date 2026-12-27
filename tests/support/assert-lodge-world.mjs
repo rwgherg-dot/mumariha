@@ -15,7 +15,11 @@ export function assertLodgeWorld(r){
   assert.ok(r.lights.slice(8).every(l=>l.night===0&&l.day===0));
   assert.deepEqual(r.scene.printed.map(v=>v.id).sort((a,b)=>a-b),[0,1,2,3,4,5,6,7]);
   assert.ok(r.scene.printed.every(p=>p.vertices>=4));
+  assert.equal(r.scene.signVisibility.length,8);
+  assert.ok(r.scene.signVisibility.every(s=>s.hits.length===18));
   assert.ok(r.scene.signVisibility.every(s=>s.hits.every(h=>h.visible)),JSON.stringify(r.scene.signVisibility));
+  assert.equal(r.scene.parkingNumberVisibility.length,18);
+  assert.ok(r.scene.parkingNumberVisibility.every(h=>h.visible),JSON.stringify(r.scene.parkingNumberVisibility));
   assert.ok(r.scene.left<0&&r.scene.right>0);
   assert.ok(r.scene.woodRack,'woodshed geometry is present');
   assert.equal(r.scene.imprints,0);

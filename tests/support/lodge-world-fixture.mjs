@@ -173,16 +173,45 @@ if(atlas&&uvs){
    const center=new T.Vector3(),normal=new T.Vector3();
    for(const i of verts){center.add(new T.Vector3().fromBufferAttribute(positions,i));normal.add(new T.Vector3().fromBufferAttribute(normals,i));}
    center.multiplyScalar(1/verts.length);normal.normalize().transformDirection(atlas.matrixWorld);center.applyMatrix4(atlas.matrixWorld);
-   const tangent=new T.Vector3(normal.z,0,-normal.x),eye=center.clone().addScaledVector(normal,4.6);
-   eye.y=world.surfaceHeight(eye.x,eye.z)+1.65;
-   const width=Math.max(...verts.map(i=>new T.Vector3().fromBufferAttribute(positions,i).applyMatrix4(atlas.matrixWorld).sub(center).dot(tangent)));
+   const tangent=new T.Vector3(normal.z,0,-normal.x);
+   const corners=verts.map(i=>new T.Vector3().fromBufferAttribute(positions,i).applyMatrix4(atlas.matrixWorld).sub(center));
+   const width=Math.max(...corners.map(p=>p.dot(tangent))),height=Math.max(...corners.map(p=>Math.abs(p.y)));
    const hits=[];
-   for(const offset of [-.61,0,.61]){
-     const target=center.clone().addScaledVector(tangent,width*offset);
+   for(const distance of [4.6,9.0]){
+    const eye=center.clone().addScaledVector(normal,distance);
+    eye.y=world.surfaceHeight(eye.x,eye.z)+1.65;
+    for(const offset of [-.61,0,.61])for(const vert of [-.71,0,.71]){
+     const target=center.clone().addScaledVector(tangent,width*offset);target.y+=height*vert;
      ray.set(eye,target.clone().sub(eye).normalize());ray.far=eye.distanceTo(target)+.02;
-     const hit=ray.intersectObjects(meshes,false)[0];hits.push({visible:hit?.object===atlas,blocker:hit?.object.name??null,distance:hit?.distance??null});
+     const hit=ray.intersectObjects(meshes,false)[0];
+     // On a triangle's shared diagonal Raycaster can miss the
+     // printed plane by float precision. A hit *behind* its target does
+     // not occlude it; genuine blockers in front still fail.
+     const targetDistance=eye.distanceTo(target);
+     hits.push({visible:hit?.object===atlas||Boolean(hit&&hit.distance>=targetDistance-.001),
+       blocker:hit?.object.name??null,distance:hit?.distance??null,view:distance,offset,vert});
+    }
    }
    signVisibility.push({id:row.id,hits});
+ }
+}
+const parkingNumberVisibility=[];
+const numbers=meshes.find(o=>o.material.userData.worldSign&&!o.material.userData.signRows);
+if(numbers){
+ const uv=numbers.geometry.attributes.uv,position=numbers.geometry.attributes.position,ray=new T.Raycaster();
+ for(let index=0;index<3;index++){
+  const center=new T.Vector3();let count=0;
+  for(let i=0;i<uv.count;i++)if(Math.floor(uv.getX(i)*6)===index){
+   center.add(new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(numbers.matrixWorld));count++;
+  }
+  center.multiplyScalar(1/count);
+  for(const height of [1.65,2.4])for(const x of [13.5,15.1,17.6]){
+   const [X,Z]=lodgePoint(x,1.3),eye=new T.Vector3(X,world.surfaceHeight(X,Z)+height,Z);
+   const targetDistance=eye.distanceTo(center);
+   ray.set(eye,center.clone().sub(eye).normalize());ray.far=targetDistance+.02;
+   const hit=ray.intersectObjects(meshes,false)[0];
+   parkingNumberVisibility.push({index,height,x,visible:hit?.object===numbers||Boolean(hit&&hit.distance>=targetDistance-.001)});
+  }
  }
 }
 const [jx,jz]=worldPoint(552,215),axis=[Math.cos(lodgeJunctionYaw),-Math.sin(lodgeJunctionYaw)];
@@ -191,7 +220,7 @@ const tree=scene.getObjectByName('Christmas tree — snowy LOD');
 let treeLights=0,treeMeshes=0,triangles=0,treeTriangles=0;
 tree?.traverse(o=>{if(o.isMesh){treeMeshes++;const tris=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;treeTriangles+=tris*(o.isInstancedMesh?o.count:1);if(o.isInstancedMesh)treeLights=o.count;}});
 lodge.traverse(o=>{if(o.isMesh)triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});
-result.scene={meshes:meshes.length,triangles,lights:lightObjs.length,printed,signVisibility,left:projected(532,200),right:projected(556,216),imprints:world.imprints.count,woodRack:meshes.some(o=>o.material.userData.logEnd),treeMeshes,treeLights,treeTriangles};
+result.scene={meshes:meshes.length,triangles,lights:lightObjs.length,printed,signVisibility,parkingNumberVisibility,left:projected(532,200),right:projected(556,216),imprints:world.imprints.count,woodRack:meshes.some(o=>o.material.userData.logEnd),treeMeshes,treeLights,treeTriangles};
 
 // Test the actual deformable terrain where the plaza meets loose snow. The
 // at-rest world remains free of pre-painted prints. Reset is part of the test.
