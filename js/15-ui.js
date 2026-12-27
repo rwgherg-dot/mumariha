@@ -1,5 +1,5 @@
 import {keyName,steeringAdvice} from './71-guidance.js?v=lake3';
-import { createForecastUI } from './54-forecast-ui.js?v=betaBalance1';
+import { createForecastUI } from './54-forecast-ui.js?v=lake28a';
 import { FISH_STOCK, fishDiet } from './20-tackle.js?v=betaBalance1';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';

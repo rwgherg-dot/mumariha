@@ -1,5 +1,6 @@
 const MAX_ANGULAR_SPEED = 14;
-const DRILL_DURATION = 6;
+const CUT_ANGLE = MAX_ANGULAR_SPEED * 6;
+const ACCELERATION = MAX_ANGULAR_SPEED / .32;
 
 export function createDrillMinigame({ audio } = {}) {
   let activeThisFrame = false;
@@ -13,10 +14,16 @@ export function createDrillMinigame({ audio } = {}) {
 
   function setDrillSound(active) {
     if (!audio) return;
-    if (active && !drillingSoundActive) {
-      audio.startDrill?.({ intensity: 0.9, rate: 1 });
+    if (active) {
+      const rpm = speed / MAX_ANGULAR_SPEED;
+      const cutting = {
+        intensity: (.28 + .6 * rpm) * (1 + force - .46),
+        rate: .67 + .33 * rpm - .35 * (force - .46),
+      };
+      if (drillingSoundActive) audio.updateDrill?.(cutting);
+      else audio.startDrill?.(cutting);
       drillingSoundActive = true;
-    } else if (!active && drillingSoundActive) {
+    } else if (drillingSoundActive) {
       audio.stopDrill?.();
       drillingSoundActive = false;
     }
@@ -37,7 +44,7 @@ export function createDrillMinigame({ audio } = {}) {
       return true;
     },
     update(dt) {
-      if (dt <= 0) return;
+      if (!Number.isFinite(dt) || dt <= 0) return;
       sinceTap += dt;
 
       if (progress >= 1) {
@@ -55,9 +62,13 @@ export function createDrillMinigame({ audio } = {}) {
       }
 
       activeThisFrame = false;
-      speed = MAX_ANGULAR_SPEED;
-      angle += speed * dt;
-      progress = Math.min(1, progress + dt / DRILL_DURATION);
+      // Integrate the ramp and steady rotation separately if both occur in one frame.
+      const ramp = Math.min(dt, (MAX_ANGULAR_SPEED - speed) / ACCELERATION);
+      const rotation = ramp * (speed + .5 * ACCELERATION * ramp)
+        + (dt - ramp) * MAX_ANGULAR_SPEED;
+      speed = Math.min(MAX_ANGULAR_SPEED, speed + ACCELERATION * ramp);
+      angle = Math.min(CUT_ANGLE, angle + rotation);
+      progress = angle / CUT_ANGLE;
       force = 0.46 + Math.sin(progress * Math.PI * 2) * 0.1;
 
       if (progress >= 1) {
@@ -73,6 +84,7 @@ export function createDrillMinigame({ audio } = {}) {
         force,
         angle,
         speed,
+        cuttingRate: speed / MAX_ANGULAR_SPEED,
         sinceTap,
         quality: 0.86,
         done: progress >= 1 && finishTime >= 0.2,

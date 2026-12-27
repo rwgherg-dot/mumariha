@@ -3,6 +3,13 @@ const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const percent=n=>n>0&&n<.001?'<0,1%':number.format(n*100)+'%';
 const clock=min=>String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0');
 const weatherName=w=>w.storm>.58?'Метель':w.snowfall>=.65?'Сильный снегопад':w.snowfall>=.28?'Снегопад':w.snowfall>.025?'Лёгкий снег':w.night?'Ясная ночь':'Ясно';
+function feedLabel(f) {
+  if (!f.feedStatus) return '';
+  const {pending,seconds}=f.feedStatus;
+  const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  if (pending) return ' · прикормка подействует через '+time;
+  return ' · прикормка ещё '+time+(f.feeding?'':' (для этой снасти без эффекта)');
+}
 function text(element,value){if(element.textContent!==value)element.textContent=value;}
 
 export function createForecastUI(document){
@@ -53,7 +60,7 @@ export function createForecastUI(document){
     text(find('forecast-location'),f.tipUp?(f.hasWater?'Расчёт для новой жерлицы · '+(f.deepTrophy?'трофеи глубин':f.hotspot?'трофейная зона':'обычная зона'):'На суше: базовый расчёт для жерлицы.') : f.hasWater?
       (f.hypothetical?'Сравнение приманки':f.current?'Текущая снасть':'Расчёт для следующего заброса')+' · глубина '+number.format(f.bottom)+' м · над дном '+number.format(Math.max(0,f.height))+' м · '+(f.deepTrophy?'трофейная зона глубин':f.hotspot?'трофейная зона'+(f.deepZone?' и глубинная зона':''):f.deepZone?'глубинная зона':'обычная зона')
       :'На суше: базовый расчёт без глубины и зон.');
-    text(find('forecast-conditions'),clock(w.time)+' · '+weatherName(w)+(f.feeding?' · прикормка действует':'')+(f.school?' · косяк у приманки':'')+(f.colorMatch?' · цвет приманки подходит погоде':''));
+    text(find('forecast-conditions'),clock(w.time)+' · '+weatherName(w)+feedLabel(f)+(f.school?' · косяк на этой глубине':'')+(f.colorMatch?' · цвет приманки подходит погоде':''));
     const note=[f.empty?(f.tipUp?'Нет свободного живца для новой жерлицы.':'Выбранная наживка закончилась: при забросе используется искусственная приманка.'):'',f.fallback?'Нет совместимых видов по заданным весам; игра использует резервный вид (окунь).':''].filter(Boolean).join(' ');
     find('forecast-note').hidden=!note;text(find('forecast-note'),note);
     text(find('forecast-real'),percent(f.realChance));

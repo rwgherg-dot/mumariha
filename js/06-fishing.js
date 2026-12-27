@@ -6,9 +6,9 @@ import { createIceSpray } from './29-ice-spray.js?v=paper1';
 import * as THREE from 'three';
 import { createInteractionOutline } from './62-interaction-outline.js';
 import { createTipUpModel } from './21-tackle-models.js?v=nodphysics1';
-import { createGameAudio } from './16-audio.js';
+import { createGameAudio } from './16-audio.js?v=lake28a';
 import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, rigHookStrength, fishForce, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=betaBalance1';
-import { createDrillMinigame } from './07-drilling.js';
+import { createDrillMinigame } from './07-drilling.js?v=lake28a';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=fix2';
 
 const BITE_INTERVAL=[22,40];
@@ -23,7 +23,7 @@ const SURFACE_DEPTH = 0.075;
 const HOLE_SPACING = 3.0;
 const REACH = 2.15;
 const DRILL_REACH = 0.8;
-const CLEAR_SECONDS = 1.2;
+const CLEAR_SECONDS = 1.5; // Fully buried hole, proportional to snow coverage.
 
 const ICE_FLOP_SECONDS = 60;
 const TOSS_SECONDS = 0.38;
@@ -652,10 +652,14 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     ({angle:jigNod,velocity:nodVelocity}=advanceNod(jigNod,nodVelocity,target,spring,dt));
   }
 
-  function nearbySchool() {
-    const school=activeHole?.school;
-    return school && school.until>sessionTime && drop &&
-      Math.abs(drop.depth-school.depth)<.55 ? school : null;
+  function nearbySchool(hole, depth) {
+    const school=hole?.school;
+    return school && school.until>sessionTime &&
+      Math.abs(depth-school.depth)<.55 ? school : null;
+  }
+
+  function schoolTiming(school, weights) {
+    return school && weights[school.id]>0 ? .56 : 1;
   }
 
   function getActivityMult() {
@@ -774,18 +778,23 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       THREE.MathUtils.clamp(hole?.clearance??.10,0,bottom-.4);
     const water=bottom===null?null:{bottom,depth:bottom-height};
     const hotspot=hasWater&&inHotspot(location),deepZone=hasWater&&inDeepZone(location),deepTrophy=hasWater&&inDeepTrophy(location);
-    const school=current&&drop.ready?nearbySchool():null;
+    const school=nearbySchool(hole,water?.depth);
     const conditions=fishingWeather(weather);
     const raw=contextualCatchShares(lure,conditions.dark,rules,water,hotspot,deepZone,school,deepTrophy);
     const fallback=!Object.values(raw).some(n=>n>0);
-    const baseWeights=forecastShares(raw),weights=fedShares(hole,performance.now(),baseWeights);
+    const now=performance.now();
+    const baseWeights=forecastShares(raw),weights=fedShares(hole,now,baseWeights);
+    const feedStatus=hole?.fedUntil>now ? {
+      pending:now<hole.fedFrom,
+      seconds:Math.ceil(((now<hole.fedFrom?hole.fedFrom:hole.fedUntil)-now)/1000),
+    } : null;
     const grades=weightedHotspotGrades(rules.grades,weights,hotspot,deepTrophy);
     const colorMatch=bait.id==='jig' && lure.condition===(conditions.dark?'dark':conditions.flurry>.4?'cloud':'clear');
-    const feeding=feedMultiplier(hole,performance.now(),baseWeights);
-    const timing=conditions.factor*tackleTiming(gear,bait.id)*zoneTiming(weights,hotspot,deepTrophy)*feeding*(school?.id? .56:1)*(colorMatch?1/1.12:1);
+    const feeding=feedMultiplier(hole,now,baseWeights);
+    const timing=conditions.factor*tackleTiming(gear,bait.id)*zoneTiming(weights,hotspot,deepTrophy)*feeding*schoolTiming(school,raw)*(colorMatch?1/1.12:1);
     const interval=BITE_INTERVAL.map(n=>Math.max(1,n*timing)/(rules.speed/100));
     return {weights,grades, fallback, bait:lure.name, rod:rod.name, empty, current, hypothetical, hasWater, bottom,height, lureCategory: bait.id!=='jig'?'Наживка':lure.category==='balance'?'Балансир':lure.category==='spoon'?'Блесна':'Мормышка',
-      hotspot,deepZone,deepTrophy,feeding:feeding<1,school:Boolean(school), colorMatch, dark:conditions.dark,
+      hotspot,deepZone,deepTrophy,feeding:feeding<1,feedStatus,school:schoolTiming(school,raw)<1, colorMatch, dark:conditions.dark,
       weatherFactor:conditions.factor, realChance:rules.real?rules.real/100:getRealBiteChance(rod), interval};
   }
 
@@ -822,9 +831,9 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (loadout) loadout.consumeSupply('feed');
     else feedRemaining -= 1;
     Object.assign(hole,feedWindow(performance.now()));
-    // Groundbait affects rod fishing; tip-up waiting time stays at five minutes.
+    // Groundbait affects rod fishing only.
     sound.play('cast', 0.45);
-    announce('feed', 'Прикормка начнёт действовать через 1 мин, затем 7 мин клёва');
+    announce('feed', 'Прикормка для мирной рыбы · начало через 1 мин · действует 7 мин');
     return true;
   }
 
@@ -882,6 +891,24 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     return true;
   }
 
+  function clearingProgress() {
+    return Math.min(1, elapsed / (CLEAR_SECONDS * clearStartSnow));
+  }
+
+  function finishClearing() {
+    if (resumeAfterClearing === 'idle') activeHole = null;
+    changePhase(resumeAfterClearing);
+  }
+
+  function receiveSnow(hole, snow) {
+    // A periodic snapshot may predate the scoop already visible on this client.
+    if (phase === 'clearing' && hole === activeHole) {
+      if (snow > 0) return;
+      finishClearing();
+    }
+    setHoleSnow(hole, snow);
+  }
+
   let networkSnow = false;
   function updateSnow(dt) {
     const drift = (networkSnow ? 0 : 1) * Math.max(0, flurry - 0.12) ** 1.65 * 0.058 * dt;
@@ -896,12 +923,11 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       }
     }
     if (phase !== 'clearing') return;
-    const progress = Math.min(1, elapsed / CLEAR_SECONDS);
+    const progress = clearingProgress();
     setHoleSnow(activeHole, clearStartSnow * (1 - THREE.MathUtils.smoothstep(progress, 0, 1)));
     if (progress < 1) return;
     onEvent({ type: 'hole-cleared', hole: { x: activeHole.position.x, z: activeHole.position.z } });
-    if (resumeAfterClearing === 'idle') activeHole = null;
-    changePhase(resumeAfterClearing);
+    finishClearing();
     announce('clear-complete', 'Лунка очищена');
   }
 
@@ -1463,7 +1489,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     setBore?.(cutting.visible ? cutting.position : null, bore.radius);
     const target = breakthrough ? nearHole : (clearing || phase === 'drilling') ? activeHole : null;
     const kick = breakthrough ? 1 : !target ? 0 : clearing
-      ? Math.sin(Math.PI * Math.min(1, elapsed / CLEAR_SECONDS)) : Math.min(1, Math.abs(drill.speed) / 9);
+      ? Math.sin(Math.PI * clearingProgress()) : drill.cuttingRate;
     shavings.update(dt, target?.position, kick, breakthrough);
   }
 
@@ -1560,11 +1586,12 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const breakthrough = phase === 'drilling' && drillState.done;
     if (breakthrough) finishHole();
       if (phase === 'waiting' && drop?.ready) {
-      const school=nearbySchool();
-      const activityMult = getActivityMult() * (school ? .56 : 1);
+      const school=nearbySchool(activeHole,drop.depth);
       const currentLure=usedBait.id==='jig'?rig?.lure??ITEMS[STARTER.lure]:ITEMS[usedBait.id];
       const hot=inHotspot(activeHole.position),deep=inDeepZone(activeHole.position),deepTrophy=inDeepTrophy(activeHole.position);
-      const weights=forecastShares(contextualCatchShares(currentLure,darkness,rules,drop,hot,deep,school,deepTrophy));
+      const raw=contextualCatchShares(currentLure,darkness,rules,drop,hot,deep,school,deepTrophy);
+      const activityMult=getActivityMult()*schoolTiming(school,raw);
+      const weights=forecastShares(raw);
       const feedMult=feedMultiplier(activeHole,performance.now(),weights);
       biteAccum += dt*(rules.speed/100)/Math.max(1,nextBiteInterval*weatherFactor*feedMult*activityMult*zoneTiming(fedShares(activeHole,performance.now(),weights),hot,deepTrophy)*(usedBait.id==='jig'&&rig?.lure?.condition===(darkness?'dark':flurry>.4?'cloud':'clear')?1/1.12:1));
       if (!followUp && biteAccum>=.88 && biteAccum<.95) {
@@ -1654,7 +1681,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
       return {
         phase,
-        progress: phase === 'drilling' ? drillState.progress : phase === 'clearing' ? Math.min(1, elapsed / CLEAR_SECONDS) : 0,
+        progress: phase === 'drilling' ? drillState.progress : phase === 'clearing' ? clearingProgress() : 0,
         drillForce: drillState.force,
         drillAngle: drillState.angle,
         drillSpeed: drillState.speed,
@@ -1736,7 +1763,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
           const hole = holes.find(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < .05);
           if (!hole || hole.tipUp) continue;
           hole.remoteTipUp = data;
-          if (!networkSnow && Number.isFinite(data.snow)) setHoleSnow(hole, data.snow);
+          if (!networkSnow && Number.isFinite(data.snow)) receiveSnow(hole, data.snow);
         }
       }
     },
@@ -1746,14 +1773,14 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       for (const data of values) {
         let hole = holes.find(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < .05);
         if (!hole) { this.addRemoteHole(data); hole = holes.find(h => Math.hypot(h.position.x - data.x, h.position.z - data.z) < .05); }
-        if (hole && Number.isFinite(data.snow)) setHoleSnow(hole, data.snow);
+        if (hole && Number.isFinite(data.snow)) receiveSnow(hole, data.snow);
       }
     },
     networkAction() {
       const fish = heldCatch?.species;
       return {
         target: activeHole && { x: activeHole.position.x, y: activeHole.position.y, z: activeHole.position.z },
-        snowfall: flurry, seated: Boolean(activeHole), progress: phase === 'clearing' ? Math.min(1, elapsed / CLEAR_SECONDS) : 0,
+        snowfall: flurry, seated: Boolean(activeHole), progress: phase === 'clearing' ? clearingProgress() : 0,
         jigLift, jigNod, tension: fight ? Math.min(1, fight.tension) : 0, reelHeld,
         fish: fish && { id: fish.id, scale: fish.scale },
         iceFish: iceFish.slice(-240).map(item => ({ key: item.networkId, id: item.species.id, scale: Number(item.species.scale.toFixed(4)), x: Number(item.model.position.x.toFixed(3)), y: Number(item.model.position.y.toFixed(3)), z: Number(item.model.position.z.toFixed(3)), q: item.model.quaternion.toArray().map(n => Number(n.toFixed(5))) })),
@@ -1782,8 +1809,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     clearRemoteSnow({ x, z }) {
       const hole = holes.find(h => Math.hypot(h.position.x - x, h.position.z - z) < 0.05);
       if (!hole) return false;
-      if (phase === 'clearing' && hole === activeHole) clearStartSnow = 0;
-      setHoleSnow(hole, 0);
+      receiveSnow(hole, 0);
       return true;
     },
     rejectRemoteHole(data) {
@@ -1832,7 +1858,7 @@ export function createRemoteTipUps(scene) {
             effect = createIceSpray(scene, true);
             effects.set(player.id, effect);
           }
-          const kick = player.phase === 'clearing' ? Math.sin(Math.PI * action.progress) : .74;
+          const kick = player.phase === 'clearing' ? Math.sin(Math.PI * action.progress) : player.cuttingRate ?? 0;
           effect.update(dt, action.target, kick);
         }
         for (const data of player.action?.tipUps ?? []) {

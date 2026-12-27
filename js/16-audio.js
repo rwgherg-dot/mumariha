@@ -172,8 +172,8 @@ export function createGameAudio() {
   }
 
   async function startDrill({ intensity = 1, rate = 1 } = {}) {
-    drillWanted = true;
     if (!context || muted) return;
+    drillWanted = true;
     if (context.state !== 'running') {
       try { await context.resume(); } catch {}
     }
@@ -210,7 +210,10 @@ export function createGameAudio() {
   }
 
   function updateDrill({ intensity = 1, rate = 1 } = {}) {
-    if (!drillSource || !drillGain || !context) return;
+    if (!drillSource || !drillGain || !context) {
+      if (!muted && context && !drillWanted) startDrill({ intensity, rate });
+      return;
+    }
     const targetGain = LEVELS.drill * Math.max(0, Math.min(1.2, intensity));
     const clampedRate = Math.max(0.6, Math.min(1.6, rate));
     drillGain.gain.setTargetAtTime(targetGain, context.currentTime, 0.04);

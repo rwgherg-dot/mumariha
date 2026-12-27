@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {createFishing} from '../js/06-fishing.js';
+
+test('snow clearing uses coverage and respects another angler finishing first',t=>{
+  const saved=globalThis.document;
+  t.after(()=>{globalThis.document=saved});
+  const noop=()=>{},gradient={addColorStop:noop};
+  globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>gradient,fillRect:noop})})};
+  const events=[],pos=new THREE.Vector3(10,0,10);
+  const f=createFishing(new THREE.Scene(),{canDrill:()=>true,depthAt:()=>5,
+    audio:new Proxy({},{get:()=>noop}),onEvent:e=>events.push(e.type)});
+  const tick=dt=>f.update(dt,pos,pos,()=>0);
+  const sync=snow=>f.applyNetworkSnow([{x:10,z:10,snow}]);
+  sync(1);
+  assert.ok(f.clearSnow(pos));
+  tick(.75);
+  assert.equal(f.state.progress,.5);
+  assert.equal(f.networkAction().progress,.5);
+  sync(1);
+  assert.equal(f.state.activeHole.snow,.5);
+  f.clearRemoteSnow(pos);
+  assert.equal(f.state.phase,'idle');
+  tick(1);
+  assert.equal(events.includes('hole-cleared'),false);
+  sync(.7);
+  assert.ok(f.clearSnow(pos));
+  tick(1.1);
+  assert.equal(f.state.phase,'idle');
+  assert.equal(f.state.nearHole.snow,0);
+  assert.equal(events.filter(e=>e==='hole-cleared').length,1);
+  f.toggleSeat(pos);
+  sync(.9);
+  assert.ok(f.clearSnow(pos));
+  sync(0);
+  assert.equal(f.state.phase,'seated');
+  assert.equal(f.state.activeHole.snow,0);
+  assert.equal(events.filter(e=>e==='hole-cleared').length,1);
+});

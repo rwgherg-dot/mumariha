@@ -17,7 +17,7 @@ function blendPose(a, b, t, span, extrapolating) {
   const extraTurn = extrapolating ? Math.max(-4 * span / 1000, Math.min(4 * span / 1000, turn)) : turn;
   const yaw = extrapolating ? b.yaw + extraTurn * (t - 1) : a.yaw + turn * t;
   result.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-  for (const key of ['pitch', 'roll', 'steer', 'speed', 'drillAngle', 'drillProgress']) {
+  for (const key of ['pitch', 'roll', 'steer', 'speed']) {
     if (Number.isFinite(a[key]) && Number.isFinite(b[key])) result[key] = lerp(a[key], b[key], Math.min(t, 1));
   }
   return result;
@@ -27,6 +27,13 @@ function blendPlayer(a, b, t, span, extrapolating = false) {
   if (extrapolating && (a.phase !== b.phase || a.riding !== b.riding ||
       Boolean(a.vehicle) !== Boolean(b.vehicle))) return b;
   const result = blendPose(a, b, t, span, extrapolating);
+  // Keep the last cut depth until the auger disappears. Idle packets carry zeros.
+  if (a.phase === 'drilling' && b.phase === 'drilling' && b.drillProgress >= a.drillProgress) {
+    for (const key of ['drillAngle','drillProgress']) {
+      if (Number.isFinite(a[key]) && Number.isFinite(b[key])) result[key] = lerp(a[key],b[key],Math.min(t,1));
+    }
+    result.cuttingRate = extrapolating ? 0 : Math.min(1,(b.drillProgress-a.drillProgress)*6000/span);
+  }
   result.vehicle = blendPose(a.vehicle, b.vehicle, t, span, extrapolating);
   result.sled = extrapolating && a.sled?.tow !== b.sled?.tow
     ? b.sled : blendPose(a.sled, b.sled, t, span, extrapolating);

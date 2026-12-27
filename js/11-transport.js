@@ -3,7 +3,7 @@ import {vehicleById} from './68-career.js?v=betaBalance1';
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
 import {createVehicleLights} from './77-vehicle-lights.js?v=frame13';
-import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
+import { createRosterInterpolator } from './25-network-motion.js?v=lake28a';
 import { createRemoteSled } from './10-equipment.js?v=base27r';
 import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=lamp12';
 
