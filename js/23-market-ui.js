@@ -322,11 +322,19 @@ export function createMarketUI(document, storage, close) {
         return;
       }
       const total = market.unsold.reduce((sum, fish) => sum + fishPrice(fish), 0);
+      const request=storage.cafeRequest();
+      if(request.saleId&&market.unsold.length>1){
+        const remaining=total-request.amount+request.bonus;
+        button(filters,'Оставить 1 шт. для кафе · Продать остальное за '+price(remaining),()=>{
+          const earned=storage.sellOthers(request);
+          announce(earned?'Получено '+price(earned)+' · Рыба для кафе в корыте':'Заказ изменился, проверьте улов');
+        });
+      }
       button(filters, 'Продать весь улов · ' + price(total), () => {
         announce('Получено ' + price(storage.sell()));
       });
       for (const fish of market.unsold) {
-        button(list, fish.name + ' · ' + mass.format(fish.massKg) + ' кг · Продать за ' + price(fishPrice(fish)), () => {
+        button(list, (fish.saleId===request.saleId?'Для кафе · ':'') + fish.name + ' · ' + mass.format(fish.massKg) + ' кг · Продать за ' + price(fishPrice(fish)), () => {
           announce('Получено ' + price(storage.sell(fish.saleId)));
         });
         if(canKeepMinnow(fish)) button(list, 'В живцы · '+fish.name+' · вместо '+price(fishPrice(fish)),()=>{if(storage.keepMinnow(fish.saleId))announce('Сохранён 1 живец');});

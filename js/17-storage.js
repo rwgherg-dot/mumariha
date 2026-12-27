@@ -1,3 +1,4 @@
+import {readDelivery,kitchenOrder,matchesQuote} from './74-kitchen.js?v=kitchen4';
 import {recordNotes} from './73-records.js?v=book3';
 import {readCareer,createCareerActions} from './68-career.js';
 import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=econ2';
@@ -57,6 +58,7 @@ export function createStorage() {
         if (validBait(oldMarket.bait)) market.bait = oldMarket.bait;
         market.mapUntil = Number.isFinite(oldMarket.mapUntil) && oldMarket.mapUntil>0 ? oldMarket.mapUntil : 0;
         market.career=readCareer(oldMarket.career);
+        const delivery=readDelivery(oldMarket.delivery);if(delivery)market.delivery=delivery;
         market.cash = Math.floor(clamp(oldMarket.cash, 0, 1e12, 0));
         const rental=readRental(oldMarket.rental);if(rental)market.rental=rental;
         const known = new Set();
@@ -125,7 +127,30 @@ export function createStorage() {
 
   const market = state.market;
 
+  const cafeRequest=()=>kitchenOrder(market,rentalClock());
+  function deliverFish(quote){
+    const current=cafeRequest();
+    if(writesLocked||!matchesQuote(quote,current))return 0;
+    market.unsold=market.unsold.filter(f=>f.saleId!==current.saleId);
+    market.delivery={day:current.day,paid:current.amount};
+    market.cash+=current.amount;
+    save();
+    return current.amount;
+  }
+
+  function sellOthers(quote){
+    const current=cafeRequest();
+    if(writesLocked||!matchesQuote(quote,current))return 0;
+    const total=market.unsold.reduce((s,f)=>s+(f.saleId===current.saleId?0:fishPrice(f)),0);
+    if(!total)return 0;
+    market.unsold=market.unsold.filter(f=>f.saleId===current.saleId);
+    market.cash+=total;
+    save();
+    return total;
+  }
+
   function sell(saleId) {
+    if(writesLocked)return 0;
     const batch = saleId === undefined ? market.unsold : market.unsold.filter(fish => fish.saleId === saleId);
     if (!batch.length) return 0;
     const amount = batch.reduce((sum, fish) => sum + fishPrice(fish), 0);
@@ -211,6 +236,7 @@ export function createStorage() {
     const src=migrateSave({...raw,owned:Array.isArray(raw.owned)?raw.owned:[],equipped:raw.equipped&&typeof raw.equipped==='object'&&!Array.isArray(raw.equipped)?{...raw.equipped}:{}});
     const next={...defaults.market,...src};
     next.career=readCareer(src.career);
+    const delivery=readDelivery(src.delivery);if(delivery)next.delivery=delivery;else delete next.delivery;
     next.cash=Math.floor(clamp(src.cash,0,1e12,0));
     const rental=readRental(src.rental);if(rental)next.rental=rental;else delete next.rental;
     next.owned=[...new Set(src.owned.filter(id=>typeof id==='string'&&Object.hasOwn(ITEMS,id)&&ITEMS[id].price&&ITEMS[id].slot!=='supply'))];
@@ -323,7 +349,7 @@ export function createStorage() {
   }
 
   const actions=createCareerActions(state,ITEMS,save,()=>writesLocked,rentalStatus);
-  return { ...actions, state, payCafe, setRentalServerTime, rentalStatus, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  return { ...actions, state, cafeRequest, deliverFish, sellOthers, payCafe, setRentalServerTime, rentalStatus, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

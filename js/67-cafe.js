@@ -37,7 +37,8 @@ export function coolDown(session,dt,storm){
 
 export function createCafe(storage,refreshBalance,leave){
   const el=id=>document.getElementById('cafe-'+id);
-  let selected,session,done;
+  let selected,session,done,quote;
+  const delivery={id:'delivery'};
   const buttons=dishes.map(d=>{
     const button=document.createElement('button');
     button.type='button';
@@ -46,11 +47,31 @@ export function createCafe(storage,refreshBalance,leave){
     el('list').append(button);
     return button;
   });
+  const request=document.createElement('button');
+  request.type='button';
+  request.id='cafe-request';
+  request.innerHTML='<span>Заказ кухни<small></small></span><b></b>';
+  request.onclick=()=>{selected=delivery;done=false;render();};
+  el('list').append(request);
+  function showDelivery(){
+    const q=quote;
+    el('art').setAttribute('href','#dish-delivery');
+    el('name').textContent=q.paid?'Заказ выполнен':q.name+' · 1 шт.';
+    el('detail').textContent=q.paid?'Кухня приняла улов. Следующий заказ откроется в полночь по Москве.':
+      'Принеси в корыте одну рыбу до полуночи по Москве. Заплатим цену приёмки и ещё '+q.bonus+' ₽.';
+    el('effect').textContent=q.paid?'Получено '+q.paid+' ₽':q.saleId?
+      'Из корыта · '+q.massKg.toLocaleString('ru-RU',{maximumFractionDigits:3})+' кг · '+(q.amount-q.bonus)+' ₽ + '+q.bonus+' ₽':'В корыте пока нет нужной рыбы';
+    el('order').disabled=!q.paid&&!q.saleId;
+    el('order').textContent=q.paid?'Вернуться на базу':q.saleId?'Сдать рыбу за '+q.amount+' ₽':'Ждём улов';
+  }
   const percent=n=>Math.round(n*100)+'%';
   function render(){
     const cash=storage.state.market.cash;
-    const q=quoteCafe(selected.id,session,cash);
-    const refill=selected.id==='refill';
+    quote=storage.cafeRequest();
+    request.setAttribute('aria-pressed',String(selected===delivery));
+    request.querySelector('small').textContent=quote.paid?'Выполнен':quote.name+' · 1 шт.';
+    request.lastChild.textContent=quote.paid?'✓':'+'+quote.bonus+' ₽';
+
     buttons.forEach((b,i)=>{
       const item=quoteCafe(dishes[i].id,session,cash);
       b.setAttribute('aria-pressed',String(selected===dishes[i]));
@@ -58,6 +79,9 @@ export function createCafe(storage,refreshBalance,leave){
     });
     el('heat').textContent=percent(session.warmth);
     el('servings').textContent=session.servings+' / 5';
+    if(selected===delivery){showDelivery();return;}
+    const q=quoteCafe(selected.id,session,cash);
+    const refill=selected.id==='refill';
     el('name').textContent=selected.name;
     el('detail').textContent=selected.detail;
     el('art').setAttribute('href','#dish-'+selected.id);
@@ -72,6 +96,14 @@ export function createCafe(storage,refreshBalance,leave){
   el('order').onclick=()=>{
     if(done){leave();return;}
     if(!session||el('screen').hidden)return;
+    if(selected===delivery){
+      if(quote.paid){leave();return;}
+      const paid=storage.deliverFish(quote);
+      refreshBalance();
+      render();
+      if(!paid)el('effect').textContent='Заказ или улов изменился. Проверьте условия.';
+      return;
+    }
     done=orderCafe(selected.id,session,storage.state.market.cash,storage.payCafe);
     refreshBalance();
     render();

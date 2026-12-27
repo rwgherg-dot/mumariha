@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="./admin.css?v=odds1">
   <link rel="stylesheet" href="./holiday.css?v=gift1">
   <link rel="stylesheet" href="./mono.css?v=compactHud1">
-  <link rel="stylesheet" href="./cafe.css?v=1">
+  <link rel="stylesheet" href="./cafe.css?v=kitchen4">
   <link rel="stylesheet" href="./career.css?v=book3">
   <link rel="stylesheet" href="./guidance.css?v=lake3">
   <script type="importmap">
@@ -33,7 +33,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=book3"></script>
+  <script type="module" src="./03-game.js?v=kitchen4"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -686,6 +686,15 @@
                   <ellipse cx="235" cy="146" rx="28" ry="6"/><path d="M214 155v30m4-27v25"/>
                   <use href="#cafe-steam" transform="translate(126 90) scale(.6)"/>
                 </g>
+              <g id="dish-delivery">
+                <use href="#cafe-plate"/>
+                <g transform="rotate(-10 180 106)" stroke="#232323" fill="#dedacf">
+                  <path d="M70 110 46 77Q72 78 94 96Q119 65 166 64L210 42 207 67Q265 70 302 107Q266 152 191 147L169 168 155 141Q115 133 94 117L48 144Z"/>
+                  <path d="M244 78Q211 112 245 139M236 83Q205 112 237 139M233 103 189 124 230 122M291 117 274 114M116 95Q166 72 215 83M126 116Q164 135 189 132" fill="none"/>
+                  <path d="M104 106Q168 78 223 93L210 110Q149 99 104 106" fill="url(#cafe-hatch)" stroke="none"/>
+                  <circle cx="266" cy="100" r="8"/><circle cx="266" cy="100" r="4" fill="#222"/>
+                </g>
+              </g>
               </defs>
               <use id="cafe-art" href="#dish-tea"/>
             </svg>

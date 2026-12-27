@@ -1,7 +1,7 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,vehicleById} from './js/68-career.js';
 import {createCareerUI} from './js/70-career-ui.js?v=book3';
-import { createCafe, coolDown } from './js/67-cafe.js?v=1';
+import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
 import { createHoliday } from './js/49-holiday.js?v=winter2';
@@ -18,10 +18,10 @@ import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/0
 import { createEquipment } from './js/10-equipment.js?v=winter2';
 import { createNPCs } from './js/09-fishermen.js?v=winter2';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=book3';
-import { createAccount } from './js/24-account.js?v=book3';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=kitchen4';
+import { createAccount } from './js/24-account.js?v=kitchen4';
 import { createUI, bindTouch } from './js/15-ui.js?v=lake3';
-import { createMarketUI } from './js/23-market-ui.js?v=kit1';
+import { createMarketUI } from './js/23-market-ui.js?v=kitchen4';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 import { spawnPoint } from './js/18-shoreline.js';
@@ -148,6 +148,7 @@ function changeScreen(next) {
   if (screen === 'admin' && next !== 'admin') desk.hide();
   updateMenuBalance();
   if (screen === 'market' && next !== 'market') {marketUI.hide();game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);}
+  if(screen==='cafe'&&next!=='cafe')game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);
   if(screen==='playing'&&next!=='playing')game?.fishing.clearFishAim();
   if (screen === 'playing' && next !== 'playing') stopControls();
   const menuBackground = next === 'pause' || next === 'settings' || next === 'graphics' || next === 'catch'
@@ -261,7 +262,9 @@ function buildGame() {
           session.catches.push(saved);
           equipment.tagFish(storage.state.fishCount);
           updateMenuBalance();
-          const gain='+'+(after.xp-before.xp)+' опыта';
+          const request=storage.cafeRequest();
+          const match=request.id===saved.id&&!request.paid;
+          const gain='+'+(after.xp-before.xp)+' опыта'+(match?' · Кафе +'+request.bonus+' ₽ за заказ':'');
           const level=after.level>before.level?' · Уровень '+after.level+' · '+after.title:'';
           ui.toast([event.message,gain].filter(Boolean).join(' · ')+level,4700);
         }
