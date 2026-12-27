@@ -11,6 +11,8 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=plaza2';
 
 import { waterOutline } from './18-shoreline.js';
+import { mobile } from './66-mobile.js';
+import { createRoadVisibility } from './75-road-visibility.js?v=roads5';
 import { createVillage, createTerrainClearance } from './19-village.js?v=mobile1';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=plaza2';
 
@@ -774,6 +776,7 @@ export function createWorld(scene) {
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
   const village = createVillage(scene, surfaceHeight, terrainHeight,clearance);
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
+  const updateRoads=mobile?createRoadVisibility(scene.getObjectByName('Дороги Мумарихи').geometry):null;
   for(const mesh of packedSurfaces){
     const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);
     for(let i=0;i<points.count;i++){uv[i*2]=points.getX(i)/2.5;uv[i*2+1]=points.getZ(i)/2.5;}
@@ -1064,7 +1067,7 @@ export function createWorld(scene) {
   }
 
   return {
-    applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
+    updateRoads, applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
     reset,
     weatherForecast(seconds){
       const offset=Math.max(0,Number(seconds)||0);

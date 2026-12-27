@@ -624,3 +624,9 @@
   #game #overlay .preferences h3 {margin-bottom:4px}
   #game #overlay #gear-screen #gear-items svg {height:clamp(60px,22vh,105px)}
 }
+
+/* Opaque full-screen pages do not sample the lake behind them. */
+#game[data-screen=market] #overlay,
+#game #overlay:has(> :is(.lake-page,#admin-screen,#holiday-screen):not([hidden])) {
+  background:#131313;backdrop-filter:none;-webkit-backdrop-filter:none
+}

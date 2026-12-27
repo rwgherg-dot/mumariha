@@ -1,16 +1,16 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,vehicleById} from './js/68-career.js';
-import {createCareerUI} from './js/70-career-ui.js?v=book3';
+import {createCareerUI} from './js/70-career-ui.js?v=roads5';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
-import { createHoliday } from './js/49-holiday.js?v=winter2';
+import { createHoliday } from './js/49-holiday.js?v=roads5';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fleet1';
 import { createFishingMap } from './js/39-map.js?v=winter2';
 import { createCatchView } from './js/31-catch.js?v=winter2';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=fleet1';
+import { createWorld } from './js/04-world.js?v=roads5';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=winter2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=winter2';
@@ -21,12 +21,12 @@ import { createGameAudio } from './js/16-audio.js?v=rental2';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=kitchen4';
 import { createAccount } from './js/24-account.js?v=kitchen4';
 import { createUI, bindTouch } from './js/15-ui.js?v=lake3';
-import { createMarketUI } from './js/23-market-ui.js?v=kitchen4';
+import { createMarketUI } from './js/23-market-ui.js?v=roads5';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=mobile1';
+import { createGraphics } from './js/33-graphics.js?v=roads5';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 

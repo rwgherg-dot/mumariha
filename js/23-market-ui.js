@@ -14,7 +14,10 @@ const mass = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
 
 function createPreview(canvas) {
   let renderer, unavailable = false, current, active = false, gesture;
-  let yaw = .60;
+  let yaw = .60, drawToken=0;
+  const scheduleDraw=()=>{
+    if(!drawToken)drawToken=requestAnimationFrame(()=>{drawToken=0;draw();});
+  };
   const cache = new Map();
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .001, 50);
@@ -27,7 +30,9 @@ function createPreview(canvas) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
-    renderer.setSize(width, height, false);
+    const ratio=renderer.getPixelRatio();
+    if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio))
+      renderer.setSize(width, height, false);
     // Fit the projected bounds so even long rods fill a wide preview.
     camera.position.set(Math.cos(yaw) * 5, 2.6, Math.sin(yaw) * 5);
     camera.lookAt(0, 0, 0);
@@ -44,17 +49,18 @@ function createPreview(canvas) {
   }
 
   canvas.addEventListener('pointerdown', event => {
-    gesture = event.clientX;
+    if(gesture||event.button!==0)return;
+    gesture = {id:event.pointerId,x:event.clientX};
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', event => {
-    if (gesture === undefined) return;
-    yaw -= (event.clientX - gesture) * .012;
-    gesture = event.clientX;
-    draw();
+    if (gesture?.id!==event.pointerId) return;
+    yaw -= (event.clientX - gesture.x) * .012;
+    gesture.x=event.clientX;
+    scheduleDraw();
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    canvas.addEventListener(event, () => { gesture = undefined; });
+    canvas.addEventListener(event, e => { if(gesture?.id===e.pointerId)gesture=undefined; });
   }
   canvas.addEventListener('keydown', event => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -68,7 +74,7 @@ function createPreview(canvas) {
   return (item,setup) => {
     active = Boolean(item);
     canvas.hidden = !active || unavailable;
-    if (!active || unavailable) return;
+    if (!active || unavailable){gesture=undefined;return;}
     if (!renderer) {
       try {
         renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
