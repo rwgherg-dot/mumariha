@@ -40,22 +40,21 @@ const slotPath=(i)=>{
  return new T.CatmullRomCurve3(points.map(vec),false,'centripetal');
 };
 const result={mobile,curve:[],driver:[],pedestrian:{},terraces:[],lights:[],materials:{initialNormals,detailNormals}};
-// The merged mobile road culling must retain the actual entrance and
-// share its index buffer with dynamic tire imprints. Check the real road,
-// not just the synthetic visibility fixture from the base project.
-const road=scene.getObjectByName('Дороги Мумарихи'),plaza=scene.getObjectByName('Расчищенная парковка');
-const originalIndices=road.geometry.index.array.slice(),originalPlaza=plaza.geometry.index.array.slice();
-const roadOverlay=road.children.find(o=>o.geometry===road.geometry);
-const view=new T.PerspectiveCamera(52,1.0,.045,2000),startPos=world.getSpawnPoint();
+// The entrance is now part of streamed terrain, not a separately culled
+// ribbon. Verify its actual packed geometry and exact height at the exit.
+const view=new T.PerspectiveCamera(52,1.0,.045,230),startPos=world.getSpawnPoint();
 view.position.copy(startPos);view.position.y+=1.65;
 const [rx,rz]=lodgePoint(...lodgePlan.lane.at(-1));view.lookAt(rx,world.surfaceHeight(rx,rz)+1.4,rz);
-world.updateRoads?.(view);
-const visibleCount=mobile?road.geometry.drawRange.count:originalIndices.length;
-const visibleIndices=road.geometry.index.array.slice(0,visibleCount),vertices=road.geometry.attributes.position;
-const entranceVisible=Array.from(visibleIndices).some(i=>Math.hypot(vertices.getX(i)-rx,vertices.getZ(i)-rz)<4);
-world.updateRoads?.(null);
-result.road={total:originalIndices.length,visible:visibleCount,entranceVisible,sharedOverlay:Boolean(roadOverlay),
-  restored:road.geometry.index.array.every((v,i)=>v===originalIndices[i]),plazaUnchanged:plaza.geometry.index.array.every((v,i)=>v===originalPlaza[i])};
+world.updateTerrain(view);
+const ground=scene.children.filter(o=>o.userData.snowTerrain);
+const visible=ground.filter(o=>o.visible&&o.geometry.hasAttribute('snowPacked'));
+const roadRay=new T.Raycaster(new T.Vector3(rx,world.surfaceHeight(rx,rz)+3,rz),new T.Vector3(0,-1,0));
+const hit=roadRay.intersectObjects(visible,false)[0];
+result.road={noRibbons:!scene.getObjectByName('Дороги Мумарихи')&&!scene.getObjectByName('Расчищенная парковка'),
+  total:ground.length,visible:visible.length,entranceVisible:Boolean(hit),
+  heightError:hit?Math.abs(hit.point.y+.04-world.surfaceHeight(rx,rz)):Infinity,
+  sharedOverlay:visible.every(o=>o.children.some(c=>c.geometry===o.geometry)),
+  packed:hit?hit.object.geometry.attributes.snowPacked.array.some(v=>v>.95):false};
 // SAT overlap with another parked standard vehicle.
 function overlap(a,b,w=.94,d=1.74){
   const axes=y=>[[Math.cos(y),-Math.sin(y)],[Math.sin(y),Math.cos(y)]];

@@ -4,12 +4,12 @@ import {createCareerUI} from './js/70-career-ui.js?v=betaBalance1';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27r';
 import { createHoliday } from './js/49-holiday.js?v=betaBalance1';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=stream7';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=terrain1';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
 import { createCatchView } from './js/31-catch.js?v=betaBalance1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=warm10';
+import { createWorld } from './js/04-world.js?v=terrain1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=betaBalance1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=betaBalance1';
@@ -24,7 +24,7 @@ import { createMarketUI } from './js/23-market-ui.js?v=betaBalance1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=super14';
+import { createGraphics } from './js/33-graphics.js?v=terrain1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=betaBalance1';
 

@@ -281,11 +281,9 @@ export function createGraphics(onChange) {
       const now = performance.now();
       const view = filmCamera(game, filming ? settings.film : 0, now);
       world.updateTerrain(view,Boolean(settings.cinematic||settings.shadows||settings.reflections||settings.extreme));
-      if (mobile) {
-        game.transport.updateVisibility(view);
-        // Secondary reflection cameras need the complete road network.
-        world.updateRoads(settings.cinematic||settings.reflections?null:view);
-      }
+      // Roads and shoulders now stream with terrain on every graphics preset.
+      // There is no separate road ribbon for a mobile frame to update.
+      if(mobile)game.transport.updateVisibility(view);
       game.transport.updateLights(view);
       const visible = camera.visible;
       const exposure=renderer.toneMappingExposure;

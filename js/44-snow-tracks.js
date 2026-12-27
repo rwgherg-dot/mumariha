@@ -106,7 +106,8 @@ function boots(scene,world,clock){
     if(world.isIce(x,z))return;
     const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
     const cx=x+rx*side,cz=z+rz*side;if(world.isIce(cx,cz))return;
-    const strength=world.isCleared(cx,cz)?.69:1,start=next*V;
+    const packed=world.snowPackingAt?.(cx,cz)??Number(world.isCleared(cx,cz));
+    const strength=1-.31*packed,start=next*V;
     remember(next,cx,cz);
     for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
       const r=(i/(COLS-1)-.5)*.15,f=(j/(ROWS-1)-.5)*.30;

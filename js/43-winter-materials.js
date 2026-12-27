@@ -6,6 +6,8 @@ const groups = {
   fresh: ['Snow007A_1K-JPG_Color.jpg','Snow007A_1K-JPG_NormalGL.jpg','Snow007A_1K-JPG_Roughness.jpg'],
   packed: ['Snow010A_1K-JPG_Color.jpg','Snow010A_1K-JPG_NormalGL.jpg','Snow010A_1K-JPG_Roughness.jpg'],
   bank: ['Snow004_1K-JPG_Color.jpg','Snow004_1K-JPG_NormalGL.jpg','Snow004_1K-JPG_Roughness.jpg'],
+  scraped: ['snow_floor_diff_1k.jpg','snow_floor_nor_gl_1k.jpg','snow_floor_rough_1k.jpg'],
+  plough: ['snow_03_diff_1k.jpg','snow_03_nor_gl_1k.jpg','snow_03_rough_1k.jpg'],
   ice: ['Ice002_1K-JPG_Color.jpg','Ice002_1K-JPG_NormalGL.jpg','Ice002_1K-JPG_Roughness.jpg'],
 };
 const HDR_BYTES = 22281768;

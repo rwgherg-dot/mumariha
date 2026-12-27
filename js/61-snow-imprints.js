@@ -158,7 +158,7 @@ export function createSnowImprints(area,{loadScans=true}={}){
     if(!mat){
       mat=new THREE.ShaderMaterial({
         uniforms:{...uniforms, imprintFogDensity:{value:0}},
-        vertexShader:snowImprintVertexGLSL,
+        vertexShader:packed==="terrain"?snowImprintVertexGLSL.replace("varying vec2 imprintWorld;","attribute float snowPacked; varying float imprintPacking; varying vec2 imprintWorld;").replace("imprintWorld=position.xz;","imprintWorld=position.xz; imprintPacking=snowPacked;"):snowImprintVertexGLSL,
         fragmentShader:snowImprintOverlayGLSL(packed),
         transparent:true,depthWrite:false,depthTest:true,depthFunc:THREE.EqualDepth,
         // Multiplication changes only the already rendered snow colour;
@@ -391,6 +391,7 @@ void main(){
 }
 `;
 export const snowImprintOverlayGLSL=packed=>`
+${packed==="terrain"?"varying float imprintPacking;":""}
 varying vec2 imprintWorld;
 varying float imprintViewDepth;
 uniform float imprintFogDensity;
@@ -398,7 +399,7 @@ uniform float imprintFogDensity;
 ${snowImprintGLSL}
 void main(){
   #include <logdepthbuf_fragment>
-  vec3 factor=snowImprintShade(imprintWorld,${packed?"1.":"0."});
+  vec3 factor=snowImprintShade(imprintWorld,${packed==="terrain"?"imprintPacking":packed?"1.":"0."});
   if(min(factor.r,min(factor.g,factor.b))>.998)discard;
   float visible=exp(-imprintFogDensity*imprintFogDensity*imprintViewDepth*imprintViewDepth);
   gl_FragColor=vec4(mix(vec3(1.),factor,visible),1.);

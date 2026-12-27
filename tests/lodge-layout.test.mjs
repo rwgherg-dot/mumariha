@@ -115,12 +115,17 @@ test('three overflow spots fit without blocking garage or the northern road',()=
   }
 });
 
-test('only the permanent cleared apron is overlaid, leaving the edge banks deformable',()=>{
-  const clearance=createTerrainClearance(),g=scene.getObjectByName('Расчищенная парковка').geometry;
-  const p=g.attributes.position,used=new Set(g.index.array);
-  assert.ok(used.size<p.count,'some edge snow must remain exposed');
-  assert.ok(used.size>p.count*.7,'most of the base remains an accessible packed apron');
-  for(const i of used)assert.ok(clearance.isCleared(p.getX(i),p.getZ(i)),`fixed overlay above deformable snow ${i}`);
+test('packed plaza and its banks use one continuous ground instead of permanent overlay meshes',()=>{
+  const clearance=createTerrainClearance();
+  assert.equal(scene.getObjectByName('Расчищенная парковка'),undefined);
+  assert.equal(scene.getObjectByName('Дороги Мумарихи'),undefined);
+  const packed=clearance.snowProfile(...lodgePoint(15.1,4));
+  assert.ok(packed.packed>.95&&packed.bank<.01);
+  const points=[];
+  for(let x=-25;x<=25;x+=.5)for(let z=-20;z<=16;z+=.5)
+    points.push(clearance.snowProfile(...lodgePoint(x,z)));
+  assert.ok(points.some(p=>p.bank>.3&&p.packed<.2));
+  assert.ok(points.some(p=>p.packed>.25&&p.packed<.75));
 });
 test('terrace ramp is pedestrian-only; snow contact vehicles cannot clip through it',()=>{
   for(const [b,front] of [[lodgePlan.main,lodgeServiceFront],[lodgePlan.cafe,lodgeCafeFront]]){

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 export function assertLodgeWorld(r){
   assert.ok(r.curve.every(v=>!v.blocked&&!v.peerBlocked),JSON.stringify(r.curve));
-  assert.ok(r.road.entranceVisible&&r.road.sharedOverlay&&r.road.restored&&r.road.plazaUnchanged,JSON.stringify(r.road));
+  assert.ok(r.road.noRibbons&&r.road.entranceVisible&&r.road.sharedOverlay&&r.road.packed&&r.road.heightError<.005,JSON.stringify(r.road));
   if(r.mobile)assert.ok(r.road.visible>0&&r.road.visible<r.road.total*.95,JSON.stringify(r.road));
   assert.equal(r.driver.length,30);
   assert.ok(r.driver.every(v=>v.mount==='mounted'&&v.done&&v.maxError<.8),JSON.stringify(r.driver));

@@ -13,51 +13,70 @@ function interval(axis,x){
   return a;
 }
 function tri(a,b,c,d,u,v){return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+b*(1-v)+c*(1-u);}
-export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWeights,normals,colors,canCompress){
+export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWeights,normals,colors,canCompress,options={}){
   const nx=gx.length,nz=gz.length;
   const tileIds=new Int32Array(nx*nz).fill(-1),offsets=new Int32Array(nx*nz);
+  const indexCounts=new Int32Array(nx*nz);
+  const {grid,fields}=options;
   const tiles=[],active=new Map(),slots=[],free=[];
   const geom=new THREE.BufferGeometry();
   const attr=(name,size)=>{const a=new THREE.BufferAttribute(new Float32Array(CAP*V*size),size).setUsage(THREE.DynamicDrawUsage);geom.setAttribute(name,a);return a;};
-  const pos=attr('position',3),normal=attr('normal',3),uv=attr('uv',2),color=attr('color',3),bank=attr('snowBank',1);
-  const indices=new Uint32Array(CAP*I);
-  for(let slot=0;slot<CAP;slot++){
-    free.push(CAP-1-slot);
-    let at=slot*I;
-    for(let j=0;j<DIV;j++)for(let i=0;i<DIV;i++){
-      const a=slot*V+j*SIDE+i,b=a+1,c=a+SIDE,d=c+1;
-      indices.set([a,c,b,b,c,d],at);at+=6;
-    }
+  const pos=attr('position',3),normal=attr('normal',3),uv=attr('uv',2),color=attr('color',3),bank=attr('snowBank',1),packed=attr('snowPacked',1);
+  const indices=new Uint32Array(CAP*I),pattern=new Uint16Array(I),drawCells=[];
+  for(let slot=0;slot<CAP;slot++)free.push(CAP-1-slot);
+  let at=0;
+  for(let j=0;j<DIV;j++)for(let i=0;i<DIV;i++){
+    const a=j*SIDE+i,b=a+1,c=a+SIDE,d=c+1;
+    pattern.set([a,c,b,b,c,d],at);at+=6;
   }
-  geom.setIndex(new THREE.BufferAttribute(indices,1));geom.setDrawRange(0,0);
+  geom.setIndex(new THREE.BufferAttribute(indices,1).setUsage(THREE.DynamicDrawUsage));geom.setDrawRange(0,0);
+  // Keep the draw list dense independently of persistent vertex slots.
+  // Recovery/reclaim of an old low slot no longer renders thousands of
+  // degenerate triangles until the final high slot has recovered.
+  function writeDraw(cell,drawIndex){
+    cell.drawIndex=drawIndex;
+    const base=cell.slot*V,start=drawIndex*I;
+    for(let i=0;i<I;i++)indices[start+i]=base+pattern[i];
+    geom.index.addUpdateRange(start,I);geom.index.needsUpdate=true;
+  }
   const mesh=new THREE.Mesh(geom,material);
   mesh.name='Уплотнённый снег — деформируемые участки';mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.visible=false;
   scene.add(mesh);
-  let clock=0,lastRecovery=0,highest=-1,dirty=false;
+  let clock=0,lastRecovery=0,dirty=false;
   const changedTiles=new Set(),vec=new THREE.Vector3();
   const boundsFor=cell=>({minX:gx[cell.i],maxX:gx[cell.i+1],minZ:gz[cell.j],maxZ:gz[cell.j+1]});
-  const sample=(array,k,u,v,stride=1,channel=0)=>tri(array[k*stride+channel],array[(k+1)*stride+channel],array[(k+nx)*stride+channel],array[(k+nx+1)*stride+channel],u,v);
+  const sample=(array,k,u,v,stride=1,channel=0)=>grid?grid.sampleCell(k,u,v,
+    array===heights?fields.height:array===depths?fields.depth:array===bankWeights?fields.bank:
+    array===colors&&colors!==null?fields.r+channel:fields.nx+channel):tri(array[k*stride+channel],array[(k+1)*stride+channel],array[(k+nx)*stride+channel],array[(k+nx+1)*stride+channel],u,v);
   const effective=(cell,n)=>cell.depth[n]*(1-smooth(620*.32,620,clock-cell.born[n]));
-  function registerTile(geometry,col,row,endX,endZ,coast){
+  function registerTile(geometry,col,row,endX,endZ,coast,ranges){
     const id=tiles.length,columns=endX-col+1;
-    tiles.push({geometry,col,row,columns});
+    tiles.push({geometry,col,row,columns,original:ranges?geometry.index.array.slice():null});
+    if(ranges){
+      for(const {k,offset,count} of ranges){tileIds[k]=id;offsets[k]=offset;indexCounts[k]=count;}
+      return;
+    }
     let offset=0;
     for(let j=row;j<endZ;j++)for(let i=col;i<endX;i++){
       const k=j*nx+i;
       if(Math.max(coast[k],coast[k+1],coast[k+nx],coast[k+nx+1])<=-6)continue;
-      tileIds[k]=id;offsets[k]=offset;offset+=6;
+      tileIds[k]=id;offsets[k]=offset;indexCounts[k]=6;offset+=6;
     }
   }
   function hideCell(k,hide){
     const t=tiles[tileIds[k]],a=(Math.floor(k/nx)-t.row)*t.columns+k%nx-t.col;
     const b=a+1,c=a+t.columns,d=c+1,offset=offsets[k],index=t.geometry.index;
-    index.array.set(hide?[a,a,a,a,a,a]:[a,c,b,b,c,d],offset);
-    index.addUpdateRange(offset,6);changedTiles.add(index);
+    const count=indexCounts[k];
+    if(t.original){
+      if(hide)index.array.fill(t.original[offset],offset,offset+count);
+      else index.array.set(t.original.subarray(offset,offset+count),offset);
+    }else index.array.set(hide?[a,a,a,a,a,a]:[a,c,b,b,c,d],offset);
+    index.addUpdateRange(offset,count);changedTiles.add(index);
   }
   function makeCell(k){
     if(!free.length || tileIds[k]<0)return null;
     const slot=free.pop(),i=k%nx,j=Math.floor(k/nx),cell={k,slot,i,j,depth:new Float32Array(V),born:new Float32Array(V),base:new Float32Array(V),loose:new Float32Array(V),rendered:new Float32Array(V),compressible:new Uint8Array(V),lastTouched:clock};
-    highest=Math.max(highest,slot);slots[slot]=cell;active.set(k,cell);hideCell(k,true);
+    writeDraw(cell,drawCells.length);drawCells.push(cell);slots[slot]=cell;active.set(k,cell);hideCell(k,true);
     const start=slot*V;
     for(let y=0;y<SIDE;y++)for(let x=0;x<SIDE;x++){
       const u=x/DIV,v=y/DIV,n=y*SIDE+x,m=start+n;
@@ -65,9 +84,11 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
       cell.base[n]=sample(heights,k,u,v);cell.loose[n]=sample(depths,k,u,v);
       pos.setXYZ(m,px,cell.base[n],pz);uv.setXY(m,px/27,pz/27);
       bank.setX(m,sample(bankWeights,k,u,v));
-      color.setXYZ(m,...[0,1,2].map(c=>sample(colors,k,u,v,3,c)));
+      packed.setX(m,grid?grid.sampleCell(k,u,v,fields.packed):0);
+      if(grid)color.setXYZ(m,grid.sampleCell(k,u,v,fields.r),grid.sampleCell(k,u,v,fields.g),grid.sampleCell(k,u,v,fields.b));
+      else color.setXYZ(m,sample(colors,k,u,v,3,0),sample(colors,k,u,v,3,1),sample(colors,k,u,v,3,2));
     }
-    for(const a of [uv,bank,color]){a.addUpdateRange(start*a.itemSize,V*a.itemSize);a.needsUpdate=true;}
+    for(const a of [uv,bank,packed,color]){a.addUpdateRange(start*a.itemSize,V*a.itemSize);a.needsUpdate=true;}
     return cell;
   }
   function updateCell(cell){
@@ -90,13 +111,19 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     hideCell(cell.k,false);active.delete(cell.k);free.push(cell.slot);slots[cell.slot]=null;
     pos.array.fill(0,cell.slot*V*3,(cell.slot+1)*V*3);
     pos.addUpdateRange(cell.slot*V*3,V*3);pos.needsUpdate=true;
-    while(highest>=0&&!slots[highest])highest--;
+    const last=drawCells.pop();
+    if(last!==cell){drawCells[cell.drawIndex]=last;writeDraw(last,cell.drawIndex);}
     dirty=true;
   }
   function flush(){
     for(const index of changedTiles)index.needsUpdate=true;
     changedTiles.clear();
-    if(dirty){mesh.visible=active.size>0;geom.setDrawRange(0,(highest+1)*I);dirty=false;}
+    if(dirty){
+      mesh.visible=active.size>0;geom.setDrawRange(0,drawCells.length*I);
+      // A raycast may have cached bounds before any snow was stamped.
+      // Let Three recompute them lazily for the current vertex positions.
+      geom.boundingBox=null;geom.boundingSphere=null;dirty=false;
+    }
   }
   function stamp(x,z,yaw,steer=0,kind="vehicle",loaded=false,previous=null){
     const pressureAt=makeContactPressure(x,z,yaw,steer,kind,loaded,previous);
@@ -130,7 +157,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     }
     for(let j=jl;j<=jr;j++)for(let i=il;i<=ir;i++){
       const k=j*nx+i;
-      if(tileIds[k]<0 || Math.max(depths[k],depths[k+1],depths[k+nx],depths[k+nx+1])<.015)continue;
+      if(tileIds[k]<0 || (!grid?.fine.has(k)&&Math.max(depths[k],depths[k+1],depths[k+nx],depths[k+nx+1])<.015))continue;
       let cell=active.get(k),modified=false;
       for(let v=0;v<SIDE;v++)for(let u=0;u<SIDE;u++){
         const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u/DIV),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v/DIV);

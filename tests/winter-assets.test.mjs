@@ -17,3 +17,25 @@ test('2K HDR parts reconstruct original unmodified EXR',()=>{
  assert.equal(bytes.length,22281768);
  assert.equal(createHash('sha256').update(bytes).digest('hex'),'e0ab5d131c13c0ea86daa37c381f665ef3a09d6e90f2cddcd150624614ba6a5e');
 });
+
+test('new mobile-friendly snow maps are complete 1K JPEGs, not large EXR downloads',()=>{
+ const files=['snow_floor_diff_1k.jpg','snow_floor_nor_gl_1k.jpg','snow_floor_rough_1k.jpg','snow_03_nor_gl_1k.jpg'];
+ for(const file of files){
+  const b=readFileSync(new URL('materials/'+file,root));
+  assert.equal(b.readUInt16BE(0),0xffd8,file);
+  let p=2,found=false;
+  while(p+8<b.length){
+   assert.equal(b[p++],0xff,file);
+   while(b[p]===0xff)p++;
+   const marker=b[p++],size=b.readUInt16BE(p);
+   if([0xc0,0xc1,0xc2].includes(marker)){
+    assert.equal(b.readUInt16BE(p+3),1024,file);
+    assert.equal(b.readUInt16BE(p+5),1024,file);
+    found=true;break;
+   }
+   if(size<2||p+size>b.length||marker===0xda)break;
+   p+=size;
+  }
+  assert.ok(found,file);assert.ok(b.length<1.2*1024*1024,file);
+ }
+});

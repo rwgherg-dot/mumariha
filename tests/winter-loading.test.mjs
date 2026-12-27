@@ -9,7 +9,7 @@ test('low detail skips normals and toggling detail reuses downloaded textures',a
     requests.push(url);
     return new Texture();
   });
-  for(const kind of ['fresh','packed','bank','ice']){
+  for(const kind of ['fresh','packed','bank','ice','scraped','plough']){
     const low=prepareWinterMaps(await loadWinterMaterial(kind,false),4);
     assert.equal(low.normalMap,null);
     assert.ok(!requests.at(-1).includes('NormalGL'));
@@ -20,6 +20,6 @@ test('low detail skips normals and toggling detail reuses downloaded textures',a
     assert.equal(again.normalMap,high.normalMap);
     assert.equal((await loadWinterMaterial(kind,false)).normalMap,null);
   }
-  assert.equal(requests.length,12);
-  assert.equal(requests.filter(url=>url.includes('NormalGL')).length,4);
+  assert.equal(requests.length,18);
+  assert.equal(requests.filter(url=>url.includes('NormalGL')||url.includes('_nor_gl_')).length,6);
 });

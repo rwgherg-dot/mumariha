@@ -1,0 +1,151 @@
+// A continuous height/material field, refined only where snow is scraped into
+// banks. Every query uses the same triangle interpolation as the rendered mesh.
+// DIV divides the deformation grid (24), so exchanging a patch cannot pop.
+export const SNOW_SUBDIVISIONS = 8;
+export const SNOW_FIELDS = {height:0,depth:1,bank:2,packed:3,r:4,g:5,b:6,nx:7,ny:8,nz:9};
+const STRIDE=10, DIV=SNOW_SUBDIVISIONS;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// A pile of scraped snow is not a continuous smooth ridge. Rounded,
+// overlapping lobes, at irregular locations and sizes, are part of the
+// height field itself. The smallest granules are supplied by the PBR scan.
+function clumpHash(x,z,seed){
+  let h=Math.imul(x,0x1f123bb5)^Math.imul(z,0x5f356495)^seed;
+  h=Math.imul(h^(h>>>16),0x45d9f3b);
+  h=Math.imul(h^(h>>>16),0x45d9f3b);
+  return ((h^(h>>>16))>>>0)/4294967296;
+}
+function clumpLayer(x,z,spacing,seed,minRadius,maxRadius,amplitude){
+  const px=x/spacing,pz=z/spacing,ix=Math.floor(px),iz=Math.floor(pz);
+  let high=0;
+  for(let j=iz-1;j<=iz+1;j++)for(let i=ix-1;i<=ix+1;i++){
+    const dx=px-i-.16-.68*clumpHash(i,j,215823^seed);
+    const dz=pz-j-.16-.68*clumpHash(i,j,84711^seed);
+    const rx=minRadius+(maxRadius-minRadius)*clumpHash(i,j,8743^seed);
+    const rz=minRadius+(maxRadius-minRadius)*clumpHash(i,j,17483^seed);
+    const d2=(dx/rx)**2+(dz/rz)**2;
+    if(d2>=1)continue;
+    const cap=(1-d2)**2;
+    high=Math.max(high,cap*amplitude*(.55+.45*clumpHash(i,j,512181^seed)));
+  }
+  return high;
+}
+export function ploughClumps(x,z){
+  // The sub-metre piles have smaller irregular fragments between them,
+  // rather than one identical rounded ridge repeated along the road.
+  const large=clumpLayer(x,z,.80,0,.43,.81,.125);
+  const fragments=clumpLayer(x+.13,z-.21,.53,812117,.42,.71,.068);
+  return Math.min(.15,Math.max(large,fragments+large*.25));
+}
+export function snowShoulderHeight(soft,packed,bank,coastFade,clumps,broad,detail){
+  const target=.20+.035*broad+.018*detail+clumps;
+  const height=bank*Math.max(.028,target-soft);
+  return {bankHeight:height,snow:coastFade*(soft*(1-packed)+.022*packed+height)};
+}
+export function triangle(a,b,c,d,u,v){
+  return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+b*(1-v)+c*(1-u);
+}
+export function axisInterval(axis,x){
+  let a=0,b=axis.length-1;
+  while(b-a>1){const m=(a+b)>>1;if(axis[m]<=x)a=m;else b=m;}
+  return a;
+}
+export function createSnowGrid(gx,gz,field,shouldRefine){
+  const nx=gx.length,nz=gz.length;
+  const coarse=new Float32Array(nx*nz*STRIDE),coast=new Float32Array(nx*nz);
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const k=j*nx+i,f=field(gx[i],gz[j]);
+    for(let c=0;c<7;c++)coarse[k*STRIDE+c]=f[c];coast[k]=f[7];
+  }
+  function putNormal(array,k,dx,dz){
+    const norm=Math.hypot(dx,1,dz);
+    const n=k*STRIDE+7;array[n]=-dx/norm;array[n+1]=1/norm;array[n+2]=-dz/norm;
+  }
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const l=Math.max(0,i-1),r=Math.min(nx-1,i+1),t=Math.max(0,j-1),b=Math.min(nz-1,j+1);
+    putNormal(coarse,j*nx+i,(coarse[(j*nx+r)*STRIDE]-coarse[(j*nx+l)*STRIDE])/(gx[r]-gx[l]),
+      (coarse[(b*nx+i)*STRIDE]-coarse[(t*nx+i)*STRIDE])/(gz[b]-gz[t]));
+  }
+  const fine=new Map(),levels=new Map();
+  for(let j=0;j<nz-1;j++)for(let i=0;i<nx-1;i++){
+    const k=j*nx+i;
+    if(Math.max(coast[k],coast[k+1],coast[k+nx],coast[k+nx+1])<=-6)continue;
+    const level=shouldRefine((gx[i]+gx[i+1])/2,(gz[j]+gz[j+1])/2,Math.hypot(gx[i+1]-gx[i],gz[j+1]-gz[j])/2);
+    if(level)levels.set(k,level===8?8:4);
+  }
+  function coarseSample(k,u,v,c){
+    return triangle(coarse[k*STRIDE+c],coarse[(k+1)*STRIDE+c],coarse[(k+nx)*STRIDE+c],coarse[(k+nx+1)*STRIDE+c],u,v);
+  }
+  const lerp=(a,b,t)=>a+(b-a)*t;
+  function sampleCell(k,u,v,c=0){
+    const a=fine.get(k);
+    if(!a)return coarseSample(k,u,v,c);
+    const d=a.div,s=a.side,X=clamp(u*d,0,d),Z=clamp(v*d,0,d);
+    const i=Math.min(d-1,Math.floor(X)),j=Math.min(d-1,Math.floor(Z)),n=j*s+i;
+    return triangle(a[n*STRIDE+c],a[(n+1)*STRIDE+c],a[(n+s)*STRIDE+c],a[(n+s+1)*STRIDE+c],X-i,Z-j);
+  }
+  // Returns the coarser triangle edge that governs this shared vertex.
+  // Both positions and normal/material fields match, even at T-junctions.
+  function edgeSource(k,i,j,u,v,d){
+    if((u===0||u===d)&&(v===0||v===d))return [k,u/d,v/d,true];
+    let other=-1,ou=u/d,ov=v/d;
+    if(u===0){if(i>0){other=k-1;ou=1;}}
+    else if(u===d){if(i<nx-2){other=k+1;ou=0;}}
+    else if(v===0){if(j>0){other=k-nx;ov=1;}}
+    else if(v===d){if(j<nz-2){other=k+nx;ov=0;}}
+    else return null;
+    const neighbor=levels.get(other)||0;
+    if(neighbor>=d)return null;
+    return neighbor?[other,ou,ov,false]:[k,u/d,v/d,true];
+  }
+  // Build 4x4 cells first, so an 8x8 cell sharing an edge can inherit the
+  // exact piecewise-linear boundary of its lower-resolution neighbor.
+  const sorted=[...levels].sort((a,b)=>a[1]-b[1]);
+  // Adjacent cells share height/material samples. Cache just the edge
+  // points, rather than evaluating shore and road distance twice.
+  const shared=new Map(),finePitch=(nx-1)*DIV+1;
+  for(const [k,d] of sorted){
+    const i=k%nx,j=Math.floor(k/nx),s=d+1,a=new Float32Array(s*s*STRIDE);a.div=d;a.side=s;
+    for(let v=0;v<=d;v++)for(let u=0;u<=d;u++){
+      const n=v*s+u,x=lerp(gx[i],gx[i+1],u/d),z=lerp(gz[j],gz[j+1],v/d);
+      const source=edgeSource(k,i,j,u,v,d);
+      if(source){
+        for(let c=0;c<7;c++)a[n*STRIDE+c]=source[3]?coarseSample(source[0],source[1],source[2],c):sampleCell(source[0],source[1],source[2],c);
+      }else{
+        const border=u===0||v===0||u===d||v===d;
+        const key=(j*DIV+v*DIV/d)*finePitch+i*DIV+u*DIV/d;
+        let f=border?shared.get(key):null;
+        if(!f){f=field(x,z);if(border)shared.set(key,f);}
+        for(let c=0;c<7;c++)a[n*STRIDE+c]=f[c];
+      }
+    }
+    fine.set(k,a);
+  }
+  // At shared equal-resolution vertices use both sides to estimate the
+  // slope. At a mixed-resolution boundary, the coarser normals are
+  // interpolated just like its positions, so no change in shading occurs.
+  for(const [k,d] of sorted){
+    const a=fine.get(k),i=k%nx,j=Math.floor(k/nx),s=d+1,dx=(gx[i+1]-gx[i])/d,dz=(gz[j+1]-gz[j])/d;
+    for(let v=0;v<=d;v++)for(let u=0;u<=d;u++){
+      const n=v*s+u,source=edgeSource(k,i,j,u,v,d);
+      if(source){
+        for(let c=7;c<STRIDE;c++)a[n*STRIDE+c]=source[3]?coarseSample(source[0],source[1],source[2],c):sampleCell(source[0],source[1],source[2],c);
+        continue;
+      }
+      const ld=levels.get(k-1)||d,rd=levels.get(k+1)||d,td=levels.get(k-nx)||d,bd=levels.get(k+nx)||d;
+      const left=u?a[(n-1)*STRIDE]:sampleCell(k-1,1-1/ld,v/d,0);
+      const right=u<d?a[(n+1)*STRIDE]:sampleCell(k+1,1/rd,v/d,0);
+      const top=v?a[(n-s)*STRIDE]:sampleCell(k-nx,u/d,1-1/td,0);
+      const bottom=v<d?a[(n+s)*STRIDE]:sampleCell(k+nx,u/d,1/bd,0);
+      const width=(u===0?(gx[i]-gx[i-1])/ld:dx)+(u===d?(gx[i+2]-gx[i+1])/rd:dx);
+      const depth=(v===0?(gz[j]-gz[j-1])/td:dz)+(v===d?(gz[j+2]-gz[j+1])/bd:dz);
+      putNormal(a,n,(right-left)/width,(bottom-top)/depth);
+    }
+  }
+  function sample(x,z,c=0){
+    x=clamp(x,gx[0],gx[nx-1]);z=clamp(z,gz[0],gz[nz-1]);
+    const i=axisInterval(gx,x),j=axisInterval(gz,z);
+    return sampleCell(j*nx+i,(x-gx[i])/(gx[i+1]-gx[i]),(z-gz[j])/(gz[j+1]-gz[j]),c);
+  }
+  const column=c=>Float32Array.from({length:nx*nz},(_,k)=>coarse[k*STRIDE+c]);
+  return {coast,fine,coarse,sample,sampleCell,column,stride:STRIDE,div:DIV};
+}
