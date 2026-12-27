@@ -243,8 +243,8 @@ export function createTerrainClearance() {
   clearance.snowProfile=(x,z)=>{
     const g=roadGap(x,z),protect=protectedArea(x,z),plazaGap=parkingGap(x,z);
     const apron=Math.max(lodgePackingWeight(x,z),1-THREE.MathUtils.smoothstep(plazaGap,0,1.4));
-    const packed=Math.max(1-THREE.MathUtils.smoothstep(g,-.45,.40),apron);
-    const shoulder=THREE.MathUtils.smoothstep(g,-.12,.52)*(1-THREE.MathUtils.smoothstep(g,.94,2.10));
+    const packed=Math.max(1-THREE.MathUtils.smoothstep(g,-.50,.45),apron);
+    const shoulder=THREE.MathUtils.smoothstep(g,-.12,.74)*(1-THREE.MathUtils.smoothstep(g,.94,2.10));
     const roadBank=shoulder*protect*(1-apron);
     return {packed,bank:Math.max(roadBank,lodgeEdgeBankWeight(x,z)*(1-packed)*THREE.MathUtils.smoothstep(plazaGap,.35,1.45)),protect};
   };

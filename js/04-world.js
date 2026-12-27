@@ -13,7 +13,7 @@ import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepar
 import { waterOutline } from './18-shoreline.js';
 import { createTerrainStream } from './76-terrain-stream.js?v=stream7';
 import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight } from './78-snow-terrain.js?v=terrain2';
-import { createVillage, createTerrainClearance } from './19-village.js?v=terrain2';
+import { createVillage, createTerrainClearance } from './19-village.js?v=roadEdge28';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
