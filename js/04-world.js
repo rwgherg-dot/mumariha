@@ -12,8 +12,8 @@ import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepar
 
 import { waterOutline } from './18-shoreline.js';
 import { createTerrainStream } from './76-terrain-stream.js?v=stream7';
-import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight } from './78-snow-terrain.js?v=terrain1';
-import { createVillage, createTerrainClearance } from './19-village.js?v=terrain1';
+import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight } from './78-snow-terrain.js?v=terrain2';
+import { createVillage, createTerrainClearance } from './19-village.js?v=terrain2';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
@@ -75,7 +75,7 @@ function powderDepth(x,z) {
   // Their elevation is only a few decimetres; the land grade is separate.
   const drift=noise(u*.115+warp*2.3,v*.23-warp*1.8);
   const ripple=noise(u*.27+warp,v*.37-warp);
-  return .085+.13*THREE.MathUtils.smoothstep(rolling,.25,.83)+
+  return .155+.13*THREE.MathUtils.smoothstep(rolling,.25,.83)+
     .145*THREE.MathUtils.smoothstep(drift,.30,.87)+.028*ripple;
 }
 
@@ -320,7 +320,7 @@ function makeMatteSnow(material,layers,winter) {
             vec3(.993,1.,1.016);
           // The scanned clumped snow contains soil; remap it to clean
           // snow while preserving its irregular optical micro-relief.
-          if(bank>.002)edgeColor=snowyColor(snowTex(bankColor,uvBank,dxBank,dyBank,patches).rgb,.54,1.,.045,.76);
+          if(bank>.002)edgeColor=snowyColor(snowTex(bankColor,uvBank,dxBank,dyBank,patches).rgb,.83,1.,.025,.58);
           vec3 albedo=mix(mix(looseColor,roadColor,pack),edgeColor,bank);
           // Fine crystalline variation plus broader snow wind texture.
           // No static tracks, tyres, tramlines, or repeated painted strips.
@@ -347,7 +347,7 @@ function makeMatteSnow(material,layers,winter) {
           if(pack>.002)n1=snowNormal(packedNormal,uvPacked,dxPacked,dyPacked,patches);
           if(bank>.002)n2=snowNormal(bankNormal,uvBank,dxBank,dyBank,patches);
           n1.xy=mat2(.94,-.342,.342,.94)*n1.xy*.56;
-          n2.xy*=2.4;
+          n2.xy*=.85;
           vec3 blendedN=mix(mix(n0,n1,pack),n2,bank);
           blendedN.xy*=normalScale;
           normal=normalize(tbn*normalize(blendedN));
@@ -370,7 +370,7 @@ function makeMatteSnow(material,layers,winter) {
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>'snow-unified-stochastic-v6';
+  material.customProgramCacheKey=()=>'snow-unified-stochastic-v7';
   return material;
 }
 
@@ -517,7 +517,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     if(distance<=0)return [Math.max(-2,distance*.12-.04),0,0,0,1,1,1,distance];
     const {packed,bank,protect}=clearance.snowProfile(x,z);
     const coastFade=THREE.MathUtils.smoothstep(distance,0,4.0);
-    // Compact road ~2 cm; soft field ~10–30 cm. The scraped shoulder
+    // Compact road ~2 cm; soft field ~15–40 cm. The scraped shoulder
     // rises progressively, with low irregular crests rather than walls.
     const soft=powderDepth(x,z)*(.32+.68*protect);
     // Rounded scrape clumps grow only on the shoulder. Both the bank
@@ -535,7 +535,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     // not just on presets that afford full real-time terrain shadows.
     // The effect follows the same geometric lobes, and is absent on roads.
     const cavity=bank*coastFade*(1-THREE.MathUtils.smoothstep(clumps,.008,.075));
-    tint.r*=1-.15*cavity;tint.g*=1-.12*cavity;tint.b*=1-.08*cavity;
+    tint.r*=1-.04*cavity;tint.g*=1-.03*cavity;tint.b*=1-.02*cavity;
     return [height,depth,bank*coastFade,packed,tint.r,tint.g,tint.b,distance];
   },clearance.needsFine);
   const {coast,fine,coarse,stride,div}=grid;

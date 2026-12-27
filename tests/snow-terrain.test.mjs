@@ -66,8 +66,8 @@ test('scraped clumps have real rounded relief and low crests; packed centre and 
   const clumps=[],crests=[];
   for(let z=0;z<80;z+=.15)for(let x=0;x<5;x+=.15){
     const c=ploughClumps(x,z);
-    assert.ok(c>=0&&c<=.151);clumps.push(c);
-    assert.ok(Math.abs(c-ploughClumps(x+.01,z))<.015);
+    assert.ok(c>=0&&c<=.231);clumps.push(c);
+    assert.ok(Math.abs(c-ploughClumps(x+.01,z))<.025);
     const crest=snowShoulderHeight(.14,0,1,1,c,.5,.5).snow;
     crests.push(crest);
     assert.equal(snowShoulderHeight(.14,1,0,1,c,.5,.5).snow,.022);
@@ -76,8 +76,8 @@ test('scraped clumps have real rounded relief and low crests; packed centre and 
   }
   crests.sort((a,b)=>a-b);
   assert.ok(clumps.some(c=>c<.008)&&clumps.some(c=>c>.12));
-  assert.ok(crests[Math.floor(crests.length*.75)]<.30);
-  assert.ok(crests.at(-1)<.38);
+  assert.ok(crests[Math.floor(crests.length*.75)]>.36);
+  assert.ok(crests.at(-1)<=.54);
 });
 
 test('actual raycast, mixed index ranges, material and deformed snow share one surface and restore byte-for-byte',()=>{

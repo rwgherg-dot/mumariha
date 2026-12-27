@@ -24,7 +24,7 @@ function clumpLayer(x,z,spacing,seed,minRadius,maxRadius,amplitude){
     const rz=minRadius+(maxRadius-minRadius)*clumpHash(i,j,17483^seed);
     const d2=(dx/rx)**2+(dz/rz)**2;
     if(d2>=1)continue;
-    const cap=(1-d2)**2;
+    const cap=(1-d2)**1.5;
     high=Math.max(high,cap*amplitude*(.55+.45*clumpHash(i,j,512181^seed)));
   }
   return high;
@@ -32,13 +32,14 @@ function clumpLayer(x,z,spacing,seed,minRadius,maxRadius,amplitude){
 export function ploughClumps(x,z){
   // The sub-metre piles have smaller irregular fragments between them,
   // rather than one identical rounded ridge repeated along the road.
-  const large=clumpLayer(x,z,.80,0,.43,.81,.125);
-  const fragments=clumpLayer(x+.13,z-.21,.53,812117,.42,.71,.068);
-  return Math.min(.15,Math.max(large,fragments+large*.25));
+  const large=clumpLayer(x,z,.88,0,.48,.84,.21);
+  const fragments=clumpLayer(x+.13,z-.21,.53,812117,.42,.75,.10);
+  return Math.min(.23,Math.max(large,fragments+large*.30));
 }
 export function snowShoulderHeight(soft,packed,bank,coastFade,clumps,broad,detail){
-  const target=.20+.035*broad+.018*detail+clumps;
-  const height=bank*Math.max(.028,target-soft);
+  // The ploughed pile is additional snow above the undisturbed field,
+  // not a texture band whose height disappears into the powder.
+  const height=bank*Math.min(.39,Math.max(.18,.37-soft)+.025*broad+.018*detail+clumps*.95);
   return {bankHeight:height,snow:coastFade*(soft*(1-packed)+.022*packed+height)};
 }
 export function triangle(a,b,c,d,u,v){

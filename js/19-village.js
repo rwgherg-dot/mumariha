@@ -236,16 +236,17 @@ export function createTerrainClearance() {
     return amount;
   }
   const clearance=(x,z)=>Math.min(protectedArea(x,z),THREE.MathUtils.smoothstep(roadGap(x,z),1.0,7.5));
-  clearance.isCleared=(x,z)=>roadGap(x,z)<=0||(parkingGap(x,z)<=0&&(lodgePackingWeight(x,z)>.16||lodgeEdgeBankWeight(x,z)<.18));
+  clearance.isCleared=(x,z)=>roadGap(x,z)<=0||parkingGap(x,z)<=0;
   clearance.roadGap=roadGap;
   // Signed distance to the UNION of the actual road curves. The rounded
   // junctions and lodge apron are continuous, with no overlapping ribbons.
   clearance.snowProfile=(x,z)=>{
-    const g=roadGap(x,z),protect=protectedArea(x,z),apron=lodgePackingWeight(x,z);
-    const packed=Math.max(1-THREE.MathUtils.smoothstep(g,-.45,.65),apron);
-    const shoulder=THREE.MathUtils.smoothstep(g,-.08,.72)*(1-THREE.MathUtils.smoothstep(g,.95,2.50));
+    const g=roadGap(x,z),protect=protectedArea(x,z),plazaGap=parkingGap(x,z);
+    const apron=Math.max(lodgePackingWeight(x,z),1-THREE.MathUtils.smoothstep(plazaGap,0,1.4));
+    const packed=Math.max(1-THREE.MathUtils.smoothstep(g,-.45,.40),apron);
+    const shoulder=THREE.MathUtils.smoothstep(g,-.12,.52)*(1-THREE.MathUtils.smoothstep(g,.94,2.10));
     const roadBank=shoulder*protect*(1-apron);
-    return {packed,bank:Math.max(roadBank,lodgeEdgeBankWeight(x,z)*(1-packed)),protect};
+    return {packed,bank:Math.max(roadBank,lodgeEdgeBankWeight(x,z)*(1-packed)*THREE.MathUtils.smoothstep(plazaGap,.35,1.45)),protect};
   };
   clearance.bankWeight=(x,z)=>clearance.snowProfile(x,z).bank;
   clearance.needsFine=(x,z,r)=>{
@@ -254,7 +255,7 @@ export function createTerrainClearance() {
     const g=roadGap(x,z);
     // Only the actual shoulder near the base needs ~22 cm triangles.
     // Far roads and apron/edge transitions use 45–95 cm subdivisions.
-    if(x>-210&&x<15&&z>-110&&z<145&&g>-.25-r&&g<1.6+r)return 8;
+    if(x>-210&&x<15&&z>-110&&z<145&&g>-.25-r&&g<2.1+r)return 8;
     return (g>-.65-r&&g<2.8+r)||parkingGap(x,z)<4.0+r?4:0;
   };
   return clearance;
