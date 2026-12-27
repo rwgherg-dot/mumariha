@@ -25,21 +25,28 @@ async function mapTexture(name, color = false) {
 }
 
 // Full-resolution original material maps, not resized or transcoded.
-export function loadWinterMaterial(kind) {
-  if (!groups[kind]) return Promise.reject(new Error('Unknown winter material: ' + kind));
-  if (!materialCache.has(kind)) {
-    const [color,normal,rough] = groups[kind];
-    const promise = Promise.all([mapTexture(color,true),mapTexture(normal),mapTexture(rough)])
-      .then(([map,normalMap,roughnessMap])=>({map,normalMap,roughnessMap}))
-      .catch(error=>{materialCache.delete(kind);throw error});
-    materialCache.set(kind,promise);
+function cachedTexture(name,color=false){
+  if(!materialCache.has(name)){
+    materialCache.set(name,mapTexture(name,color).catch(error=>{
+      materialCache.delete(name);
+      throw error;
+    }));
   }
-  return materialCache.get(kind);
+  return materialCache.get(name);
+}
+
+export async function loadWinterMaterial(kind,detail=true) {
+  if (!groups[kind]) throw new Error('Unknown winter material: '+kind);
+  const [color,normal,rough]=groups[kind];
+  const [map,normalMap,roughnessMap]=await Promise.all([
+    cachedTexture(color,true),detail?cachedTexture(normal):null,cachedTexture(rough)
+  ]);
+  return {map,normalMap,roughnessMap};
 }
 
 export function prepareWinterMaps(maps, colorRepeat, detailRepeat=colorRepeat) {
   maps.map.repeat.setScalar(colorRepeat);
-  maps.normalMap.repeat.setScalar(detailRepeat);
+  maps.normalMap?.repeat.setScalar(detailRepeat);
   maps.roughnessMap.repeat.setScalar(detailRepeat);
   return maps;
 }

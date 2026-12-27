@@ -638,3 +638,11 @@
 #game #overlay #session-pending {font-size:16px;border-left:2px solid #ddd;padding-left:14px;color:#eee}
 #session-confirm:not([hidden]) {display:grid;gap:8px}
 #game #overlay #catch-screen .field-notes {align-content:start}
+
+#game #overlay #loading::after {content:none}
+#game #overlay #loading h2 {font:500 clamp(20px,3vw,26px)/1.2 var(--display);letter-spacing:.015em}
+#loading-progress {width:100%;height:4px;border:0;background:#ffffff30;accent-color:white}
+#loading-progress::-webkit-progress-bar {background:transparent}
+#loading-progress::-webkit-progress-value {background:white}
+#loading-progress::-moz-progress-bar {background:white}
+#game #overlay #loading #loading-count {font-variant-numeric:tabular-nums;color:#ccc;font-size:13px}

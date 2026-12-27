@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
   <link rel="stylesheet" href="./admin.css?v=odds1">
   <link rel="stylesheet" href="./holiday.css?v=gift1">
-  <link rel="stylesheet" href="./mono.css?v=ice6">
+  <link rel="stylesheet" href="./mono.css?v=entry8">
   <link rel="stylesheet" href="./cafe.css?v=kitchen4">
   <link rel="stylesheet" href="./career.css?v=book3">
   <link rel="stylesheet" href="./guidance.css?v=lake3">
@@ -33,7 +33,17 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=ice6"></script>
+  <script>
+    window.addEventListener('error',function(event){
+      if(event.target?.id!=='game-module')return;
+      document.getElementById('loading-message').textContent='Не удалось загрузить игру';
+      document.getElementById('loading-count').textContent='Проверьте подключение к интернету';
+      document.getElementById('loading-progress').hidden=true;
+      document.getElementById('loading-retry').hidden=false;
+    },true);
+    document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
+  </script>
+  <script id="game-module" type="module" src="./03-game.js?v=entry8"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -42,7 +52,7 @@
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
-  <main id="game" class="game" aria-label="Зимняя рыбалка" hidden>
+  <main id="game" class="game" aria-label="Зимняя рыбалка" data-screen="loading">
     <canvas id="viewport" tabindex="-1" aria-label="Игровое поле"></canvas>
     <div class="game-vignette"></div>
     <header class="game-header">
@@ -116,7 +126,11 @@
     <button id="restore-hud" class="hud-button" type="button" aria-label="Вернуть интерфейс">Вернуть интерфейс</button>
     <div id="overlay" class="overlay">
       <section id="loading" class="menu-card" aria-live="polite">
-        <div class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</div><h2>Готовим снасти</h2><p id="loading-message">Загружаем зимний залив.</p>
+        <div class="lake-brand"><svg class="bay-mark" viewBox="0 0 70 60" aria-hidden="true"><circle cx="46" cy="18" r="12" fill="currentColor"/><path fill="currentColor" d="M1 41L13 25H6L17 12H11L22 0L33 12H27L38 25H31L43 41ZM44 41L53 31H49L58 20L67 31H63L70 41Z"/><path d="M3 48Q18 44 35 48T67 48M13 55Q24 52 35 55T57 55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Мумариха</div>
+        <h2 id="loading-message">Запускаем игру</h2>
+        <progress id="loading-progress" aria-labelledby="loading-message"></progress>
+        <p id="loading-count" aria-live="off">Подключаем модули игры</p>
+        <button id="loading-retry" type="button" hidden>Повторить</button>
       </section>
 
       <section id="start-screen" class="menu-card lake-full" hidden aria-labelledby="start-title">

@@ -5,12 +5,12 @@ import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
 import { createHoliday } from './js/49-holiday.js?v=ice6';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=fleet1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=stream7';
 import { createFishingMap } from './js/39-map.js?v=winter2';
 import { createCatchView } from './js/31-catch.js?v=ice6';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=roads5';
+import { createWorld } from './js/04-world.js?v=stream7';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ice6';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=winter2';
@@ -26,7 +26,7 @@ import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=roads5';
+import { createGraphics } from './js/33-graphics.js?v=stream7';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 
@@ -177,7 +177,46 @@ function changeScreen(next) {
   if (game && screen==='playing') game.holiday.update(game.player.position,true);
 }
 
-function launch() {
+const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+
+// Track the initial Three.js assets only. Later trips still stream sectors.
+function startupAssets(){
+  const manager=THREE.DefaultLoadingManager;
+  const {onStart,onProgress,onLoad}=manager;
+  const bar=find('loading-progress'),label=find('loading-count');
+  let resolve,settle,timer;
+  const ready=new Promise(done=>{resolve=done});
+  function finish(){
+    clearTimeout(timer);
+    cancelAnimationFrame(settle);
+    Object.assign(manager,{onStart,onProgress,onLoad});
+    resolve();
+  }
+  function progress(url,done,total){
+    bar.max=total;
+    bar.value=done;
+    label.textContent='Ресурсы  ·  '+done+' / '+total;
+  }
+  manager.onStart=(...args)=>{
+    cancelAnimationFrame(settle);
+    progress(...args);
+    onStart?.apply(manager,args);
+  };
+  manager.onProgress=(...args)=>{
+    progress(...args);
+    onProgress?.apply(manager,args);
+  };
+  manager.onLoad=()=>{
+    settle=requestAnimationFrame(finish);
+    onLoad?.call(manager);
+  };
+  // A stalled optional download can finish in the background.
+  timer=setTimeout(finish,12000);
+  return {ready,finish};
+}
+
+async function launch() {
+  if(screen==='loading')return;
   ui.showGame();
   if (game) {
     resize();
@@ -185,10 +224,25 @@ function launch() {
     return;
   }
   changeScreen('loading');
+  const message=find('loading-message'),label=find('loading-count');
+  message.textContent='Готовим зимний залив';
+  label.textContent='Создаём ландшафт';
+  await nextPaint();
+  const assets=startupAssets();
   try {
     game = buildGame();
     graphics.apply(game);
     resize();
+    message.textContent='Загружаем мир';
+    await assets.ready;
+    message.textContent='Готовим место старта';
+    label.textContent='Настраиваем освещение';
+    find('loading-progress').removeAttribute('value');
+    await nextPaint();
+    const {player,world,camera}=game;
+    player.update(0,{busy:true,canWalk:world.canWalk,surfaceHeight:world.surfaceHeight,speedFactor:1});
+    world.update(0,camera);
+    graphics.render(game);
     if (account.hasAccount()) changeScreen('start');
     else {
       accountReturn = 'start';
@@ -198,7 +252,11 @@ function launch() {
     requestAnimationFrame(frame);
   } catch (error) {
     console.error(error);
-    find('loading-message').textContent = 'Не удалось запустить 3D-сцену. Проверь, что в браузере включён WebGL 2.';
+    assets.finish();
+    find('loading-retry').hidden=false;
+    find('loading-progress').hidden=true;
+    label.textContent='';
+    message.textContent = 'Не удалось запустить 3D-сцену. Проверь, что в браузере включён WebGL 2.';
   }
 }
 
@@ -937,7 +995,7 @@ window.addEventListener('keydown', (event) => {
     if(!event.repeat) setCleanView(!root.classList.contains('clean-view'));
     return;
   }
-  if (screen === 'site' || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
+  if (screen === 'loading' || screen === 'site' || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
   if (screen === 'admin' && desk.confirming) return;
   if (event.code === 'F2' && game?.admin.allowed && ['pause','playing','admin'].includes(screen)) {
     event.preventDefault();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {cameraRadius} from './76-terrain-stream.js?v=stream7';
 import { GLTFLoader } from '../assets/vendor/three-addons/loaders/GLTFLoader.js';
 
 // 128 × 128 mask traced from the player's marked-up gameplay map.
@@ -108,15 +109,67 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
       lastScan=-Infinity;
     },undefined,err=>{loadingNear=false;nearFailed=true;console.warn('Detailed spruce unavailable; using lightweight LOD.',err);});
   }
+  // Keep deterministic placement data; allocate instancing buffers only
+  // for cells within range. A wider exit radius avoids churn on boundaries.
+  const cells=[];
+  let view=null, lastX=Infinity, lastZ=Infinity, lastRadius=-1;
+  function configure(mesh){
+    mesh.count=Math.round(mesh.userData.treeCount*options.trees/100);
+    mesh.visible=mesh.count>0;
+    mesh.castShadow=Boolean(options.shadows);
+    if(mesh.material.map)mesh.material.map.anisotropy=Math.min(4,options.filtering||1);
+  }
+  function attach(cell){
+    const {asset,trees,type}=cell;
+    const mesh=new THREE.InstancedMesh(asset.geometry,asset.material,trees.length);
+    mesh.userData.treeCount=trees.length;
+    mesh.userData.forestShade=true;
+    mesh.name='Mapped woodland '+type;
+    for(let i=0;i<trees.length;i++){
+      const p=trees[i];
+      mesh.setMatrixAt(i,poseAt(p));
+      mesh.setColorAt(i,color.setRGB(p.tone,p.tone,p.tone));
+      p.mesh=mesh;p.index=i;
+    }
+    mesh.computeBoundingSphere();
+    mesh.matrixAutoUpdate=false;
+    mesh.receiveShadow=true;
+    configure(mesh);
+    scene.add(mesh);meshes.push(mesh);
+    cell.mesh=mesh;
+    if(type==='spruceFar')spruceBatches.push(cell);
+  }
+  function detach(cell){
+    const mesh=cell.mesh;
+    if(active.some(p=>p.mesh===mesh))restore();
+    for(const p of cell.trees)p.mesh=null;
+    meshes.splice(meshes.indexOf(mesh),1);
+    if(cell.type==='spruceFar')spruceBatches.splice(spruceBatches.indexOf(cell),1);
+    scene.remove(mesh);
+    mesh.dispose(); // geometry and materials belong to the shared forest atlas
+    cell.mesh=null;
+  }
+  function stream(camera,force=false){
+    if(!lowLoaded||(!camera&&!options.extreme&&!options.cinematic))return;
+    const {x,z}=camera?.position??{x:0,z:0};
+    // The farthest visible point is a corner of the far plane.
+    const radius=options.extreme||options.cinematic?Infinity:
+      cameraRadius(camera);
+    if(!force&&Math.abs(x-lastX)<12&&Math.abs(z-lastZ)<12&&radius===lastRadius)return;
+    lastX=x;lastZ=z;lastRadius=radius;
+    for(const cell of cells){
+      const dx=Math.max(0,cell.minX-x,x-cell.maxX),dz=Math.max(0,cell.minZ-z,z-cell.maxZ);
+      const range=radius+(cell.mesh?120:56);
+      const wanted=options.trees>0&&dx*dx+dz*dz<=range*range;
+      if(wanted&&!cell.mesh)attach(cell);
+      if(!wanted&&cell.mesh)detach(cell);
+    }
+  }
   function apply(next){
     restore();
     options={...next};
-    for(const mesh of meshes){
-      mesh.count=Math.round(mesh.userData.treeCount*options.trees/100);
-      mesh.visible=mesh.count>0;
-      mesh.castShadow=Boolean(options.shadows);
-      if(mesh.material.map)mesh.material.map.anisotropy=Math.min(4,options.filtering||1);
-    }
+    stream(view,true);
+    for(const mesh of meshes)configure(mesh);
     if(nearby)nearby.castShadow=Boolean(options.shadows);
     loadNear();
     lastScan=-Infinity;
@@ -128,23 +181,13 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
       if(!models.has('spruceFar')){console.warn('Forest asset lacks spruceFar');return;}
       for(const [key,trees] of batches){
         const type=key.split('/')[0],asset=models.get(type)||models.get('spruceFar');
-        const mesh=new THREE.InstancedMesh(asset.geometry,asset.material,trees.length);
-        mesh.userData.treeCount=trees.length;
-        mesh.userData.forestShade=true;
-        mesh.name='Mapped woodland '+type;
-        // Randomize the density prefix independently of the iteration order.
         for(let i=trees.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[trees[i],trees[j]]=[trees[j],trees[i]];}
-        for(let i=0;i<trees.length;i++){
-          const p=trees[i];
-          mesh.setMatrixAt(i,poseAt(p));
-          mesh.setColorAt(i,color.setRGB(p.tone,p.tone,p.tone));
-          p.mesh=mesh;p.index=i;
+        let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
+        for(const p of trees){
+          minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);
+          minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);
         }
-        mesh.computeBoundingSphere();
-        mesh.matrixAutoUpdate=false;
-        mesh.receiveShadow=true;
-        scene.add(mesh);meshes.push(mesh);
-        if(type==='spruceFar')spruceBatches.push({mesh,trees});
+        cells.push({type,asset,trees,minX,maxX,minZ,maxZ,mesh:null});
       }
       lowLoaded=true;
       apply(options);
@@ -152,6 +195,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     },undefined,err=>console.error('Could not load mapped winter forest:',err));
   }
   function update(camera){
+    view=camera;stream(camera);
     if(!lowLoaded||!nearby||!limit())return;
     const now=performance.now();if(now-lastScan<280)return;lastScan=now;
     const maxDist=mobile?26:44,max2=maxDist*maxDist;

@@ -267,6 +267,7 @@ export function createGraphics(onChange) {
       const filming = cleanView && settings.cinematic;
       const now = performance.now();
       const view = filmCamera(game, filming ? settings.film : 0, now);
+      world.updateTerrain(view,Boolean(settings.cinematic||settings.shadows||settings.reflections||settings.extreme));
       if (mobile) {
         game.transport.updateVisibility(view);
         // Secondary reflection cameras need the complete road network.

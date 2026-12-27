@@ -1,17 +1,18 @@
-import { createMappedForest } from './58-mapped-forest.js?v=forest1';
+import { createMappedForest } from './58-mapped-forest.js?v=stream7';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=fleet1';
 import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=fleet1';
-import { createSnowImprints } from './61-snow-imprints.js?v=fleet1';
+import { createSnowImprints } from './61-snow-imprints.js?v=stream7';
 import { createSnowfall } from './52-snowfall.js?v=night1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
 import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=night1';
-import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=plaza2';
+import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=stream7';
 
 import { waterOutline } from './18-shoreline.js';
 import { mobile } from './66-mobile.js';
+import { createTerrainStream } from './76-terrain-stream.js?v=stream7';
 import { createRoadVisibility } from './75-road-visibility.js?v=roads5';
 import { createVillage, createTerrainClearance } from './19-village.js?v=mobile1';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeOuterDistance } from './63-lodge-layout.js?v=plaza2';
@@ -475,7 +476,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     n.set(-dx,1,-dz).normalize().toArray(normals,(j*nx+i)*3);
   }
   const deformation=createSnowDeformation(scene,material,gx,gz,heights,looseDepth,bankWeights,normals,vertexColors,(x,z)=>shoreDistance(x,z)>0&&!clearance.isCleared(x,z));
-  const tileSize=32;
+  const tileSize=32,tiles=[];
   let tileNumber=0;
   for(let row=0;row<nz-1;row+=tileSize)for(let col=0;col<nx-1;col+=tileSize){
     const endX=Math.min(nx-1,col+tileSize),endZ=Math.min(nz-1,row+tileSize);
@@ -485,32 +486,46 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
       if(coast[j*nx+i]>-6){nearLand=true;break;}
     if(!nearLand)continue;
     const columns=endX-col+1,rows=endZ-row+1,count=columns*rows;
-    const positions=new Float32Array(count*3),uvs=new Float32Array(count*2),colors=new Float32Array(count*3),ns=new Float32Array(count*3);
-    const snowBanks=new Float32Array(count);
+    const geometry=new THREE.BufferGeometry();
     const indices=[];
+    let bottom=Infinity,top=-Infinity;
     for(let j=row;j<=endZ;j++)for(let i=col;i<=endX;i++){
-      const a=(j-row)*columns+i-col,k=j*nx+i,x=gx[i],z=gz[j];
-      positions.set([x,heights[k],z],a*3);
-      snowBanks[a]=bankWeights[k];
-      ns.set(normals.subarray(k*3,k*3+3),a*3);
-      uvs.set([x/27,z/27],a*2);
-      colors.set(vertexColors.subarray(k*3,k*3+3),a*3);
+      const k=j*nx+i;
+      bottom=Math.min(bottom,heights[k]);top=Math.max(top,heights[k]);
       if(i<endX&&j<endZ&&Math.max(coast[k],coast[k+1],coast[k+nx],coast[k+nx+1])>-6){
-        const b=a+1,c=a+columns,d=c+1;
+        const a=(j-row)*columns+i-col,b=a+1,c=a+columns,d=c+1;
         indices.push(a,c,b,b,c,d);
       }
     }
-    const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
-    geometry.setAttribute('normal',new THREE.BufferAttribute(ns,3));
-    geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
-    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-    geometry.setAttribute('snowBank',new THREE.BufferAttribute(snowBanks,1));
+    geometry.boundingBox=new THREE.Box3(new THREE.Vector3(gx[col],bottom,gz[row]),
+      new THREE.Vector3(gx[endX],top,gz[endZ])).expandByScalar(.5);
+    geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+    function fill(){
+      const positions=new Float32Array(count*3),uvs=new Float32Array(count*2),colors=new Float32Array(count*3),ns=new Float32Array(count*3);
+      const snowBanks=new Float32Array(count);
+      for(let j=row;j<=endZ;j++){
+        const start=j*nx+col,offset=(j-row)*columns;
+        ns.set(normals.subarray(start*3,(start+columns)*3),offset*3);
+        colors.set(vertexColors.subarray(start*3,(start+columns)*3),offset*3);
+        snowBanks.set(bankWeights.subarray(start,start+columns),offset);
+        for(let i=0;i<columns;i++){
+          const a=offset+i,x=gx[col+i],z=gz[j];
+          positions[a*3]=x;positions[a*3+1]=heights[start+i];positions[a*3+2]=z;
+          uvs[a*2]=x/27;uvs[a*2+1]=z/27;
+        }
+      }
+      geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+      geometry.setAttribute('normal',new THREE.BufferAttribute(ns,3));
+      geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+      geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+      geometry.setAttribute('snowBank',new THREE.BufferAttribute(snowBanks,1));
+    }
     geometry.setIndex(indices);
     geometry.index.setUsage(THREE.DynamicDrawUsage);
     deformation.registerTile(geometry,col,row,endX,endZ,coast);
-    geometry.computeBoundingSphere();
     const snow=new THREE.Mesh(geometry,material);
+    snow.visible=false;
+    tiles.push({mesh:snow,fill});
     snow.name=tileNumber++?'Снежный покров — сектор':'Снежный покров';
     snow.userData.snowTerrain=true;
     snow.receiveShadow=true;
@@ -541,7 +556,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     const pressure=contact==="sled"&&loaded?.45:supportPressure(contact)+firmness;
     return Math.max(0,sampleGrid(heights,x,z)+.04-Math.max(snowSink(soft,pressure),deformation.offsetAt(x,z)));
   };
-  return {terrainHeight:heightAt,surfaceHeight,vehicleSurfaceHeight,deformation,ground:material};
+  return {updateTerrain:createTerrainStream(tiles),terrainHeight:heightAt,surfaceHeight,vehicleSurfaceHeight,deformation,ground:material};
 }
 
 function addShoreDetails(scene, village, surfaceHeight) {
@@ -772,7 +787,7 @@ export function createWorld(scene) {
   const imprints=createSnowImprints(area);
   const snowLayers={freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null}};
-  const { terrainHeight, surfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
+  const { updateTerrain, terrainHeight, surfaceHeight, vehicleSurfaceHeight, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
   const village = createVillage(scene, surfaceHeight, terrainHeight,clearance);
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
@@ -834,25 +849,33 @@ export function createWorld(scene) {
   }
   // The scene remains playable with its old materials if any asset cannot load.
   // The three sets arrive independently; failed downloads never prevent game startup.
-  Promise.allSettled(['fresh','packed','bank'].map(loadWinterMaterial)).then(results=>{
-    const maps=results.map(result=>result.status==='fulfilled'?result.value:null);
-    const fresh=maps[0]||maps[1]||maps[2],packed=maps[1]||fresh,bank=maps[2]||fresh;
-    if(!fresh){console.warn('New snow material unavailable, using procedural snow');return;}
-    const names=['fresh','packed','bank'];
-    [fresh,packed,bank].forEach((m,i)=>{
-      snowLayers[names[i]+'Color'].value=m.map;
-      snowLayers[names[i]+'Normal'].value=m.normalMap;
+  let requestedDetail=null,materialVersion=0;
+  function requestMaterials(detail){
+    if(requestedDetail===detail)return;
+    requestedDetail=detail;
+    const version=++materialVersion;
+    Promise.allSettled(['fresh','packed','bank'].map(kind=>loadWinterMaterial(kind,detail))).then(results=>{
+      if(version!==materialVersion)return;
+      const maps=results.map(result=>result.status==='fulfilled'?result.value:null);
+      const fresh=maps[0]||maps[1]||maps[2],packed=maps[1]||fresh,bank=maps[2]||fresh;
+      if(!fresh){console.warn('New snow material unavailable, using procedural snow');return;}
+      const names=['fresh','packed','bank'];
+      [fresh,packed,bank].forEach((m,i)=>{
+        snowLayers[names[i]+'Color'].value=m.map;
+        snowLayers[names[i]+'Normal'].value=m.normalMap;
+      });
+      applyPbr(ground,prepareWinterMaps(fresh,27/1.65));
+      layers.snow.value=fresh.map;
+      for(const mesh of packedSurfaces)applyPbr(mesh.material,prepareWinterMaps(packed,2));
+      refreshMaterialSettings();
     });
-    applyPbr(ground,prepareWinterMaps(fresh,27/1.65));
-    layers.snow.value=fresh.map;
-    for(const mesh of packedSurfaces)applyPbr(mesh.material,prepareWinterMaps(packed,2));
-    refreshMaterialSettings();
-  });
-  loadWinterMaterial('ice').then(maps=>{
-    prepareWinterMaps(maps,1,45/3.5);
-    applyPbr(ice,maps);
-    layers.pbr.value=1;
-  }).catch(error=>console.warn('Ice material unavailable',error));
+    loadWinterMaterial('ice',detail).then(maps=>{
+      if(version!==materialVersion)return;
+      prepareWinterMaps(maps,1,45/3.5);
+      applyPbr(ice,maps);
+      layers.pbr.value=1;
+    }).catch(error=>console.warn('Ice material unavailable',error));
+  }
   // Don't fetch and decode the 22 MB environment on presets without reflections.
   let hdrRequested = false,nightRequested=false,nightEnvironment=null,usingNight=false;
   function enableNightEnvironment(){
@@ -913,6 +936,7 @@ export function createWorld(scene) {
     scene.environment = reflectionsEnabled ? (usingNight&&nightEnvironment?nightEnvironment:environment) : null;
     setSnowAmount(snow, options.snowQuality);
     materialDetail=Boolean(detail);
+    requestMaterials(materialDetail);
     materialFiltering=filtering;
     refreshMaterialSettings();
   }
@@ -1067,7 +1091,7 @@ export function createWorld(scene) {
   }
 
   return {
-    updateRoads, applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
+    updateTerrain, updateRoads, applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
     reset,
     weatherForecast(seconds){
       const offset=Math.max(0,Number(seconds)||0);

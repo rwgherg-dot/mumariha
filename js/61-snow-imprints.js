@@ -184,7 +184,7 @@ export function createSnowImprints(area,{loadScans=true}={}){
     };
     let bounds=null;
     if(source.frustumCulled){
-      source.geometry.computeBoundingBox();
+      if(!source.geometry.boundingBox)source.geometry.computeBoundingBox();
       bounds=source.geometry.boundingBox;
     }
     overlay.visible=intersects(bounds);
