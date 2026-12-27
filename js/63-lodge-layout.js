@@ -10,7 +10,7 @@ export const lodgeBounds={west:(517-528)*3/1.38,east:(539-528)*3/1.38,north:(222
 
 const main={x:-11.1,z:-7.85,w:15,d:4.7}; // Three 5 m storefront bays on the west.
 const cafe={x:3.0,z:-8.9,w:8.5,d:5.8}; // Slightly behind the storefronts on the east.
-const parking={x:15.10,z:10.25,yaw:Math.PI,w:10.2,d:6.5,slots:[0,-2.7,2.7]};
+const parking={x:15.10,z:10.25,yaw:Math.PI,w:10.2,d:6.5,slots:[-2.7,0,2.7]};
 const rental={x:parking.x-parking.w/2-4.3/2,z:parking.z-parking.d/2+4.4/2,w:4.3,d:4.4,yaw:Math.PI};
 const tree={x:-9.8,z:6.7,height:6.8,coreWidth:4.1};
 export const lodgePlan={
@@ -21,6 +21,9 @@ export const lodgePlan={
   // The new arrival zone is pedestrian-only, clear of the garage and roadway.
   spawn:{x:2.8,z:3.7,yaw:Math.PI},
   sled:{x:4.55,z:4.85,yaw:Math.PI},
+  // Free snow beside the pedestrian arrival. Additional starter sled spots
+  // prevent several new players from spawning their gear inside one another.
+  sledOverflow:[{x:.10,z:8.0},{x:2.30,z:8.0},{x:4.50,z:8.0},{x:.10,z:11.2},{x:2.30,z:11.2},{x:4.50,z:11.2}],
   // A continuous curve area, with the original road connection unchanged.
   lane:[[15.1,10.25],[15.1,4.0],[15.8,.0],[18.0,-4.2],[20.7,-8.8],[21.74,-15]],
   // Sparse tree clusters create a sheltered woodland edge. Tall crowns stay
@@ -90,6 +93,11 @@ export function lodgeServiceApproach(kind,x,z) {
   // Players cannot open a stall through its side or rear wall. The width
   // admits friends standing beside each other at a 3.7 m counter.
   return z>=lodgeServiceFront+.30&&Math.abs(x-pos[0])<=2.20;
+}
+export const lodgeSledCount=1+lodgePlan.sledOverflow.length;
+export function lodgeSledPose(index=0){
+  const spot=index===0?lodgePlan.sled:lodgePlan.sledOverflow[index-1]??lodgePlan.sled;
+  const [x,z]=lodgePoint(spot.x,spot.z);return {x,z,yaw:lodgePlan.sled.yaw};
 }
 export const lodgeParkingCount=parking.slots.length+lodgePlan.overflow.length;
 export function lodgeParkingPose(index=0) {

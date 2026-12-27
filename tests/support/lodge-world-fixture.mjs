@@ -18,6 +18,8 @@ for(const Loader of [GLTFLoader,GeneralLoader]){
 const {createWorld}=await import('../../js/04-world.js');
 const {lodgePlan,lodgePoint,lodgeOrigin,lodgeServices,lodgeLocal,lodgeParkingPoint,lodgeParkingPose,lodgeServiceFront,lodgeCafeFront,lodgeJunctionYaw,worldPoint}=await import('../../js/63-lodge-layout.js');
 const {createSnowmobile}=await import('../../js/12-snowmobile.js');
+const {fleet}=await import('../../js/68-career.js');
+const {createEquipment}=await import('../../js/10-equipment.js');
 const scene=new T.Scene(),world=createWorld(scene);
 const options={shadows:mobile?0:1024,distance:1200,trees:90,snow:0,snowQuality:0,reflections:0,detail:mobile?0:1,filtering:4,extreme:0,cinematic:0,planar:0,ice:100,aurora:0,haze:65,bloom:70,shafts:95,sharp:25};
 const normalLoads=()=>textureLoads.filter(url=>url.includes('/lodge/')&&url.endsWith('-normal.webp'));
@@ -60,11 +62,12 @@ for(let i=0;i<6;i++){
  result.curve.push({slot:i,blocked:blocked.length,peerBlocked:peerBlocked.length,first:blocked[0],peer:peerBlocked[0]});
 }
 const vehicle=createSnowmobile(scene,world,world.getParkingSpot(0));
-for(let i=0;i<6;i++){
+for(const edition of [undefined,...fleet])for(let i=0;i<6;i++){
+ vehicle.setEdition(edition);
  const curve=slotPath(i),len=curve.getLength(),n=Math.ceil(len/.15),samples=Array.from({length:n+1},(_,k)=>{
   const p=curve.getPointAt(k/n);return V(...lodgePoint(p.x,p.z))});
  const point=world.getParkingSpot(i);vehicle.reset();vehicle.parkAt(point,world.getParkingYaw(i));
- const player=point.clone();vehicle.toggle(player);let nearest=0,maxErr=0,stuck=0,last=point.clone(),done=false,elapsed=0;
+ const player=point.clone(),mount=vehicle.toggle(player);let nearest=0,maxErr=0,stuck=0,last=point.clone(),done=false,elapsed=0;
  for(let step=0;step<60*60;step++){
   const p=vehicle.position;let best=Infinity;
   for(let k=nearest;k<=Math.min(n,nearest+30);k++){
@@ -82,7 +85,7 @@ for(let i=0;i<6;i++){
   if(stuck>120)break;
   last.copy(p);
  }
- result.driver.push({slot:i,done,seconds:+elapsed.toFixed(2),progress:nearest/n,maxError:+maxErr.toFixed(3),x:vehicle.position.x,z:vehicle.position.z,remaining:Math.hypot(vehicle.position.x-samples[n].x,vehicle.position.z-samples[n].z)});
+ result.driver.push({edition:edition?.id||'rental',slot:i,mount,done,seconds:+elapsed.toFixed(2),progress:nearest/n,maxError:+maxErr.toFixed(3),x:vehicle.position.x,z:vehicle.position.z,remaining:Math.hypot(vehicle.position.x-samples[n].x,vehicle.position.z-samples[n].z)});
 }
 // Flood-fill the actual walk collision grid with conservative four-neighbour steps.
 const dim=.4,west=-23.6,north=-14.8,N=119,M=76,cell=(x,z)=>[Math.round((x-west)/dim),Math.round((z-north)/dim)],pos=(i,j)=>[west+i*dim,north+j*dim],key=(i,j)=>i+j*N;
@@ -145,13 +148,34 @@ const rows=atlas?.material.userData.signRows||[];
 const uvs=atlas?.geometry.attributes.uv;
 const h=atlas?.material.map.image.height;
 const printed=rows.map(({top,h:height,id})=>({id,vertices:uvs?Array.from({length:uvs.count},(_,i)=>uvs.getY(i)).filter(y=>y>=(h-top-height)/h&&y<=(h-top)/h).length:0}));
+const signVisibility=[];
+if(atlas&&uvs){
+ const positions=atlas.geometry.attributes.position,normals=atlas.geometry.attributes.normal;
+ const ray=new T.Raycaster();
+ for(const row of rows){
+   const verts=[];for(let i=0;i<uvs.count;i++){const y=uvs.getY(i);if(y>=(h-row.top-row.h)/h&&y<=(h-row.top)/h)verts.push(i);}
+   const center=new T.Vector3(),normal=new T.Vector3();
+   for(const i of verts){center.add(new T.Vector3().fromBufferAttribute(positions,i));normal.add(new T.Vector3().fromBufferAttribute(normals,i));}
+   center.multiplyScalar(1/verts.length);normal.normalize().transformDirection(atlas.matrixWorld);center.applyMatrix4(atlas.matrixWorld);
+   const tangent=new T.Vector3(normal.z,0,-normal.x),eye=center.clone().addScaledVector(normal,4.6);
+   eye.y=world.surfaceHeight(eye.x,eye.z)+1.65;
+   const width=Math.max(...verts.map(i=>new T.Vector3().fromBufferAttribute(positions,i).applyMatrix4(atlas.matrixWorld).sub(center).dot(tangent)));
+   const hits=[];
+   for(const offset of [-.61,0,.61]){
+     const target=center.clone().addScaledVector(tangent,width*offset);
+     ray.set(eye,target.clone().sub(eye).normalize());ray.far=eye.distanceTo(target)+.02;
+     const hit=ray.intersectObjects(meshes,false)[0];hits.push({visible:hit?.object===atlas,blocker:hit?.object.name??null,distance:hit?.distance??null});
+   }
+   signVisibility.push({id:row.id,hits});
+ }
+}
 const [jx,jz]=worldPoint(552,215),axis=[Math.cos(lodgeJunctionYaw),-Math.sin(lodgeJunctionYaw)];
 const projected=(u,v)=>{const [x,z]=worldPoint(u,v);return (x-jx)*axis[0]+(z-jz)*axis[1];};
 const tree=scene.getObjectByName('Christmas tree — snowy LOD');
 let treeLights=0,treeMeshes=0,triangles=0,treeTriangles=0;
 tree?.traverse(o=>{if(o.isMesh){treeMeshes++;const tris=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;treeTriangles+=tris*(o.isInstancedMesh?o.count:1);if(o.isInstancedMesh)treeLights=o.count;}});
 lodge.traverse(o=>{if(o.isMesh)triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});
-result.scene={meshes:meshes.length,triangles,lights:lightObjs.length,printed,left:projected(532,200),right:projected(556,216),imprints:world.imprints.count,woodRack:meshes.some(o=>o.material.userData.logEnd),treeMeshes,treeLights,treeTriangles};
+result.scene={meshes:meshes.length,triangles,lights:lightObjs.length,printed,signVisibility,left:projected(532,200),right:projected(556,216),imprints:world.imprints.count,woodRack:meshes.some(o=>o.material.userData.logEnd),treeMeshes,treeLights,treeTriangles};
 
 // Test the actual deformable terrain where the plaza meets loose snow. The
 // at-rest world remains free of pre-painted prints. Reset is part of the test.
@@ -182,6 +206,32 @@ for(let i=1;i<lodgePlan.lane.length;i++){
  if(prev)maxGrade=Math.max(maxGrade,Math.abs(y-prev.y)/Math.hypot(x-prev.x,z-prev.z));prev={x,z,y};}
 }
 result.maxGrade=maxGrade;
+result.starters=[];
+const equipment=createEquipment(scene,world,world.getSpawnPoint());
+for(let i=0;i<world.starterSledCapacity;i++){
+ equipment.reset();if(i)equipment.relocateStarter(i);
+ const s=world.getStarterSledSpot(i),[x,z]=lodgeLocal(s.x,s.z);
+ const fit=world.canFit(s.x,s.z,.65,1.18,s.yaw);
+ const playerReach=seen.has(key(...cell(x,z)));
+ const pickupYaw=i===0?Math.PI/2:Math.PI,fx=Math.sin(pickupYaw),fz=Math.cos(pickupYaw);
+ const px=s.x+3.8*fx,pz=s.z+3.8*fz;
+ const hitchNorth=world.canFit(px,pz,.94,1.74,pickupYaw)&&world.canStretchRope(s.x,s.z-1.11,s.x+2.3*fx,s.z+2.3*fz);
+ const matching=Math.hypot(equipment.state.x-s.x,equipment.state.z-s.z)<.01;
+ vehicle.setEdition(undefined);vehicle.reset();vehicle.parkAt(new T.Vector3(px,world.surfaceHeight(px,pz),pz),pickupYaw);
+ const player=vehicle.position.clone(),mount=vehicle.toggle(player);
+ const hitched=equipment.toggleVehicle(vehicle.hitch).ok;
+ let snagged=false;const start=equipment.state,initialVehicle=vehicle.position.clone();
+ const travel=()=>Math.hypot(initialVehicle.x-vehicle.position.x,initialVehicle.z-vehicle.position.z);
+ for(let k=0;k<600&&travel()<4.2;k++){
+   const throttle=clamp((1.5-vehicle.speed)*.55+.10,0,1);
+   vehicle.update(1/60,{throttle,steer:0,towing:true});
+   player.copy(vehicle.position);
+   if(equipment.update(1/60,player,vehicle.forward,vehicle.hitch))snagged=true;
+ }
+ result.starters.push({i,x,z,fit,playerReach,hitchNorth,matching,mount,hitched,snagged,
+   tow:equipment.state.tow,moved:Math.hypot(start.x-equipment.state.x,start.z-equipment.state.z),vehicleMoved:travel(),
+   locked:!equipment.canRelocateStarter()});
+}
 return result;
 }
 

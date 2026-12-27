@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lodgeParkingPose,lodgeParkingCount} from '../js/63-lodge-layout.js';
-import {chooseLodgeParking,mustYieldParking} from '../js/69-lodge-parking.js';
+import {lodgeParkingPose,lodgeParkingCount,lodgeSledPose,lodgeSledCount} from '../js/63-lodge-layout.js';
+import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from '../js/69-lodge-parking.js';
 const spots=Array.from({length:lodgeParkingCount},(_,i)=>lodgeParkingPose(i));
 const peer=(id,i,extra={})=>({id,phase:'idle',vehicle:{...spots[i],speed:0,...extra}});
 test('covered parking is allocated before any overflow, six users do not overlap',()=>{
@@ -48,6 +48,7 @@ test('real transport waits with a full garage and restores a model only after a 
   transport.setRoster(full,'me',1);
   assert.equal(transport.parkingSlot,-1);
   assert.equal(transport.canRentNow(),false);
+  assert.ok(transport.canChangeVehicle(),'no assigned vehicle is available to drive back; menu still usable');
   assert.equal(transport.snapshot().vehicle,null);
   assert.ok(transport.canReturnRental(),'can end an active rental without an inaccessible vehicle');
   transport.updateVisibility({position:world.getParkingSpot(0)});
@@ -72,4 +73,17 @@ test('a manually mounted and parked vehicle is not repositioned by the roster',(
   transport.setRoster([peer('a',slot)],'me',2);
   assert.equal(transport.parkingSlot,slot);
   assert.ok(transport.vehiclePosition.equals(old));
+});
+
+test('several arrivals get distinct full-size starter sled bays; an unused bay stays stable',()=>{
+  const bays=Array.from({length:lodgeSledCount},(_,i)=>lodgeSledPose(i)),roster=[];
+  for(let i=0;i<bays.length;i++){
+    const id='new-'+i,k=chooseStarterSled(id,roster,bays);
+    assert.ok(k>=0);assert.equal(chooseStarterSled(id,roster,bays,k),k);
+    roster.push({id,sled:{...bays[k],tow:'none',speed:0}});
+  }
+  assert.equal(chooseStarterSled('another',roster,bays),-1);
+  assert.equal(mustYieldStarterSled('b',bays[0],[{id:'a',sled:bays[0]}]),true);
+  assert.equal(mustYieldStarterSled('a',bays[0],[{id:'b',sled:bays[0]}]),false);
+  assert.equal(mustYieldStarterSled('b',bays[0],[{id:'a',sled:{...bays[0],tow:'hand'}}]),false);
 });

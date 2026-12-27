@@ -1,10 +1,10 @@
-import {chooseLodgeParking,mustYieldParking} from './69-lodge-parking.js';
+import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from './69-lodge-parking.js?v=base27l';
 import {vehicleById} from './68-career.js';
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=fleet1';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
-import { createRemoteSled } from './10-equipment.js?v=mobile1';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27j';
+import { createRemoteSled } from './10-equipment.js?v=base27l';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27l';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -14,6 +14,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const vehicle = createSnowmobile(scene, world, spawn,vehicleById(storage.state.market.career.active));
   const garage = vehicle.position.clone();
   const parkingSpots=Array.from({length:world.parkingCapacity||3},(_,i)=>world.getParkingSpot(i));
+  const starterSpots=Array.from({length:world.starterSledCapacity||0},(_,i)=>world.getStarterSledSpot(i));
   let garageSlot=0,garageYaw=world.parkingYaw,automaticParking=true;
   const models = new Map();
   const anchor = new THREE.Vector3();
@@ -229,11 +230,21 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     setRoster(values, id, now, clockOffset) {
       const previousId = localId;
       roster = values; motion.push(values, now, clockOffset); localId = id ?? null;
+      const first=Boolean(localId&&localId!==previousId);
+      // Resolve initial gear overlap only while the player is still in the
+      // arrival area and has not moved, opened or used their starter sled.
+      if(localId&&starterSpots.length&&equipment.canRelocateStarter?.()&&!mode()){
+        const arrival=world.getSpawnPoint(),slot=equipment.starterSlot;
+        if(Math.hypot(player.position.x-arrival.x,player.position.z-arrival.z)<10&&
+          (first||mustYieldStarterSled(localId,starterSpots[slot],values))){
+          const next=chooseStarterSled(localId,values,starterSpots,slot);
+          if(next>=0&&next!==slot)equipment.relocateStarter(next);
+        }
+      }
       if(localId&&automaticParking&&!vehicle.riding&&equipment.state.tow!=='vehicle'&&(atGarage()||garageSlot<0)){
         // Resolve only automatic spawns. Never teleport a vehicle that a
         // player drove back and parked manually. If every place is occupied,
         // hide the unassigned model and retry on the next real roster.
-        const first=localId!==previousId;
         if(first||garageSlot<0||mustYieldParking(localId,vehicle.position,values,hasVehicle())){
           const slot=chooseLodgeParking(localId,values,parkingSpots,first?-1:garageSlot);
           if(slot<0)garageSlot=-1;
@@ -260,7 +271,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       previousYaw = null;
     },
     canReturnRental:canReturn,
-    canChangeVehicle:()=>!mode()&&atGarage()&&equipment.state.tow!=='vehicle',
+    canChangeVehicle:()=>!mode()&&(atGarage()||garageSlot<0)&&equipment.state.tow!=='vehicle',
     syncVehicle,
     returnRental,
     useVehicle() {

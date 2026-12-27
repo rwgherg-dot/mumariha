@@ -59,7 +59,7 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
   let tab='rent',selection=fleet[0],confirmation=null;
   function renderGarage(){
     const c=state.market.career, a=career(state),q=storage.rentalStatus();
-    const active=vehicleById(c.active),waiting=getGame().transport.parkingSlot<0;
+    const active=vehicleById(c.active),waiting=(getGame()?.transport?.parkingSlot??0)<0;
     const rent=tab==='rent',owned=tab==='owned';
     for(const button of document.querySelectorAll('[data-garage]'))button.setAttribute('aria-pressed',String(button.dataset.garage===tab));
     el('rent-pane').hidden=!rent;

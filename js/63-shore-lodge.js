@@ -2,10 +2,10 @@ import { mobile } from './66-mobile.js';
 import * as T from 'three';
 import { loadWinterMaterial } from './43-winter-materials.js?v=plaza2';
 import { festoonParts } from './65-festoon-model.js';
-import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27j';
+import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27l';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
-import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27j';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27j';
+import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27l';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27l';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -211,12 +211,12 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   function cylinder(mat,x,y,z,r,h,top=r,segments=12,rx=0,ry=0,rz=0){
     return add(mat,new T.CylinderGeometry(top,r,h,segments),x,y,z,rx,ry,rz);
   }
-  function sphere(mat,x,y,z,w,h,d,segments=12){
-    const g=new T.SphereGeometry(1,segments,8);g.scale(w,h,d);return add(mat,g,x,y,z);
+  function sphere(mat,x,y,z,w,h,d,segments=12,rings=8){
+    const g=new T.SphereGeometry(1,segments,rings);g.scale(w,h,d);return add(mat,g,x,y,z);
   }
-  function tube(mat,a,b,r=.028,segments=8){
+  function tube(mat,a,b,r=.028,segments=8,open=false){
     const v=new T.Vector3(...b).sub(new T.Vector3(...a));
-    const g=new T.CylinderGeometry(r,r,v.length(),segments);
+    const g=new T.CylinderGeometry(r,r,v.length(),segments,1,open);
     q.setFromUnitVectors(UP,v.normalize());
     const mid=new T.Vector3(...a).add(new T.Vector3(...b)).multiplyScalar(.5);
     g.applyMatrix4(transform.compose(mid,q,one));
@@ -576,6 +576,22 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       for(let j=0;j<3;j++)box(m.cream,a+.02*j,sy+.98+j*.024,z+.075,.38,.021,.27,0,j*.08);
       box(m.prop[3],a+.34,sy+1.04,z+.10,.10,.15,.10);
     }
+    if(i===1){
+      // A tiny display of actual winter rods hung against the left end wall.
+      // Keep every shaft on the flank, never across the sign or counter.
+      const rackX=cx-opening/2-.35,frontZ=z+.225;
+      box(m.wood,rackX,sy+1.23,frontZ,.45,.12,.17);
+      box(m.wood,rackX,sy+1.91,frontZ,.45,.12,.17);
+      for(let j=0;j<2;j++){
+        const X=rackX+(j-.5)*.18,Y=sy+1.27+j*.055,Z=frontZ+.115;
+        const tip=[X-.067,Y+.69,Z-.006];
+        cylinder(m.prop[j===0?2:3],X,Y+.09,Z,.034,.18,.03,8);
+        tube(m.iron,[X,Y+.17,Z],tip,.009,6);
+        sphere(m.iron,X+.035,Y+.16,Z,.055,.058,.022,10);
+        sphere(m.trimMark,X+.047,Y+.16,Z+.018,.031,.033,.011,8);
+        tube(m.iron,[tip[0]-.008,tip[1]-.02,tip[2]],[tip[0]+.018,tip[1]+.045,tip[2]],.006,5);
+      }
+    }
     const [wx,wz]=lodgePoint(...lodgeServices[i===0?'fish':i===1?'shop':'map']);
     createLodgeTrader(scene,wx,sy+.025,wz,kind);
     // Shared roof added once below, leaving each stall its own fascia.
@@ -894,6 +910,30 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
     solid(x,z,w+.12,d+.12,yaw);
   }
+  // Sparse winter shrubs hug the outside of the enclosure. Their stems
+  // are original low-poly geometry, not repeated green summer bushes.
+  function winterShrub(x,z,h,seed){
+    const Y=ground(x,z);
+    for(let i=0;i<(mobile?4:5);i++){
+      const a=i*2.399+seed,dx=(.14+.055*(i%3))*Math.cos(a),dz=(.14+.06*(i%3))*Math.sin(a);
+      const H=h*(.68+.21*Math.sin(i*2.7+seed)),bottom=[x+.04*Math.cos(a),Y+.09,z+.04*Math.sin(a)];
+      const mid=[x+dx*.62,Y+H*.54,z+dz*.62],end=[x+dx,Y+H,z+dz];
+      tube(m.shelf,bottom,mid,.014,mobile?3:5,true);tube(m.shelf,mid,end,.009,mobile?3:5,true);
+      for(const side of [-1,1]){
+        const v=[mid[0]+dx*.36-Math.sin(a)*side*.075,mid[1]+H*.24,mid[2]+dz*.36+Math.cos(a)*side*.075];
+        tube(m.shelf,mid,v,.007,mobile?3:5,true);
+      }
+      if(i%2===0)sphere(m.snow,mid[0],mid[1]+.025,mid[2],.067,.041,.070,mobile?5:7,mobile?3:5);
+    }
+    // Shallow wind-deposited snow at the base, only outside player routes.
+    snowMound(x,z,.29+.055*Math.sin(seed),.15,seed);
+  }
+  for(const [x,z,h,seed] of [[-24.25,-8.2,.56,1],[-24.4,-1.7,.74,2],[-24.33,4.7,.52,3],
+    [-24.35,10.3,.63,4],[-20.8,15.15,.66,5],[-16.1,15.20,.52,6],[-11.8,15.4,.74,7],
+    [-6.9,15.18,.56,8],[-1.95,15.33,.68,9],[-18.6,-15.0,.62,10],[-8.2,-15.1,.55,11]]){
+    const [X,Z]=lodgePoint(x,z);
+    if(roadGap(X,Z)>1.25&&!collisions.blocks(X,Z,.38))winterShrub(x,z,h,seed);
+  }
   const fenceClear=(x,z)=>roadGap(...lodgePoint(x,z))>.85;
   function fence(points,spacing=2.45){
     for(let j=1;j<points.length;j++){
@@ -1095,7 +1135,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   // A continuous vertical beam joins the office and the garage facade.
   const joinX=k.x+k.w/2,joinY=Math.min(kRoofFront,bayBase+roofFront);
   box(m.wood,joinX,(joinY+kf)/2,kz-.06,.24,joinY-kf,.27);
-  festoon([k.x-k.w/2+.09,kRoofFront-.18,kz-.29],[joinX-.08,kRoofFront-.18,kz-.29],.15,.34);
+  // Keep the illuminated string deliberately below the printed board,
+  // not in front of its lettering. Both ends are fixed to the jambs.
+  festoon([k.x-k.w/2+.09,kf+2.06,kz-.29],[joinX-.08,kf+2.06,kz-.29],.075,.34);
   lamp(k.x,kf+2.15,kz+.32,14,7.5,0xffd9aa,.28);
   const [kxw,kzw]=lodgePoint(...lodgeServices.rental);
   createLodgeTrader(scene,kxw,kf+.025,kzw,'rental',Math.PI);
@@ -1155,16 +1197,17 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   const [jx,jz]=worldPoint(552,215);
   for(let off=6.5;off<13;off+=.35){
     const X=jx-.9,Z=jz+off,yaw=lodgeJunctionYaw;
-    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const c=Math.cos(yaw),s=Math.sin(yaw),faceOffset=.145;
     // Check the board itself as well as the post. Its arrows correspond
     // to the actual left (village) and right (lake) turn for arriving drivers.
     if(roadGap(X,Z)<1.4||collisions.blocks(X,Z,1.05)||
-       [-1,0,1].some(t=>roadGap(X+c*t*1.42,Z-s*t*1.42)<.55))continue;
+       [-1,0,1].some(t=>roadGap(X+s*faceOffset+c*t*1.42,Z+c*faceOffset-s*t*1.42)<.55))continue;
     const x=X-lodgeOrigin.x,z=Z-lodgeOrigin.z,y=ground(x,z);
     box(m.stone,x,y+.16,z,.42,.33,.42,0,yaw);
     box(m.wood,x,y+1.32,z,.18,2.52,.18,0,yaw);
-    sign(5,x,y+2.10,z,2.78,.53,yaw);
-    sign(6,x,y+1.39,z,2.78,.53,yaw);
+    // Board faces must sit in front of the central post, not through it.
+    sign(5,x+s*faceOffset,y+2.10,z+c*faceOffset,2.78,.53,yaw);
+    sign(6,x+s*faceOffset,y+1.39,z+c*faceOffset,2.78,.53,yaw);
     solid(x,z,.45,.45,yaw);
     break;
   }
