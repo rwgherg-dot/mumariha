@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRemoteFishModel } from './06-fishing.js?v=fightIce28';
+import { createRemoteFishModel } from './06-fishing.js?v=flagCatch28';
 import { fishPrice, FISH_STOCK } from './20-tackle.js?v=betaBalance1';
 
 const number = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});

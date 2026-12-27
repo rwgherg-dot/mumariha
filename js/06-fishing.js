@@ -524,7 +524,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let flurry = 0;
   let clearStartSnow = 0;
   let resumeAfterClearing = 'idle';
-  let darkness = false, nightBite = false;
+  let darkness = false;
   let nearHole = null;
   let activeHole = null;
   let nearIceFish = null, aimedIceFish=null, fishAimDistance=Infinity;
@@ -748,8 +748,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       const hasWater=Boolean(hole||canDrill(location.x,location.z));
       const hotspot=hasWater&&inHotspot(location),deepTrophy=hasWater&&inDeepTrophy(location);
       const conditions=fishingWeather(weather),lure=ITEMS.minnow;
-      // A flag stores the night and trophy state. The species is drawn on
-      // hooking with no vertical/deep-zone/school multipliers.
+      // The minnow pool is sampled when the flag rises, independently of rod depth.
       const raw=contextualCatchShares(lure,conditions.dark,rules,null,hotspot,false,null,deepTrophy);
       return {weights:forecastShares(raw),grades:weightedHotspotGrades(rules.grades,forecastShares(raw),hotspot,deepTrophy),
         fallback:!Object.values(raw).some(n=>n>0),tipUp:true,
@@ -1047,10 +1046,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (phase !== 'idle' && phase !== 'seated') return false;
     const hole = phase === 'seated' ? activeHole : findNearby(position);
     if (!hole?.tipUp?.ready) return false;
-    const { bait, gear, nightBite: flagAtNight, hotspot, deepTrophy } = hole.tipUp;
+    const { bait, gear, fish } = hole.tipUp;
     removeTipUp(hole);
     activeHole = hole;
-    beginFight(bait, null, gear, flagAtNight, hotspot,false,deepTrophy);
+    beginFight(fish, bait, null, gear);
     return true;
   }
 
@@ -1124,9 +1123,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         }
         if (!loadout) baitStock[minnow]--;
         tipUp.ready = true;
-        tipUp.nightBite = darkness;
-        tipUp.hotspot = inHotspot(hole.position);
-        tipUp.deepTrophy=inDeepTrophy(hole.position);
+        tipUp.fish = rollFish(ITEMS.minnow, darkness, rules, null, inHotspot(hole.position), false, null, inDeepTrophy(hole.position));
         tipUp.mark = sessionTime + TIPUP_RESPONSE_SECONDS;
         if (hole.position.distanceToSquared(position) < (tipUp.gear.noticeRange || 25) ** 2) {
           sound.play('bite', 0.67);
@@ -1158,12 +1155,11 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const savedAngle=jigNod, savedVelocity=nodVelocity;
     resetJigging();
     jigNod=savedAngle; nodVelocity=savedVelocity;
-    beginFight(usedBait,rig,null,nightBite,false,clean);
+    beginFight(hooked, usedBait, rig, null, clean);
   }
 
-  function beginFight(bait, tackle = rig, tipUp = null, bittenAtNight = nightBite, hotspot = false, clean = false,deepTrophy=false) {
+  function beginFight(species, bait, tackle, tipUp, clean = false) {
  const lure = bait.id === 'jig' ? tackle?.lure ?? ITEMS[STARTER.lure] : ITEMS[bait.id];
-    const species = !tipUp && hooked ? hooked : rollFish(lure, bittenAtNight, rules, null, hotspot,false,null,deepTrophy);
     // Heavy fish pull harder, but the angler can always play them out.
     const overload = Math.max(0,species.massKg/(tackle?.rod?.comfort || 3)-1);
     species.strength *= .90 + .07*species.grade + Math.min(.18,overload*.05);
@@ -1580,7 +1576,6 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         const chance = rules.real ? rules.real / 100 : getRealBiteChance(rod);
         if (Math.random() < chance) {
           biteWindow = (BITE_SECONDS + tackleReactionBonus(rig, usedBait.id)) * rules.reaction / 100;
-          nightBite = darkness;
           const lure = usedBait.id === 'jig' ? rig?.lure ?? ITEMS[STARTER.lure] : ITEMS[usedBait.id];
           hooked = rollFish(lure, darkness, rules, drop, inHotspot(activeHole.position),inDeepZone(activeHole.position),school,inDeepTrophy(activeHole.position),activeHole);
           hooked.hookDepth = drop.depth;

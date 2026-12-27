@@ -69,7 +69,7 @@ test('forecast UI lists every fish, switches all three sections and refreshes wi
   tabs[2].click();assert.equal(ids.get('fish-guide').hidden,false);
 });
 
-test('real fishing controller forecasts selected bait, actual cast and zone access without consuming bait',async()=>{
+test('real fishing controller forecasts selected bait, actual cast and zone access without consuming bait',async(t)=>{
   const savedDocument=globalThis.document,savedStorage=globalThis.localStorage;
   const noop=()=>{},gradient={addColorStop:noop};
   globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>gradient,fillRect:noop})})};
@@ -95,6 +95,18 @@ test('real fishing controller forecasts selected bait, actual cast and zone acce
     const tip=fishing.getForecast(position,weather,'tipup');
     assert.equal(tip.realChance,.4);assert.deepEqual(tip.interval,[720,720]);
     assert.deepEqual(tip.weights,contextualCatchShares(ITEMS.minnow,false,standardRules,null,true));
+    const flags=createFishing(new THREE.Scene(),{canDrill:()=>true,depthAt:()=>5,loadout,audio,setBore:noop});
+    flags.addRemoteHole({x:10,z:10,snow:0});
+    assert.equal(flags.toggleTipUp(position),true);
+    const random=t.mock.method(Math,'random',()=>.1);
+    flags.update(720,position,position,()=>0,0,null,false);
+    const specimen=flags.state.nearHole.tipUp.fish;
+    assert.ok(specimen?.massKg>0);
+    random.mock.mockImplementation(()=>.95);
+    assert.equal(flags.hookTipUp(position),true);
+    assert.equal(flags.state.phase,'reeling');
+    assert.equal(specimen.recordDetails.method,'Жерлица');
+    random.mock.restore();
     fishing.addRemoteHole({x:10,z:10,snow:0});
     fishing.setRemoteTipUps([{action:{tipUps:[{x:10,z:10,snow:0}]}}]);
     fishing.cast(position);
