@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addUshanka, makeUshankaFur } from './08-player.js?v=lineDepth28';
+import { addUshanka, makeUshankaFur } from './08-player.js?v=fightIce28';
 
 const people = [
   {

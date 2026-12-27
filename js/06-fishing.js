@@ -1,5 +1,5 @@
 import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, TIPUP_BITE_CHANCE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades, speciesHotspot, zoneAffinity, weightedHotspotGrades, feedWindow, feedMultiplier, fedShares } from './40-economy-rules.js?v=betaBalance1';
-import { createDrop, fightMotion } from './38-line.js?v=lineDepth28';
+import { createDrop, fightMotion } from './38-line.js?v=fightIce28';
 import { nodSetup, extension, nodLoadAngle, advanceNod } from './37-nod.js?v=nodphysics1';
 import { standardRules, contextualCatchShares, fishingWeather, forecastShares, catchGrade } from './35-fishing-rules.js?v=betaBalance1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';

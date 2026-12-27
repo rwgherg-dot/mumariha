@@ -72,7 +72,11 @@ export function fightMotion(species, line, holeDepth, reelSpeed=1, clean=false) 
   return function step(dt,depth,reeling) {
     const near=depth<1.1;
     recovery=Math.max(0,recovery-dt);
-    if(near&&!lastRun&&energy>.13 && !pulse) {rest=0;lastRun=true;}
+    // A run already underway at the ice counts as the final surge.
+    if(near && !lastRun && energy>.13) {
+      if(!pulse && recovery===0) rest=0;
+      lastRun=true;
+    }
     if(rest>0)rest=Math.max(0,rest-dt);
     if(rest===0 && pulse<=0) {
       duration=quick ? .42+Math.random()*.28 : bottomFish ? 1.12+Math.random()*.64 : .77+Math.random()*.45;
@@ -83,7 +87,7 @@ export function fightMotion(species, line, holeDepth, reelSpeed=1, clean=false) 
     // Yield during a surge, then take up the line as the fish turns.
     if(!yielded && !reeling && burst>.62) {
       yielded=true;
-      energy=Math.max(.08,energy-.085);
+      energy=Math.max(0,energy-.085);
     }
     pulse=Math.max(0,pulse-dt);
     if(!pulse && rest===0) {
