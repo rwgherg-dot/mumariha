@@ -1,26 +1,26 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,fleet,vehicleById} from './js/68-career.js?v=betaBalance1';
-import {createCareerUI} from './js/70-career-ui.js?v=lake28a';
+import {createCareerUI} from './js/70-career-ui.js?v=hudFlags28';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27r';
-import { createHoliday } from './js/49-holiday.js?v=lake28a';
+import { createHoliday } from './js/49-holiday.js?v=hudFlags28';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=terrain1';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
-import { createCatchView } from './js/31-catch.js?v=lake28a';
+import { createCatchView } from './js/31-catch.js?v=hudFlags28';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=roadEdge28';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lake28a';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=hudFlags28';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=lake28a';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=hudFlags28';
 import { createEquipment } from './js/10-equipment.js?v=base27r';
-import { createNPCs } from './js/09-fishermen.js?v=lake28a';
+import { createNPCs } from './js/09-fishermen.js?v=hudFlags28';
 import { createGameAudio } from './js/16-audio.js?v=lake28a';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=betaBalance1';
 import { createAccount } from './js/24-account.js?v=betaBalance1';
-import { createUI, bindTouch } from './js/15-ui.js?v=lake28a';
-import { createMarketUI } from './js/23-market-ui.js?v=betaBalance1';
+import { createUI, bindTouch } from './js/15-ui.js?v=hudFlags28';
+import { createMarketUI } from './js/23-market-ui.js?v=hudFlags28';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
@@ -37,7 +37,7 @@ const account = createAccount(document, storage);
 const openCafe=createCafe(storage,updateMenuBalance,()=>changeScreen('playing'));
 const [cafeX,cafeZ]=lodgePoint(...lodgeServices.cafe);
 const progression=createCareerUI(storage,account,()=>game,updateMenuBalance);
-const marketUI = createMarketUI(document,storage,closeMarket);
+const marketUI = createMarketUI(document,storage,closeMarket,()=>game?.fishing.tipUpStock());
 const menuBalances = document.querySelectorAll('[data-menu-balance]');
 const formatMoney = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 function updateMenuBalance() {
@@ -363,6 +363,7 @@ function buildGame() {
     heldFishAnchor: player.getHeldFishAnchor(),
     audio,
     onEvent(event) {
+      if (event.type==='tipup-stock' && screen==='market') marketUI.refreshStock();
       if (event.type === 'hole') game?.network.shareHole(event.hole);
       if (event.type === 'hole-cleared') game?.network.shareSnowClear(event.hole);
       if (event.type === 'landed' && event.fish) {
@@ -386,7 +387,7 @@ function buildGame() {
         }
       }
       if(event.message&&!['catch','held','hook','drill-start','drill-complete','stood','retrieve','seated'].includes(event.type)){
-        ui.toast(event.message,3000);
+        ui.toast(event.message,3000,event.type);
       }
     },
   });
@@ -742,7 +743,7 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
     return { code: 'DrillTurn', label: 'Бурить', secondary: { code: 'CancelDrill', label: 'Отменить' } };
   }
   if (phase === 'clearing' || state.landing) return null;
-  if (phase === 'reeling') return { code: 'Space', label: 'Подматывать' };
+  if (phase === 'reeling') return { code: 'Space', label: state.handPull!=null?'Тянуть':'Подматывать' };
   if (phase === 'waiting' || phase === 'bite') {
     return {
       code: 'KeyC', label: 'Играть',

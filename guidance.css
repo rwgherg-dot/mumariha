@@ -129,3 +129,55 @@
   #game #overlay #actions-screen.aboard .page-body button+h3 {margin-top:4px}
   #game #overlay #actions-screen.aboard #ride-help {font-size:13px;margin:0}
 }
+
+/* The striped ends mark slack and overload. The pointer follows the line. */
+#game #hud .interaction[data-phase=reeling] {
+  width:100%;max-width:420px;box-sizing:border-box;margin-inline:auto;
+  background:rgba(14,15,17,.91);border:1px solid #ffffff40;border-radius:10px;
+  padding:12px 15px;gap:8px 12px;font-variant-numeric:tabular-nums;
+}
+#game #hud .interaction[data-phase=reeling] #action-value {
+  font:600 18px/1.1 var(--display);white-space:nowrap;color:#fff;
+}
+#game #hud .tension-legend:not([hidden]) {
+  display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;
+  font:500 11px/1.15 var(--sans);color:#c4c5c7;
+}
+#game #hud .tension-legend span:nth-child(2),
+#game #hud .interaction[data-strain=high] .tension-legend span:last-child,
+#game #hud .interaction[data-strain=low] .tension-legend span:first-child {
+  font-weight:700;color:white;
+}
+#game #hud .interaction[data-phase=reeling] #action-meter {
+  height:8px;overflow:visible;border-radius:2px;margin:0 2px 3px;
+  background:linear-gradient(to right,transparent var(--low),#95979a var(--low) var(--high),transparent var(--high)),
+    repeating-linear-gradient(120deg,#67696b 0 2px,#393b3d 2px 5px);
+}
+#game #hud .interaction[data-phase=reeling] #action-fill {
+  width:4px;height:14px;top:-3px;left:var(--pull);margin-left:-2px;border-radius:2px;
+  background:#fff;box-shadow:0 0 0 1px #111;transform:none!important;
+}
+#game #hud.is-touch .interaction[data-phase=reeling] {padding:9px 12px;gap:6px 10px}
+#game #hud.is-touch .touch-actions #touch-use.touch-primary {min-height:46px;min-width:82px}
+@media (orientation:landscape) and (max-height:500px) {
+  #game #hud.is-touch .interaction[data-phase=reeling] {max-width:320px;gap:5px 8px}
+  #game #hud.is-touch .interaction[data-phase=reeling] #action-detail {font-size:12px}
+}
+@media (orientation:portrait) and (max-width:680px) {
+  #game #hud .gear-load-panel:not([hidden]) {
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;
+    box-sizing:border-box;width:min(94vw,420px);left:50%;transform:translateX(-50%);
+    right:auto;top:calc(max(10px,env(safe-area-inset-top)) + 76px);
+    padding:8px;border-radius:10px;background:#101113e8;
+    border:1px solid #ffffff40;font:500 11px/1.2 var(--sans);
+  }
+  #game #hud .gear-load-panel div {
+    grid-template-columns:minmax(0,1fr);text-align:center;margin:0;gap:3px;
+    border-radius:4px;padding:3px;min-width:0;
+  }
+  #game #hud .gear-load-panel b {font:600 16px/1.1 var(--display);font-variant-numeric:tabular-nums}
+  #game #hud .gear-load-panel progress {min-width:0}
+}
+@media (orientation:landscape) and (max-height:500px) {
+  #game #hud .gear-load-panel {top: max(82px,calc(74px + env(safe-area-inset-top)));right:max(10px,env(safe-area-inset-right));font-size:11px}
+}

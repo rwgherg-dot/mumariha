@@ -120,7 +120,8 @@ function setThumbnail(element,item){
   element.style.backgroundPosition=(cell%12)*100/11+'% '+Math.floor(cell/12)*100/8+'%';
 }
 
-export function createMarketUI(document, storage, close) {
+export function createMarketUI(document, storage, close, getTipUpStock=()=>null) {
+  let deployed=null;
   const screen = document.getElementById('market-screen');
   const title = screen.querySelector('h2');
   const wallet = screen.querySelector('[data-wallet]');
@@ -243,8 +244,10 @@ export function createMarketUI(document, storage, close) {
     const artificial = node('option', 'Мормышка, блесна или балансир', rigBait);
     artificial.value = 'jig';
     for (const item of TACKLE.filter(item => item.hook)) {
-      const stock = (market.supplies[item.id] || 0);
+      const live=item.id==='minnow' && deployed?.reserved;
+      const stock=live ? deployed.free : market.supplies[item.id] || 0;
       const option = node('option', item.name + ' · ' + stock + ' шт.', rigBait);
+      if(live) option.textContent+=' · на жерлицах '+deployed.reserved;
       option.value = item.id;
       option.disabled = stock <= 0;
     }
@@ -308,6 +311,7 @@ export function createMarketUI(document, storage, close) {
   }
 
   function render() {
+    deployed=getTipUpStock();
     const scroll = list.scrollTop;
     screen.dataset.market = kind;
     status.textContent = '';
@@ -408,7 +412,8 @@ export function createMarketUI(document, storage, close) {
       const equipped=market.equipped[entry.slot]===entry.id;
       const count=entry.slot==='tipup'?market.tipupCounts?.[entry.id]||0:entry.slot==='supply'?market.supplies[entry.id]||0:null;
       const state=[equipped?'Выбрано':count===null&&owned(entry.id)?'Куплено':'',count!==null?'В наличии '+count+' шт.':''].filter(Boolean).join(' · ');
-      return {entry,state,favorite:favorites.has(entry.id)};
+      const used=entry.id==='minnow'?deployed?.reserved:deployed?.placed[entry.id];
+      return {entry,state:used?state+' · свободно '+Math.max(0,count-used):state,favorite:favorites.has(entry.id)};
     });
     const newKey=kind+'|'+tiles.map(({entry,state,favorite})=>entry.id+':'+state+':'+favorite).join('|');
     if(newKey!==listKey){
@@ -477,6 +482,8 @@ export function createMarketUI(document, storage, close) {
     if (item.slot === 'tipup') {
       const ownedCount = market.tipupCounts?.[item.id] || 0;
       node('p', 'В наличии: ' + ownedCount + ' шт. Одновременно можно установить не более ' + MAX_ACTIVE_TIPUPS + ' жерлиц всех моделей.', detail);
+      const used=deployed?.placed[item.id]||0;
+      if (used) node('p','На льду '+used+' · свободно '+Math.max(0,ownedCount-used),detail);
       if (ownedCount >= MAX_ACTIVE_TIPUPS) node('p', 'У вас уже достаточно жерлиц этой модели. Покупка лишней не увеличит лимит.', detail);
     }
     if (item.targets) {
@@ -494,7 +501,8 @@ export function createMarketUI(document, storage, close) {
         node('p', FISH_STOCK[id].name+' · '+(day[id]?'день '+show(day[id])+' / ночь '+show(night[id]):'только с 22:00 до 06:00 · '+show(night[id])),info);
       }
     }
-    if (item.slot === 'supply') node('p', 'В запасе ' + market.supplies[item.id] + ' шт.', detail);
+    if (item.id==='minnow' && deployed?.reserved) node('p','Свободно '+deployed.free+' · на жерлицах '+deployed.reserved+'. Если снять жерлицу до поклёвки, живец вернётся в запас.',detail);
+    else if (item.slot === 'supply') node('p', 'В запасе ' + market.supplies[item.id] + ' шт.', detail);
     if (kind === 'shop' && (item.slot === 'supply' || (item.slot === 'tipup' && item.price > 0) || !owned(item.id))) {
       button(detail, (item.slot === 'tipup' ? 'Купить 1 шт. · ' : item.slot === 'nod' ? 'Купить и установить · ' : 'Купить · ') + price(item.price), () => {
         if (storage.buy(item.id)) announce((item.slot==='nod' ? 'Кивок установлен · ' : 'Куплено · ') + item.name);
@@ -512,6 +520,7 @@ export function createMarketUI(document, storage, close) {
   }
 
   return {
+    refreshStock:render,
     open(type) {
       clearTimeout(searchTimer);search.value = sort.value = '';
       list.scrollTop = inspect.scrollTop = screen.scrollTop = 0;

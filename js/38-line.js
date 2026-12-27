@@ -110,3 +110,25 @@ export function fightMotion(species, line, holeDepth, reelSpeed=1, clean=false) 
     return {pull,target,turn,depth:Math.min(holeDepth-.04,depth+dt*change)};
   };
 }
+
+// Compare component ratings with the line tension limit on the same scale.
+export function fightPressure(tension, loads, limit, tipUp=false) {
+  let part='line', peak=0;
+  for (const [key,ratio] of Object.entries(loads)) {
+    if (ratio>peak) {
+      peak=ratio;
+      part=tipUp?'tipUp':key;
+    }
+  }
+  const excess=Math.max(tension-limit,(peak-1)*.4);
+  const critical=peak>1 || (peak>=.95 && tension<limit);
+  return {excess, part:critical?part:'line', high:peak>=.95 || tension>=limit-.05};
+}
+
+export const failureText={
+  hook:'Крючок не выдержал нагрузки, рыба сорвалась',
+  rod:'Перегрузка удилища, рыба сорвалась',
+  reel:'Перегрузка катушки, рыба сорвалась',
+  line:'Леска оборвалась от натяжения',
+  tipUp:'Снасть жерлицы не выдержала нагрузки, рыба сорвалась',
+};

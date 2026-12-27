@@ -4,7 +4,7 @@ import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js?v=lamp12';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=lake28a';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=hudFlags28';
 import { createRodHandle } from './21-tackle-models.js?v=nodphysics1';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -680,7 +680,16 @@ const touchMove = new THREE.Vector2();
   let driverView = false;
   let previousDriverHeading=null;
   let tension = 0, rodSide=0, fishSide=0;
-  let reelProgress = 0;
+  let reelProgress = 0, handPull = null;
+  const handGuide = new THREE.Vector3();
+  const handPoints = new THREE.BufferAttribute(new Float32Array(9*3),3);
+  const handLine = new THREE.Line(
+    new THREE.BufferGeometry().setAttribute('position',handPoints),
+    new THREE.LineBasicMaterial({color:0x354a52,transparent:true,opacity:.88})
+  );
+  handLine.visible=false;
+  handLine.frustumCulled=false;
+  camera.add(handLine);
   let reelHeld = false, spoolSpeed = 0;
   let jigLift = 0;
   let jigNod = 0;
@@ -802,7 +811,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     updateFirstPersonHands(dt, sitting && pose !== 'holding');
     updateDrillHands();
     if(hiddenPilot) {
-      for(const part of [firstPersonRod,gripHand,sleeve,cuff,glove,fishHand,cameraFish]) part.visible=false;
+      for(const part of [handLine,firstPersonRod,gripHand,sleeve,cuff,glove,fishHand,cameraFish]) part.visible=false;
       for(const hand of drillHands) hand.sleeve.visible=hand.mitten.visible=false;
     }
     const grips=[];
@@ -823,9 +832,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
   function updateFirstPersonHands(dt, fishing) {
     const holding = pose === 'holding';
     const carryingGear = hasCarry && !fishing && !holding && pose !== 'drilling';
-    fishing=fishing&&(hasRod||pose==='reeling');
+    const byHand=handPull!==null;
+    handLine.visible=byHand;
+    fishing=fishing&&!byHand&&(hasRod||pose==='reeling');
     firstPersonRod.visible = gripHand.visible = fishing;
-    sleeve.visible = cuff.visible = fishing || holding || carryingGear;
+    sleeve.visible = cuff.visible = fishing || holding || carryingGear || byHand;
     glove.visible = holding || carryingGear;
     fishHand.visible = holding || carryingGear && carryCount>1;
     const raise = holding ? THREE.MathUtils.smoothstep(poseTime, 0, .28) : 0;
@@ -834,7 +845,28 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     cameraFish.position.set(fishSway, -.26 + .07 * raise, -reach);
     cameraFish.rotation.set(.12, -.32, .08 + fishSway);
 
-    if (fishing) {
+    if (byHand) {
+      gripReady=false;
+      glove.visible=fishHand.visible=true;
+      const cycle=handPull*Math.PI*2;
+      const lift=.5-.5*Math.cos(cycle);
+      const span=Math.min(1,camera.aspect/.88);
+      const side=span*(rodSide*.075+fishSide*tension*.025);
+      fishHand.position.set(side-.084*span,-.185-.025*tension,-.74);
+      glove.position.set(side+span*(.12+.095*Math.max(0,-Math.sin(cycle))),-.15+.20*lift,-.70+.19*lift);
+      handGuide.copy(fishHand.position);
+      handGuide.x+=.045;
+      const sag=.009+.075*Math.max(0,-Math.sin(cycle))+.02*(1-tension);
+      for(let i=0;i<handPoints.count;i++){
+        const t=i/(handPoints.count-1);
+        handPoints.setXYZ(i,
+          THREE.MathUtils.lerp(handGuide.x,glove.position.x-.035,t),
+          THREE.MathUtils.lerp(handGuide.y,glove.position.y,t)-4*t*(1-t)*sag,
+          THREE.MathUtils.lerp(handGuide.z,glove.position.z,t));
+      }
+      handPoints.needsUpdate=true;
+      wrist.copy(glove.position).add(holdingWrist);
+    } else if (fishing) {
       const castLift = pose === 'fishing' && poseTime < 0.54
         ? Math.sin(Math.PI * poseTime / 0.54) : 0;
       const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045
@@ -1035,7 +1067,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       heldFish.rotation.z = -0.09 + Math.sin(time * 3.6) * 0.026;
     }
 
-    const rodVisible = sitting && !holding && (hasRod||pose==='reeling');
+    const rodVisible = handPull===null && sitting && !holding && (hasRod||pose==='reeling');
     rod.visible = rodVisible;
     if (!rodVisible) return;
     rod.position.copy(arms[1].hand);
@@ -1127,6 +1159,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       rodSide=mechanics.rodSide ?? 0;
       fishSide=mechanics.fishSide ?? 0;
       tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
+      handPull=next==='reeling' && Number.isFinite(mechanics.handPull) ? mechanics.handPull : null;
       reelProgress = THREE.MathUtils.clamp(mechanics.reelProgress ?? 0, 0, 1);
       reelHeld = Boolean(mechanics.reelHeld);
       spoolSpeed = mechanics.spoolSpeed ?? 0;
@@ -1146,6 +1179,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     },
     setTackle(rod, nod) { rodFlex=rod.flex; firstPersonTackle.configure(rod,nod); tackle.configure(rod,nod); },
     getRodTip(out = new THREE.Vector3()) {
+      if(handPull!==null) return camera.localToWorld(out.copy(handGuide));
       return firstPersonTackle.tip.getWorldPosition(out);
     },
     getHeldFishAnchor() {
@@ -1358,7 +1392,8 @@ export function createRemotePlayers(scene) {
         a.torso.rotation.x = a.snowmobileRider ? .10 + Math.max(0,-a.pitch)*.18 : seated ? .13 : a.phase === 'drilling' || clearing ? .23 : .03;
         a.torso.updateMatrix();
         a.stool.visible = fishing || holding && a.action?.seated === true;
-        a.rod.visible = fishing;
+        const byHand=a.phase==='reeling' && Number.isFinite(a.action?.handPull);
+        a.rod.visible = fishing && !byHand;
         a.auger.visible = drilling;
         if (drilling) {
           if (a.action?.target) {
@@ -1395,6 +1430,9 @@ export function createRemotePlayers(scene) {
           if (a.snowmobileRider && a.riderGrips) {
             arm.hand.fromArray(a.riderGrips[side < 0 ? 0 : 1]);
             arm.elbow.set(side * .42, .78, .23);
+          } else if (byHand) {
+            const lift=side>0 ? .5-.5*Math.cos(a.action.handPull*Math.PI*2) : 0;
+            arm.hand.set(side*.115,.77+.26*lift,.44-.15*lift);
           } else if (holding) {
             arm.hand.set(side * .136, a.torso.position.y + .24, .66);
           } else if (drilling) {
@@ -1446,7 +1484,7 @@ export function createRemotePlayers(scene) {
           if (a.phase === 'reeling' && a.action?.reelHeld) a.tackle.crank.rotation.x -= animDt * 6.8;
           if (a.line.visible) {
             a.root.updateMatrixWorld(true);
-            a.tackle.tip.getWorldPosition(delta);
+            (byHand?a.arms[0].mitten:a.tackle.tip).getWorldPosition(delta);
             a.root.worldToLocal(delta);
             const points = a.line.geometry.attributes.position;
             points.setXYZ(0, delta.x, delta.y, delta.z);

@@ -1,5 +1,5 @@
 import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, TIPUP_BITE_CHANCE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades, speciesHotspot, zoneAffinity, weightedHotspotGrades, feedWindow, feedMultiplier, fedShares } from './40-economy-rules.js?v=betaBalance1';
-import { createDrop, fightMotion } from './38-line.js?v=fightIce28';
+import { createDrop, fightMotion, fightPressure, failureText } from './38-line.js?v=hudFlags28';
 import { nodSetup, extension, nodLoadAngle, advanceNod } from './37-nod.js?v=nodphysics1';
 import { standardRules, contextualCatchShares, fishingWeather, forecastShares, catchGrade } from './35-fishing-rules.js?v=betaBalance1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
@@ -460,6 +460,15 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   const rawAmount = (index) => !loadout || BAIT[index].id === 'jig' ? baitStock[index] : loadout.state.market.supplies[BAIT[index].id];
   const reservedMinnows = () => [...tipUps].filter(hole => !hole.tipUp.ready).length;
   const amount = (index) => Math.max(0, rawAmount(index) - (BAIT[index].id === 'minnow' ? reservedMinnows() : 0));
+  function tipUpStock() {
+    const placed={};
+    for(const hole of tipUps) {
+      const id=hole.tipUp.gear.id;
+      placed[id]=(placed[id]||0)+1;
+    }
+    const minnow=BAIT.findIndex(b=>b.id==='minnow');
+    return {placed,reserved:reservedMinnows(),free:amount(minnow)};
+  }
   const feedStock = () => loadout ? loadout.state.market.supplies.feed : feedRemaining;
   function useBait(index) {
     if (BAIT[index].id === 'jig') return true;
@@ -525,7 +534,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let clearStartSnow = 0;
   let resumeAfterClearing = 'idle';
   let darkness = false;
-  let nearHole = null;
+  let nearHole = null, nearbyFlag = null;
   let activeHole = null;
   let nearIceFish = null, aimedIceFish=null, fishAimDistance=Infinity;
   const fishRay=new THREE.Raycaster(),fishOutlines=new WeakMap();
@@ -1038,15 +1047,16 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       announce('notice', 'Эта лунка занята жерлицей');
       return;
     }
-    activeHole = hole;
     let index = selectedBaitIndex();
     if (amount(index) <= 0) {
+      const reserved=BAIT[index].id==='minnow' && reservedMinnows()>0;
       index = BAIT.length - 1;
       selectBait(index);
-      announce('bait', 'Наживка закончилась, выбрана искусственная приманка');
+      announce('bait', reserved ? 'Весь живец на жерлицах, выбрана искусственная приманка' : 'Наживка закончилась, выбрана искусственная приманка');
     }
     usedBait = BAIT[index];
     if(!useBait(index)){announce('notice','Наживка закончилась. Выбери другую.');return;}
+    activeHole = hole;
     rig = loadout ? { ...loadout.getRig() } : null;
     springModel = rig?.nod ?? ITEMS[STARTER.nod];
     spring = nodSetup(springModel,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id,rig?.sinker);
@@ -1065,12 +1075,29 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (!hole.tipUp) return;
     scene.remove(hole.tipUp.model);
     tipUps.delete(hole);
+    if(nearbyFlag===hole) nearbyFlag=null;
     hole.tipUp = null;
+  }
+
+  // Only the tip-up action gives priority to a raised flag. Casting and
+  // feeding still address the closest hole, and sitting locks the target.
+  function findRaisedFlag(position) {
+    let best=null, distance=REACH**2;
+    for(const hole of tipUps) {
+      if(!hole.tipUp.ready) continue;
+      const d=hole.position.distanceToSquared(position);
+      if(d<distance){best=hole;distance=d;}
+    }
+    return best;
+  }
+
+  function tipUpTarget(position) {
+    return phase==='seated' ? activeHole : findRaisedFlag(position) ?? findNearby(position);
   }
 
   function hookTipUp(position) {
     if (phase !== 'idle' && phase !== 'seated') return false;
-    const hole = phase === 'seated' ? activeHole : findNearby(position);
+    const hole = tipUpTarget(position);
     if (!hole?.tipUp?.ready) return false;
     const { bait, gear, fish } = hole.tipUp;
     removeTipUp(hole);
@@ -1081,7 +1108,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
   function toggleTipUp(position) {
     if (phase !== 'idle' && phase !== 'seated') return false;
-    const hole = phase === 'seated' ? activeHole : findNearby(position);
+    const hole = tipUpTarget(position);
     if (!hole) {
       announce('notice', 'Для жерлицы нужна лунка');
       return false;
@@ -1113,7 +1140,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     }
     const minnow = BAIT.findIndex(({ id }) => id === 'minnow');
     if (amount(minnow) <= 0) {
-      announce('notice', 'Для жерлицы закончился живец');
+      announce('notice', reservedMinnows() ? 'Весь живец уже на жерлицах' : 'Для жерлицы закончился живец');
       return false;
     }
     // Reserve one minnow while waiting; only consume it when a flag rises.
@@ -1151,12 +1178,14 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         tipUp.ready = true;
         tipUp.fish = rollFish(ITEMS.minnow, darkness, rules, null, inHotspot(hole.position), false, null, inDeepTrophy(hole.position));
         tipUp.mark = sessionTime + TIPUP_RESPONSE_SECONDS;
+        onEvent({type:'tipup-stock'});
         if (hole.position.distanceToSquared(position) < (tipUp.gear.noticeRange || 25) ** 2) {
           sound.play('bite', 0.67);
           announce('tipup-bite', 'На жерлице поднялся флажок');
         }
       } else if (transition === 'expired') {
         removeTipUp(hole);
+        onEvent({type:'tipup-stock'});
         if (hole.position.distanceToSquared(position) < 196) announce('tipup-miss', 'Рыба сорвалась с жерлицы');
         continue;
       }
@@ -1206,7 +1235,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const cushion = Math.min(.985 - DANGER_TENSION, (tackle?.line.limit || 0) + (tipUp?.fightCushion || 0)
       + (species.id === 'pike' && tackle?.leader.protection > 0 ? tackle.leader.protection : 0));
     fight = {
-      fromRod:!tipUp,
+      fromRod:!tipUp, handPull:0,
       steering:0, edge:0, side:0, control:0,
       motion: fightMotion(species,tackle?.line,lakeDepth,tackle?.reel?.speed||1,clean),
       rig:tackle, tipUp, hookStrength:tackle?rigHookStrength(tackle,bait.id):Infinity, loads: {rod:0,reel:0,line:0,hook:0},
@@ -1439,8 +1468,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     fight.loads = rigLoads(fight.rig,fight.species,fight.tension,fight.tipUp);
     const hookLoad = fight.rig ? fishForce(fight.species,fight.tension)/fight.hookStrength : 0;
     fight.loads.hook=hookLoad;
-    const gearExcess = Math.max(...Object.values(fight.loads))-1;
-    const excess = Math.max(fight.tension - DANGER_TENSION - fight.cushion,gearExcess*.4);
+    const {excess,part,high}=fightPressure(fight.tension,fight.loads,DANGER_TENSION+fight.cushion,Boolean(fight.tipUp));
+    fight.warning=high?part:null;
     const overloadRate = excess > 0 ? 0.35 + excess * 6.0 : (reelHeld ? -0.035 : -1.02);
     const slackRate = fight.tension < SLACK_TENSION
       ? 0.54 + (SLACK_TENSION - fight.tension) * 3.5
@@ -1448,8 +1477,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     fight.overload = Math.max(0, fight.overload + overloadRate * dt);
     fight.slack = Math.max(0, fight.slack + slackRate * dt);
     if (fight.overload >= 0.90) {
-      const weakest=Object.entries(fight.loads).filter(([id])=>id!=='hook').sort((a,b)=>b[1]-a[1])[0];
-      releaseFish(hookLoad>Math.max(1,weakest[1]) ? 'Крючок не выдержал нагрузки, рыба сорвалась' : weakest[1]>1 ? ({rod:'Перегрузка удилища, рыба сорвалась',reel:'Перегрузка катушки, рыба сорвалась',line:'Леска оборвалась от натяжения'}[weakest[0]]) : 'Леска оборвалась от натяжения');
+      releaseFish(failureText[part]);
       return;
     }
     if (fight.slack >= 1.82 + fight.slackBonus) {
@@ -1459,7 +1487,9 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
     const gain=Math.max(0,fight.depth-depth);
     const leverage=fight.depth<1.1 ? .95 : .53;
-    fight.depth=depth-gain*leverage*fight.control;
+    const nextDepth=depth-gain*leverage*fight.control;
+    if (fight.tipUp) fight.handPull+=Math.max(0,fight.depth-nextDepth)/.38;
+    fight.depth=nextDepth;
     const radius = Math.min(fight.depth * 0.61, 1.65) * (0.59 + pull * 0.62);
     model.position.copy(activeHole.position);
     const reach=radius*(1-.5*fight.control);
@@ -1578,6 +1608,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     nearIceFish = findNearbyIceFish(position);
     updateSnow(dt);
     updateTipUps(dt, position);
+    nearbyFlag=findRaisedFlag(position);
     updateIceFish(dt, surfaceHeight);
     if(!interactive){showWaterEffects();followLine(rodTip);return;}
     updateJigging(dt);
@@ -1675,7 +1706,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   function snapshot(history) {
       const drillState = drillGame.state;
       const actionHole = ['seated', 'waiting', 'bite'].includes(phase) ? activeHole : nearHole;
-      const tipUp = actionHole?.tipUp;
+      const tipHole=phase==='idle' && nearbyFlag ? nearbyFlag : actionHole;
+      const tipUp = tipHole?.tipUp;
       const feedRemaining = feedStock();
       const snow = (activeHole?.snow ?? nearHole?.snow) ?? 0;
 
@@ -1692,7 +1724,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         rodSide: fight && !fight.landingFrom ? fight.steering : 0,
         fishSide: fight && !fight.landingFrom ? fight.side : 0,
         tension: fight ? Math.min(1, fight.tension) : 0,
-        gearLoads: fight?.rig ? fight.loads : null,
+        gearLoads: fight?.rig && !fight.landingFrom ? fight.loads : null,
+        strainPart: fight?.warning ?? null,
+        tipUpLoad: fight?.tipUp ? fight.loads.line : null,
+        handPull: fight?.tipUp ? fight.handPull : null,
         tensionLimits: { low: SLACK_TENSION, high: DANGER_TENSION + (fight?.cushion ?? 0) },
         reelProgress: fight ? Math.max(0, 1 - fight.depth / fight.startDepth) : 0,
         fishDepth: fight?.depth ?? 0,
@@ -1714,14 +1749,14 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         activeHole,
         nearIceFish: nearIceFish ? nearIceFish.species : null,
         iceFishCount: iceFish.length,
-        nearTipUp: tipUp ? { position: actionHole.position, ready: tipUp.ready, remaining: Math.max(0, tipUp.mark - sessionTime) } : null,
+        nearTipUp: tipUp ? { position: tipHole.position, ready: tipUp.ready, remaining: Math.max(0, tipUp.mark - sessionTime) } : null,
         tipUpCount: tipUps.size,
         tipUpLimit: ownedTipUpLimit(loadout?.state.market.tipupCounts || { base: 1 }),
         bait: baitInfo(),
         feedRemaining,
         canFeed: Boolean(actionHole && actionHole.snow < SNOW_BLOCK
           && actionHole.fedUntil <= performance.now() && feedRemaining > 0),
-        castRig: ['waiting', 'bite', 'reeling'].includes(phase) ? rig : null,
+        castRig: phase==='reeling' ? fight.rig : ['waiting','bite'].includes(phase) ? rig : null,
         heldFish: heldCatch?.species ?? null,
         catchCount: catches.length,
         catches: history ? catches.slice() : undefined,
@@ -1731,6 +1766,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
 
   return {
+    tipUpStock,
     get state(){return snapshot(true);},
     get frameState(){return snapshot(false);},
     drill, drillSite,
@@ -1781,6 +1817,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       return {
         target: activeHole && { x: activeHole.position.x, y: activeHole.position.y, z: activeHole.position.z },
         snowfall: flurry, seated: Boolean(activeHole), progress: phase === 'clearing' ? clearingProgress() : 0,
+        handPull: fight?.tipUp ? fight.handPull : null,
         jigLift, jigNod, tension: fight ? Math.min(1, fight.tension) : 0, reelHeld,
         fish: fish && { id: fish.id, scale: fish.scale },
         iceFish: iceFish.slice(-240).map(item => ({ key: item.networkId, id: item.species.id, scale: Number(item.species.scale.toFixed(4)), x: Number(item.model.position.x.toFixed(3)), y: Number(item.model.position.y.toFixed(3)), z: Number(item.model.position.z.toFixed(3)), q: item.model.quaternion.toArray().map(n => Number(n.toFixed(5))) })),

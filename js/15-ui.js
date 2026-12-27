@@ -62,6 +62,7 @@ export function createUI(document) {
   const value = find('action-value');
   const meter = find('action-meter');
   const fill = find('action-fill');
+  const legend = find('tension-legend');
   const drillProgress = find('drill-progress');
   const fishCount = find('fish-count');
   const fishWeight = find('fish-weight');
@@ -119,8 +120,9 @@ export function createUI(document) {
     else screens.get(screen)?.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true });
   }
 
-  function toast(message, duration = 3600) {
+  function toast(message, duration = 3600, kind = '') {
     if (!message) return;
+    notice.dataset.kind=kind;
     notice.hidden = false;
     text(notice, message);
     noticeUntil = performance.now() + duration;
@@ -158,7 +160,7 @@ export function createUI(document) {
     hide(touchStand,!(isTouch&&phase==='seated'&&target?.code!=='KeyR'&&target?.secondary?.code!=='KeyR'&&!context.travelMode));
     const limits = fishing.tensionLimits;
     const strain = phase === 'reeling' && limits
-      ? (tension >= limits.high - .05 ? 'high' : tension < limits.low ? 'low' : '') : '';
+      ? (fishing.strainPart || tension >= limits.high - .05 ? 'high' : tension < limits.low ? 'low' : '') : '';
     let label, headline, hint, amount = '', progress;
     let suppress=Boolean(context.piloting);
     if (context.travelMode) {
@@ -224,11 +226,18 @@ export function createUI(document) {
         headline = 'Рыба у лунки';
         hint = 'Поднимаем рыбу в руки';
       } else if (strain === 'high') {
-        headline = 'Леска натянута';
-        hint = 'Отпусти кнопку, чтобы ослабить натяжение';
+        headline = ({
+          hook:'Крючок на пределе', rod:'Удилище на пределе', reel:'Катушка на пределе',
+          tipUp:'Жерлица на пределе',
+        })[fishing.strainPart] || 'Леска натянута';
+        hint = fishing.reelHeld ? 'Отпусти и дай рыбе уйти глубже' : 'Дождись ослабления рывка';
       } else {
         headline = strain === 'low' ? 'Леска провисла' : 'Вываживание';
-        hint = isTouch ? 'Удерживай «Подматывать»' : 'Удерживай Пробел, чтобы подматывать';
+        hint = isTouch ? 'Удерживай «Подматывать»' : 'Удерживай для подмотки';
+        if (fishing.tipUpLoad != null) {
+          if (!strain) headline='Жерлица · '+Math.round(fishing.tipUpLoad*100)+'% нагрузки';
+          hint=isTouch?'Удерживай «Тянуть»':'Удерживай, чтобы выбрать леску';
+        }
       }
       amount = fishing.landing ? '' : (fishing.fishDepth || 0).toFixed(1).replace('.', ',') + ' м';
       progress = fishing.landing ? undefined : tension;
@@ -242,10 +251,13 @@ export function createUI(document) {
       label = 'T';
       headline = 'Поднялся флажок';
       hint = 'Подсеки рыбу на жерлице';
+      amount = Math.ceil(fishing.nearTipUp.remaining)+' с';
     } else if (fishing.nearTipUp) {
       label = 'T';
       headline = 'Жерлица установлена';
-      hint = 'Дождись, пока поднимется флажок';
+      const seconds=Math.ceil(fishing.nearTipUp.remaining);
+      hint = isTouch?'До проверки клёва':'Снять жерлицу · до проверки клёва';
+      amount = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     } else if (nearHole || phase === 'seated') {
       label=keyName(target?.code);
       headline=target?.label||target?.help;
@@ -321,6 +333,13 @@ export function createUI(document) {
     text(detail,hint||'');
     text(value, amount);
     hide(meter,progress === undefined);
+    const fighting=phase==='reeling' && !fishing.landing;
+    hide(legend,!fighting);
+    if(fighting) {
+      meter.style.setProperty('--low',(limits.low*100)+'%');
+      meter.style.setProperty('--high',(limits.high*100)+'%');
+      meter.style.setProperty('--pull',(tension*100)+'%');
+    }
     hide(drillProgress,phase !== 'drilling');
     if (phase === 'drilling') drillProgress.value = progress;
     if (progress !== undefined) {
@@ -345,7 +364,7 @@ export function createUI(document) {
     text(clock, time);
     text(weatherLabel, weather?.label || 'Морозное утро');
     if(pauseWeather)text(pauseWeather, weatherText);
-    if (!notice.hidden && (performance.now() >= noticeUntil || phase==='bite')) notice.hidden = true;
+    if (!notice.hidden && (performance.now() >= noticeUntil || phase==='bite' || (phase==='reeling' && notice.dataset.kind==='tipup-bite' && fishing.handPull!=null))) notice.hidden = true;
   }
 
   function updateGear(equipment, near, busy) {
