@@ -1,5 +1,5 @@
 import {personalRecords,recordLines} from './73-records.js?v=book3';
-import {showroom} from './49-holiday.js?v=ice6';
+import {showroom} from './49-holiday.js?v=return9';
 import {career, fleet, priceFor, vehicleById} from './68-career.js';
 
 const el=id=>document.getElementById(id);
@@ -72,7 +72,8 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
     for(const button of document.querySelectorAll('[data-garage]'))button.setAttribute('aria-pressed',String(button.dataset.garage===tab));
     el('rent-pane').hidden=!rent;
     el('garage-pane').hidden=rent;
-    el('garage-caption').textContent=active?'На стоянке · '+active.name:q.active?'В аренде':'Снегоходы';
+    el('return-vehicle').hidden=!active&&!q.active;
+    el('garage-caption').textContent=active?'Выбран · '+active.name:q.active?'В аренде':'Снегоходы';
     el('garage-rate').textContent='Ваш гараж  '+c.owned.length+' / '+fleet.length+'   ·   Скидка '+a.discount+'%';
     if(rent)return;
     const list=el('garage-list');
@@ -100,12 +101,13 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
     el('garage-model').textContent=model.name;
     el('garage-spec').textContent=model.type+'   /   '+model.kmh+' км/ч   /   '+model.power.toLocaleString('ru-RU')+' м/с²';
     const reason=q.active?'Сначала верни арендованный снегоход.':q.debt?'Сначала погаси долг за прокат.':
-      !getGame().transport.canChangeVehicle()?'Поставь снегоход на своё место, слезь и отцепи корыто.':
+      !getGame().transport.canChangeVehicle()?'Сначала нажми «Вернуть снегоход».':
       !have&&state.market.cash<price?'Не хватает '+rub(price-state.market.cash):'';
     const button=el('garage-buy');
     button.disabled=Boolean(reason);
-    button.textContent=park?'Оставить в гараже':have?'Выбрать снегоход':(confirmation===price?'Подтвердить · ':'Купить · ')+rub(price);
-    el('garage-info').textContent=reason||(park?'Снегоход доступен на стоянке. Аренда не нужна.':
+    button.hidden=park;
+    button.textContent=have?'Выбрать снегоход':(confirmation===price?'Подтвердить · ':'Купить · ')+rub(price);
+    el('garage-info').textContent=reason||(park?'После возврата снегоход останется в твоём гараже.':
       have?'Выбранный снегоход заменит текущий на стоянке.':'Разовая покупка навсегда. Снегоход будет доступен на стоянке без аренды.');
   }
   for(const b of document.querySelectorAll('[data-garage]'))b.onclick=()=>{

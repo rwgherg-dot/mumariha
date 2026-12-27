@@ -3,7 +3,7 @@ import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=winter2';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=drive2';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=return9';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -28,16 +28,25 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   let localId = null;
   let passengerOf = null;
   const hasVehicle=lease=>Boolean(storage.state.market.career.active)||(lease??storage.rentalStatus()).active;
-  const syncVehicle=()=>vehicle.setEdition(vehicleById(storage.state.market.career.active));
+  const syncVehicle=()=>{
+    if(hasVehicle())vehicle.setEdition(vehicleById(storage.state.market.career.active));
+    vehicle.setAvailable(hasVehicle());
+  };
   syncVehicle();
   const atGarage=()=>Math.hypot(vehicle.position.x-garage.x,vehicle.position.z-garage.z)<1.9;
-  const canReturn=()=>storage.rentalStatus().active&&!vehicle.riding&&atGarage()&&equipment.tow!=='vehicle';
   let warnedLate=false;
-  function returnRental(){
-    if(!canReturn())return false;
-    const result=storage.returnSnowmobile();if(!result)return false;
-    vehicle.parkAt(garage);refreshMoney();warnedLate=false;
-    toast(result.debt?'Снегоход возвращён · долг '+result.debt+' ₽':result.late?'Снегоход возвращён · штраф '+result.late+' ₽':'Снегоход возвращён в прокат');
+  function returnVehicle(){
+    const lease=storage.rentalStatus();
+    if(mode()||!hasVehicle(lease))return false;
+    const result=lease.active?storage.returnSnowmobile():storage.selectVehicle('');
+    if(!result)return false;
+    // Release the tow before moving the hidden vehicle back to its spawn.
+    if(equipment.tow==='vehicle')equipment.toggleVehicle(vehicle.hitch);
+    vehicle.parkAt(garage);
+    syncVehicle();
+    refreshMoney();
+    warnedLate=false;
+    toast(!lease.active?'Снегоход в гараже':result.debt?'Снегоход возвращён · долг '+result.debt+' ₽':result.late?'Снегоход возвращён · штраф '+result.late+' ₽':'Снегоход возвращён в прокат');
     return true;
   }
   let braking = false;
@@ -169,7 +178,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
 
   return {
     mode,
-    updateVisibility(camera) { vehicle.updateVisibility(camera); equipment.updateVisibility(camera); },
+    updateVisibility(camera) { if(hasVehicle())vehicle.updateVisibility(camera); equipment.updateVisibility(camera); },
     getRenderRoster() { return renderRoster; },
     get sledOccupied(){return Boolean(localId&&renderRoster.some(data=>data.riding===localId));},
     getVehicleSpeed() { return vehicle.speed; },
@@ -232,10 +241,9 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       warnedLate=false;
       previousYaw = null;
     },
-    canReturnRental:canReturn,
+    returnVehicle,
     canChangeVehicle:()=>!mode()&&atGarage()&&equipment.tow!=='vehicle',
     syncVehicle,
-    returnRental,
     useVehicle() {
       if (!vehicle.riding&&!hasVehicle()) {toast('Возьми снегоход в прокат или выбери свой в гараже');return;}
       if (passengerOf) { toast('Сначала выйди из корыта'); return; }

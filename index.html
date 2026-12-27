@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="./holiday.css?v=gift1">
   <link rel="stylesheet" href="./mono.css?v=entry8">
   <link rel="stylesheet" href="./cafe.css?v=kitchen4">
-  <link rel="stylesheet" href="./career.css?v=book3">
+  <link rel="stylesheet" href="./career.css?v=return9">
   <link rel="stylesheet" href="./guidance.css?v=lake3">
   <script type="importmap">
  {
@@ -43,7 +43,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" src="./03-game.js?v=entry8"></script>
+  <script id="game-module" type="module" src="./03-game.js?v=return9"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -736,6 +736,7 @@
             <button type="button" data-garage="rent">Прокат</button>
             <button type="button" data-garage="shop">Покупка</button>
             <button type="button" data-garage="owned">Мой гараж</button>
+            <button type="button" id="return-vehicle" hidden>Вернуть снегоход</button>
           </nav>
           <section id="rent-pane">
             <h3 id="rental-title">Прокат на сутки</h3>

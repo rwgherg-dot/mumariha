@@ -1,10 +1,10 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,vehicleById} from './js/68-career.js';
-import {createCareerUI} from './js/70-career-ui.js?v=ice6';
+import {createCareerUI} from './js/70-career-ui.js?v=return9';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
-import { createHoliday } from './js/49-holiday.js?v=ice6';
+import { createHoliday } from './js/49-holiday.js?v=return9';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=stream7';
 import { createFishingMap } from './js/39-map.js?v=winter2';
 import { createCatchView } from './js/31-catch.js?v=ice6';
@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=stream7';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ice6';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=winter2';
+import { createTransport } from './js/11-transport.js?v=return9';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=ice6';
 import { createEquipment } from './js/10-equipment.js?v=winter2';
 import { createNPCs } from './js/09-fishermen.js?v=ice6';
@@ -585,15 +585,18 @@ function updateRentalScreen(){
   find('rental-terms').textContent=terms.price+' ₽ · '+terms.hours+' игровых часов ('+Math.round(terms.hours*terms.gameHourMs/60000)+' реальных минут)';
   find('rental-penalty').textContent='Просрочка: '+terms.latePerHour+' ₽ за начатый игровой час ('+Math.floor(terms.gameHourMs/60000)+' мин '+Math.round(terms.gameHourMs/1000%60)+' с), без ограничения. Неоплаченный штраф становится долгом. Срок идёт и после выхода из игры.';
   const own=vehicleById(storage.state.market.career.active);
+  const giveBack=find('return-vehicle');
+  giveBack.hidden=!own&&!q.active;
+  giveBack.disabled=Boolean(game.transport.mode());
+  giveBack.textContent='Вернуть снегоход'+(q.active&&q.late?' · '+q.late+' ₽':'');
+  button.hidden=!giveBack.hidden;
   if(own&&!q.active&&!q.debt){
     find('rental-status').textContent='Личный снегоход · '+own.name;
-    find('rental-note').textContent='Чтобы взять снегоход напрокат, оставь свой в гараже.';
+    find('rental-note').textContent='После возврата личный снегоход останется в разделе «Мой гараж».';
     button.disabled=true;button.textContent='Выбран личный снегоход';
   }else if(q.active){
     find('rental-status').textContent=q.overdue?'Просрочено на '+rentalGameClock(q.overdue)+' · штраф '+q.late+' ₽':'Осталось '+rentalGameClock(q.remaining)+' ('+rentalClock(q.remaining)+' реального времени)';
-    button.textContent='Вернуть снегоход'+(q.late?' · '+q.late+' ₽':'');
-    button.disabled=!game.transport.canReturnRental();
-    find('rental-note').textContent='Верни снегоход на своё место под навесом, отцепи корыто, слезь и подтверди возврат здесь. Простая остановка не завершает аренду.';
+    find('rental-note').textContent='Нажми «Вернуть снегоход», чтобы завершить аренду. Корыто останется на месте.';
   }else if(q.debt){
     find('rental-status').textContent='Долг за просрочку: '+q.debt+' ₽';
     button.textContent='Погасить долг · '+Math.min(q.debt,wallet)+' ₽';
@@ -613,12 +616,18 @@ function openRental(){
   updateRentalScreen();
 }
 find('rental-close').onclick=()=>changeScreen('playing');
+find('return-vehicle').onclick=()=>{
+  if(screen!=='rental'||!game||find('return-vehicle').hidden)return;
+  if(!game.transport.returnVehicle()){ui.toast('Не удалось вернуть снегоход');return;}
+  progression.openGarage();
+  updateRentalScreen();
+};
 find('rental-confirm').onclick=()=>{
   if(screen!=='rental'||!game||find('rent-pane').hidden)return;
   const q=storage.rentalStatus();
-  if(q.active){game.transport.returnRental();updateRentalScreen();}
-  else if(q.debt){const paid=storage.payRentalDebt();if(paid)ui.toast('Погашено: '+paid+' ₽');updateMenuBalance();updateRentalScreen();}
-  else if(storage.rentSnowmobile()){updateMenuBalance();changeScreen('playing');ui.toast('Аренда оформлена на 24 игровых часа');}
+  if(q.active||storage.state.market.career.active)return;
+  if(q.debt){const paid=storage.payRentalDebt();if(paid)ui.toast('Погашено: '+paid+' ₽');updateMenuBalance();updateRentalScreen();}
+  else if(storage.rentSnowmobile()){game.transport.syncVehicle();updateMenuBalance();changeScreen('playing');ui.toast('Аренда оформлена на 24 игровых часа');}
   else updateRentalScreen();
 };
 
