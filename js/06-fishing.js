@@ -1259,7 +1259,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
   function aimIceFish(camera,position,enabled=true){
     let target=null;fishAimDistance=Infinity;
-    if(enabled&&['idle','seated'].includes(phase)){
+    if(enabled&&iceFish.length&&['idle','seated'].includes(phase)){
       const candidates=iceFish.filter(item=>Math.hypot(item.model.position.x-position.x,item.model.position.z-position.z)<2.35);
       fishRay.setFromCamera({x:0,y:0},camera);fishRay.far=3.25;
       const models=candidates.map(item=>item.model);
@@ -1277,9 +1277,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     }
     return target?.species??null;
   }
-  function pickUpFish(position) {
-    if(!['idle','seated'].includes(phase)||!aimedIceFish)return false;
-    const target=aimedIceFish;
+  function pickUpFish(position,nearest=false) {
+    if(!['idle','seated'].includes(phase))return false;
+    const target=nearest?findNearbyIceFish(position):aimedIceFish;
+    if(!target)return false;
     if(Math.hypot(target.model.position.x-position.x,target.model.position.z-position.z)>2.35)return false;
     const index=iceFish.indexOf(target);
     if(index<0)return false;

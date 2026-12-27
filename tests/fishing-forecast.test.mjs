@@ -144,5 +144,18 @@ test('mormyshka lowers, bites and can land a fish; early strike does not pull it
     }
     assert.ok(landed,'starter mormyshka must be able to land fish');
     assert.equal(landed.id,'perch');
+    assert.equal(fishing.state.catchCount,0);
+    fishing.toggleSeat(position);
+    assert.equal(fishing.dropCatch(position,new THREE.Vector3(0,0,-1),()=>0),true);
+    for(let i=0;i<24;i++)fishing.update(1/30,position,rodTip,()=>0);
+    assert.equal(fishing.frameState.iceFishCount,1);
+    assert.equal(fishing.pickUpFish(new THREE.Vector3(5,0,5),true),false);
+    assert.equal(fishing.pickUpFish(position),false,'ordinary V pickup still needs aim');
+    assert.equal(fishing.pickUpFish(position,true),true,'nearby pickup works without aim');
+    assert.equal(fishing.frameState.iceFishCount,0);
+    assert.equal(fishing.depositCatch(noop),true);
+    assert.equal(fishing.depositCatch(noop),false);
+    assert.equal(fishing.state.catchCount,1);
+    assert.equal(fishing.state.catches[0],landed);
   }finally{globalThis.document=savedDocument;globalThis.localStorage=savedStorage;Math.random=savedRandom;}
 });

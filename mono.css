@@ -630,3 +630,11 @@
 #game #overlay:has(> :is(.lake-page,#admin-screen,#holiday-screen):not([hidden])) {
   background:#131313;backdrop-filter:none;-webkit-backdrop-filter:none
 }
+
+/* The catch is rendered by the main WebGL canvas behind the controls. */
+#game[data-screen=specimen] #overlay {
+  background:transparent;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none
+}
+#game #overlay #session-pending {font-size:16px;border-left:2px solid #ddd;padding-left:14px;color:#eee}
+#session-confirm:not([hidden]) {display:grid;gap:8px}
+#game #overlay #catch-screen .field-notes {align-content:start}

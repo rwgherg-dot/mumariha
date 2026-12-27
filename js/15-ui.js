@@ -341,7 +341,7 @@ export function createUI(document) {
     text(clock, time);
     text(weatherLabel, weather?.label || 'Морозное утро');
     if(pauseWeather)text(pauseWeather, weatherText);
-    if (!notice.hidden && performance.now() >= noticeUntil) notice.hidden = true;
+    if (!notice.hidden && (performance.now() >= noticeUntil || phase==='bite')) notice.hidden = true;
   }
 
   function updateGear(equipment, near, busy) {
@@ -369,9 +369,19 @@ export function createUI(document) {
     }));
   }
 
-  function renderSession(items) {
+  function renderSession(items,state) {
+    const pending=[];
+    if(state.heldFish)pending.push('В руках — '+state.heldFish.name.toLowerCase());
+    if(state.iceFishCount)pending.push('На льду — '+state.iceFishCount+' шт.');
+    if(state.phase==='reeling')pending.push('Рыба на крючке');
+    if(state.tipUpCount)pending.push('Жерлиц на льду — '+state.tipUpCount);
+    const note=find('session-pending');
+    note.hidden=!pending.length;
+    text(note,pending.length?pending.join(' · ')+'. В новую сессию перейдёт только улов в корыте.':'');
+    find('again').hidden=false;
+    find('session-confirm').hidden=true;
     const total = items.reduce((sum, fish) => sum + fish.massKg, 0);
-    text(find('session-total'), items.length ? items.length + ' шт. · ' + weight(total) : 'За эту сессию рыба не поймана.');
+    text(find('session-total'), items.length ? items.length + ' шт. · ' + weight(total) : 'В этой сессии в корыто ещё не положили рыбу.');
     showFishList(find('session-fish'), items);
   }
 
@@ -515,6 +525,23 @@ export function bindTouch(document, { move, look, press, release, active }) {
     if (lookPointer === event.pointerId) lookPointer = null;
   });
 
+  // Touch buttons respond on press so that holding the brake or reel works.
+  // When the HUD disappears Chrome can deliver the resulting click to the
+  // control now under that finger. Consume only that gesture's click.
+  let releasePoint=null;
+  window.addEventListener('pointerdown',()=>{releasePoint=null;},true);
+  window.addEventListener('pointerup',event=>{
+    if(!event.target.closest?.('[data-action]'))return;
+    releasePoint={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp};
+  },true);
+  window.addEventListener('click',event=>{
+    const p=releasePoint;
+    if(!p||!event.detail||event.timeStamp-p.time>650)return;
+    if(event.pointerId>0?event.pointerId!==p.id:Math.hypot(event.clientX-p.x,event.clientY-p.y)>5)return;
+    releasePoint=null;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },true);
   for (const button of document.querySelectorAll('[data-action]')) {
     button.addEventListener('pointerdown', (event) => {
       if (!active()) return;

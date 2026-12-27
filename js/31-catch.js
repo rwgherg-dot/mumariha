@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRemoteFishModel } from './06-fishing.js?v=winter2';
+import { createRemoteFishModel } from './06-fishing.js?v=ice6';
 import { fishPrice, FISH_STOCK } from './20-tackle.js?v=market3';
 
 const number = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});
@@ -84,7 +84,8 @@ export function createCatchView() {
       [['Трофей от',thresholds[2]],['Трофей от',thresholds[2]],['Редкий трофей от',thresholds[3]]][fish.grade];
     const reference=panel.querySelector('.fish-reference');
     reference.textContent=target[0]+' '+number.format(target[1])+' кг';
-    if(best) reference.textContent+='  ·  '+(fish.massKg>best.massKg ? 'Новый личный рекорд' : 'Рекорд в дневнике '+number.format(best.massKg)+' кг');
+    if(best) reference.textContent+='  ·  '+(fish.massKg>best.massKg ? 'Новый рекорд после сдачи в корыто' : 'Рекорд в дневнике '+number.format(best.massKg)+' кг');
+    if(!best)reference.textContent+='  ·  Для зачёта положи рыбу в корыто';
     const model=createRemoteFishModel(fish);
     const box=new THREE.Box3().setFromObject(model,true);
     const size=box.getSize(new THREE.Vector3());
