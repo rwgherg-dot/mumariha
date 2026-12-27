@@ -10,7 +10,7 @@ import { createCatchView } from './js/31-catch.js?v=hudFlags28';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=terrain6';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=tackle1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=tackle2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=hudFlags28';

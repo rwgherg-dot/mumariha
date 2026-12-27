@@ -175,6 +175,7 @@ function makeRod(parent, m) {
   let coils;
   const coilPose = new THREE.Object3D();
   let activeRod, activeNod, activeCrank, activeHandleKey;
+  const handleBounds=new THREE.Box3(), crankBounds=new THREE.Box3(), viewCorner=new THREE.Vector3();
   const handles = new Map();
   const positions = new Float32Array((sections + 1) * sides * 3);
   const normals = new Float32Array(positions.length);
@@ -220,6 +221,18 @@ function makeRod(parent, m) {
       handles.delete(key); handles.set(key,handle);
       if(handles.size>6){const [oldKey,oldHandle]=handles.entries().next().value;disposeTacklePreview(oldHandle);handles.delete(oldKey);}
       activeCrank = handle.getObjectByName('crank');
+      // Envelope is computed in the detached model's own metre-scale coordinates.
+      // Cover all crank angles once, not a per-frame world-space geometry scan.
+      handle.updateMatrixWorld(true);handleBounds.setFromObject(handle);
+      if(activeCrank){
+        crankBounds.setFromObject(activeCrank);
+        const c=activeCrank.position,r=Math.max(Math.hypot(crankBounds.min.y-c.y,crankBounds.min.z-c.z),
+          Math.hypot(crankBounds.max.y-c.y,crankBounds.min.z-c.z),
+          Math.hypot(crankBounds.min.y-c.y,crankBounds.max.z-c.z),
+          Math.hypot(crankBounds.max.y-c.y,crankBounds.max.z-c.z));
+        handleBounds.expandByPoint(viewCorner.set(crankBounds.min.x,c.y-r,c.z-r));
+        handleBounds.expandByPoint(viewCorner.set(crankBounds.max.x,c.y+r,c.z+r));
+      }
       rod.add(handle);
       stockHandle.visible = false;
       arcLength = Math.max(.12,item.length - .108);
@@ -305,8 +318,22 @@ function makeRod(parent, m) {
     normal.needsUpdate = true;
   }
 
+  // Keep the actual grip and reel inside a narrow camera frustum. The blank
+  // is deliberately excluded: it may extend beyond the frame when sweeping.
+  function fitHorizontalView(halfWidth){
+    if(handleBounds.isEmpty())return;
+    let lo=-Infinity,hi=Infinity;
+    for(const x of [handleBounds.min.x,handleBounds.max.x])
+      for(const y of [handleBounds.min.y,handleBounds.max.y])
+        for(const z of [handleBounds.min.z,handleBounds.max.z]){
+          viewCorner.set(x,y,z).applyQuaternion(rod.quaternion).add(rod.position);
+          const edge=Math.max(.01,-viewCorner.z)*halfWidth*.94;
+          lo=Math.max(lo,-edge-viewCorner.x);hi=Math.min(hi,edge-viewCorner.x);
+        }
+    rod.position.x+=lo<=hi?THREE.MathUtils.clamp(0,lo,hi):(lo+hi)*.5;
+  }
   flex(0.08, new THREE.Vector3(0, -1, 0));
-  return { rod, tip, crank: spool, flex, configure, turnHandle(dt, speed=7) {
+  return { rod, tip, crank: spool, flex, configure, fitHorizontalView, turnHandle(dt, speed=7) {
     const reel = activeRod ? activeCrank : spool;
     if (reel) reel.rotation.x -= dt*speed;
   } };
@@ -877,7 +904,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
         + .065*Math.sin(Math.PI*Math.min(1,poseTime/.34)) : jigLift * 0.085;
       // Keep the loaded tip above the lower edge even with a narrow field of view.
       const halfHeight = Math.tan(camera.fov * Math.PI / 360);
-      const handX = Math.min(.205, halfHeight * camera.aspect * .59);
+      const portrait=THREE.MathUtils.smoothstep(camera.aspect,.45,1.15);
+      const handX = Math.min(.205, halfHeight * camera.aspect * THREE.MathUtils.lerp(.27,.59,portrait));
       const restHeight=camera.aspect < .85 ? .31:.41;
       const sweep=Math.min(.18,halfHeight*camera.aspect*.53);
       firstPersonRod.position.set(handX+response.sway+rodSide*sweep*.45, -Math.min(.213, halfHeight * restHeight) + castLift * .10 + lift + response.wrist, -.66);
@@ -912,6 +940,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
           firstPersonRod.position.add(wrist.set(elements[4],elements[5],elements[6]).multiplyScalar(clearance));
         }
       }
+      firstPersonTackle.fitHorizontalView(halfHeight*camera.aspect);
       gripHand.position.copy(firstPersonRod.position);
       gripHand.quaternion.copy(firstPersonRod.quaternion);
       wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
