@@ -2,6 +2,7 @@ import { mobile } from './66-mobile.js';
 import { panel } from './59-parking.js?v=lot1';
 import * as THREE from 'three';
 import { GLTFLoader } from '../assets/vendor/market-three-addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 import { createTrader } from './22-market-scene.js?v=hill1';
 import { stringLights } from './30-lighting.js?v=holiday1';
 
@@ -9,6 +10,34 @@ import { stringLights } from './30-lighting.js?v=holiday1';
 // subsequent stalls share the exact same geometry and texture objects.
 const loader=new GLTFLoader();
 const assets=new Map();
+// Snow accumulates on the upper parts of the existing needle cards. Preserve
+// the licensed alpha-cutout texture, its geometry and ornaments. Only a
+// static, smooth patch mask is added; no additional draw call or texture.
+export function addNeedleSnow(mesh){
+  const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal;
+  if(!p||!n||g.attributes.needleSnow)return;
+  const mask=new Float32Array(p.count),smooth=THREE.MathUtils.smoothstep;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const patch=.5+.24*Math.sin(x*11.4+y*7.6+Math.sin(z*12.7))+
+      .17*Math.cos(z*10.8-x*9.3+y*4.4)+.09*Math.sin(x*23.4+z*18.3-y*11.9);
+    mask[i]=smooth(patch,.39,.69)*smooth(n.getY(i),.48,.78)*.92;
+  }
+  g.setAttribute('needleSnow',new THREE.BufferAttribute(mask,1));
+  const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
+  for(const mat of materials){
+    if(!/^tree_needles/i.test(mat.name)||mat.userData.needleSnow)continue;
+    mat.userData.needleSnow=true;
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float needleSnow;\nvarying float vNeedleSnow;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvNeedleSnow=needleSnow;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vNeedleSnow;')
+        .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.82,0.87,0.92),vNeedleSnow);');
+    };
+    mat.customProgramCacheKey=()=> 'lodge-needle-snow-v1';mat.needsUpdate=true;
+  }
+}
+
 function model(name) {
   if(!assets.has(name)) assets.set(name,loader.loadAsync(new URL('../assets/graphics/market/'+name+'.glb',import.meta.url).href).then(gltf=>{
     const scene=gltf.scene;
@@ -16,6 +45,7 @@ function model(name) {
       if(!m.isMesh)return;
       const materials=Array.isArray(m.material)?m.material:[m.material];
       const isGlow=materials.some(mat=>/bulb|light|lamp/i.test(mat?.name||''));
+      if(name==='christmas-tree'&&materials.some(mat=>/^tree_needles/i.test(mat?.name||'')))addNeedleSnow(m);
       m.castShadow=!isGlow;m.receiveShadow=!isGlow;
       if(isGlow) for(const mat of materials)if(mat.emissive){mat.emissiveIntensity=Math.max(2.5,mat.emissiveIntensity||0);}
       for(const mat of materials)if(mat.map)mat.map.anisotropy=4;
@@ -61,7 +91,9 @@ function replaceWhenReady(root,fallback,name,scale=1,targetHeight=0) {
       root.userData.assetReady=true;
       return;
     }
-    fallback.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+    const geometry=new Set(),materials=new Set();
+    fallback.traverse(o=>{if(o.isMesh){geometry.add(o.geometry);materials.add(o.material);}});
+    for(const g of geometry)g.dispose();for(const m of materials)m.dispose();
     root.add(imported);root.userData.assetReady=true;
   }).catch(error=>console.warn('Holiday market: fallback retained for '+name,error));
 }
@@ -145,17 +177,70 @@ export function createLodgeTrader(scene,x,y,z,kind,yaw=0) {
   return trader;
 }
 
-export function addHolidayTree(parent,x,y,z,targetHeight=0) {
-  const root=new THREE.Group();root.name='market-christmas-tree';root.position.set(x,y,z);
-  // Temporary low-cost tree, visible only during loading or on asset error.
-  const fallback=new THREE.Group();
-  for(let i=0;i<5;i++){
-    const cone=new THREE.Mesh(new THREE.ConeGeometry(2.1-i*.34,2.05,16),new THREE.MeshStandardMaterial({color:0x154738,roughness:.95}));
-    cone.position.y=1.2+i*.9;cone.castShadow=cone.receiveShadow=true;fallback.add(cone);
+// A low-resolution, decorated tree is useful not only while the GLB loads:
+// it is the real distant LOD on mobile. Two branch batches, one trunk and
+// one instanced set of bulbs; no extra lights or external assets.
+export function createLowChristmasTree(){
+  const root=new THREE.Group(),layers=[],snowLayers=[],bulbs=[];
+  root.name='Christmas tree — snowy LOD';
+  const baseHeight=.36,segments=22;
+  // Irregular downward-pointing branch tips and snow that follows the actual
+  // layers. Continuous rings prevent gaps from low camera angles.
+  function layer(i,snow){
+    const R=2.04*Math.pow(1-i/7,1.30),Y=baseHeight+i*.80,H=i===5?1.465:1.75-i*.085;
+    const rings=snow?[[.82,.22],[.47,.60],[.055,.99]]:[[1,.02],[.73,.34],[.39,.67],[.035,1]];
+    const p=[],indices=[];
+    for(const [r,t] of rings){
+      for(let j=0;j<segments;j++){
+        const a=j/segments*Math.PI*2+i*.63;
+        const jag=.91+.115*Math.cos(j*Math.PI)+.055*Math.sin(j*2.35+i*1.6);
+        const fringe=.08*Math.sin(j*2.35+i*1.6)-.08*(j%2);
+        const radial=R*r*jag*(snow?1.023:1);
+        p.push(Math.cos(a)*radial,Y+t*H+(1-t)*fringe+(snow?.055:0),Math.sin(a)*radial);
+      }
+    }
+    for(let k=0;k<rings.length-1;k++)for(let j=0;j<segments;j++){
+      const a=k*segments+j,b=k*segments+(j+1)%segments,c=a+segments,d=b+segments;
+      indices.push(a,c,b,b,c,d);
+    }
+    const apex=p.length/3;p.push(0,Y+H+(snow?.055:0),0);
+    for(let j=0;j<segments;j++){
+      const a=(rings.length-1)*segments+j,b=(rings.length-1)*segments+(j+1)%segments;
+      indices.push(a,apex,b);
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(indices);g.computeVertexNormals();
+    return g;
   }
-  if(targetHeight>0)fallback.scale.setScalar(targetHeight/5.825);
-  root.add(fallback);replaceWhenReady(root,fallback,'christmas-tree',2.55,targetHeight);parent.add(root);
-  const light=new THREE.PointLight(0xffc36e,16,10,2);light.position.set(x,y+2.6,z-1.6);parent.add(light);
+  for(let i=0;i<6;i++){
+    layers.push(layer(i,false));snowLayers.push(layer(i,true));
+    const r=2.04*Math.pow(1-i/7,1.30)*.90,n=10-i;
+    for(let j=0;j<n;j++){
+      const a=j/n*Math.PI*2+i*1.51;
+      bulbs.push([Math.cos(a)*r,baseHeight+i*.8+.28+.12*Math.sin(a*2+i),Math.sin(a)*r]);
+    }
+  }
+  const combine=(parts,material,name)=>{
+    const g=mergeGeometries(parts,false);for(const p of parts)p.dispose();
+    const m=new THREE.Mesh(g,material);m.name=name;m.castShadow=m.receiveShadow=true;root.add(m);
+  }
+  combine(layers,new THREE.MeshStandardMaterial({color:0x234d3c,roughness:.98,side:THREE.DoubleSide}),'Evergreen branches');
+  combine(snowLayers,new THREE.MeshStandardMaterial({color:0xe9eff5,roughness:1,side:THREE.DoubleSide}),'Snowy crowns');
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.21,.9,8),new THREE.MeshStandardMaterial({color:0x61452d,roughness:.98}));
+  trunk.position.y=.45;trunk.castShadow=trunk.receiveShadow=true;root.add(trunk);
+  const lights=new THREE.InstancedMesh(new THREE.SphereGeometry(.067,7,5),new THREE.MeshStandardMaterial({color:0xffe6a3,emissive:0xffb955,emissiveIntensity:2,roughness:.6}),bulbs.length);
+  lights.name='Christmas tree bulbs — shared geometry';const transform=new THREE.Matrix4();
+  for(let i=0;i<bulbs.length;i++){transform.makeTranslation(...bulbs[i]);lights.setMatrixAt(i,transform);}
+  lights.computeBoundingSphere();root.add(lights);
+  const top=baseHeight+5*.80+1.465+.055;
+  root.userData.height=top;
   return root;
 }
 
+export function addHolidayTree(parent,x,y,z,targetHeight=0,withLight=true) {
+  const root=new THREE.Group();root.name='market-christmas-tree';root.position.set(x,y,z);
+  const fallback=createLowChristmasTree();
+  if(targetHeight>0)fallback.scale.setScalar(targetHeight/fallback.userData.height);
+  root.add(fallback);replaceWhenReady(root,fallback,'christmas-tree',2.55,targetHeight);parent.add(root);
+  if(withLight){const light=new THREE.PointLight(0xffc36e,16,10,2);light.position.set(x,y+2.6,z-1.6);parent.add(light);}
+  return root;
+}

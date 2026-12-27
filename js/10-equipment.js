@@ -340,7 +340,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   const inventory = { drill: false, chair: false, rod: false };
   const catchModels=new THREE.Group();root.add(catchModels);let fishCount=0;
   const height = world.surfaceHeight;
-  let tow = 'none';
+  let tow = 'none',starterSlot=0,starterPristine=true;
   let anchorReady = false;
   let sx = 0;
   let sz = 0;
@@ -379,7 +379,8 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     const x = Array.isArray(origin) ? origin[0] : origin.x;
     const z = Array.isArray(origin) ? origin[1] : origin.z;
     // Starter gear beside the parking apron, out of the vehicle lane.
-    const spot=world.getStarterSledSpot?.();
+    starterSlot=0;starterPristine=true;
+    const spot=world.getStarterSledSpot?.(starterSlot);
     yaw=spot?.yaw??world.parkingYaw;
     sx=spot?.x??(x+1.65*Math.cos(yaw)-.75*Math.sin(yaw));
     sz=spot?.z??(z-1.65*Math.sin(yaw)-.75*Math.cos(yaw));
@@ -392,6 +393,18 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     syncItems();
   }
 
+  function canRelocateStarter(){
+    const spot=world.getStarterSledSpot?.(starterSlot);
+    return !!spot&&starterPristine&&tow==='none'&&velocity.lengthSq()<.0001&&Math.hypot(sx-spot.x,sz-spot.z)<.10;
+  }
+  function relocateStarter(index){
+    const spot=world.getStarterSledSpot?.(index);
+    if(!spot||index===starterSlot||!canRelocateStarter()||
+      !world.canFit?.(spot.x,spot.z,SLED_HALF_WIDTH,SLED_HALF_DEPTH,spot.yaw))return false;
+    starterSlot=index;sx=spot.x;sz=spot.z;yaw=spot.yaw;
+    velocity.set(0,0);angularSpeed=lean=0;anchorReady=false;
+    ground();return true;
+  }
   function canAccess(position) {
     return Math.hypot(position.x - sx, position.z - sz) <= CONTACT_DISTANCE &&
       world.canWalkPath(position.x, position.z, sx, sz);
@@ -400,7 +413,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   function toggle(position) {
     if (tow === 'vehicle') return { ok: false, attached: true, reason: 'vehicle' };
     if (tow === 'none' && !canAccess(position)) return { ok: false, attached: false, reason: 'distance' };
-    setTow(tow === 'hand' ? 'none' : 'hand');
+    starterPristine=false;setTow(tow === 'hand' ? 'none' : 'hand');
     return { ok: true, attached: tow === 'hand' };
   }
 
@@ -410,7 +423,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
       return { ok: true, attached: false };
     }
     if (!hitch || !canAccess(hitch)) return { ok: false, attached: tow !== 'none', reason: 'distance' };
-    setTow('vehicle');
+    starterPristine=false;setTow('vehicle');
     return { ok: true, attached: true };
   }
 
@@ -425,11 +438,13 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     } else {
       return { ok: false, item, reason: 'item' };
     }
+    starterPristine=false;
     for (const { id } of EQUIPMENT) items[id].visible = !inventory[id];
     return { ok: true, item, equipped: item === 'all' || inventory[item] };
   }
 
-  function storeFish(item) {
+  function storeFish(item,restoring=false) {
+    if(!restoring)starterPristine=false;
     // Keep an actual caught specimen in the sled, with bounded render cost.
     const model=item.model; model.removeFromParent();catchModels.add(model);
     const size=item.bounds.getSize(new THREE.Vector3());
@@ -459,7 +474,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
       // Restore saved fish at the registered length (discard only presentation overflow).
       const size=bounds.getSize(new THREE.Vector3()),scale=(fish.lengthCm||35)/100/Math.max(.001,size.x,size.z);
       model.scale.multiplyScalar(scale);model.updateMatrixWorld(true);
-      storeFish({model,bounds:new THREE.Box3().setFromObject(model,true),saleId:fish.saleId});
+      storeFish({model,bounds:new THREE.Box3().setFromObject(model,true),saleId:fish.saleId},true);
     }
     // Arrange remaining fish again after each sale. Keep a low, visible stack.
     for(let i=0;i<catchModels.children.length;i++){
@@ -543,6 +558,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     setDrill:items.drill.userData.paint,
     updateVisibility(camera) { updateParkedModel(root, camera); },
     reset,
+    get starterSlot(){return starterSlot;},canRelocateStarter,relocateStarter,
     canAccess,
     toggle,
     toggleVehicle,
