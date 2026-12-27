@@ -3,7 +3,7 @@ import { mobile,updateParkedModel } from './66-mobile.js';
 import { fitArms } from './54-fisherman.js?v=mobile1';
 import { sledStyle } from './48-skins.js?v=career1';
 import { UTILITY, SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=fleet1';
-import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=fleet1';
+import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 
@@ -908,8 +908,8 @@ export function createSnowmobileModel(scene, options = {}) {
   };
 }
 
-export function snowmobileTurn(steer, speed, lift = 0, grip = 1) {
-  return steeringRate(steer,speed,lift,grip);
+export function snowmobileTurn(steer, speed, lift = 0, grip = 1, single = false) {
+  return steeringRate(steer,speed,lift,grip,single);
 }
 
 // Follow the supporting ground plane instead of driving level through snow hills.
@@ -981,9 +981,10 @@ export function createSnowmobile(scene, world, spawn, initialEdition) {
       world.canWalkPath(player.x, player.z, position.x, position.z);
   }
 
+  function stopped(){return Math.abs(speed)<=.38 && velocity.lengthSq()<=.25;}
   function toggle(player) {
     if (riding) {
-      if (Math.abs(speed)>.38 || velocity.lengthSq()>.25) return 'moving';
+      if (!stopped()) return 'moving';
       for (const [side, along] of [[1.40, -0.47], [-1.40, -0.47], [0, -2.16], [0, 2.16]]) {
         const x = position.x + forward.z * side + forward.x * along;
         const z = position.z - forward.x * side + forward.z * along;
@@ -1027,8 +1028,9 @@ export function createSnowmobile(scene, world, spawn, initialEdition) {
       const grip=steeringGrip(ice,factor);
       stepDrive(drive,sub,{throttle,brake},{ice,factor,admin,towing,model:edition});
       speed=drive.speed;
-      steering=approachSteering(steering,steer,speed,sub);
-      turn=snowmobileTurn(steering,speed,wheelieAngle,grip);
+      const single=edition?.id==='trail';
+      steering=approachSteering(steering,steer,speed,sub,single);
+      turn=snowmobileTurn(steering,speed,wheelieAngle,grip,single);
       const headingChange=-turn*sub;
       const nextYaw=yaw+headingChange;
       forward.set(Math.sin(nextYaw),0,Math.cos(nextYaw));
@@ -1098,6 +1100,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition) {
       updatePose();
     },
     get yaw() { return yaw; },
+    get stopped() { return stopped(); },
     get speed() { return speed; },
     get steer() { return steering; },
     get throttle() {return drive.brake?0:drive.power;},

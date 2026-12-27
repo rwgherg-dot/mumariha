@@ -1,29 +1,29 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=guide1';
 import {career,vehicleById} from './js/68-career.js';
-import {createCareerUI} from './js/70-career-ui.js?v=fleet1';
+import {createCareerUI} from './js/70-career-ui.js?v=winter2';
 import { createCafe, coolDown } from './js/67-cafe.js?v=1';
 import { lodgePoint, lodgePlan } from './js/63-lodge-layout.js?v=plaza2';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
-import { createHoliday } from './js/49-holiday.js?v=fleet1';
+import { createHoliday } from './js/49-holiday.js?v=winter2';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fleet1';
-import { createFishingMap } from './js/39-map.js?v=polish1';
-import { createCatchView } from './js/31-catch.js?v=guide1';
+import { createFishingMap } from './js/39-map.js?v=winter2';
+import { createCatchView } from './js/31-catch.js?v=winter2';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=fleet1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fleet1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=winter2';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=fleet1';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=guide1';
-import { createEquipment } from './js/10-equipment.js?v=mobile1';
-import { createNPCs } from './js/09-fishermen.js?v=fleet1';
+import { createTransport } from './js/11-transport.js?v=winter2';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=winter2';
+import { createEquipment } from './js/10-equipment.js?v=winter2';
+import { createNPCs } from './js/09-fishermen.js?v=winter2';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=career1';
 import { createAccount } from './js/24-account.js?v=career1';
-import { createUI, bindTouch } from './js/15-ui.js?v=guide1';
+import { createUI, bindTouch } from './js/15-ui.js?v=winter2';
 import { createMarketUI } from './js/23-market-ui.js?v=kit1';
-import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
-import { createAdminHelicopter } from './js/27-helicopter.js?v=lodge1';
+import { createAdminControls } from './js/28-admin.js?v=winter2';
+import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 import { spawnPoint } from './js/18-shoreline.js';
 
 import { createGraphics } from './js/33-graphics.js?v=mobile1';
@@ -531,13 +531,13 @@ function openMarket(kind, from) {
   marketUI.open(kind);
 }
 
-function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equipment.canAccess(game.player.position), nearNpc=game.npc.nearby(game.player.position)) {
+function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equipment.canAccess(game.player.position), nearNpc=game.npc.nearby(game.player.position), lease) {
   const { player, equipment, transport } = game;
   const phase = state.phase;
   const mode = transport.mode();
   if(game.helicopter.active)return null;
   if (mode === 'driver') {
-    const stopped = Math.round(Math.abs(transport.getVehicleSpeed()) * 3.6) === 0;
+    const stopped = transport.stopped;
     return { code: 'Space', label: 'Тормоз', secondary: stopped ? {code:'KeyM',label:'Слезть'} : null };
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
@@ -570,7 +570,7 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
   const forward=player.getForward(game.forward);
   const target=walkingAction({
     inventory:gear.inventory,nearSled,nearNpc,tow:gear.tow,
-    vehicle:transport.touchTarget(forward),
+    vehicle:transport.touchTarget(forward,lease),
     site:gear.inventory.drill?game.fishing.drillSite(player.position,forward):'shore',
   });
   if(target.findSled)target.bearing=bearingToSled(player.position,forward,gear);
@@ -670,7 +670,7 @@ const actions = {
     }
   },
   HitchSled: () => {
-    if (game.transport.canHitchAimed(game.camera)) game.transport.useRope();
+    if (game.transport.canHitch()) game.transport.useRope();
   },
   KeyM: () => {
     if (game.fishing.state.phase === 'idle') game.transport.useVehicle();
@@ -926,7 +926,9 @@ function frame(now) {
       || (screen === 'rooms' && roomsReturn === 'pause')
       || (screen === 'tutorial' && tutorialReturn === 'settings');
     const simulationActive = playing || menuActive || (game.sessionStarted && !['start','loading','site'].includes(screen));
-    const state = fishing.state;
+    const state = fishing.frameState;
+    const lease=storage.rentalStatus();
+    let gear;
     let currentFishing = state;
     const step = simulationActive ? dt : 0;
     const skins=storage.state.collection.equipped;
@@ -938,12 +940,12 @@ function frame(now) {
     const phase = game.admin.dancing ? 'dance' : (state.phase === 'waiting' || state.phase === 'bite') ? 'fishing' : state.phase;
     let weather = world.state;
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
-    const transportRide=transport.update(dt,simulationActive&&screen!=='admin'&&!game.helicopter.active);
+    const transportRide=transport.update(dt,playing&&!game.helicopter.active,lease);
     const ride=helicopterRide||transportRide;
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? transport.getVehicleThrottle() : 0);
     player.setPilotHidden(game.helicopter.active);
-    player.setEquipment(equipment.state.inventory, state.catchCount || 0);
+    player.setEquipment(equipment.carriedItems, state.catchCount || 0);
     const rig = state.castRig ?? storage.getRig();
     player.setTackle(rig.rod,rig.nod);
     player.setPose(phase, state.activeHole?.position, state);
@@ -962,7 +964,8 @@ function frame(now) {
       world.update(dt, camera);
       weather = world.state;
       transport.updateSled(dt, forward);
-      audio.setSled(equipment.state.speed);
+      gear=equipment.state;
+      audio.setSled(gear.speed);
       npc.update(dt, player.position);
       for (const {model} of game.traders) {
         model?.userData?.updateVendor?.(player.position, dt, now / 1000);
@@ -978,31 +981,33 @@ function frame(now) {
       }
       const steerRod=playing && state.phase==='reeling' ? player.travelInput().steer : 0;
       fishing.update(dt, player.position, rodTip, world.surfaceHeight, steerRod, camera.matrixWorld.elements, playing);
-      currentFishing = fishing.state;
+      currentFishing = fishing.frameState;
       if(playing)coolDown(session,dt,weather?.storm||0);
       game.fishingMap.update(player);
       if(playing){
       fishing.aimIceFish(camera,player.position,!mode);
       const trader = aimedTrader(currentFishing.phase);
-      const gear=equipment.state,nearSled=equipment.canAccess(player.position),nearNpc=npc.nearby(player.position);
-      const target = touchAction(currentFishing,trader,gear,nearSled,nearNpc);
+      const nearSled=equipment.canAccess(player.position),nearNpc=npc.nearby(player.position);
+      const target = touchAction(currentFishing,trader,gear,nearSled,nearNpc,lease);
+      const rentalTime=rentalHud(lease);
       ui.draw(currentFishing, session.warmth, weather, {
         inventory:gear.inventory,aimedIceFish:fishing.aimedIceFish,nearSled,nearNpc,
         piloting:game.helicopter.active,tow:gear.tow,
         trader,
         insulated:session.insulated,
         holidayHint:trader==='tree'?game.holiday.hint():'',
-        rentalLabel:storage.rentalStatus().active?'Управление арендой':'Прокат и гараж',
-        rentalInfo:storage.rentalStatus().active?rentalHud():'Покупка и выбор снегохода',
+        rentalLabel:lease.active?'Управление арендой':'Прокат и гараж',
+        rentalInfo:lease.active?rentalTime:'Покупка и выбор снегохода',
         mapActive:game.fishingMap.active(),
         mapLabel:game.fishingMap.actionLabel(),
         mapHint:game.fishingMap.actionHint(),
         touchTarget: target,
-        canHitch: playing && mode === 'driver' && transport.canHitchAimed(camera),
+        vehicleStopped: transport.stopped,
+        canHitch: playing && mode === 'driver' && transport.canHitch(),
         headlight: transport.headlight,
         vehicleSpeed: transport.getVehicleSpeed(),
         travelMode: mode,
-        rentalTime:rentalHud(),
+        rentalTime,
       });
       }
     audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94));
@@ -1026,7 +1031,7 @@ function frame(now) {
     if(simulationActive)game.snowTracks.update(dt,weather,{
       position:player.position,walking:playing&&!mode&&!game.helicopter.active&&Boolean(walk?.moving),
       vehicle:{x:transport.vehiclePosition.x,z:transport.vehiclePosition.z,yaw:transport.vehicleYaw,steer:transport.vehicleSteer,edition:transport.vehicleEdition},
-      sled:{...equipment.state,loaded:transport.sledOccupied},
+      sled:{...gear,loaded:transport.sledOccupied},
       driving:mode==='driver'&&!game.helicopter.active,
     },transport.getRenderRoster());
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);

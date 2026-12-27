@@ -15,7 +15,7 @@ export function createUI(document) {
   const game = find('game');
   const hud = find('hud');
   const gearLoad=document.createElement('section');
-  gearLoad.className='gear-load-panel'; gearLoad.hidden=true;
+  gearLoad.className='gear-load-panel'; hide(gearLoad,true);
   const gearLoadRows=Object.entries({rod:'Удилище',reel:'Катушка',line:'Леска'}).map(([id,label])=>{
     const row=document.createElement('div'), head=document.createElement('span'), value=document.createElement('b'), meter=document.createElement('progress');
     head.textContent=label;meter.max=100;meter.value=0;meter.setAttribute('aria-label',label);
@@ -136,9 +136,11 @@ export function createUI(document) {
 
   function draw(fishing, warmth, weather, context) {
     const { phase, nearHole, tension = 0 } = fishing;
-    gearLoad.hidden=phase!=='reeling'||!fishing.gearLoads;
+    hide(gearLoad,phase!=='reeling'||!fishing.gearLoads);
     if(!gearLoad.hidden) for(const {id,row,value,meter} of gearLoadRows){
-      const n=Math.round(fishing.gearLoads[id]*100);text(value,n+'%');meter.value=Math.min(100,n);row.dataset.over=String(n>=100);
+      const n=Math.round(fishing.gearLoads[id]*100);text(value,n+'%');
+      if(meter.value!==Math.min(100,n))meter.value=Math.min(100,n);
+      if(row.dataset.over!==String(n>=100))row.dataset.over=String(n>=100);
     }
     const seated = Boolean(fishing.seated);
     const isTouch = hud.classList.contains('is-touch');
@@ -153,7 +155,7 @@ export function createUI(document) {
     const full=guideMode.value==='full',quiet=guideMode.value==='off';
     const passive=phase==='idle'||Boolean(context.travelMode);
     updateRide(context);
-    hide(touchStand,!(isTouch&&phase==='seated'&&target?.code!=='KeyR'&&!context.travelMode));
+    hide(touchStand,!(isTouch&&phase==='seated'&&target?.code!=='KeyR'&&target?.secondary?.code!=='KeyR'&&!context.travelMode));
     const limits = fishing.tensionLimits;
     const strain = phase === 'reeling' && limits
       ? (tension >= limits.high - .05 ? 'high' : tension < limits.low ? 'low' : '') : '';
@@ -161,7 +163,7 @@ export function createUI(document) {
     let suppress=Boolean(context.piloting);
     if (context.travelMode) {
       if(lastTravel!==context.travelMode)driveUntil=performance.now()+7000;
-      const moving=Math.abs(context.vehicleSpeed)>.38;
+      const moving=context.travelMode==='driver'?!context.vehicleStopped:Math.abs(context.vehicleSpeed)>.38;
       headline=steeringAdvice(context.travelMode,moving,isTouch);
       if(context.travelMode==='driver'&&context.canHitch)
         headline=(isTouch?'':'G  ')+(context.tow==='vehicle'?'Отцепить корыто':'Прицепить корыто');
@@ -288,9 +290,9 @@ export function createUI(document) {
     action.classList.toggle('compact-guide',assist);
     if(quiet&&!assist){label='';hint='';}
     hide(action,suppress||!headline||(quiet&&assist));
-    touchStrike.hidden = !isTouch || !lineDown;
-    touchDepth.hidden = !isTouch || !lineDown;
-    touchDepthDown.hidden = !isTouch || !lineDown;
+    hide(touchStrike,!isTouch || !lineDown);
+    hide(touchDepth,!isTouch || !lineDown);
+    hide(touchDepthDown,!isTouch || !lineDown);
     const displayedPhase = phase;
 
     if (lastPhase !== displayedPhase) {
@@ -308,23 +310,24 @@ export function createUI(document) {
       showTouchAction(touchFeed, context.touchTarget?.feed);
     }
 
-    key.hidden = !label || isTouch;
+    hide(key,!label || isTouch);
     text(key,label||'');
     text(title,headline||'');
     text(detail,hint||'');
     text(value, amount);
-    meter.hidden = progress === undefined;
-    drillProgress.hidden = phase !== 'drilling';
+    hide(meter,progress === undefined);
+    hide(drillProgress,phase !== 'drilling');
     if (phase === 'drilling') drillProgress.value = progress;
     if (progress !== undefined) {
       fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, progress)) + ')';
-      action.dataset.strain = strain;
+      if(action.dataset.strain!==strain)action.dataset.strain = strain;
     }
     text(fishCount, String(fishing.catchCount || 0));
     text(fishWeight, weight(fishing.totalMassKg));
     const seconds=Math.ceil(context.insulated||0);
     text(heatLabel,seconds?'Тепло '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'Тепло');
-    heat.value = warmth;
+    const shownWarmth=Math.round(warmth*100)/100;
+    if(heat.value!==shownWarmth)heat.value=shownWarmth;
     const percent = Math.round(warmth * 100) + '%';
     if (heatNumber.textContent !== percent) {
       text(heat, percent);

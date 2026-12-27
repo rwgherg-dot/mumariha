@@ -1,4 +1,4 @@
-import {showroom} from './49-holiday.js?v=fleet1';
+import {showroom} from './49-holiday.js?v=winter2';
 import {career, fleet, priceFor, vehicleById} from './68-career.js';
 
 const el=id=>document.getElementById(id);

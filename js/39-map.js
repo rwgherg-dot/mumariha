@@ -65,14 +65,14 @@ export function createFishingMap(scene,world,storage,toast) {
     const trophy=active(now),deep=deepOwned();
     if(lastTrophy&&!trophy)toast('Срок трофейной карты истёк');
     lastTrophy=trophy;
-    if(!trophy&&!deep){map.hidden=true;previous=-1;return;}
+    if(!trophy&&!deep){if(!map.hidden)map.hidden=true;previous=-1;return;}
     const canSwitch=trophy&&deep;
     if(!trophy)target='deep';else if(!deep)target='trophy';
     map.style.pointerEvents=canSwitch?'auto':'none';
     map.tabIndex=canSwitch?0:-1;
     map.setAttribute('aria-label',canSwitch?'Карта: '+(target==='trophy'?'трофейная зона':'глубины')+'. Нажми для смены цели':'Карта рыбалки');
     if(!map.hidden&&now-last<100)return;
-    last=now;map.hidden=false;
+    last=now;if(map.hidden)map.hidden=false;
     const slot=mapQuote(now).slot;
     if(trophy&&previous!==-1&&previous!==slot)toast('На карте отмечено новое место');
     previous=trophy?slot:-1;

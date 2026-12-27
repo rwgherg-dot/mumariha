@@ -1,4 +1,4 @@
-import { MAX_SKI_ANGLE, skiYaw } from './60-snowmobile-contact.js?v=fleet1';
+import { MAX_SKI_ANGLE, skiYaw, UTILITY } from './60-snowmobile-contact.js?v=fleet1';
 // Game-tuned track vehicle dynamics. SI units; no instantaneous surface-speed clamp.
 export const MAX_SPEED = 75 / 3.6;
 export const MAX_REVERSE = 4.1;
@@ -12,7 +12,7 @@ export function stepDrive(state, dt, input, surface = {}) {
   const desired = clamp(input.throttle || 0, -1, 1);
   const old = state.speed;
   const v = Math.abs(old);
-  const opposing = v > .06 && desired * old < 0;
+  const opposing = Math.abs(desired) >= .01 && desired * old < 0;
   const explicit = Boolean(input.brake);
   const rolling = (ice ? .18 : .35 + .47 * snow) + (towing ? .18 : 0);
   const drag = rolling + .035 * v + .0013 * v * v;
@@ -29,6 +29,7 @@ export function stepDrive(state, dt, input, surface = {}) {
     state.speed = approach(old, 0, (drag + brakingForce) * dt);
     if (Math.abs(state.speed) < .055) {
       state.speed = 0;
+      state.power = 0;
       if (opposing) state.hold = .24;
     }
   } else if (Math.abs(desired) < .01) {
@@ -37,12 +38,12 @@ export function stepDrive(state, dt, input, surface = {}) {
     const sign = Math.sign(desired);
     const ratio = clamp(v / Math.max(.01, target), 0, 1);
     const motor = (desired < 0 ? 3.8 : admin ? 14 : surface.model?.power ?? 7.2) * factor * (towing ? .8 : 1);
-    const acceleration = motor * (1 - .52 * ratio) * Math.abs(state.power);
-    if (v >= target && old * sign >= 0) {
+    const acceleration = motor * (1 - .52 * ratio) * Math.max(0,sign * state.power);
+    if (v > target) {
       state.speed = approach(old, target * sign, (drag + .75 * snow) * dt);
     } else {
-      const next = old + sign * Math.max(0, acceleration - drag) * dt;
-      state.speed = sign * Math.min(target, Math.abs(next));
+      // Partial throttle can supply less force than the track loses to drag.
+      state.speed = sign * clamp(v + (acceleration - drag) * dt, 0, target);
     }
   }
   if (Math.abs(state.speed) < .01 && !desired) state.speed = 0;
@@ -54,27 +55,27 @@ export function steeringGrip(ice, factor) {
 
 // Effective wheelbase from the lower track contact to the ski pivots.
 // The physical heading follows the *same* angle displayed on the ski model.
-const WHEELBASE=1.42;
-export function steeringLimit(speed){
+const wheelbase=single=>single?1.42*UTILITY.z:1.42;
+export function steeringLimit(speed,single=false){
   const v=Math.abs(speed);
   // Full lock for parking manoeuvres, decreasing lock as speed rises.
   // Lateral acceleration envelope in m/s². Keep useful ski authority at
   // 36 km/h on ice, and taper the yaw rate on faster machines.
-  const allowed=Math.atan(WHEELBASE*(8+.20*v)/Math.max(.05,v*v));
-  return Math.min(1,allowed/MAX_SKI_ANGLE);
+  const allowed=Math.atan(wheelbase(single)*(8+.20*v)/Math.max(.05,v*v));
+  return Math.min(1,allowed/(single?-skiYaw(1,0):MAX_SKI_ANGLE));
 }
-export function approachSteering(current,input,speed,dt){
-  const limit=steeringLimit(speed),target=clamp(input,-1,1)*limit;
+export function approachSteering(current,input,speed,dt,single=false){
+  const limit=steeringLimit(speed,single),target=clamp(input,-1,1)*limit;
   const rate=Math.abs(target)<Math.abs(current)?2.4:1.75;
   return clamp(approach(current,target,Math.max(0,dt)*rate),-limit,limit);
 }
-export function steeringRate(steer,speed,lift=0,grip=1){
+export function steeringRate(steer,speed,lift=0,grip=1,single=false){
   // Remote snapshots and callers passing full lock may bypass approachSteering.
   // Clamp rather than multiply, so an already limited ski is not scaled twice.
-  const limit=steeringLimit(speed);
+  const limit=steeringLimit(speed,single);
   steer=clamp(steer,-limit,limit);
-  const angle=-(skiYaw(steer,-1)+skiYaw(steer,1))*.5;
-  return speed*Math.tan(angle)*Math.max(0,Math.cos(lift))*grip/WHEELBASE;
+  const angle=single?-skiYaw(steer,0):-(skiYaw(steer,-1)+skiYaw(steer,1))*.5;
+  return speed*Math.tan(angle)*Math.max(0,Math.cos(lift))*grip/wheelbase(single);
 }
 const angleDelta=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 export function driverViewYaw(viewYaw,previousHeading,heading,speed,dt,manuallyLooking){

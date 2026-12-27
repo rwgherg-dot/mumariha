@@ -1665,8 +1665,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     for (const effect of [line, ripple, fishShadow, droplets]) effect.visible = false;
   }
 
-  return {
-    get state() {
+  function snapshot(history) {
       const drillState = drillGame.state;
       const actionHole = ['seated', 'waiting', 'bite'].includes(phase) ? activeHole : nearHole;
       const tipUp = actionHole?.tipUp;
@@ -1717,11 +1716,15 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         castRig: ['waiting', 'bite', 'reeling'].includes(phase) ? rig : null,
         heldFish: heldCatch?.species ?? null,
         catchCount: catches.length,
-        catches: catches.slice(),
+        catches: history ? catches.slice() : undefined,
         totalMassKg,
         lastCatch,
       };
-    },
+  }
+
+  return {
+    get state(){return snapshot(true);},
+    get frameState(){return snapshot(false);},
     drill, drillSite,
     drillTurn,
     cancelDrill,
