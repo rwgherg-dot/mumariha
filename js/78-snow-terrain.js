@@ -32,14 +32,14 @@ function clumpLayer(x,z,spacing,seed,minRadius,maxRadius,amplitude){
 export function ploughClumps(x,z){
   // The sub-metre piles have smaller irregular fragments between them,
   // rather than one identical rounded ridge repeated along the road.
-  const large=clumpLayer(x,z,.88,0,.48,.84,.21);
-  const fragments=clumpLayer(x+.13,z-.21,.53,812117,.42,.75,.10);
+  const large=clumpLayer(x,z,1.02,0,.54,.88,.20);
+  const fragments=clumpLayer(x+.13,z-.21,.66,812117,.42,.75,.095);
   return Math.min(.23,Math.max(large,fragments+large*.30));
 }
 export function snowShoulderHeight(soft,packed,bank,coastFade,clumps,broad,detail){
   // The ploughed pile is additional snow above the undisturbed field,
   // not a texture band whose height disappears into the powder.
-  const height=bank*Math.min(.39,Math.max(.18,.37-soft)+.025*broad+.018*detail+clumps*.95);
+  const height=bank*Math.min(.44,Math.max(.18,.60-soft)+.036*broad+.032*detail+clumps*.95);
   return {bankHeight:height,snow:coastFade*(soft*(1-packed)+.022*packed+height)};
 }
 export function triangle(a,b,c,d,u,v){

@@ -1,5 +1,5 @@
 import { createShoreLodge } from './63-shore-lodge.js?v=warm10';
-import { lodgeLaneDistance,lodgePackingWeight,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
+import { lodgePoint,lodgePlan,lodgePackingWeight,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite
@@ -179,7 +179,7 @@ function roadCurves() {
 // A spatially indexed mask for the snow relief. It keeps existing roads,
  // foundations, market/helipad and the starter equipment area free of deep drifts.
 export function createTerrainClearance() {
-  const size=24,roadSize=12,buildingsGrid=new Map(),roadsGrid=new Map();
+  const size=24,roadSize=12,buildingsGrid=new Map(),foundationsGrid=new Map(),roadsGrid=new Map(),fencesGrid=new Map();
   const key=(x,z)=>Math.floor(x/size)+','+Math.floor(z/size);
   function register(grid,minX,minZ,maxX,maxZ,fn,cellSize=size) {
     for(let i=Math.floor(minX/cellSize);i<=Math.floor(maxX/cellSize);i++){
@@ -190,11 +190,11 @@ export function createTerrainClearance() {
       }
     }
   }
-  function rectangle(x,z,w,d,yaw,pad=2,fade=8) {
+  function rectangle(x,z,w,d,yaw,pad=2,fade=8,grid=buildingsGrid) {
     const c=Math.cos(yaw),s=Math.sin(yaw);
     const reachX=Math.abs(c)*w+Math.abs(s)*d+pad+fade;
     const reachZ=Math.abs(s)*w+Math.abs(c)*d+pad+fade;
-    register(buildingsGrid,x-reachX,z-reachZ,x+reachX,z+reachZ,(px,pz)=>{
+    register(grid,x-reachX,z-reachZ,x+reachX,z+reachZ,(px,pz)=>{
       const dx=px-x,dz=pz-z;
       const ex=Math.max(0,Math.abs(c*dx-s*dz)-w),ez=Math.max(0,Math.abs(s*dx+c*dz)-d);
       return THREE.MathUtils.smoothstep(Math.hypot(ex,ez),pad,pad+fade);
@@ -203,16 +203,21 @@ export function createTerrainClearance() {
   for(const [u,v,w,d,angle,type] of buildings){
     const [x,z]=worldPoint(u,v),scale=type==='cabin'?1.03:2.04;
     rectangle(x,z,w*scale/2,d*scale/2,THREE.MathUtils.degToRad(angle),2,7);
+    // Only the actual foundation may reduce the depth of undisturbed snow.
+    // The wider clearance mask is retained for trees and other scenery.
+    rectangle(x,z,w*scale/2,d*scale/2,THREE.MathUtils.degToRad(angle),.05,.8,foundationsGrid);
   }
-  for(const {width,curve} of roadCurves()){
+  for(const [route,{width,curve}] of roadCurves().entries()){
     const points=curve.getSpacedPoints(Math.ceil(curve.getLength()/1.0));
     const radius=width/2,reach=radius+8.5;
+    let station=0;
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
       const inv=1/Math.max(.0001,dx*dx+dz*dz);
       register(roadsGrid,Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
         Math.max(a.x,b.x)+reach,Math.max(a.z,b.z)+reach,
-        {x:a.x,z:a.z,dx,dz,inv,radius},roadSize);
+        {x:a.x,z:a.z,dx,dz,inv,radius,route,station,length:Math.hypot(dx,dz)},roadSize);
+      station+=Math.hypot(dx,dz);
     }
   }
   const [minX,minZ]=worldPoint(517,222),[maxX,maxZ]=worldPoint(539,236);
@@ -220,48 +225,84 @@ export function createTerrainClearance() {
   rectangle((minX+maxX)/2,(minZ+maxZ)/2,(maxX-minX)/2,(maxZ-minZ)/2,0,3.2,7);
   const [sx,sz]=worldPoint(544,225);
   rectangle(sx+1,sz-2,5.3,4.2,0,1.9,6);
-  function roadGap(x,z) {
+  function roadProjection(x,z,projection=null) {
     let gap=Infinity;
     for(const seg of roadsGrid.get(Math.floor(x/roadSize)+','+Math.floor(z/roadSize))||[]){
       const ox=x-seg.x,oz=z-seg.z;
       const t=Math.max(0,Math.min(1,(ox*seg.dx+oz*seg.dz)*seg.inv));
       const a=ox-t*seg.dx,b=oz-t*seg.dz,d2=a*a+b*b,threshold=gap+seg.radius;
-      if(threshold>0&&d2<threshold*threshold)gap=Math.sqrt(d2)-seg.radius;
+      if(threshold>0&&d2<threshold*threshold){
+        gap=Math.sqrt(d2)-seg.radius;
+        if(projection){
+          projection.route=seg.route;projection.radius=seg.radius;
+          projection.along=seg.station+t*seg.length;
+          projection.across=(ox*seg.dz-oz*seg.dx)/seg.length;
+          projection.x=seg.x+t*seg.dx;projection.z=seg.z+t*seg.dz;
+          projection.angle=Math.atan2(seg.dz,seg.dx);
+        }
+      }
     }
     return gap;
   }
-  function protectedArea(x,z) {
+  const roadGap=(x,z)=>roadProjection(x,z);
+  function protectedArea(x,z,grid=buildingsGrid) {
     let amount=1;
-    for(const weight of buildingsGrid.get(key(x,z))||[]){amount=Math.min(amount,weight(x,z));if(amount===0)break;}
+    for(const weight of grid.get(key(x,z))||[]){amount=Math.min(amount,weight(x,z));if(amount===0)break;}
     return amount;
+  }
+  // Snow accumulates beside actual installed fences, not on random patches
+  // of the plaza. The broad wind drift is continuous with the ground.
+  function addFence(ax,az,bx,bz){
+    const dx=bx-ax,dz=bz-az,inv=1/Math.max(.001,dx*dx+dz*dz),reach=3.0;
+    register(fencesGrid,Math.min(ax,bx)-reach,Math.min(az,bz)-reach,
+      Math.max(ax,bx)+reach,Math.max(az,bz)+reach,{ax,az,dx,dz,inv});
+  }
+  for(const [a,b] of fenceSpans)addFence(...worldPoint(...a),...worldPoint(...b));
+  for(const span of lodgePlan.fences)for(let i=1;i<span.length;i++)
+    addFence(...lodgePoint(...span[i-1]),...lodgePoint(...span[i]));
+  function fenceGap(x,z){
+    let gap=Infinity;
+    for(const f of fencesGrid.get(key(x,z))||[]){
+      const dx=x-f.ax,dz=z-f.az,t=Math.max(0,Math.min(1,(dx*f.dx+dz*f.dz)*f.inv));
+      gap=Math.min(gap,Math.hypot(dx-t*f.dx,dz-t*f.dz));
+    }
+    return gap;
   }
   const clearance=(x,z)=>Math.min(protectedArea(x,z),THREE.MathUtils.smoothstep(roadGap(x,z),1.0,7.5));
   clearance.isCleared=(x,z)=>roadGap(x,z)<=0||parkingGap(x,z)<=0;
   clearance.roadGap=roadGap;
+  clearance.roadProjection=(x,z)=>{const p={};p.gap=roadProjection(x,z,p);p.plazaGap=parkingGap(x,z);return p;};
+  clearance.roadCells=()=>({size:roadSize,keys:[...roadsGrid.keys()]});
   // Signed distance to the UNION of the actual road curves. The rounded
   // junctions and lodge apron are continuous, with no overlapping ribbons.
   clearance.snowProfile=(x,z)=>{
-    const g=roadGap(x,z),protect=protectedArea(x,z),plazaGap=parkingGap(x,z);
-    const apron=Math.max(lodgePackingWeight(x,z),1-THREE.MathUtils.smoothstep(plazaGap,0,1.4));
-    const packed=Math.max(1-THREE.MathUtils.smoothstep(g,-.45,.40),apron);
-    const shoulder=THREE.MathUtils.smoothstep(g,-.12,.52)*(1-THREE.MathUtils.smoothstep(g,.94,2.10));
+    const g=roadGap(x,z),protect=protectedArea(x,z,foundationsGrid),plazaGap=parkingGap(x,z);
+    const apron=Math.max(lodgePackingWeight(x,z),1-THREE.MathUtils.smoothstep(plazaGap,0,1.25));
+    // Slightly irregular edge, with broad natural shoulders. The cleared
+    // carriageway stays full-width and there are no islands in the plaza.
+    const edge=.14*Math.sin(x*.81+z*.37)+.07*Math.sin(x*1.73-z*.92);
+    const edgeGap=g+edge;
+    const packed=Math.max(1-THREE.MathUtils.smoothstep(edgeGap,-.42,.55),apron);
+    const shoulder=THREE.MathUtils.smoothstep(edgeGap,-.12,.84)*(1-THREE.MathUtils.smoothstep(edgeGap,1.18,2.65));
     const roadBank=shoulder*protect*(1-apron);
-    return {packed,bank:Math.max(roadBank,lodgeEdgeBankWeight(x,z)*(1-packed)*THREE.MathUtils.smoothstep(plazaGap,.35,1.45)),protect};
+    const perimeter=lodgeEdgeBankWeight(x,z)*(1-packed)*THREE.MathUtils.smoothstep(plazaGap,.35,1.45);
+    const fence= (1-THREE.MathUtils.smoothstep(fenceGap(x,z),.12,2.5))*
+      (1-packed)*THREE.MathUtils.smoothstep(g,.9,2.8)*protect;
+    return {packed,bank:Math.max(roadBank,perimeter),protect,fence};
   };
   clearance.bankWeight=(x,z)=>clearance.snowProfile(x,z).bank;
   clearance.needsFine=(x,z,r)=>{
-    // Refine the feathered edge and crest, not the flat centre of every
-    // road. The lodge apron has several narrow service approaches.
-    const g=roadGap(x,z);
-    // Only the actual shoulder near the base needs ~22 cm triangles.
-    // Far roads and apron/edge transitions use 45–95 cm subdivisions.
-    if(x>-210&&x<15&&z>-110&&z<145&&g>-.25-r&&g<2.1+r)return 8;
-    return (g>-.65-r&&g<2.8+r)||parkingGap(x,z)<4.0+r?4:0;
+    const g=roadGap(x,z),p=parkingGap(x,z);
+    // Keep fine triangles wherever the bank actually rises, even in the
+    // distant village. Don't refine a whole field or the cleared plaza.
+    if(g<2.8+r&&p>-.8-r)return 8;
+    if(fenceGap(x,z)<2.9+r&&p>-.8-r)return 4;
+    return g<.8+r||p<4.0+r?4:0;
   };
   return clearance;
 }
 
-function addBuildings(scene, height, collisions) {
+function addBuildings(scene, height, collisions, snowDepth=()=>0) {
   const village = new THREE.Group();
   village.name = 'Деревня Мумариха';
   scene.add(village);
@@ -271,6 +312,7 @@ function addBuildings(scene, height, collisions) {
   glazing.emissive.setHex(0xff9f4d);
   glazing.emissiveIntensity=0;
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const fenceSnowGeometry=new THREE.SphereGeometry(.5,9,5);
   const gable = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]);
   const gableGeometry = new THREE.ExtrudeGeometry(gable, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5);
   const part = new THREE.Object3D();
@@ -293,6 +335,7 @@ function addBuildings(scene, height, collisions) {
       box(color, lx, y, lz, w, h, d, pitch) {
         piece(boxGeometry, brick, color, lx, y, lz, w, h, d, pitch);
       },
+      cap(color,lx,y,lz,w,h,d){piece(fenceSnowGeometry,brick,color,lx,y,lz,w,h,d);},
       glass(color, lx, y, lz, w, h, d) {
         piece(boxGeometry, glazing, color, lx, y, lz, w, h, d);
       },
@@ -393,10 +436,13 @@ function addBuildings(scene, height, collisions) {
     p.solid(0, 0, .24, length + plankWidth);
     for (let i = 0; i <= count; i++) {
       const z = length * (i / count - .5);
-      const y = p.ground(0, z);
+      const t=i/count,wx=ax+(bx-ax)*t,wz=az+(bz-az)*t;
+      // Set boards into the real accumulated layer, rather than move
+      // every fence upward on top of the new snowfall.
+      const y = p.ground(0,z)-Math.min(.46,snowDepth(wx,wz)*.83);
       const post = i % 4 === 0 || i === count;
       p.box(i % 2 ? 0x6e6458 : 0x736d62, 0, y + .52, z, post ? .24 : .15, 1.17, plankWidth);
-      p.box(snow, 0, y + 1.12, z, .21, .06, plankWidth);
+      p.cap(snow,0,y+1.12,z,post?.34:.24,.12+.065*(.5+.5*Math.sin(i*1.63+length)),plankWidth+.08);
     }
   }
 
@@ -413,10 +459,10 @@ function addBuildings(scene, height, collisions) {
   return glazing;
 }
 
-export function createVillage(scene, surfaceHeight, terrainHeight,clearance=createTerrainClearance()) {
+export function createVillage(scene, surfaceHeight, terrainHeight,clearance=createTerrainClearance(),snowDepth=()=>0) {
   const collisions = createCollisionGrid();
   const [padX,padZ]=worldPoint(544,225);
-  const glazing=addBuildings(scene, surfaceHeight, collisions);
+  const glazing=addBuildings(scene, surfaceHeight, collisions,snowDepth);
   const lodge=createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,clearance.roadGap);
 
   const vehicleDecks=createCollisionGrid();
