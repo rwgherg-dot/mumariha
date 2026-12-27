@@ -14,7 +14,7 @@ import { waterOutline } from './18-shoreline.js';
 import { createTerrainStream } from './76-terrain-stream.js?v=terrain6';
 import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=terrain6';
 import { createVillage, createTerrainClearance } from './19-village.js?v=terrain6';
-import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=terrain6';
+import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=terrain7';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
@@ -339,11 +339,11 @@ function makeMatteSnow(material,layers,winter) {
           // Real tread scans don't replace the snow or paint repeated strips.
           float broad=mix(mix(.88,1.04,coarse)*mix(.92,1.045,fine),mix(.965,1.035,coarse),pack*.6);
           float groundGrain=1.+(grit-.5)*mix(.075,.13,pack)+(micro-.5)*.045;
-          diffuseColor.rgb*=albedo*broad*groundGrain*(1.-.19*oldWear.x-.045*oldWear.y+.045*oldWear.z);
+          diffuseColor.rgb*=albedo*broad*groundGrain*(1.-.255*oldWear.x-.047*oldWear.y+.055*oldWear.z);
         #endif
       `)
       .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor=mix(.98,.85,pack)-.12*oldWear.y;
+        float roughnessFactor=mix(.98,.85,pack)-.12*oldWear.y-.20*oldWear.w;
         #ifdef USE_ROUGHNESSMAP
           // Use one additional filtered roughness sample per present surface.
           float r0=.9,r1=.9,r2=.9;
@@ -352,7 +352,7 @@ function makeMatteSnow(material,layers,winter) {
             if(pack>.002)r1=mix(.9,textureGrad(packedRough,uvPacked,dxPacked,dyPacked).g,textureDetail);
             if(bank>.002)r2=mix(.9,textureGrad(bankRough,uvBank,dxBank,dyBank).g,textureDetail);
           }
-          roughnessFactor=clamp(roughnessFactor+(mix(mix(r0,r1,pack),r2,bank)-.5)*.12,.68,.995);
+          roughnessFactor=clamp(roughnessFactor+(mix(mix(r0,r1,pack),r2,bank)-.5)*.12,mix(.68,.56,pack),.995);
         #endif
       `)
       .replace('#include <normal_fragment_maps>', `
@@ -368,13 +368,24 @@ function makeMatteSnow(material,layers,winter) {
           vec3 blendedN=mix(mix(n0,n1,pack),n2,bank);
           blendedN.xy*=normalScale*normalDetail;
           normal=normalize(tbn*normalize(blendedN));
+          // Centimetre-scale tread is optically raised/recessed in addition to
+          // the physical broad rut. A millimetric height derivative supplies
+          // genuine local light response instead of simply darkening a stripe.
+          float treadHeight=-.008*oldWear.x;
+          vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
+          vec3 rX=cross(sy,normal),rY=cross(normal,sx);
+          float det=dot(sx,rX);
+          vec3 grad=sign(det)*(dFdx(treadHeight)*rX+dFdy(treadHeight)*rY);
+          float gLen=length(grad);
+          grad*=min(1.,abs(det)*.36/max(gLen,1e-8));
+          if(abs(det)>1e-10)normal=normalize(abs(det)*normal-grad);
         #else
           #include <normal_fragment_maps>
         #endif
       `)
       .replace('#include <lights_physical_fragment>', `
         #include <lights_physical_fragment>
-        material.specularColor*=mix(.25,.36,pack)+oldWear.y*.12;
+        material.specularColor*=mix(.25,.36,pack)+oldWear.y*.10+oldWear.w*.19;
         material.specularF90*=.25;
       `)
       .replace('#include <opaque_fragment>', `
@@ -387,7 +398,7 @@ function makeMatteSnow(material,layers,winter) {
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>'snow-unified-stochastic-v9';
+  material.customProgramCacheKey=()=>'snow-unified-stochastic-v10';
   return material;
 }
 
@@ -565,7 +576,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     // not just on presets that afford full real-time terrain shadows.
     // The effect follows the same geometric lobes, and is absent on roads.
     const cavity=bank*coastFade*(1-THREE.MathUtils.smoothstep(clumps,.012,.12));
-    tint.r*=1-.028*cavity;tint.g*=1-.022*cavity;tint.b*=1-.015*cavity;
+    tint.r*=1-.075*cavity;tint.g*=1-.061*cavity;tint.b*=1-.041*cavity;
     return [height,depth,bank*coastFade,packed,tint.r,tint.g,tint.b,distance];
   },clearance.needsFine);
   const {coast,fine,coarse,stride,div}=grid;

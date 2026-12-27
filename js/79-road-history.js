@@ -125,16 +125,24 @@ vec4 oldRoadWear(vec2 world,vec2 dx,vec2 dy,float pack){
   // contrast with slow changes in wear; never tile an entire road picture.
   float carScan=.55,heavyScan=.55,grit=.5;
   if(roadHistoryReady>.5){
-    vec2 cd=vec2(dot(dx,n)/.62,-dot(dx,t)/1.46),ce=vec2(dot(dy,n)/.62,-dot(dy,t)/1.46);
+    vec2 cd=vec2(dot(dx,n)/.44,-dot(dx,t)/1.46),ce=vec2(dot(dy,n)/.44,-dot(dy,t)/1.46);
     vec2 hd1=vec2(dot(dx,n)/.74,-dot(dx,t)/1.8),he=vec2(dot(dy,n)/.74,-dot(dy,t)/1.8);
-    carScan=textureGrad(roadHistoryScan,vec2(clamp(.5+wheel/.62,.001,.999),-s/1.46+r*.39),cd,ce).r;
+    carScan=textureGrad(roadHistoryScan,vec2(clamp(.5+wheel/.44,.001,.999),-s/1.46+r*.39),cd,ce).r;
     heavyScan=textureGrad(roadHistoryScan,vec2(clamp(.5+hd/.74,.001,.999),-s/1.8+r*.17),hd1,he).g;
     grit=textureGrad(roadHistoryScan,vec2(fract(a*.36+r*.41),-s*.49),vec2(dot(dx,n)*.36,-dot(dx,t)*.49),vec2(dot(dy,n)*.36,-dot(dy,t)*.49)).b;
   }
   // Old sled marks are broken by snow, with two narrow smooth ski lines.
   float lugs=.25+.75*smoothstep(.34,.75,.5+.5*cos(s*74.+sin(a*23.)*.32));
-  float pattern=max(max(car*(.28+.58*carScan),heavy*(.25+.68*heavyScan)),max(sled*(.28+.48*lugs),skis*.6));
+  // A tire print is narrower than its accumulated snow rut. Avoid producing
+  // dark painted rails: broad compression and sharper residual tread are separate.
+  float tireCore=oldBand(wheel,.205+.025*sin(s*.27+r));
+  float truckCore=oldBand(hd,.31);
+  float tread=pow(smoothstep(.12,.87,carScan),.83);
+  float truck=pow(smoothstep(.10,.90,heavyScan),.82);
+  float eroded=.37+.63*smoothstep(.13,.82,.5+.5*sin(s*.19+r*1.72+sin(s*.052)*1.5));
+  float pattern=max(max(car*(.14+.93*tireCore*tread*eroded),heavy*(.18+.86*truckCore*truck)),max(sled*(.18+.75*lugs),skis*.55));
   float compression=max(max(car,heavy),max(sled,skis));
-  return vec4(pattern*edge,compression*edge,(grit-.5)*edge,edge);
+  float slick= compression*smoothstep(.28,.78,.5+.5*sin(s*.105+r*2.7+sin(a*.71)*.73))*(1.-.52*min(1.,pattern));
+  return vec4(pattern*edge,compression*edge,(grit-.5)*edge,slick*edge);
 }
 `;

@@ -7,12 +7,14 @@ import { fileURLToPath } from 'node:url';
 import * as T from 'three';
 import { GLTFLoader } from '../assets/vendor/three-addons/loaders/GLTFLoader.js';
 const mobile=process.argv.includes('--mobile');
+const renderDir=process.argv.find(a=>a.startsWith('--render-data='))?.slice(14);
+const exporter=renderDir?(await import('./tackle-pose-export.mjs')).createPoseExporter(renderDir):null;
 globalThis.window=globalThis;globalThis.self=globalThis;
 globalThis.addEventListener=()=>{};
 globalThis.matchMedia=()=>({matches:mobile,addEventListener(){},removeEventListener(){}});
 globalThis.innerWidth=mobile?390:1600;globalThis.innerHeight=mobile?844:900;globalThis.screen={width:innerWidth,height:innerHeight};
 globalThis.ProgressEvent=class extends Event {constructor(type,values={}){super(type);Object.assign(this,values);}};
-globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+globalThis.createImageBitmap=async(blob)=>({width:1,height:1,encoded:exporter?new Uint8Array(await blob.arrayBuffer()):undefined,close(){}});
 const noop=()=>{}, gradient={addColorStop:noop};
 const ctx=new Proxy({}, {get:(target,key)=>target[key]||(key==='measureText'?()=>({width:200}):key==='createImageData'?(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h}):key==='createLinearGradient'||key==='createRadialGradient'?()=>gradient:noop)});
 globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>ctx}),createElementNS:()=>({width:1,height:1,getContext:()=>ctx}),addEventListener:noop};
@@ -65,6 +67,9 @@ function auditView(rod,reel,aspect,pose){
  if(!crankHits)throw Error('crank completely blocked '+JSON.stringify(result));
  if(pose==='reeling'&&Math.abs(result.crankDelta)<.03)throw Error('crank failed '+JSON.stringify(result));
  results.push(result);
+ if(exporter&&camera.fov===52&&((rod==='U1'&&reel==='reel-0')||(rod==='S5'&&reel==='reel-17'))){
+   exporter.snapshot(camera,rod+'-'+pose+'-'+(aspect<.85?'portrait':'wide'));
+ }
 }
 for(const [aspect,fov] of mobile?[[390/844,52],[390/844,40],[844/390,52],[844/390,90]]:[[16/9,52],[4/3,40],[16/9,90],[390/844,52],[390/844,40]]){
  camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
@@ -76,6 +81,7 @@ for(const [aspect,fov] of mobile?[[390/844,52],[390/844,40],[844/390,52],[844/39
   }
  }
 }
+exporter?.finish();
 const out=process.argv.find(a=>a.endsWith('.json'))||'tackle-pose-audit.json';
 if(!process.argv.includes('--check'))fs.writeFileSync(out,JSON.stringify({mobile,views:results},null,2)+'\n');
 console.log({mobile,count:results.length,tipBelowScreen:results.filter(x=>x.tipNdc[1]<-1).length,handleOutside:results.filter(x=>Math.abs(x.handleNdc[0])>1||Math.abs(x.handleNdc[1])>1).length,crankFullyBlocked:results.filter(x=>x.crankRays&&x.crankVisibleRays===0).length,crankNoRays:results.filter(x=>!x.crankRays).length});

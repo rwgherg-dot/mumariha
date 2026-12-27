@@ -5,7 +5,7 @@ Usage: python scripts/render-tackle-atlas.py data_dir [--update-atlas] [--galler
 import os,sys,ctypes as C,json,argparse
 from pathlib import Path
 import numpy as np
-from PIL import Image,ImageDraw,ImageFont
+from PIL import Image,ImageDraw,ImageFont,ImageOps
 os.environ.setdefault('EGL_PLATFORM','surfaceless')
 E=C.CDLL('libEGL.so.1');G=C.CDLL('libGLESv2.so.2')
 I=C.c_int;U=C.c_uint;F=C.c_float;P=C.c_void_p
@@ -20,7 +20,7 @@ a,b=I(),I();assert ef('eglInitialize',U,P,P,P)(display,C.byref(a),C.byref(b))
 assert ef('eglBindAPI',U,U)(0x30A0)
 attrib=(I*17)(0x3024,8,0x3023,8,0x3022,8,0x3021,8,0x3025,24,0x3033,1,0x3040,0x40,0x3038)
 conf=P();n=I();assert ef('eglChooseConfig',U,P,P,P,I,P)(display,attrib,C.byref(conf),1,C.byref(n)) and n.value
-S=384
+S=int(os.environ.get("TACKLE_RENDER_SIZE","384"))
 surf=ef('eglCreatePbufferSurface',P,P,P,P)(display,conf,(I*5)(0x3057,S,0x3056,S,0x3038))
 ctx=ef('eglCreateContext',P,P,P,P,P)(display,conf,None,(I*3)(0x3098,3,0x3038))
 assert ef('eglMakeCurrent',U,P,P,P,P)(display,surf,surf,ctx)
@@ -84,13 +84,17 @@ for i,n,offset in [(0,3,0),(1,3,12),(2,2,24)]:
  gf('glEnableVertexAttribArray',None,U)(i);gf('glVertexAttribPointer',None,U,I,U,U,I,P)(i,n,0x1406,0,32,P(offset))
 gf('glViewport',None,I,I,I,I)(0,0,S,S);gf('glEnable',None,U)(0x0B71);gf('glEnable',None,U)(0x0B44)
 gf('glClearColor',None,F,F,F,F)(0,0,0,0)
-def upload_texture(path,w,h):
+def upload_texture(path,w,h,encoded=False):
  t=U();gf('glGenTextures',None,I,P)(1,C.byref(t));gf('glBindTexture',None,U,U)(0x0DE1,t)
- a=np.fromfile(path,dtype=np.uint8)
+ if encoded:
+  im=Image.open(path).convert('RGBA');w,h=im.size;a=np.asarray(im,dtype=np.uint8).copy()
+ else:a=np.fromfile(path,dtype=np.uint8)
  gf('glTexImage2D',None,U,I,I,I,I,I,U,U,P)(0x0DE1,0,0x8C43,w,h,0,0x1908,0x1401,a.ctypes.data)
  for par,val in [(0x2801,0x2703),(0x2800,0x2601),(0x2802,0x2901),(0x2803,0x2901)]:gf('glTexParameteri',None,U,U,I)(0x0DE1,par,val)
  gf('glGenerateMipmap',None,U)(0x0DE1);return t.value
 def render(root,m,mats,tex):
+ aspect=m.get('aspect',1);w,h=(S,round(S/aspect)) if aspect>=1 else (round(S*aspect),S)
+ gf('glViewport',None,I,I,I,I)(0,0,w,h)
  v=np.fromfile(root/(m['file']+'.verts'),dtype=np.float32);i=np.fromfile(root/(m['file']+'.idx'),dtype=np.uint32)
  bind(0x8892,vbo);data(0x8892,v.nbytes,v.ctypes.data,0x88E0);bind(0x8893,ibo);data(0x8893,i.nbytes,i.ctypes.data,0x88E0)
  gf('glClear',None,U)(0x4000|0x0100);u('matrix',m['matrix']);u('viewDir',m['view']);u('tex',0)
@@ -99,19 +103,21 @@ def render(root,m,mats,tex):
   t=mat['texture'];u('hasTex',int(t>=0))
   if t>=0:gf('glBindTexture',None,U,U)(0x0DE1,tex[t])
   gf('glDrawElements',None,U,I,U,P)(0x0004,d['count'],0x1405,P(d['offset']*4))
- pixels=np.empty((S,S,4),dtype=np.uint8);gf('glReadPixels',None,I,I,I,I,U,U,P)(0,0,S,S,0x1908,0x1401,pixels.ctypes.data)
+ pixels=np.empty((h,w,4),dtype=np.uint8);gf('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,pixels.ctypes.data)
  return Image.fromarray(pixels[::-1].copy(),'RGBA')
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('data',type=Path);parser.add_argument('--update-atlas',action='store_true');parser.add_argument('--gallery',type=Path);parser.add_argument('--cells',type=Path)
  args=parser.parse_args();root=args.data;meta=json.loads((root/'meta.json').read_text());mats=meta['materials']
- tex=[upload_texture(root/t['file'],t['w'],t['h']) for t in meta['textures']]
+ tex=[upload_texture(root/t['file'],t['w'],t['h'],t.get('encoded',False)) for t in meta['textures']]
  atlas={};images=[]
  if args.cells:args.cells.mkdir(parents=True,exist_ok=True)
  for j,m in enumerate(meta['models']):
   im=render(root,m,mats,tex)
   if im.getbbox() is None:raise RuntimeError('Empty rendering: '+m['id'])
-  if args.cells:im.resize((256,256),Image.Resampling.LANCZOS).save(args.cells/(m['file']+'.png'))
-  if args.gallery:images.append((m['id'],im.resize((192,192),Image.Resampling.LANCZOS)))
+  if args.cells:im.save(args.cells/(m['file']+'.png'))
+  if args.gallery:
+   thumb=ImageOps.contain(im,(192,192),Image.Resampling.LANCZOS)
+   tile=Image.new('RGBA',(192,192));tile.paste(thumb,((192-thumb.width)//2,(192-thumb.height)//2));images.append((m['id'],tile))
   if args.update_atlas and m['index']>=0:
    a,cell=divmod(m['index'],108)
    if a not in atlas:

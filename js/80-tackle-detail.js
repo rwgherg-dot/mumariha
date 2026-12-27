@@ -251,6 +251,20 @@ export function detailedRodHandle(item,reel){
   root.userData.reelId=chosen.id||chosen.category;
   return root;
 }
+// A live guide sits on the flexible blank, with its local +Y facing the
+// line. Two small feet, wrap, polished hoop and dark ceramic insert.
+const guideTemplates=new Map();
+export function detailedLiveGuide(radius,shaft){
+  const key=radius+':'+shaft;if(guideTemplates.has(key))return guideTemplates.get(key).clone(true);
+  const root=new THREE.Group(), p=new Parts(), center=radius+shaft*.55;
+  p.ring(steel,[0,center,0],radius,.00125,'z',20);
+  p.ring(graphite,[0,center,0],radius*.89,.00090,'z',20);
+  for(const side of [-1,1]){
+    p.bar(darkSteel,[side*radius*.68,center-radius*.64,0],[side*shaft*.52,shaft*.57,-.009],.00115,.00095,8);
+  }
+  p.bar(graphite,[0,0,-.013],[0,0,-.003],shaft*1.10,shaft*1.10,12);
+  p.finish(root);guideTemplates.set(key,root);return root.clone(true);
+}
 export function detailedRod(item){
   const root=detailedRodHandle(item), p=new Parts(), light=item.action==='light', heavy=item.action==='heavy';
   const length=Math.max(.12,item.length-.108), count=light?4:heavy?6:5, radius=heavy?.009:light?.006:.0075;

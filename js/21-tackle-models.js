@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { detailedRodHandle, detailedRod, detailedReel, detailedLure, detailedSupply } from './80-tackle-detail.js?v=tackle1';
+import { detailedRodHandle, detailedRod, detailedReel, detailedLure, detailedSupply } from './80-tackle-detail.js?v=tackle2';
 import { nodCurve, defaultLength } from './37-nod.js?v=nodphysics1';
 
 const colors = new Map();

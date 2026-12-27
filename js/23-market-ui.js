@@ -3,7 +3,7 @@ import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
 import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights, canKeepMinnow, tackleTiming, rigHookStrength } from './20-tackle.js?v=betaBalance1';
-import { createTackleModel, disposeTacklePreview } from './21-tackle-models.js?v=tackle1';
+import { createTackleModel, disposeTacklePreview } from './21-tackle-models.js?v=tackle2';
 
 import { fitsMarket, targetScore } from './42-market-filters.js?v=betaBalance1';
 
