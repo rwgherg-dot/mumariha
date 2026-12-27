@@ -277,6 +277,7 @@ export function createGraphics(onChange) {
         // Secondary reflection cameras need the complete road network.
         world.updateRoads(settings.cinematic||settings.reflections?null:view);
       }
+      game.transport.updateLights(view);
       const visible = camera.visible;
       const exposure=renderer.toneMappingExposure;
       const adapt=nightExposure(game,view,now);

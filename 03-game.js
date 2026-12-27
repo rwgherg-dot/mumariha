@@ -1,22 +1,21 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,vehicleById} from './js/68-career.js';
-import {createCareerUI} from './js/70-career-ui.js?v=base27s';
+import {createCareerUI} from './js/70-career-ui.js?v=lamp12';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27r';
-import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
-import { createHoliday } from './js/49-holiday.js?v=return9';
+import { createHoliday } from './js/49-holiday.js?v=lamp12';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=stream7';
 import { createFishingMap } from './js/39-map.js?v=winter2';
 import { createCatchView } from './js/31-catch.js?v=ice6';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=warm10';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ice6';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lamp12';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=base27s';
+import { createTransport } from './js/11-transport.js?v=lamp12';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=ice6';
 import { createEquipment } from './js/10-equipment.js?v=base27r';
-import { createNPCs } from './js/09-fishermen.js?v=ice6';
+import { createNPCs } from './js/09-fishermen.js?v=lamp12';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=kitchen4';
 import { createAccount } from './js/24-account.js?v=kitchen4';
@@ -25,7 +24,7 @@ import { createMarketUI } from './js/23-market-ui.js?v=roads5';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=fps11';
+import { createGraphics } from './js/33-graphics.js?v=lamp12';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 
@@ -258,6 +257,7 @@ async function launch() {
           if(obj.isLOD){lods.push(obj);obj.traverse(collect);}
           else collect(obj);
         });
+        game.transport.prepareMaterials(collect);
         batch.traverse=visit=>objects.forEach(visit);
         // One overhead view uploads the base geometry and textures that are
         // behind the player. Keep rasterization to a single covered pixel.
@@ -1209,7 +1209,6 @@ function frame(now) {
       if (graphics.adapt(now, screen)) resize();
       if (screen === 'specimen') game.catchView.draw(renderer, now);
       else {
-        reflectGoggles(game,now);
         graphics.render(game,root.classList.contains('clean-view'));
       }
     }

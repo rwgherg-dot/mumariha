@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { catalog,categories } from './48-skins.js?v=gift1';
-import { createSnowmobileModel } from './12-snowmobile.js?v=return9';
-import { previewDrill,createRemotePlayers } from './08-player.js?v=ice6';
+import { createSnowmobileModel } from './12-snowmobile.js?v=lamp12';
+import { previewDrill,createRemotePlayers } from './08-player.js?v=lamp12';
 
 const el=id=>document.getElementById(id);
 const money=n=>n.toLocaleString('ru-RU')+' ₽';

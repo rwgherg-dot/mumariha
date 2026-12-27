@@ -148,7 +148,7 @@ function instantiate(src, armsOnly) {
     return g;
   });
   model.add(lod);
-  let skeleton, mirror;
+  let skeleton;
   const sleeves={L:[],R:[]};
   const parts=src.children.filter(p=>p.name.startsWith('LOD0_'));
   if (!armsOnly) parts.push(...batches(src));
@@ -168,10 +168,7 @@ function instantiate(src, armsOnly) {
       mesh.castShadow=!armsOnly;
       mesh.receiveShadow=true;
       mesh.boundingSphere = new T.Sphere(v(0,.96,0),armsOnly?3:1.55);
-      if (level==='0' && mesh.material.name==='Chrome') {
-        mirror=mesh.material=mesh.material.clone();
-        mesh.material.name='Chrome';
-      }
+      // Chrome uses the shared scene environment instead of a six-pass camera per refresh.
     });
     levels[level].add(copy);
     if (arm) sleeves[arm[2]].push(copy);
@@ -300,7 +297,7 @@ function instantiate(src, armsOnly) {
     }
     apply();
   }
-  return {model,arm,apply,full,mirror,sleeves,dispose(){mirror?.dispose();skeleton?.dispose();model.removeFromParent();}};
+  return {model,arm,apply,full,sleeves,dispose(){skeleton?.dispose();model.removeFromParent();}};
 }
 
 export function fitFisherman(avatar) {
@@ -348,66 +345,4 @@ export function fitArms(parent) {
   }
   show.dispose=()=>{disposed=true;rig?.dispose?.();};
   return show;
-}
-
-// One small reflection probe for nearby avatars. Capture only when the
-// reflections preset is enabled, never render the wearer into its own lens.
-const probes=new WeakMap();
-export function reflectGoggles({renderer,scene,camera},now) {
-  let state=probes.get(scene);
-  if (!state) {
-    state={next:0};
-    probes.set(scene,state);
-  }
-  if(now<state.next) return;
-  state.next=now+650;
-  let wearer,nearest=6;
-  for(const root of scene.children) {
-    if(root.name!=='Fisherman'||!root.visible) continue;
-    const distance=root.position.distanceTo(camera.position);
-    if(distance>=nearest) continue;
-    const model=root.children.find(c=>c.name==='FishermanPro' && c.visible);
-    if(model) {wearer=root;nearest=distance;}
-  }
-  if (!scene.environment || !wearer) {
-    if (state.chrome?.envMap) {
-      state.chrome.envMap=null;
-      state.chrome.needsUpdate=true;
-    }
-    return;
-  }
-  if (!state.probe) {
-    const target=new T.WebGLCubeRenderTarget(128,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType});
-    state.probe=new T.CubeCamera(.08,2000,target);
-    scene.addEventListener('dispose',()=>target.dispose());
-  }
-  const model=wearer.getObjectByName('FishermanPro');
-  const {probe}=state;
-  const glass=model.getObjectByName('LOD0_Goggles');
-  let chrome;
-  glass?.traverse(o=>{if(o.material?.name==='Chrome') chrome=o.material;});
-  if (state.chrome && state.chrome!==chrome) {
-    state.chrome.envMap=null;
-    state.chrome.needsUpdate=true;
-  }
-  state.chrome=chrome;
-  if (!state.chrome) return;
-  const head=model.getObjectByName('Head');
-  head.localToWorld(probe.position.set(0,.11,.14));
-  const shadows=renderer.shadowMap.autoUpdate,visible=camera.visible;
-  wearer.visible=false;
-  camera.visible=false;
-  renderer.shadowMap.autoUpdate=false;
-  try {
-    probe.update(renderer,scene);
-    if (!state.chrome.envMap) {
-      state.chrome.envMap=probe.renderTarget.texture;
-      state.chrome.envMapIntensity=.64;
-      state.chrome.needsUpdate=true;
-    }
-  } finally {
-    renderer.shadowMap.autoUpdate=shadows;
-    camera.visible=visible;
-    wearer.visible=true;
-  }
 }

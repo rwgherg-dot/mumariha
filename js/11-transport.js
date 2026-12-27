@@ -2,9 +2,10 @@ import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSl
 import {vehicleById} from './68-career.js';
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
+import {createVehicleLights} from './77-vehicle-lights.js?v=lamp12';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
 import { createRemoteSled } from './10-equipment.js?v=base27r';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27s';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=lamp12';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -17,6 +18,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const starterSpots=Array.from({length:world.starterSledCapacity||0},(_,i)=>world.getStarterSledSpot(i));
   let garageSlot=0,garageYaw=world.parkingYaw,automaticParking=true,starterNeedsAssignment=true;
   const models = new Map();
+  const updateLights=createVehicleLights(scene);
   const anchor = new THREE.Vector3();
   const cameraAnchor = new THREE.Vector3();
   const hitch = new THREE.Vector3();
@@ -131,7 +133,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         const edition=vehicleById(data.vehicle.edition);
         if(!objects.vehicle||objects.vehicle.root.userData.edition!==(edition?.id||'rental')){
           objects.vehicle?.dispose();
-          objects.vehicle=createSnowmobileModel(scene,{illuminate:true,shadows:false,edition});
+          objects.vehicle=createSnowmobileModel(scene,{shadows:false,edition});
           objects.vehicle.root.position.set(data.vehicle.x, data.vehicle.y, data.vehicle.z);
           objects.vehicle.root.rotation.y = data.vehicle.yaw;
         }
@@ -165,8 +167,6 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         objects.stopLight=Math.max(0,(objects.stopLight||0)-dt);
         objects.lastSpeed=magnitude;
         model.setBraking(typeof data.vehicle.brake==='boolean'?data.vehicle.brake:objects.stopLight>0);
-        const dx=data.vehicle.x-player.position.x,dz=data.vehicle.z-player.position.z;
-        model.setLightBudget(dx*dx+dz*dz<85*85);
         model.stepMotion(dt,speed,{ice,factor,ground:world.vehicleSurfaceHeight??world.surfaceHeight});
         objects.prevVehicle = { x: data.vehicle.x, z: data.vehicle.z };
 
@@ -191,6 +191,8 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   return {
     mode,
     updateVisibility(camera) { vehicle.updateVisibility(camera,garageSlot>=0&&hasVehicle()); equipment.updateVisibility(camera); },
+    prepareMaterials(visit){vehicle.lights.root.traverse(visit);},
+    updateLights(view){updateLights(view,vehicle.lights,models);},
     getRenderRoster() { return renderRoster; },
     get sledOccupied(){return Boolean(localId&&renderRoster.some(data=>data.riding===localId));},
     getVehicleSpeed() { return vehicle.speed; },
