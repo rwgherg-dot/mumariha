@@ -34,13 +34,16 @@ function transportState(active=false){
   const scene=new T.Scene(),player={position:new T.Vector3(),face(){}};
   const world={
     parkingCapacity:spots.length,parkingYaw:spots[0].yaw,getParkingYaw:i=>spots[i].yaw,
-    getParkingSpot:i=>new T.Vector3(spots[i].x,0,spots[i].z),surfaceHeight:()=>0,canWalkPath:()=>true
+    getParkingSpot:i=>new T.Vector3(spots[i].x,0,spots[i].z),surfaceHeight:()=>0,canWalkPath:()=>true,
+    starterSledCapacity:lodgeSledCount,getStarterSledSpot:lodgeSledPose,
+    getSpawnPoint:()=>new T.Vector3(lodgeSledPose(0).x-1.75,0,lodgeSledPose(0).z-1.15)
   };
-  const equipment={state:{tow:null},updateVisibility(){}};
+  const equipment={state:{tow:null},get tow(){return this.state.tow;},updateVisibility(){},starterSlot:0,untouched:true,
+    canRelocateStarter(){return this.untouched;},relocateStarter(i){this.starterSlot=i;return true;}};
   const msgs=[],storage={state:{market:{career:{active:''}}},rentalStatus:()=>({active}),
     returnSnowmobile(){active=false;return {late:0,debt:0};}};
   const transport=createTransport(scene,world,world.getParkingSpot(0),player,equipment,{},msg=>msgs.push(msg),storage,()=>{});
-  return {scene,transport,player,storage,msgs,world};
+  return {scene,transport,player,storage,msgs,world,equipment};
 }
 test('real transport waits with a full garage and restores a model only after a bay opens',()=>{
   const {scene,transport,world}=transportState(true);
@@ -86,4 +89,41 @@ test('several arrivals get distinct full-size starter sled bays; an unused bay s
   assert.equal(mustYieldStarterSled('b',bays[0],[{id:'a',sled:bays[0]}]),true);
   assert.equal(mustYieldStarterSled('a',bays[0],[{id:'b',sled:bays[0]}]),false);
   assert.equal(mustYieldStarterSled('b',bays[0],[{id:'a',sled:{...bays[0],tow:'hand'}}]),false);
+});
+
+
+test('transport roster relocates only unused starter equipment at arrival, never active gear',()=>{
+  const {transport,player,world,equipment}=transportState();
+  const another=(id,i)=>({id,sled:{...lodgeSledPose(i),tow:'none',speed:0}});
+  player.position.copy(world.getSpawnPoint());
+  transport.setRoster([another('a',0)],'b',1);
+  assert.notEqual(equipment.starterSlot,0);
+  const slot=equipment.starterSlot;
+  transport.setRoster([another('a',slot)],'b',2);
+  assert.notEqual(equipment.starterSlot,slot,'yield once to an earlier stable ID');
+  const moved=equipment.starterSlot;
+  equipment.untouched=false;
+  transport.setRoster([another('a',moved)],'b',3);
+  assert.equal(equipment.starterSlot,moved,'never move gear after interaction');
+  equipment.untouched=true;
+  player.position.x+=20;
+  transport.setRoster([another('a',moved)],'b',4);
+  assert.equal(equipment.starterSlot,moved,'never move gear once the player has left the arrival area');
+});
+
+
+test('restarting with the same network ID avoids an occupied starter sled even with a higher peer ID',()=>{
+  const {transport,player,world,equipment}=transportState();
+  const another=(id,i)=>({id,sled:{...lodgeSledPose(i),tow:'none',speed:0}});
+  player.position.copy(world.getSpawnPoint());
+  transport.setRoster([],'a',1);
+  assert.equal(equipment.starterSlot,0);
+  transport.reset();equipment.starterSlot=0;
+  transport.setRoster([another('z',0)],'a',2);
+  assert.notEqual(equipment.starterSlot,0);
+  transport.reset();equipment.starterSlot=0;
+  const full=Array.from({length:lodgeSledCount},(_,i)=>another('p'+i,i));
+  transport.setRoster(full,'a',3);assert.equal(equipment.starterSlot,0);
+  transport.setRoster(full.filter((_,i)=>i!==3),'a',4);
+  assert.equal(equipment.starterSlot,3,'retry free space while untouched');
 });

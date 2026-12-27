@@ -1,10 +1,10 @@
-import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from './69-lodge-parking.js?v=base27m';
+import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from './69-lodge-parking.js?v=base27n';
 import {vehicleById} from './68-career.js';
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
-import { createRemoteSled } from './10-equipment.js?v=base27m';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27m';
+import { createRemoteSled } from './10-equipment.js?v=base27n';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27n';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -15,7 +15,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const garage = vehicle.position.clone();
   const parkingSpots=Array.from({length:world.parkingCapacity||3},(_,i)=>world.getParkingSpot(i));
   const starterSpots=Array.from({length:world.starterSledCapacity||0},(_,i)=>world.getStarterSledSpot(i));
-  let garageSlot=0,garageYaw=world.parkingYaw,automaticParking=true;
+  let garageSlot=0,garageYaw=world.parkingYaw,automaticParking=true,starterNeedsAssignment=true;
   const models = new Map();
   const anchor = new THREE.Vector3();
   const cameraAnchor = new THREE.Vector3();
@@ -233,9 +233,12 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if(localId&&starterSpots.length&&equipment.canRelocateStarter?.()&&!mode()){
         const arrival=world.getSpawnPoint(),slot=equipment.starterSlot;
         if(Math.hypot(player.position.x-arrival.x,player.position.z-arrival.z)<10&&
-          (first||mustYieldStarterSled(localId,starterSpots[slot],values))){
+          (first||starterNeedsAssignment||mustYieldStarterSled(localId,starterSpots[slot],values))){
           const next=chooseStarterSled(localId,values,starterSpots,slot);
-          if(next>=0&&next!==slot)equipment.relocateStarter(next);
+          // A fresh session must avoid an existing sled even when that
+          // owner has a higher ID. If capacity is exhausted, keep trying
+          // only while this starter remains unused and near arrival.
+          starterNeedsAssignment=next<0||(next!==slot&&!equipment.relocateStarter(next));
         }
       }
       if(localId&&automaticParking&&!vehicle.riding&&equipment.tow!=='vehicle'&&(atGarage()||garageSlot<0)){
@@ -262,7 +265,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       setPassenger(null);
       vehicle.reset();
       const slot=localId?chooseLodgeParking(localId,roster,parkingSpots,garageSlot):0;
-      automaticParking=true;
+      automaticParking=true;starterNeedsAssignment=true;
       if(slot<0)garageSlot=-1;else assignGarage(slot);
       warnedLate=false;
       previousYaw = null;

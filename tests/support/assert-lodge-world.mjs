@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 export function assertLodgeWorld(r){
   assert.ok(r.curve.every(v=>!v.blocked&&!v.peerBlocked),JSON.stringify(r.curve));
+  assert.ok(r.road.entranceVisible&&r.road.sharedOverlay&&r.road.restored&&r.road.plazaUnchanged,JSON.stringify(r.road));
+  if(r.mobile)assert.ok(r.road.visible>0&&r.road.visible<r.road.total*.95,JSON.stringify(r.road));
   assert.equal(r.driver.length,30);
   assert.ok(r.driver.every(v=>v.mount==='mounted'&&v.done&&v.maxError<.8),JSON.stringify(r.driver));
   assert.ok(r.pedestrian.reachable>6000);
@@ -31,5 +33,6 @@ export function assertLodgeWorld(r){
   assert.ok(Math.abs(r.deformation.loose.outside)<.005);
   assert.ok(r.maxGrade<.22, 'road grade '+r.maxGrade);
   assert.equal(r.starters.length,7);
+  assert.ok(r.starters.every(s=>s.exit.done&&s.exit.maxError<.85&&s.exit.sled[1]<-15),JSON.stringify(r.starters));
   assert.ok(r.starters.every(s=>s.fit&&s.playerReach&&s.hitchNorth&&s.matching&&s.mount==='mounted'&&s.hitched&&!s.snagged&&s.tow==='vehicle'&&s.moved>1.0&&s.locked),JSON.stringify(r.starters));
 }

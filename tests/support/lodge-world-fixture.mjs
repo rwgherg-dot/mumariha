@@ -40,6 +40,22 @@ const slotPath=(i)=>{
  return new T.CatmullRomCurve3(points.map(vec),false,'centripetal');
 };
 const result={mobile,curve:[],driver:[],pedestrian:{},terraces:[],lights:[],materials:{initialNormals,detailNormals}};
+// The merged mobile road culling must retain the actual entrance and
+// share its index buffer with dynamic tire imprints. Check the real road,
+// not just the synthetic visibility fixture from the base project.
+const road=scene.getObjectByName('Дороги Мумарихи'),plaza=scene.getObjectByName('Расчищенная парковка');
+const originalIndices=road.geometry.index.array.slice(),originalPlaza=plaza.geometry.index.array.slice();
+const roadOverlay=road.children.find(o=>o.geometry===road.geometry);
+const view=new T.PerspectiveCamera(52,1.0,.045,2000),startPos=world.getSpawnPoint();
+view.position.copy(startPos);view.position.y+=1.65;
+const [rx,rz]=lodgePoint(...lodgePlan.lane.at(-1));view.lookAt(rx,world.surfaceHeight(rx,rz)+1.4,rz);
+world.updateRoads?.(view);
+const visibleCount=mobile?road.geometry.drawRange.count:originalIndices.length;
+const visibleIndices=road.geometry.index.array.slice(0,visibleCount),vertices=road.geometry.attributes.position;
+const entranceVisible=Array.from(visibleIndices).some(i=>Math.hypot(vertices.getX(i)-rx,vertices.getZ(i)-rz)<4);
+world.updateRoads?.(null);
+result.road={total:originalIndices.length,visible:visibleCount,entranceVisible,sharedOverlay:Boolean(roadOverlay),
+  restored:road.geometry.index.array.every((v,i)=>v===originalIndices[i]),plazaUnchanged:plaza.geometry.index.array.every((v,i)=>v===originalPlaza[i])};
 // SAT overlap with another parked standard vehicle.
 function overlap(a,b,w=.94,d=1.74){
   const axes=y=>[[Math.cos(y),-Math.sin(y)],[Math.sin(y),Math.cos(y)]];
@@ -228,9 +244,45 @@ for(let i=0;i<world.starterSledCapacity;i++){
    player.copy(vehicle.position);
    if(equipment.update(1/60,player,vehicle.forward,vehicle.hitch))snagged=true;
  }
+ const firstLeg={moved:Math.hypot(start.x-equipment.state.x,start.z-equipment.state.z),vehicleMoved:travel()};
+ // Continue the entire trip with the actual rope and sled, not merely a
+ // footprint check. Each alternate pickup has a broad turn onto the lane.
+ // The northern reserve row needs to turn before the café furniture.
+ // The southern row can use the northbound straight pull as its lead-in.
+ if(i<4){
+   equipment.reset();if(i)equipment.relocateStarter(i);
+   vehicle.reset();vehicle.parkAt(new T.Vector3(px,world.surfaceHeight(px,pz),pz),pickupYaw);
+   vehicle.toggle(vehicle.position.clone());equipment.toggleVehicle(vehicle.hitch);
+ }
+ const [vx,vz]=lodgeLocal(vehicle.position.x,vehicle.position.z);
+ const route=i===0?[[vx,vz],[12.2,4.85],[14.5,3.8],[15.8,0],...lodgePlan.lane.slice(3)]:
+   i<4?[[vx,vz],[vx+.2,vz-.7],[vx+1.5,vz-1.6],[vx+3.4,vz-1.9],[11.3,1.4],[15.8,0],...lodgePlan.lane.slice(3)]:
+   [[vx,vz],[vx+.9,vz-1.6],[vx+3.1,vz-2.2],[11.3,-.25],[15.8,0],...lodgePlan.lane.slice(3)];
+ // Continue along the existing road until the rear of the sled is
+ // outside the base too, not only the snowmobile's skis.
+ route.push([25,-21.5],lodgeLocal(...worldPoint(541,216)));
+ const curve=new T.CatmullRomCurve3(route.map(vec),false,'centripetal'),length=curve.getLength(),n=Math.ceil(length/.15);
+ const samples=Array.from({length:n+1},(_,k)=>{const p=curve.getPointAt(k/n);return V(...lodgePoint(p.x,p.z));});
+ let nearest=0,maxErr=0,done=false,elapsed=0,stuck=0,last=vehicle.position.clone();
+ for(let step=0;step<60*60;step++){
+   const p=vehicle.position;let best=Infinity;
+   for(let k=nearest;k<=Math.min(n,nearest+30);k++){
+     const d=(samples[k].x-p.x)**2+(samples[k].z-p.z)**2;if(d<best){best=d;nearest=k;}
+   }
+   maxErr=Math.max(maxErr,Math.sqrt(best));
+   const remain=length*(1-nearest/n),target=samples[Math.min(n,nearest+Math.ceil((2.3+Math.abs(vehicle.speed)*.25)/.15))];
+   const error=wrap(Math.atan2(target.x-p.x,target.z-p.z)-vehicle.yaw),desired=clamp(remain*.72,.55,1.8);
+   vehicle.update(1/60,{throttle:clamp((desired-vehicle.speed)*.47+.09,0,1),steer:clamp(-error*1.55,-1,1),brake:vehicle.speed>desired+.6,towing:true});
+   player.copy(p);if(equipment.update(1/60,player,vehicle.forward,vehicle.hitch))snagged=true;
+   elapsed=step/60;
+   if(Math.hypot(p.x-samples[n].x,p.z-samples[n].z)<.75){done=true;break;}
+   if(p.distanceToSquared(last)<1e-8)stuck++;else stuck=0;
+   if(stuck>120)break;
+   last.copy(p);
+ }
  result.starters.push({i,x,z,fit,playerReach,hitchNorth,matching,mount,hitched,snagged,
-   tow:equipment.state.tow,moved:Math.hypot(start.x-equipment.state.x,start.z-equipment.state.z),vehicleMoved:travel(),
-   locked:!equipment.canRelocateStarter()});
+   tow:equipment.state.tow,...firstLeg,locked:!equipment.canRelocateStarter(),
+   exit:{done,elapsed,progress:nearest/n,maxError:maxErr,vehicle:lodgeLocal(vehicle.position.x,vehicle.position.z),sled:lodgeLocal(equipment.state.x,equipment.state.z)}});
 }
 return result;
 }

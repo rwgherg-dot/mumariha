@@ -2,10 +2,10 @@ import { mobile } from './66-mobile.js';
 import * as T from 'three';
 import { loadWinterMaterial } from './43-winter-materials.js?v=plaza2';
 import { festoonParts } from './65-festoon-model.js';
-import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27m';
+import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27n';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
-import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27m';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27m';
+import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27n';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27n';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -994,7 +994,22 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   bayBox(m.siding,0,(roofBack-.33+.37)/2,-deep+.095,p.w-.34,roofBack-.70,.18);
   bayBox(m.wood,0,.42,-deep+.025,p.w,.15,.22);
   bayBox(m.wood,0,roofBack-.35,-deep+.025,p.w,.18,.22);
-  {const [x,z]=bayAt(0,-deep+.095);solid(x,z,p.w,.22,p.yaw);}
+  // Exterior framing is visible from the southern rest area as well as
+  // the entrance. Keep battens shallow, within the wall's collision band.
+  for(const u of [-2.55,0,2.55]){
+    bayBox(m.wood,u,(roofBack-.33+.39)/2,-deep+.015,.17,roofBack-.72,.080);
+    bayBox(m.iron,u,.45,-deep-.024,.18,.12,.028);
+  }
+  for(let y=.76;y<roofBack-.44;y+=.31)
+    bayBox(m.dark,0,y,-deep+.004,p.w-.35,.015,.022);
+  // Three protected ventilation grilles below the back beam give the
+  // workshop wall a plausible structure without introducing an opening.
+  for(const u of [-3.78,1.27,3.78]){
+    bayBox(m.wood,u,roofBack-.72,-deep+.010,.68,.34,.094);
+    bayBox(m.dark,u,roofBack-.72,-deep-.042,.54,.24,.028);
+    for(let i=0;i<4;i++)bayBox(m.iron,u,roofBack-.81+i*.060,-deep-.062,.49,.022,.035,.16);
+  }
+  {const [x,z]=bayAt(0,-deep+.070);solid(x,z,p.w,.30,p.yaw);}
   for(const side of [-1,1]){
     const u=side*(wide-.095);
     // Segments follow the sloping roof with narrow overlapping seams.
@@ -1006,7 +1021,13 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       bayBox(m.siding,u,(top+.37)/2,vv,.18,top-.37,step+.009);
     }
     bayBox(m.wood,u,.43,0,.22,.15,p.d-.20);
-    const [x,z]=bayAt(u,0);solid(x,z,.22,p.d-.18,p.yaw);
+    // Sidewall framing follows the roof slope. Vertical battens are
+    // integrated into the same material batches rather than separate props.
+    for(const v of [-1.6,0,1.6]){
+      const top=roofBack+(roofFront-roofBack)*(v+deep)/p.d-.27;
+      bayBox(m.wood,side*(wide-.015),(top+.42)/2,v,.075,top-.42,.15);
+    }
+    const [x,z]=bayAt(side*(wide-.075),0);solid(x,z,.28,p.d-.18,p.yaw);
   }
   // Beams span the entire width (no posts splitting the three parking slots).
   bayBox(m.wood,0,roofFront-.18,deep-.13,p.w+.12,.30,.30);
@@ -1106,6 +1127,11 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   wall(k.x,k.z,k.w,k.d,kf,kh,[-1]);
   const backH=kRoofBack-kf-.10;
   box(m.siding,k.x,kf+backH/2,kBack,k.w,backH,.16);
+  // Rear of the rental booth uses the same timber joinery as the garage.
+  for(const side of [-1,1])box(m.wood,k.x+side*(k.w/2-.11),kf+backH/2,kBack+.073,.18,backH,.096);
+  box(m.wood,k.x,kf+.19,kBack+.075,k.w,.14,.10);
+  box(m.wood,k.x,kf+backH-.13,kBack+.075,k.w,.15,.10);
+  for(let y=.47;y<backH-.28;y+=.31)box(m.dark,k.x,kf+y,kBack+.085,k.w-.29,.014,.025);
   box(m.inside,k.x,kf+backH/2,kBack-.12,k.w-.25,backH-.12,.10);
   box(m.inside,k.x+k.w/2-.045,kf+kh/2,k.z,.09,kh,k.d-.20);
   box(m.inside,k.x,kf+.07,k.z,k.w-.27,.10,k.d-.20);
