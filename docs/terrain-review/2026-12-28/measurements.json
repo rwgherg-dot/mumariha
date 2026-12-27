@@ -1,0 +1,2217 @@
+{
+  "metrics": {
+    "bankLow": {
+      "visibleTiles": 22,
+      "visibleVerts": 55152,
+      "terrainTriangles": 88734,
+      "residentVerts": 447367
+    },
+    "junction": {
+      "visibleTiles": 22,
+      "visibleVerts": 56462,
+      "terrainTriangles": 91740,
+      "residentVerts": 447367
+    },
+    "village": {
+      "visibleTiles": 31,
+      "visibleVerts": 185774,
+      "terrainTriangles": 344018,
+      "residentVerts": 552828
+    },
+    "plaza": {
+      "visibleTiles": 21,
+      "visibleVerts": 180264,
+      "terrainTriangles": 342270,
+      "residentVerts": 514686
+    },
+    "fence": {
+      "visibleTiles": 24,
+      "visibleVerts": 249518,
+      "terrainTriangles": 477076,
+      "residentVerts": 564321
+    }
+  },
+  "profiles": {
+    "shore": [
+      {
+        "across": -10.9,
+        "aboveRoad": 0.37811606069369297,
+        "snowDepth": 0.37037698768730254,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10.65,
+        "aboveRoad": 0.3729935520165383,
+        "snowDepth": 0.37056863618801217,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10.4,
+        "aboveRoad": 0.3714546388233567,
+        "snowDepth": 0.37095643072939594,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10.15,
+        "aboveRoad": 0.36991572563017483,
+        "snowDepth": 0.3713442252707797,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.9,
+        "aboveRoad": 0.3683768124369933,
+        "snowDepth": 0.3717320198121636,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.65,
+        "aboveRoad": 0.3668378992438116,
+        "snowDepth": 0.3721198143535473,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.4,
+        "aboveRoad": 0.36529898605063005,
+        "snowDepth": 0.3725076088949312,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.15,
+        "aboveRoad": 0.36376007285744816,
+        "snowDepth": 0.372895403436315,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8.9,
+        "aboveRoad": 0.3622211596642666,
+        "snowDepth": 0.3732831979776988,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8.65,
+        "aboveRoad": 0.36170187027056955,
+        "snowDepth": 0.3736918344338963,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8.4,
+        "aboveRoad": 0.3631774425721218,
+        "snowDepth": 0.37414816899367653,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8.15,
+        "aboveRoad": 0.36480214225580887,
+        "snowDepth": 0.3745991294629062,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -7.9,
+        "aboveRoad": 0.36621183059158613,
+        "snowDepth": 0.37503115201011783,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -7.65,
+        "aboveRoad": 0.367803832822053,
+        "snowDepth": 0.3754093751262857,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -7.4,
+        "aboveRoad": 0.37327218056514033,
+        "snowDepth": 0.37894982603032934,
+        "packing": 0,
+        "bank": 0.0019810171022008882,
+        "ice": false
+      },
+      {
+        "across": -7.15,
+        "aboveRoad": 0.39991893095543485,
+        "snowDepth": 0.3983179756786583,
+        "packing": 0,
+        "bank": 0.08938365682005078,
+        "ice": false
+      },
+      {
+        "across": -6.9,
+        "aboveRoad": 0.45283994168731023,
+        "snowDepth": 0.4379063249425749,
+        "packing": 0,
+        "bank": 0.281451792518282,
+        "ice": false
+      },
+      {
+        "across": -6.65,
+        "aboveRoad": 0.5390794142843324,
+        "snowDepth": 0.5025405834887191,
+        "packing": 0,
+        "bank": 0.5343751070824758,
+        "ice": false
+      },
+      {
+        "across": -6.4,
+        "aboveRoad": 0.6328116301442411,
+        "snowDepth": 0.5730825089606029,
+        "packing": 0,
+        "bank": 0.7878994829719235,
+        "ice": false
+      },
+      {
+        "across": -6.15,
+        "aboveRoad": 0.7044526844054073,
+        "snowDepth": 0.6266278260391411,
+        "packing": 0,
+        "bank": 0.9654822232562319,
+        "ice": false
+      },
+      {
+        "across": -5.9,
+        "aboveRoad": 0.6713605869337437,
+        "snowDepth": 0.6007265104559527,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": -5.65,
+        "aboveRoad": 0.6187989559129591,
+        "snowDepth": 0.5598618937567095,
+        "packing": 4.79518755699752e-06,
+        "bank": 0.9926789232737282,
+        "ice": false
+      },
+      {
+        "across": -5.4,
+        "aboveRoad": 0.5500088298752138,
+        "snowDepth": 0.5056532423087461,
+        "packing": 0.02138160027323519,
+        "bank": 0.7421713395575833,
+        "ice": false
+      },
+      {
+        "across": -5.15,
+        "aboveRoad": 0.3591359028808673,
+        "snowDepth": 0.349145744437795,
+        "packing": 0.22427412947164427,
+        "bank": 0.3443325074980725,
+        "ice": false
+      },
+      {
+        "across": -4.9,
+        "aboveRoad": 0.14218657398926285,
+        "snowDepth": 0.1646161793219583,
+        "packing": 0.5840798267057272,
+        "bank": 0.04821703795006973,
+        "ice": false
+      },
+      {
+        "across": -4.65,
+        "aboveRoad": 0.00783408673559921,
+        "snowDepth": 0.04227732285014636,
+        "packing": 0.8854995956602993,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -4.4,
+        "aboveRoad": -0.020599905235119675,
+        "snowDepth": 5.205058913906401e-05,
+        "packing": 0.9998595005615311,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -4.15,
+        "aboveRoad": -0.003421758176851253,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.9000000000000004,
+        "aboveRoad": 0.0008931126190021565,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.6500000000000004,
+        "aboveRoad": 0.0017051770418409218,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.4000000000000004,
+        "aboveRoad": 0.0029224130453132657,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.1500000000000004,
+        "aboveRoad": 0.003749735111259339,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.9000000000000004,
+        "aboveRoad": 0.005029416436782563,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.6500000000000004,
+        "aboveRoad": 0.01100556787474466,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.4000000000000004,
+        "aboveRoad": -0.013330652105219859,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.1500000000000004,
+        "aboveRoad": -0.034535836401060976,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.9000000000000004,
+        "aboveRoad": -0.013822100219406053,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.6500000000000004,
+        "aboveRoad": 0.008431797331449387,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.4000000000000004,
+        "aboveRoad": 0.010843227938321792,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.1500000000000004,
+        "aboveRoad": 0.01190496216707257,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.9000000000000004,
+        "aboveRoad": -0.005601685190057215,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.6500000000000004,
+        "aboveRoad": -0.024057294448200484,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.40000000000000036,
+        "aboveRoad": -0.01738061888254122,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.15000000000000036,
+        "aboveRoad": -0.005232950804780312,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.09999999999999964,
+        "aboveRoad": 0.005320099063271022,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.34999999999999964,
+        "aboveRoad": 0.018620346721448633,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.5999999999999996,
+        "aboveRoad": 0.0035782102349367073,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.8499999999999996,
+        "aboveRoad": -0.017958046072807016,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.0999999999999996,
+        "aboveRoad": -0.009401426189096174,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.3499999999999996,
+        "aboveRoad": 0.006938180867777477,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.5999999999999996,
+        "aboveRoad": 0.010189170237847572,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.8499999999999996,
+        "aboveRoad": 0.00913467988691613,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.0999999999999996,
+        "aboveRoad": -0.0043112823776304265,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.3499999999999996,
+        "aboveRoad": -0.022543069265130555,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.5999999999999996,
+        "aboveRoad": -0.016942938631228116,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.8499999999999996,
+        "aboveRoad": -0.0007039782535019634,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.0999999999999996,
+        "aboveRoad": 0.0041649780252080715,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.3499999999999996,
+        "aboveRoad": 0.0031249286046256264,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.5999999999999996,
+        "aboveRoad": 0.002176753871793252,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.8499999999999996,
+        "aboveRoad": 0.0014059007750972241,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4.1,
+        "aboveRoad": -0.0030635344921365326,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4.35,
+        "aboveRoad": -0.0035141867901415935,
+        "snowDepth": 0.011816502642948581,
+        "packing": 0.9677420182292561,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4.6,
+        "aboveRoad": 0.08520857498008752,
+        "snowDepth": 0.10548779134575918,
+        "packing": 0.7339350802496488,
+        "bank": 0.00019381021236544656,
+        "ice": false
+      },
+      {
+        "across": 4.85,
+        "aboveRoad": 0.27445104066391324,
+        "snowDepth": 0.274190602611399,
+        "packing": 0.3929371841797158,
+        "bank": 0.18025521651360846,
+        "ice": false
+      },
+      {
+        "across": 5.1,
+        "aboveRoad": 0.5336961836909699,
+        "snowDepth": 0.4859990669184641,
+        "packing": 0.12118993245856406,
+        "bank": 0.5327906191447884,
+        "ice": false
+      },
+      {
+        "across": 5.35,
+        "aboveRoad": 0.7162334141708445,
+        "snowDepth": 0.6313769226245408,
+        "packing": 0.002878162028978032,
+        "bank": 0.8581023553147069,
+        "ice": false
+      },
+      {
+        "across": 5.6,
+        "aboveRoad": 0.7182802648905094,
+        "snowDepth": 0.6337296978736224,
+        "packing": 0,
+        "bank": 0.9999791010653399,
+        "ice": false
+      },
+      {
+        "across": 5.85,
+        "aboveRoad": 0.6816786482617426,
+        "snowDepth": 0.606560361230754,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": 6.1,
+        "aboveRoad": 0.6603239386686623,
+        "snowDepth": 0.5910035759538783,
+        "packing": 0,
+        "bank": 0.9854143795993543,
+        "ice": false
+      },
+      {
+        "across": 6.35,
+        "aboveRoad": 0.6162669587290196,
+        "snowDepth": 0.5582266151625127,
+        "packing": 0,
+        "bank": 0.8669395412339908,
+        "ice": false
+      },
+      {
+        "across": 6.6,
+        "aboveRoad": 0.5642949727985163,
+        "snowDepth": 0.5194041261536032,
+        "packing": 0,
+        "bank": 0.6586830877933741,
+        "ice": false
+      },
+      {
+        "across": 6.85,
+        "aboveRoad": 0.49341999025070993,
+        "snowDepth": 0.4662818940999749,
+        "packing": 0,
+        "bank": 0.40466425909053605,
+        "ice": false
+      },
+      {
+        "across": 7.1,
+        "aboveRoad": 0.406035896189742,
+        "snowDepth": 0.40052161386318674,
+        "packing": 0,
+        "bank": 0.16456150781367151,
+        "ice": false
+      },
+      {
+        "across": 7.35,
+        "aboveRoad": 0.353607881595992,
+        "snowDepth": 0.3614411323059277,
+        "packing": 0,
+        "bank": 0.014981367004219703,
+        "ice": false
+      },
+      {
+        "across": 7.6,
+        "aboveRoad": 0.3406399187915141,
+        "snowDepth": 0.35221487500637894,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 7.85,
+        "aboveRoad": 0.33876672195026536,
+        "snowDepth": 0.351601131776155,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 8.1,
+        "aboveRoad": 0.3377175735093474,
+        "snowDepth": 0.3511564802881022,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 8.35,
+        "aboveRoad": 0.33659401499318264,
+        "snowDepth": 0.3509366113549574,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 8.6,
+        "aboveRoad": 0.33545693073763405,
+        "snowDepth": 0.3509642693772787,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 8.85,
+        "aboveRoad": 0.3354481590745567,
+        "snowDepth": 0.3513119819336643,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.1,
+        "aboveRoad": 0.33592334397238344,
+        "snowDepth": 0.3518977223466217,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.35,
+        "aboveRoad": 0.3368512269202246,
+        "snowDepth": 0.3524433382888796,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.6,
+        "aboveRoad": 0.3308615432377989,
+        "snowDepth": 0.3495663498940434,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.85,
+        "aboveRoad": 0.30927773607456654,
+        "snowDepth": 0.3380140902206641,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.1,
+        "aboveRoad": 0.2876939289113344,
+        "snowDepth": 0.32646183054728484,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.35,
+        "aboveRoad": 0.26611012174810156,
+        "snowDepth": 0.3149095708739053,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.6,
+        "aboveRoad": 0.24452631458486943,
+        "snowDepth": 0.303357311200526,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.85,
+        "aboveRoad": 0.19941031845877413,
+        "snowDepth": 0.2751775860509347,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      }
+    ],
+    "village": [
+      {
+        "across": -12.2,
+        "aboveRoad": 0.41215859557748047,
+        "snowDepth": 0.40947926049403394,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -11.95,
+        "aboveRoad": 0.41835387266348967,
+        "snowDepth": 0.40968643364514457,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -11.7,
+        "aboveRoad": 0.4245491497494953,
+        "snowDepth": 0.4098936067962551,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -11.45,
+        "aboveRoad": 0.4285129255236768,
+        "snowDepth": 0.4091626715124665,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -11.2,
+        "aboveRoad": 0.4294101821051939,
+        "snowDepth": 0.40714259178355666,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10.95,
+        "aboveRoad": 0.4287467135358014,
+        "snowDepth": 0.4061541985706093,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10.7,
+        "aboveRoad": 0.4266047819379093,
+        "snowDepth": 0.4049298240143125,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10.45,
+        "aboveRoad": 0.42608462742605013,
+        "snowDepth": 0.4046475904684008,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10.2,
+        "aboveRoad": 0.42584373349098925,
+        "snowDepth": 0.4044690605944745,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.95,
+        "aboveRoad": 0.4257783601074152,
+        "snowDepth": 0.40440987900346664,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.7,
+        "aboveRoad": 0.42579496867638333,
+        "snowDepth": 0.40445989093628065,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.45,
+        "aboveRoad": 0.42516276449877566,
+        "snowDepth": 0.4039288328053077,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.2,
+        "aboveRoad": 0.4247778866362175,
+        "snowDepth": 0.4036054631469243,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8.95,
+        "aboveRoad": 0.4276189914364341,
+        "snowDepth": 0.40547253244589915,
+        "packing": 0,
+        "bank": 0.0020005564357038486,
+        "ice": false
+      },
+      {
+        "across": -8.7,
+        "aboveRoad": 0.4475468738712465,
+        "snowDepth": 0.42036855621587754,
+        "packing": 0,
+        "bank": 0.08803593099306317,
+        "ice": false
+      },
+      {
+        "across": -8.45,
+        "aboveRoad": 0.5216035473053573,
+        "snowDepth": 0.47592440242240497,
+        "packing": 0,
+        "bank": 0.26543094607786666,
+        "ice": false
+      },
+      {
+        "across": -8.2,
+        "aboveRoad": 0.615795004716368,
+        "snowDepth": 0.5465602538928063,
+        "packing": 0,
+        "bank": 0.4876526302774852,
+        "ice": false
+      },
+      {
+        "across": -7.949999999999999,
+        "aboveRoad": 0.6721611454179968,
+        "snowDepth": 0.5884599782387673,
+        "packing": 0,
+        "bank": 0.7108473995324618,
+        "ice": false
+      },
+      {
+        "across": -7.699999999999999,
+        "aboveRoad": 0.6992792525483953,
+        "snowDepth": 0.6081248575032241,
+        "packing": 0,
+        "bank": 0.8928896727579292,
+        "ice": false
+      },
+      {
+        "across": -7.449999999999999,
+        "aboveRoad": 0.7053706886204552,
+        "snowDepth": 0.611698327576536,
+        "packing": 0,
+        "bank": 0.9923696008063752,
+        "ice": false
+      },
+      {
+        "across": -7.199999999999999,
+        "aboveRoad": 0.6757379125592262,
+        "snowDepth": 0.5883340422861537,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": -6.949999999999999,
+        "aboveRoad": 0.6633838916198886,
+        "snowDepth": 0.5781000637333544,
+        "packing": 0,
+        "bank": 0.9967236470212322,
+        "ice": false
+      },
+      {
+        "across": -6.699999999999999,
+        "aboveRoad": 0.6380316486031035,
+        "snowDepth": 0.5575468806404085,
+        "packing": 0.007593149782769252,
+        "bank": 0.8229076487251301,
+        "ice": false
+      },
+      {
+        "across": -6.449999999999999,
+        "aboveRoad": 0.48637405502733344,
+        "snowDepth": 0.43374964243564695,
+        "packing": 0.15131078160583084,
+        "bank": 0.4931876828149108,
+        "ice": false
+      },
+      {
+        "across": -6.199999999999999,
+        "aboveRoad": 0.29398636045964466,
+        "snowDepth": 0.27224097639612316,
+        "packing": 0.421887618485609,
+        "bank": 0.16394205309569865,
+        "ice": false
+      },
+      {
+        "across": -5.949999999999999,
+        "aboveRoad": 0.11560239028082009,
+        "snowDepth": 0.11370221089602627,
+        "packing": 0.7246818764808918,
+        "bank": 0.0007068099865946697,
+        "ice": false
+      },
+      {
+        "across": -5.699999999999999,
+        "aboveRoad": 0.02604133848475154,
+        "snowDepth": 0.020205922922502992,
+        "packing": 0.9507901056736018,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -5.449999999999999,
+        "aboveRoad": 0.01540898451042505,
+        "snowDepth": 0.0005035898126428198,
+        "packing": 0.9986976196681313,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -5.199999999999999,
+        "aboveRoad": 0.023123481705883187,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -4.949999999999999,
+        "aboveRoad": 0.024495323166447314,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -4.699999999999999,
+        "aboveRoad": 0.025495346752419934,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -4.449999999999999,
+        "aboveRoad": 0.02658467572285428,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -4.199999999999999,
+        "aboveRoad": 0.02749846284282853,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.9499999999999993,
+        "aboveRoad": 0.02849541751033602,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.6999999999999993,
+        "aboveRoad": 0.02949544109630775,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.4499999999999993,
+        "aboveRoad": 0.030503485642683792,
+        "snowDepth": 0,
+        "packing": 0.9999999999999999,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.1999999999999993,
+        "aboveRoad": 0.018498225779404187,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.9499999999999993,
+        "aboveRoad": 0.014002645326307572,
+        "snowDepth": 0,
+        "packing": 0.9999999999999999,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.6999999999999993,
+        "aboveRoad": 0.011447293758402921,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.4499999999999993,
+        "aboveRoad": 0.022264154045557483,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.1999999999999993,
+        "aboveRoad": 0.033919805880718634,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.9499999999999993,
+        "aboveRoad": 0.032024782528535134,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.6999999999999993,
+        "aboveRoad": 0.020174991619840377,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.4499999999999993,
+        "aboveRoad": 0.008210830032356675,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.1999999999999993,
+        "aboveRoad": -0.0021025263901366387,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.9499999999999993,
+        "aboveRoad": 0.0006255884310011339,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.6999999999999993,
+        "aboveRoad": 0.0025550612770253167,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.4499999999999993,
+        "aboveRoad": 0.0036245303365367576,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.1999999999999993,
+        "aboveRoad": -0.00657220794442015,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.05000000000000071,
+        "aboveRoad": 0.0025428448543758364,
+        "snowDepth": 0,
+        "packing": 0.9999999999999999,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.3000000000000007,
+        "aboveRoad": 0.015604772899281194,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.5500000000000007,
+        "aboveRoad": 0.03136272615904989,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.8000000000000007,
+        "aboveRoad": 0.04712067941882392,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.0500000000000007,
+        "aboveRoad": 0.03506175428184566,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.3000000000000007,
+        "aboveRoad": 0.007191253725409297,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.5500000000000007,
+        "aboveRoad": -0.0063795523766359,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.8000000000000007,
+        "aboveRoad": -0.009607115912380948,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.0500000000000007,
+        "aboveRoad": 0.02539043044987732,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.3000000000000007,
+        "aboveRoad": 0.03496974786157381,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.5500000000000007,
+        "aboveRoad": 0.025202743966629804,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.8000000000000007,
+        "aboveRoad": 0.006026649953352781,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.0500000000000007,
+        "aboveRoad": 0.022442659454297242,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.3000000000000007,
+        "aboveRoad": 0.042305484169616214,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.5500000000000007,
+        "aboveRoad": 0.032419156290136364,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.8000000000000007,
+        "aboveRoad": 0.0290953437548902,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4.050000000000001,
+        "aboveRoad": 0.028092769771503434,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4.300000000000001,
+        "aboveRoad": 0.02709503191653706,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4.550000000000001,
+        "aboveRoad": 0.02609536002730639,
+        "snowDepth": 0,
+        "packing": 0.9999999999999999,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4.800000000000001,
+        "aboveRoad": 0.025095327179644578,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 5.050000000000001,
+        "aboveRoad": 0.024095496206569145,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 5.300000000000001,
+        "aboveRoad": 0.022977780253335744,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 5.550000000000001,
+        "aboveRoad": 0.01647495488569195,
+        "snowDepth": 0.004988267330280414,
+        "packing": 0.9871154714843889,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 5.800000000000001,
+        "aboveRoad": 0.01124787812530581,
+        "snowDepth": 0.016635975725527954,
+        "packing": 0.9570298283094365,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 6.050000000000001,
+        "aboveRoad": 0.14555664131972534,
+        "snowDepth": 0.14157710341097074,
+        "packing": 0.6786391764356341,
+        "bank": 0.005270315792053341,
+        "ice": false
+      },
+      {
+        "across": 6.300000000000001,
+        "aboveRoad": 0.33135974009044045,
+        "snowDepth": 0.3045282906130582,
+        "packing": 0.36323046843516293,
+        "bank": 0.19892321955065903,
+        "ice": false
+      },
+      {
+        "across": 6.550000000000001,
+        "aboveRoad": 0.5894663808929472,
+        "snowDepth": 0.5157326956140771,
+        "packing": 0.10642293480956723,
+        "bank": 0.5413856057239924,
+        "ice": false
+      },
+      {
+        "across": 6.800000000000001,
+        "aboveRoad": 0.6954115326509012,
+        "snowDepth": 0.6025920307578756,
+        "packing": 0.010268189424572336,
+        "bank": 0.8624104063399308,
+        "ice": false
+      },
+      {
+        "across": 7.050000000000001,
+        "aboveRoad": 0.7366222086679493,
+        "snowDepth": 0.6355133620958103,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": 7.300000000000001,
+        "aboveRoad": 0.7863989768984094,
+        "snowDepth": 0.6743451216545251,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": 7.550000000000001,
+        "aboveRoad": 0.7601937683608817,
+        "snowDepth": 0.6553668894667273,
+        "packing": 0,
+        "bank": 0.981503463974838,
+        "ice": false
+      },
+      {
+        "across": 7.800000000000001,
+        "aboveRoad": 0.7286353171479067,
+        "snowDepth": 0.6322884026653817,
+        "packing": 0,
+        "bank": 0.8602885919223826,
+        "ice": false
+      },
+      {
+        "across": 8.05,
+        "aboveRoad": 0.60875631096558,
+        "snowDepth": 0.5422012625677504,
+        "packing": 0,
+        "bank": 0.662876330703863,
+        "ice": false
+      },
+      {
+        "across": 8.3,
+        "aboveRoad": 0.5510576846468513,
+        "snowDepth": 0.49911539853159637,
+        "packing": 0,
+        "bank": 0.4327324487633142,
+        "ice": false
+      },
+      {
+        "across": 8.55,
+        "aboveRoad": 0.5053379716435948,
+        "snowDepth": 0.46504406042720803,
+        "packing": 0,
+        "bank": 0.21428377328358605,
+        "ice": false
+      },
+      {
+        "across": 8.8,
+        "aboveRoad": 0.4592649481030566,
+        "snowDepth": 0.4306756839275128,
+        "packing": 0,
+        "bank": 0.053937935832959694,
+        "ice": false
+      },
+      {
+        "across": 9.05,
+        "aboveRoad": 0.4415064030915108,
+        "snowDepth": 0.41721588688197564,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.3,
+        "aboveRoad": 0.43575404694579944,
+        "snowDepth": 0.41282073032144273,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.55,
+        "aboveRoad": 0.43534044757629786,
+        "snowDepth": 0.41261773971250937,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.8,
+        "aboveRoad": 0.43513472353855853,
+        "snowDepth": 0.4123748337698997,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.05,
+        "aboveRoad": 0.4348479578833704,
+        "snowDepth": 0.41206431034505875,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.3,
+        "aboveRoad": 0.43432337937975163,
+        "snowDepth": 0.41162347604508015,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.55,
+        "aboveRoad": 0.43378113343356084,
+        "snowDepth": 0.4111678533015704,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.8,
+        "aboveRoad": 0.4333964115379061,
+        "snowDepth": 0.4108447752633203,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 11.05,
+        "aboveRoad": 0.43313402564610826,
+        "snowDepth": 0.41052788585347444,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 11.3,
+        "aboveRoad": 0.433644170615727,
+        "snowDepth": 0.41040441547703105,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 11.55,
+        "aboveRoad": 0.43519850210915934,
+        "snowDepth": 0.4104853552212392,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 11.8,
+        "aboveRoad": 0.4371798256814934,
+        "snowDepth": 0.41075916541360274,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 12.05,
+        "aboveRoad": 0.4401088416052943,
+        "snowDepth": 0.41124770183913384,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      }
+    ],
+    "side": [
+      {
+        "across": -10.5,
+        "aboveRoad": 0.5446665681560381,
+        "snowDepth": 0.3984654783358186,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10.25,
+        "aboveRoad": 0.5229915901032056,
+        "snowDepth": 0.3969116672090658,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -10,
+        "aboveRoad": 0.48975820572524054,
+        "snowDepth": 0.39512311886111723,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.75,
+        "aboveRoad": 0.42286991354106274,
+        "snowDepth": 0.39265107024299806,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.5,
+        "aboveRoad": 0.38005422927680055,
+        "snowDepth": 0.38909630669673156,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9.25,
+        "aboveRoad": 0.3718815708882941,
+        "snowDepth": 0.3843348121936458,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -9,
+        "aboveRoad": 0.3650592839078337,
+        "snowDepth": 0.3798699580409887,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8.75,
+        "aboveRoad": 0.3605714328765588,
+        "snowDepth": 0.37585669456276893,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8.5,
+        "aboveRoad": 0.3569508516342461,
+        "snowDepth": 0.3723088241062057,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8.25,
+        "aboveRoad": 0.3545337953040395,
+        "snowDepth": 0.3694385086838986,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -8,
+        "aboveRoad": 0.35282326619369275,
+        "snowDepth": 0.3671616018142008,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -7.75,
+        "aboveRoad": 0.35187015097225594,
+        "snowDepth": 0.36552084294688736,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -7.5,
+        "aboveRoad": 0.35176789664668195,
+        "snowDepth": 0.364577910922623,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -7.25,
+        "aboveRoad": 0.3525221651959587,
+        "snowDepth": 0.364332037003538,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -7,
+        "aboveRoad": 0.3739826886196411,
+        "snowDepth": 0.37986719868266794,
+        "packing": 0,
+        "bank": 0.04684463707842357,
+        "ice": false
+      },
+      {
+        "across": -6.75,
+        "aboveRoad": 0.40944110617324014,
+        "snowDepth": 0.40607034933839203,
+        "packing": 0,
+        "bank": 0.21010019386658363,
+        "ice": false
+      },
+      {
+        "across": -6.5,
+        "aboveRoad": 0.5001526187244068,
+        "snowDepth": 0.47429029131531836,
+        "packing": 0,
+        "bank": 0.4260836039142015,
+        "ice": false
+      },
+      {
+        "across": -6.25,
+        "aboveRoad": 0.6182904509719416,
+        "snowDepth": 0.5633740153307754,
+        "packing": 0,
+        "bank": 0.6434172288796021,
+        "ice": false
+      },
+      {
+        "across": -6,
+        "aboveRoad": 0.673286979373291,
+        "snowDepth": 0.6045062520235333,
+        "packing": 0,
+        "bank": 0.8282998001994588,
+        "ice": false
+      },
+      {
+        "across": -5.75,
+        "aboveRoad": 0.7116381663188287,
+        "snowDepth": 0.6329927383065008,
+        "packing": 0,
+        "bank": 0.9562329601406233,
+        "ice": false
+      },
+      {
+        "across": -5.5,
+        "aboveRoad": 0.697658995292171,
+        "snowDepth": 0.6217085762052698,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": -5.25,
+        "aboveRoad": 0.6722672636576323,
+        "snowDepth": 0.6017601626282845,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": -5,
+        "aboveRoad": 0.5984491174477702,
+        "snowDepth": 0.5437773029218529,
+        "packing": 0.02420276320582987,
+        "bank": 0.9491209360923906,
+        "ice": false
+      },
+      {
+        "across": -4.75,
+        "aboveRoad": 0.5056150762910736,
+        "snowDepth": 0.4714707507227763,
+        "packing": 0.04556796051985239,
+        "bank": 0.6471551004830226,
+        "ice": false
+      },
+      {
+        "across": -4.5,
+        "aboveRoad": 0.29526743377451137,
+        "snowDepth": 0.29247864314348365,
+        "packing": 0.3739101406812966,
+        "bank": 0.23621673505838747,
+        "ice": false
+      },
+      {
+        "across": -4.25,
+        "aboveRoad": 0.06693562246399587,
+        "snowDepth": 0.09673658345780799,
+        "packing": 0.7508763730412291,
+        "bank": 0.000835706154166539,
+        "ice": false
+      },
+      {
+        "across": -4,
+        "aboveRoad": 0.027868264638765794,
+        "snowDepth": 0.04623240683888198,
+        "packing": 0.8766149083627655,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.75,
+        "aboveRoad": -0.00416446444603924,
+        "snowDepth": 0.00030644588614873157,
+        "packing": 0.9991821569256369,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.5,
+        "aboveRoad": -0.0022064526328611223,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3.25,
+        "aboveRoad": -0.00014885589183055714,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -3,
+        "aboveRoad": 0.002304774541734389,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.75,
+        "aboveRoad": 0.001808137692294487,
+        "snowDepth": 0,
+        "packing": 0.9999999999999999,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.5,
+        "aboveRoad": -0.020197586429582692,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2.25,
+        "aboveRoad": -0.0367338058489457,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -2,
+        "aboveRoad": -0.0248637940313694,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.75,
+        "aboveRoad": -0.012993782213793104,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.5,
+        "aboveRoad": -0.0011237703962168055,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1.25,
+        "aboveRoad": 0.008558357553819285,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -1,
+        "aboveRoad": 0.011215752769344611,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.75,
+        "aboveRoad": 0.013857227946243,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.5,
+        "aboveRoad": 0.01649870312314139,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": -0.25,
+        "aboveRoad": 0.013022645610801575,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0,
+        "aboveRoad": 0,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.25,
+        "aboveRoad": -0.013022645610801575,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.5,
+        "aboveRoad": -0.026563747475677246,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 0.75,
+        "aboveRoad": -0.02856538783138518,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1,
+        "aboveRoad": -0.018237062949037153,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.25,
+        "aboveRoad": -0.007898331268322067,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.5,
+        "aboveRoad": 0.0024404004123974588,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 1.75,
+        "aboveRoad": -0.008217197074853466,
+        "snowDepth": 0,
+        "packing": 0.9999999999999999,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2,
+        "aboveRoad": -0.03188074747542036,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.25,
+        "aboveRoad": -0.019878490287368322,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.5,
+        "aboveRoad": 0.010143610470888298,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 2.75,
+        "aboveRoad": 0.011478458233817435,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3,
+        "aboveRoad": 0.0022844084900288664,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.25,
+        "aboveRoad": -0.00027371022326239114,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.5,
+        "aboveRoad": -0.0012737087156198257,
+        "snowDepth": 0,
+        "packing": 1,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 3.75,
+        "aboveRoad": -0.009374498137362686,
+        "snowDepth": 0.002083309958687007,
+        "packing": 0.9953401448073821,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4,
+        "aboveRoad": -0.0187827108491474,
+        "snowDepth": 0.004550206476596311,
+        "packing": 0.98982230023476,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 4.25,
+        "aboveRoad": 0.1515981897175953,
+        "snowDepth": 0.16105995201202872,
+        "packing": 0.6875433079688642,
+        "bank": 0.0002432664612295746,
+        "ice": false
+      },
+      {
+        "across": 4.5,
+        "aboveRoad": 0.3438554810278669,
+        "snowDepth": 0.33625576403787416,
+        "packing": 0.3500029892369238,
+        "bank": 0.20877765000902054,
+        "ice": false
+      },
+      {
+        "across": 4.75,
+        "aboveRoad": 0.5836021749358666,
+        "snowDepth": 0.5299026989247986,
+        "packing": 0.17537323148229234,
+        "bank": 0.6006562772249795,
+        "ice": false
+      },
+      {
+        "across": 5,
+        "aboveRoad": 0.8276201732365598,
+        "snowDepth": 0.7265093274655379,
+        "packing": 0,
+        "bank": 0.9177718177689916,
+        "ice": false
+      },
+      {
+        "across": 5.25,
+        "aboveRoad": 0.7926370624922416,
+        "snowDepth": 0.7005834647945807,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": 5.5,
+        "aboveRoad": 0.7579776519902124,
+        "snowDepth": 0.6748987023933865,
+        "packing": 0,
+        "bank": 1,
+        "ice": false
+      },
+      {
+        "across": 5.75,
+        "aboveRoad": 0.7817402684161872,
+        "snowDepth": 0.6935647711800109,
+        "packing": 0,
+        "bank": 0.9787754899740111,
+        "ice": false
+      },
+      {
+        "across": 6,
+        "aboveRoad": 0.792140521296087,
+        "snowDepth": 0.7020740747314765,
+        "packing": 0,
+        "bank": 0.8783151973339499,
+        "ice": false
+      },
+      {
+        "across": 6.25,
+        "aboveRoad": 0.6980906780314182,
+        "snowDepth": 0.6311751680355547,
+        "packing": 0,
+        "bank": 0.7172924001886019,
+        "ice": false
+      },
+      {
+        "across": 6.5,
+        "aboveRoad": 0.6120459864130137,
+        "snowDepth": 0.5663653247114249,
+        "packing": 0,
+        "bank": 0.5146969911089052,
+        "ice": false
+      },
+      {
+        "across": 6.75,
+        "aboveRoad": 0.5374158333387689,
+        "snowDepth": 0.5102215625410629,
+        "packing": 0,
+        "bank": 0.2956407315863723,
+        "ice": false
+      },
+      {
+        "across": 7,
+        "aboveRoad": 0.4794728255215155,
+        "snowDepth": 0.46675268191880925,
+        "packing": 0,
+        "bank": 0.10280956427966237,
+        "ice": false
+      },
+      {
+        "across": 7.25,
+        "aboveRoad": 0.44829951294035375,
+        "snowDepth": 0.4436273087859114,
+        "packing": 0,
+        "bank": 0.0020803702467699914,
+        "ice": false
+      },
+      {
+        "across": 7.5,
+        "aboveRoad": 0.430048617220848,
+        "snowDepth": 0.43035031525827255,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 7.75,
+        "aboveRoad": 0.4268513588602021,
+        "snowDepth": 0.428505310036987,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 8,
+        "aboveRoad": 0.42362393998769754,
+        "snowDepth": 0.4266342002156497,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 8.25,
+        "aboveRoad": 0.4204992046377001,
+        "snowDepth": 0.4248492994610703,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 8.5,
+        "aboveRoad": 0.4180556717070738,
+        "snowDepth": 0.423529521749598,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 8.75,
+        "aboveRoad": 0.4158180406791434,
+        "snowDepth": 0.4222685253990928,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9,
+        "aboveRoad": 0.4140203267171163,
+        "snowDepth": 0.4212480386091761,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.25,
+        "aboveRoad": 0.41272127677216375,
+        "snowDepth": 0.42050017925957517,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.5,
+        "aboveRoad": 0.4005185501976918,
+        "snowDepth": 0.4197655094704517,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 9.75,
+        "aboveRoad": 0.3786057570645154,
+        "snowDepth": 0.41898360857349404,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10,
+        "aboveRoad": 0.35669296393134076,
+        "snowDepth": 0.41820170767653636,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.25,
+        "aboveRoad": 0.33478017079816524,
+        "snowDepth": 0.4174198067795787,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      },
+      {
+        "across": 10.5,
+        "aboveRoad": 0.31286737766497996,
+        "snowDepth": 0.4166379058826204,
+        "packing": 0,
+        "bank": 0,
+        "ice": false
+      }
+    ],
+    "fence": []
+  },
+  "roadBounds": [
+    -960,
+    -72,
+    936,
+    636
+  ]
+}
