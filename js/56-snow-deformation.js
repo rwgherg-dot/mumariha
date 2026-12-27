@@ -51,7 +51,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   const effective=(cell,n)=>cell.depth[n]*(1-smooth(620*.32,620,clock-cell.born[n]));
   function registerTile(geometry,col,row,endX,endZ,coast,ranges){
     const id=tiles.length,columns=endX-col+1;
-    tiles.push({geometry,col,row,columns,original:ranges?geometry.index.array.slice():null});
+    tiles.push({geometry,col,row,columns,original:ranges?geometry.index.array.slice(0,geometry.userData.snowLOD?.fullCount??geometry.index.array.length):null});
     if(ranges){
       for(const {k,offset,count} of ranges){tileIds[k]=id;offsets[k]=offset;indexCounts[k]=count;}
       return;
@@ -67,6 +67,14 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     const t=tiles[tileIds[k]],a=(Math.floor(k/nx)-t.row)*t.columns+k%nx-t.col;
     const b=a+1,c=a+t.columns,d=c+1,offset=offsets[k],index=t.geometry.index;
     const count=indexCounts[k];
+    const lod=t.geometry.userData.snowLOD;
+    if(lod){
+      lod.active=Math.max(0,lod.active+(hide?1:-1));
+      // The dense replacement patches can only coexist with the original
+      // uncollapsed cell indices. Switch back immediately, even for
+      // snowfall/remote vehicle contacts outside the player's camera.
+      if(hide&&lod.far){lod.far=false;t.geometry.setDrawRange(0,lod.fullCount);}
+    }
     if(t.original){
       if(hide)index.array.fill(t.original[offset],offset,offset+count);
       else index.array.set(t.original.subarray(offset,offset+count),offset);

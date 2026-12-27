@@ -168,6 +168,7 @@ def bind_maps(p,kind,old,root,meta):
   bindtex(0x0DE1,tex);uniform(p,key,unit);unit+=1
  if ul(p,b'roadHistoryCoords')>=0:
   x,z,w,h=meta['roadBounds'];w,h=int(w),int(h)
+  if 'roadLayout' in meta:w,h=map(int,meta['roadLayout'][:2])
   key=(str(root/'road-coords.raw'),False)
   activetex(0x84C0+unit)
   if key not in texs:
@@ -177,6 +178,7 @@ def bind_maps(p,kind,old,root,meta):
    texparam(0x0DE1,0x2801,0x2600);texparam(0x0DE1,0x2800,0x2600)
    texparam(0x0DE1,0x2802,0x812F);texparam(0x0DE1,0x2803,0x812F);texs[key]=t.value
   bindtex(0x0DE1,texs[key]);uniform(p,'roadHistoryCoords',unit);uniform(p,'roadHistoryBounds',meta['roadBounds']);uniform(p,'roadHistoryReady',1.)
+  if 'roadLayout' in meta:uniform(p,'roadHistoryLayout',meta['roadLayout'])
 def srgb(a):
  a=np.clip(np.array(a),0,1);return np.where(a<.0031308,a*12.92,1.055*a**(1/2.4)-.055)
 def setup(p,view,kind,old):

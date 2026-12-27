@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {createSnowDeformation} from '../js/56-snow-deformation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSnowGrid,SNOW_FIELDS as F,SNOW_SUBDIVISIONS,ploughClumps,snowShoulderHeight} from '../js/78-snow-terrain.js';
+import {createSnowGrid,SNOW_FIELDS as F,SNOW_SUBDIVISIONS,ploughClumps,snowShoulderHeight,appendDistantSnowIndices} from '../js/78-snow-terrain.js';
 import {createTerrainClearance} from '../js/19-village.js';
 import {worldPoint,lodgePoint} from '../js/63-lodge-layout.js';
 const eps=1e-6;
@@ -77,7 +77,26 @@ test('scraped clumps have real rounded relief and low crests; packed centre and 
   crests.sort((a,b)=>a-b);
   assert.ok(clumps.some(c=>c<.008)&&clumps.some(c=>c>.12));
   assert.ok(crests[Math.floor(crests.length*.75)]>.60);
-  assert.ok(crests.at(-1)<=.92);
+  assert.ok(crests.at(-1)<=.94);
+});
+
+test('distant ground indices cover exactly the same cell and keep every fine edge segment',()=>{
+  for(const d of [4,8]){
+    const side=d+1,ids=Array.from({length:side*side},(_,i)=>i),out=[];
+    appendDistantSnowIndices(out,ids,d);
+    assert.ok(out.length/3<=d*d&&out.length%3===0);
+    const edges=new Map();let area=0;
+    for(let i=0;i<out.length;i+=3){
+      const [a,b,c]=out.slice(i,i+3),ax=a%side,az=Math.floor(a/side),bx=b%side,bz=Math.floor(b/side),cx=c%side,cz=Math.floor(c/side);
+      const signed=(bz-az)*(cx-ax)-(bx-ax)*(cz-az);
+      assert.ok(signed>0);area+=signed/2;
+      for(const [x,y] of [[a,b],[b,c],[c,a]]){const key=[Math.min(x,y),Math.max(x,y)].join(',');edges.set(key,(edges.get(key)||0)+1);}
+    }
+    assert.equal(area,d*d);
+    const boundary=[...edges].filter(([,n])=>n===1);
+    assert.equal(boundary.length,4*d);
+    for(const [key] of boundary){const [a,b]=key.split(',').map(Number);assert.ok(Math.abs(a-b)===1||Math.abs(a-b)===side);}
+  }
 });
 
 test('actual raycast, mixed index ranges, material and deformed snow share one surface and restore byte-for-byte',()=>{
@@ -86,7 +105,7 @@ test('actual raycast, mixed index ranges, material and deformed snow share one s
     const bank=.5+.3*Math.sin(x*3+z);
     return [.22+bank*.18,.12+bank*.10,bank,1-bank,1,1,1,3];
   },x=>x<0?8:x<1.8?4:0);
-  const scene=new THREE.Scene(),geometry=new THREE.BufferGeometry(),positions=[],indices=[],ranges=[];
+  const scene=new THREE.Scene(),geometry=new THREE.BufferGeometry(),positions=[],indices=[],distant=[],ranges=[];
   for(let j=0;j<nx-1;j++)for(let i=0;i<nx-1;i++){
     const k=j*nx+i,d=grid.fine.get(k)?.div||1,side=d+1,first=positions.length/3,offset=indices.length;
     for(let v=0;v<=d;v++)for(let u=0;u<=d;u++){
@@ -96,10 +115,13 @@ test('actual raycast, mixed index ranges, material and deformed snow share one s
     for(let v=0;v<d;v++)for(let u=0;u<d;u++){
       const n=first+v*side+u;indices.push(n,n+side,n+1,n+1,n+side,n+side+1);
     }
+    if(d>1)appendDistantSnowIndices(distant,Array.from({length:side*side},(_,n)=>first+n),d);
+    else distant.push(...indices.slice(offset));
     ranges.push({k,offset,count:indices.length-offset});
   }
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setIndex(indices);const original=geometry.index.array.slice();
+  geometry.userData.snowLOD={fullCount:indices.length,farCount:distant.length,active:0,far:false};
+  geometry.setIndex(indices.concat(distant));geometry.setDrawRange(0,indices.length);const original=geometry.index.array.slice();
   const mat=new THREE.MeshBasicMaterial(),ground=new THREE.Mesh(geometry,mat);
   scene.add(ground);
   const def=createSnowDeformation(scene,mat,axis,axis,grid.column(F.height),grid.column(F.depth),grid.column(F.bank),
@@ -114,7 +136,11 @@ test('actual raycast, mixed index ranges, material and deformed snow share one s
   };
   assert.equal(patch.geometry.drawRange.count,0);
   for(const x of [-.08,-.013,.013,.08,.45,1.77,1.83])for(const z of [-1.77,-.81,.19,1.13])probe(x,z);
+  geometry.userData.snowLOD.far=true;geometry.setDrawRange(indices.length,distant.length);
   assert.ok(def.stamp(0,0,0).length);
+  assert.equal(geometry.userData.snowLOD.far,false);
+  assert.ok(geometry.userData.snowLOD.active>0);
+  assert.equal(geometry.drawRange.start,0);
   assert.ok(def.offsetAt(0,-.8)>.025);
   const firstCount=patch.geometry.drawRange.count;
   assert.ok(firstCount>0);
@@ -133,5 +159,6 @@ test('actual raycast, mixed index ranges, material and deformed snow share one s
   // New draw ranges always point only into live, correctly packed patches.
   for(const x of [-.08,.08,2.57,2.61])for(const z of [-.81,.19,1.65,2.73])probe(x,z);
   def.reset();assert.equal(patch.geometry.drawRange.count,0);
+  assert.equal(geometry.userData.snowLOD.active,0);
   assert.deepEqual(geometry.index.array,original);
 });

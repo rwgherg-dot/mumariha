@@ -30,6 +30,16 @@ export function createTerrainStream(tiles){
     }
     for(const {mesh} of tiles){
       mesh.visible=secondary||Boolean(mesh.geometry.attributes.position&&frustum.intersectsBox(mesh.geometry.boundingBox));
+      const g=mesh.geometry,lod=g.userData?.snowLOD;
+      if(lod){
+        const box=g.boundingBox,dx=Math.max(0,box.min.x-x,x-box.max.x),dz=Math.max(0,box.min.z-z,z-box.max.z);
+        // Hysteresis eliminates visual oscillation around the switch.
+        // No physics/active depression ever uses this distant index set.
+        const far=!lod.active&&dx*dx+dz*dz>(lod.far?132:166)**2;
+        if(far!==lod.far){
+          lod.far=far;g.setDrawRange(far?lod.fullCount:0,far?lod.farCount:lod.fullCount);
+        }
+      }
     }
   };
 }

@@ -1,7 +1,7 @@
 import { createMappedForest } from './58-mapped-forest.js?v=base27r';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
-import { createSnowDeformation } from './56-snow-deformation.js?v=terrain1';
+import { createSnowDeformation } from './56-snow-deformation.js?v=terrain6';
 import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=fleet1';
 import { createSnowImprints } from './61-snow-imprints.js?v=terrain1';
 import { createSnowfall } from './52-snowfall.js?v=night1';
@@ -11,10 +11,10 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=terrain1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createTerrainStream } from './76-terrain-stream.js?v=stream7';
-import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight } from './78-snow-terrain.js?v=terrain5';
-import { createVillage, createTerrainClearance } from './19-village.js?v=terrain5';
-import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=terrain5';
+import { createTerrainStream } from './76-terrain-stream.js?v=terrain6';
+import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=terrain6';
+import { createVillage, createTerrainClearance } from './19-village.js?v=terrain6';
+import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=terrain6';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
@@ -272,10 +272,13 @@ function makeMatteSnow(material,layers,winter) {
           step(vec2(.5),fract(ob*vec2(7.13,11.73)))*2.-1.,
           step(vec2(.5),fract(oc*vec2(7.13,11.73)))*2.-1.,w);
       }
-      vec4 snowTex(sampler2D tex,vec2 uv,vec2 dx,vec2 dy,SnowPatches p){
-        return textureGrad(tex,uv*p.fa+p.a,dx*p.fa,dy*p.fa)*p.w.x+
+      vec4 snowTex(sampler2D tex,vec2 uv,vec2 dx,vec2 dy,SnowPatches p,float detail){
+        if(detail<.005)return textureGrad(tex,uv,dx,dy);
+        vec4 value=textureGrad(tex,uv*p.fa+p.a,dx*p.fa,dy*p.fa)*p.w.x+
           textureGrad(tex,uv*p.fb+p.b,dx*p.fb,dy*p.fb)*p.w.y+
           textureGrad(tex,uv*p.fc+p.c,dx*p.fc,dy*p.fc)*p.w.z;
+        if(detail>.995)return value;
+        return mix(textureGrad(tex,uv,dx,dy),value,detail);
       }
       vec3 snowNormal(sampler2D tex,vec2 uv,vec2 dx,vec2 dy,SnowPatches p){
         vec3 a=textureGrad(tex,uv*p.fa+p.a,dx*p.fa,dy*p.fa).xyz*2.-1.;
@@ -295,7 +298,14 @@ function makeMatteSnow(material,layers,winter) {
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 sw=snowWorld;
-        SnowPatches patches=snowPatches(sw*.58);
+        float footprint=max(length(dFdx(sw)),length(dFdy(sw)));
+        // The small scanned facets become sub-pixel in the distance.
+        // Keep the full randomised material underfoot but stop sampling
+        // three textures per far fragment where the mipmaps are already flat.
+        float textureDetail=1.-smoothstep(.20,.49,footprint);
+        float normalDetail=1.-smoothstep(.095,.29,footprint);
+        SnowPatches patches=SnowPatches(vec2(0.),vec2(0.),vec2(0.),vec2(1.),vec2(1.),vec2(1.),vec3(1.,0.,0.));
+        if(textureDetail>.005||normalDetail>.005)patches=snowPatches(sw*.58);
         vec2 warp=vec2(snowNoise(sw*.117+vec2(8.,4.)),snowNoise(sw*.129+vec2(-9.,13.)))-.5;
         vec2 uvSnow=sw*.72+warp*.65;
         vec2 uvPacked=mat2(.94,.342,-.342,.94)*sw*.77+warp*.49;
@@ -305,7 +315,6 @@ function makeMatteSnow(material,layers,winter) {
         vec2 dxBank=dFdx(uvBank),dyBank=dFdy(uvBank);
         float coarse=snowNoise(sw*.073+vec2(12.,-8.));
         float fine=snowNoise(sw*.66+vec2(8.,11.));
-        float footprint=max(length(dFdx(sw)),length(dFdy(sw)));
         float grit=mix(snowNoise(mat2(.83,.56,-.56,.83)*sw*3.7+warp*1.13),.5,smoothstep(.04,.20,footprint));
         float micro=.5;
         #ifdef USE_NORMALMAP_TANGENTSPACE
@@ -318,12 +327,12 @@ function makeMatteSnow(material,layers,winter) {
         vec4 oldWear=oldRoadWear(sw,dFdx(sw),dFdy(sw),pack);
         #ifdef USE_MAP
           vec3 looseColor=vec3(.95),roadColor=vec3(.78),edgeColor=vec3(.92);
-          if(pack<.998)looseColor=snowyColor(snowTex(freshColor,uvSnow,dxSnow,dySnow,patches).rgb,.64,1.,.36,.91);
-          if(pack>.002)roadColor=snowyColor(snowTex(packedColor,uvPacked,dxPacked,dyPacked,patches).rgb,.62,.91,.065,.30)*
+          if(pack<.998)looseColor=snowyColor(snowTex(freshColor,uvSnow,dxSnow,dySnow,patches,textureDetail).rgb,.64,1.,.36,.91);
+          if(pack>.002)roadColor=snowyColor(snowTex(packedColor,uvPacked,dxPacked,dyPacked,patches,textureDetail).rgb,.62,.91,.065,.30)*
             vec3(.993,1.,1.016);
           // The scanned clumped snow contains soil; remap it to clean
           // snow while preserving its irregular optical micro-relief.
-          if(bank>.002)edgeColor=snowyColor(snowTex(bankColor,uvBank,dxBank,dyBank,patches).rgb,.83,1.,.025,.58);
+          if(bank>.002)edgeColor=snowyColor(snowTex(bankColor,uvBank,dxBank,dyBank,patches,textureDetail).rgb,.83,1.,.025,.58);
           vec3 albedo=mix(mix(looseColor,roadColor,pack),edgeColor,bank);
           // Fine crystalline variation plus broader snow wind texture.
           // Road history is independent of the stochastic ground albedo.
@@ -338,22 +347,26 @@ function makeMatteSnow(material,layers,winter) {
         #ifdef USE_ROUGHNESSMAP
           // Use one additional filtered roughness sample per present surface.
           float r0=.9,r1=.9,r2=.9;
-          if(pack<.998)r0=textureGrad(freshRough,uvSnow,dxSnow,dySnow).g;
-          if(pack>.002)r1=textureGrad(packedRough,uvPacked,dxPacked,dyPacked).g;
-          if(bank>.002)r2=textureGrad(bankRough,uvBank,dxBank,dyBank).g;
+          if(textureDetail>.005){
+            if(pack<.998)r0=mix(.9,textureGrad(freshRough,uvSnow,dxSnow,dySnow).g,textureDetail);
+            if(pack>.002)r1=mix(.9,textureGrad(packedRough,uvPacked,dxPacked,dyPacked).g,textureDetail);
+            if(bank>.002)r2=mix(.9,textureGrad(bankRough,uvBank,dxBank,dyBank).g,textureDetail);
+          }
           roughnessFactor=clamp(roughnessFactor+(mix(mix(r0,r1,pack),r2,bank)-.5)*.12,.68,.995);
         #endif
       `)
       .replace('#include <normal_fragment_maps>', `
         #ifdef USE_NORMALMAP_TANGENTSPACE
           vec3 n0=vec3(0.,0.,1.),n1=n0,n2=n0;
-          if(pack<.998)n0=snowNormal(freshNormal,uvSnow,dxSnow,dySnow,patches);
-          if(pack>.002)n1=snowNormal(packedNormal,uvPacked,dxPacked,dyPacked,patches);
-          if(bank>.002)n2=snowNormal(bankNormal,uvBank,dxBank,dyBank,patches);
+          if(normalDetail>.005){
+            if(pack<.998)n0=snowNormal(freshNormal,uvSnow,dxSnow,dySnow,patches);
+            if(pack>.002)n1=snowNormal(packedNormal,uvPacked,dxPacked,dyPacked,patches);
+            if(bank>.002)n2=snowNormal(bankNormal,uvBank,dxBank,dyBank,patches);
+          }
           n1.xy=mat2(.94,-.342,.342,.94)*n1.xy*.56;
           n2.xy*=.85;
           vec3 blendedN=mix(mix(n0,n1,pack),n2,bank);
-          blendedN.xy*=normalScale;
+          blendedN.xy*=normalScale*normalDetail;
           normal=normalize(tbn*normalize(blendedN));
         #else
           #include <normal_fragment_maps>
@@ -374,7 +387,7 @@ function makeMatteSnow(material,layers,winter) {
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>'snow-unified-stochastic-v8';
+  material.customProgramCacheKey=()=>'snow-unified-stochastic-v9';
   return material;
 }
 
@@ -570,7 +583,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
       if(coast[j*nx+i]>-6){nearLand=true;break;}
     if(!nearLand)continue;
     const columns=endX-col+1,rows=endZ-row+1,baseCount=columns*rows;
-    const geometry=new THREE.BufferGeometry(),indices=[],ranges=[],refined=[];
+    const geometry=new THREE.BufferGeometry(),indices=[],distantIndices=[],ranges=[],refined=[];
     // Shared tile-local vertices let adjacent refined cells reuse the same
     // positions, normals and masks instead of storing a 5x5 block per cell.
     // The coarse grid corners are reused as well.
@@ -598,9 +611,11 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
           const n=v*side+u;
           indices.push(ids[n],ids[n+side],ids[n+1],ids[n+1],ids[n+side],ids[n+side+1]);
         }
+        appendDistantSnowIndices(distantIndices,ids,d);
       }else{
         const a=(j-row)*columns+i-col,b=a+1,c=a+columns,d=c+1;
         indices.push(a,c,b,b,c,d);
+        distantIndices.push(a,c,b,b,c,d);
       }
       ranges.push({k,offset,count:indices.length-offset});
     }
@@ -626,7 +641,13 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
       for(const [name,array,size] of [['position',positions,3],['normal',ns,3],['uv',uvs,2],['color',colors,3],['snowBank',snowBanks,1],['snowPacked',snowPacked,1]])
         geometry.setAttribute(name,new THREE.BufferAttribute(array,size));
     }
-    geometry.setIndex(indices);geometry.index.setUsage(THREE.DynamicDrawUsage);
+    // Both index ranges reference the same vertices and GPU buffer.
+    // Deformation owns the original full-density range at all times.
+    if(distantIndices.length<indices.length){
+      geometry.userData.snowLOD={fullCount:indices.length,farCount:distantIndices.length,active:0,far:false};
+      geometry.setIndex(indices.concat(distantIndices));geometry.setDrawRange(0,indices.length);
+    }else geometry.setIndex(indices);
+    geometry.index.setUsage(THREE.DynamicDrawUsage);
     deformation.registerTile(geometry,col,row,endX,endZ,coast,ranges);
     const snow=new THREE.Mesh(geometry,material);
     snow.visible=false;tiles.push({mesh:snow,fill});

@@ -32,7 +32,7 @@ writeFileSync(resolve(out,'ground.frag'),expand(shader.fragmentShader));
 writeFileSync(resolve(out,'tonemapping.glsl'),expand(T.ShaderChunk.tonemapping_pars_fragment));
 const road=shader.uniforms.roadHistoryCoords.value;
 writeFileSync(resolve(out,'road-coords.raw'),Buffer.from(road.image.data.buffer));
-const meta={views:{},materials:[{id:'ground'}],metrics:{},profiles:{},roadBounds:shader.uniforms.roadHistoryBounds.value.toArray()};
+const meta={views:{},materials:[{id:'ground'}],metrics:{},profiles:{},roadBounds:shader.uniforms.roadHistoryBounds.value.toArray(),roadLayout:shader.uniforms.roadHistoryLayout.value.toArray()};
 const cameras=JSON.parse(readFileSync(new URL('../docs/terrain-review/cameras.json',import.meta.url),'utf8'));
 const v=new T.Vector3(),n=new T.Vector3(),c=new T.Color(),cl=new T.Color(),box=new T.Box3(),sphere=new T.Sphere(),mx=new T.Matrix4(),normalMatrix=new T.Matrix3(),frustum=new T.Frustum();
 function exportView(name,view){
@@ -42,7 +42,7 @@ function exportView(name,view){
   camera.updateMatrixWorld(true);world.setNetworkClock(0,12*60-START_TIME,{snow:.25,wind:.1});
   for(let i=0;i<8;i++)world.update(.2,camera);world.updateTerrain(camera);worldScene.updateMatrixWorld(true);
   frustum.setFromProjectionMatrix(mx.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-  const vertices=[],indices=[],groups=[];let terrainTriangles=0,visibleVertices=0,tiles=0;
+  const vertices=[],indices=[],groups=[];let terrainTriangles=0,fullTerrainTriangles=0,visibleVertices=0,tiles=0,farTiles=0;
   function mesh(g,matrix,material,kind,instanceColor=null){
     const pos=g.attributes.position;if(!pos)return;const norm=g.attributes.normal,co=g.attributes.color,uv=g.attributes.uv,bank=g.attributes.snowBank,pack=g.attributes.snowPacked;
     const start=vertices.length/13,offset=indices.length;normalMatrix.getNormalMatrix(matrix);
@@ -51,9 +51,14 @@ function exportView(name,view){
       c.copy(material.color||WHITE);if(instanceColor)c.multiply(instanceColor);if(co)c.multiply(cl.fromBufferAttribute(co,i));
       vertices.push(v.x,v.y,v.z,n.x,n.y,n.z,c.r,c.g,c.b,uv?uv.getX(i):0,uv?uv.getY(i):0,bank?bank.getX(i):0,pack?pack.getX(i):0);
     }
-    if(g.index)for(let i=0;i<g.index.count;i++)indices.push(start+g.index.getX(i));else for(let i=0;i<pos.count;i++)indices.push(start+i);
+    const begin=g.drawRange.start,end=Math.min(g.index?.count??pos.count,begin+g.drawRange.count);
+    if(g.index)for(let i=begin;i<end;i++)indices.push(start+g.index.getX(i));else for(let i=begin;i<end;i++)indices.push(start+i);
     const count=indices.length-offset;if(count)groups.push({type:kind,offset,count});
-    if(kind==='ground'){terrainTriangles+=count/3;visibleVertices+=pos.count;tiles++;}
+    if(kind==='ground'){
+      terrainTriangles+=count/3;fullTerrainTriangles+=(g.userData.snowLOD?.fullCount??count)/3;
+      if(g.userData.snowLOD?.far)farTiles++;
+      visibleVertices+=pos.count;tiles++;
+    }
   }
   for(const o of terrain)if(o.visible)mesh(o.geometry,o.matrixWorld,mat,'ground');
   worldScene.traverseVisible(o=>{
@@ -68,7 +73,7 @@ function exportView(name,view){
   const dl=worldScene.children.find(o=>o.isDirectionalLight),hemi=worldScene.children.find(o=>o.isHemisphereLight);
   const direction=dl.position.clone().sub(dl.target.position).transformDirection(camera.matrixWorldInverse).toArray();
   meta.views[name]={matrix:camera.projectionMatrix.toArray(),view:camera.matrixWorldInverse.toArray(),position:camera.position.toArray(),groups,fog:worldScene.fog.color.toArray(),density:worldScene.fog.density,sun:{direction,color:dl.color.toArray(),strength:dl.intensity},hemi:{color:hemi.color.toArray(),ground:hemi.groundColor.toArray(),strength:hemi.intensity},weather:world.state};
-  meta.metrics[name]={visibleTiles:tiles,visibleVerts:visibleVertices,terrainTriangles,residentVerts:terrain.reduce((a,t)=>a+(t.geometry.attributes.position?.count||0),0)};
+  meta.metrics[name]={visibleTiles:tiles,farTiles,visibleVerts:visibleVertices,terrainTriangles,fullTerrainTriangles,residentVerts:terrain.reduce((a,t)=>a+(t.geometry.attributes.position?.count||0),0)};
   writeFileSync(resolve(out,name+'.verts'),Buffer.from(Float32Array.from(vertices).buffer));writeFileSync(resolve(out,name+'.idx'),Buffer.from(Uint32Array.from(indices).buffer));
   console.log(name,meta.metrics[name]);
 }

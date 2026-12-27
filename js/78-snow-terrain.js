@@ -32,18 +32,34 @@ function clumpLayer(x,z,spacing,seed,minRadius,maxRadius,amplitude){
 export function ploughClumps(x,z){
   // The sub-metre piles have smaller irregular fragments between them,
   // rather than one identical rounded ridge repeated along the road.
-  const large=clumpLayer(x,z,1.02,0,.54,.88,.265);
-  const fragments=clumpLayer(x+.13,z-.21,.66,812117,.42,.75,.12);
-  return Math.min(.30,Math.max(large,fragments+large*.30));
+  const large=clumpLayer(x,z,1.04,0,.49,.79,.205);
+  const chunks=clumpLayer(x+.13,z-.21,.72,812117,.40,.73,.182);
+  const chips=clumpLayer(x-.31,z+.19,.46,73129,.40,.67,.055);
+  return Math.min(.30,Math.max(large,chunks)+Math.min(large,chunks)*.62+chips*.36);
 }
 export function snowShoulderHeight(soft,packed,bank,coastFade,clumps,broad,detail){
   // The ploughed pile is additional snow above the undisturbed field,
   // not a texture band whose height disappears into the powder.
-  const height=bank*Math.min(.49,Math.max(.16,.94-soft),Math.max(.18,.60-soft)+.036*broad+.032*detail+clumps*.95);
+  const height=bank*Math.min(.50,Math.max(.16,.94-soft),Math.max(.16,.57-soft)+.047*broad+.028*detail+clumps*1.12);
   return {bankHeight:height,snow:coastFade*(soft*(1-packed)+.022*packed+height)};
 }
 export function triangle(a,b,c,d,u,v){
   return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+b*(1-v)+c*(1-u);
+}
+// A cheaper rendering-only index set for distant refined cells. Retain
+// EVERY original edge vertex so adjacent near/far tiles never crack.
+// Four 4x4 blocks in an 8x8 cell, or one in a 4x4 cell, each fan out
+// from its true centre. The shared physics heightfield stays unchanged.
+export function appendDistantSnowIndices(out,ids,d){
+  const side=d+1,step=4,at=(u,v)=>ids[v*side+u];
+  for(let v=0;v<d;v+=step)for(let u=0;u<d;u+=step){
+    const r=[],center=at(u+step/2,v+step/2);
+    for(let i=0;i<step;i+=u===0?1:step)r.push(at(u,v+i));
+    for(let i=0;i<step;i+=v+step===d?1:step)r.push(at(u+i,v+step));
+    for(let i=0;i<step;i+=u+step===d?1:step)r.push(at(u+step,v+step-i));
+    for(let i=0;i<step;i+=v===0?1:step)r.push(at(u+step-i,v));
+    for(let i=0;i<r.length;i++)out.push(center,r[i],r[(i+1)%r.length]);
+  }
 }
 export function axisInterval(axis,x){
   let a=0,b=axis.length-1;
@@ -146,7 +162,7 @@ export function createSnowGrid(gx,gz,field,shouldRefine){
       // Natural shallow occlusion between rounded snow clumps, measured
       // from the actual height field, not painted as a continuous line.
       const base=n*STRIDE,h=a[base],b=a[base+SNOW_FIELDS.bank];
-      const cavity=clamp((left+right+top+bottom-4*h)*.95,0,.13)*b;
+      const cavity=clamp((left+right+top+bottom-4*h)*1.32,0,.175)*b;
       a[base+4]*=1-.99*cavity;a[base+5]*=1-.79*cavity;a[base+6]*=1-.55*cavity;
     }
   }

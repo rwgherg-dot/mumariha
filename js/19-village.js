@@ -298,7 +298,7 @@ export function createTerrainClearance() {
     const apron=Math.max(lodgePackingWeight(x,z),1-THREE.MathUtils.smoothstep(plazaGap,0,1.25));
     // Slightly irregular edge, with broad natural shoulders. The cleared
     // carriageway stays full-width and there are no islands in the plaza.
-    const edge=.14*Math.sin(x*.81+z*.37)+.07*Math.sin(x*1.73-z*.92);
+    const edge=.16*Math.sin(x*.81+z*.37)+.085*Math.sin(x*1.73-z*.92)+.062*Math.sin(x*2.83+z*1.27);
     const edgeGap=g+edge;
     const packed=Math.max(1-THREE.MathUtils.smoothstep(edgeGap,-.42,.55),apron);
     const shoulder=THREE.MathUtils.smoothstep(edgeGap,-.12,.84)*(1-THREE.MathUtils.smoothstep(edgeGap,1.18,2.65));

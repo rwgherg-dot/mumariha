@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTerrainClearance} from '../js/19-village.js';
-import {roadHistoryProfile,createRoadHistory} from '../js/79-road-history.js';
+import {roadHistoryProfile,createRoadHistory,roadCoordTexel} from '../js/79-road-history.js';
 import {worldPoint,lodgePoint} from '../js/63-lodge-layout.js';
 import {readFileSync} from 'node:fs';
 
@@ -27,10 +27,17 @@ test('sparse road coordinates match the actual routes, with no slab or second ro
   const [minX,minZ,w,h]=uniforms.roadHistoryBounds.value.toArray();
   assert.ok(w<2048&&h<2048&&w*h*16<14e6);
   const [x,z]=worldPoint(556,216);
-  const k=((Math.floor(z)-minZ)*w+Math.floor(x)-minX)*4;
-  assert.ok(atlas.image.data[k+3]>16);
-  const [px,pz]=lodgePoint(2.8,3.7),p=((Math.floor(pz)-minZ)*w+Math.floor(px)-minX)*4;
-  assert.equal(atlas.image.data[p+3],0);
+  assert.ok(roadCoordTexel(uniforms,x,z)?.[3]>256);
+  const [px,pz]=lodgePoint(2.8,3.7);
+  assert.equal(roadCoordTexel(uniforms,px,pz)?.[3]||0,0);
+  assert.ok(atlas.image.data.byteLength<w*h*16*.55);
+  for(let dz=0;dz<15;dz+=.71)for(let dx=0;dx<15;dx+=.73){
+    const xx=x+dx-7,zz=z+dz-7;
+    const p=clearance.roadProjection(Math.floor(xx)+.5,Math.floor(zz)+.5),t=roadCoordTexel(uniforms,xx,zz);
+    if(p.gap<=1&&p.plazaGap>.40&&Number.isFinite(p.along)){
+      assert.ok(t?.[3]>256);assert.ok(Math.abs(t[0]-p.across)<1e-4);assert.ok(Math.abs(t[1]-p.along)<1e-4);
+    }else assert.equal(t?.[3]||0,0);
+  }
   assert.equal(readFileSync(new URL('../assets/graphics/materials/road-history-scans.webp',import.meta.url)).subarray(8,12).toString(),'WEBP');
 });
 
