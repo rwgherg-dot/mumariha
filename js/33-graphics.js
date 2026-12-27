@@ -24,9 +24,14 @@ const cinemaDefaults = {
   haze:65, bloom:70, shafts:95, sharp:25, film:0, portrait:0, focus:0,
 };
 for (const preset of Object.values(presets)) Object.assign(preset,cinemaDefaults);
-presets.super = {
+const previousSuper = {
   ...presets.extreme, cinematic:1, scale:mobile?70:100, trees:mobile?75:100,
   distance:mobile?1000:2000, snowQuality:mobile?2:3,
+};
+presets.super = {
+  ...presets.max, cinematic:1, extreme:1, adaptive:0, shaders:2,
+  snowQuality:3, planar:1280, ice:100, haze:100, aurora:2,
+  shafts:150, bloom:150, sharp:100,
 };
 const defaults = { ...presets[mobile ? 'fast' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 1 };
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
@@ -87,6 +92,10 @@ export function createGraphics(onChange) {
   // Old profiles included counter:0 even when only quality was changed.
   // Enable the new HUD once, then remember the player's choice.
   if (saved && !saved.fpsHudVersion) delete saved.counter;
+  // Upgrade only exact legacy presets, preserving custom configurations.
+  if(saved && Object.entries(previousSuper).every(([key,value])=>saved[key]===value)){
+    Object.assign(saved,presets.super);
+  }
   // Upgrade already-saved Extreme profiles without changing other presets.
   if (saved?.extreme === 1 && saved.shaders === undefined) settings.shaders = presets.extreme.shaders;
   if (saved && saved.snowQuality === undefined) settings.snowQuality = saved.extreme === 1 ? 3 : 0;

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=warm10';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lamp12';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=lamp12';
+import { createTransport } from './js/11-transport.js?v=frame13';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=ice6';
 import { createEquipment } from './js/10-equipment.js?v=base27r';
 import { createNPCs } from './js/09-fishermen.js?v=lamp12';
@@ -24,7 +24,7 @@ import { createMarketUI } from './js/23-market-ui.js?v=roads5';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=lamp12';
+import { createGraphics } from './js/33-graphics.js?v=super14';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 
@@ -141,6 +141,13 @@ function stopControls() {
   resetTouch();
 }
 
+// CPU wall times only. Never force a synchronous GPU readback.
+let frameEnd=0,slowest=0,stalls=0,lastStall='';
+function recordStall(total,simulation,render,gap){
+  stalls++;
+  slowest=Math.max(slowest,total);
+  lastStall='Последний кадр · '+Math.round(total)+' мс\nИгра · '+Math.round(simulation)+' мс\nВызов отрисовки · '+Math.round(render)+' мс\nМежду кадрами · '+Math.round(gap)+' мс';
+}
 function changeScreen(next) {
   if (next === 'admin' && !game?.admin.allowed) return;
   if (screen === 'admin' && next !== 'admin') desk.hide();
@@ -160,6 +167,10 @@ function changeScreen(next) {
     || (next === 'holiday' && holidayReturn === 'pause')
     || (next === 'market' && marketReturn === 'pause');
   root.classList.toggle('menu-background', menuBackground);
+  frameEnd=0;
+  if(next==='graphics')find('frame-report').textContent=stalls
+    ? 'За сеанс · '+stalls+' задержек от 100 мс. Максимум · '+Math.round(slowest)+' мс\n'+lastStall
+    : 'За сеанс не было задержек от 100 мс во время игры.';
   screen = next;
   if(next !== 'playing') setCleanView(false);
   ui.show(next);
@@ -1088,6 +1099,7 @@ function frame(now) {
   if (!root.hidden) {
     const { world, player, audio, npc, equipment, fishing, camera, renderer, scene, rodTip, forward, session, transport, remoteTipUps } = game;
     const playing = screen === 'playing';
+    const started=playing?performance.now():0;
     const menuActive = screen === 'admin' || screen === 'pause' || screen === 'settings' || screen === 'graphics'
       || (screen === 'records' && recordsReturn === 'pause')
       || (screen === 'account' && accountReturn === 'pause')
@@ -1204,6 +1216,7 @@ function frame(now) {
       driving:mode==='driver'&&!game.helicopter.active,
     },transport.getRenderRoster());
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
+    const drawStart=playing?performance.now():0;
     // Limit GPU work only. Never skip controls, bites or network updates.
     if (graphics.shouldRender(now, screen)) {
       if (graphics.adapt(now, screen)) resize();
@@ -1211,6 +1224,13 @@ function frame(now) {
       else {
         graphics.render(game,root.classList.contains('clean-view'));
       }
+    }
+    if(playing&&screen==='playing'&&!document.hidden){
+      const end=performance.now();
+      const gap=frameEnd?Math.max(0,started-frameEnd):0;
+      const total=gap+end-started;
+      if(total>=100)recordStall(total,drawStart-started,end-drawStart,gap);
+      frameEnd=end;
     }
   }
   requestAnimationFrame(frame);

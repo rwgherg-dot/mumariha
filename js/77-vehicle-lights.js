@@ -16,6 +16,8 @@ export function createVehicleLights(scene){
   main.shadow.needsUpdate=true;
   scene.add(main,main.target,fill,fill.target,rear);
 
+  const lastPosition=main.position.clone(),lastTarget=main.target.position.clone();
+  let lastSource=null,lastUpdate=-Infinity;
   function beam(light,source,power,distance,angle,reach,height){
     light.intensity=source?power:0;
     if(!source)return;
@@ -40,9 +42,22 @@ export function createVehicleLights(scene){
     const driver=own?.on?own:null;
     const primary=driver||closest;
     const other=driver?closest:second;
-    main.shadow.autoUpdate=Boolean(primary);
     if(driver)beam(main,driver,880,95,.24,39,.12);
     else beam(main,primary,660,66,.31,28,.12);
+    // Moving beams track every frame. A parked beam still refreshes
+    // passing characters, but avoids a second shadow pass at monitor Hz.
+    if(primary){
+      const now=performance.now();
+      if(primary!==lastSource||now-lastUpdate>=100||
+         main.position.distanceToSquared(lastPosition)>1e-6||
+         main.target.position.distanceToSquared(lastTarget)>1e-6){
+        main.shadow.needsUpdate=true;
+        lastPosition.copy(main.position);
+        lastTarget.copy(main.target.position);
+        lastUpdate=now;
+      }
+    }
+    lastSource=primary;
     if(other)beam(fill,other,660,66,.31,28,.12);
     else beam(fill,driver,115,30,.59,9,.03);
     const tail=own?.brake||own?.on?own:closest;

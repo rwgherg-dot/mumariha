@@ -40,3 +40,25 @@ test('local high beam takes priority and remote beams follow nearest lit models'
   assert.equal(lights[1].position.x,16);
   assert.deepEqual(step(null,c),[0,0,0]);
 });
+
+test('parked headlights reuse shadows and movement invalidates them immediately',t=>{
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  const {lights,step}=setup(),local=source(4);
+  const shadow=lights[0].shadow;
+  let passes=0;
+  for(let i=0;i<240;i++){
+    now=i*1000/240;
+    step(local);
+    if(shadow.needsUpdate)passes++;
+    shadow.needsUpdate=false;
+  }
+  assert.equal(passes,10);
+  local.root.position.x+=.2;
+  step(local);
+  assert.ok(shadow.needsUpdate);
+  shadow.needsUpdate=false;
+  step(null);
+  step(local);
+  assert.ok(shadow.needsUpdate);
+});
