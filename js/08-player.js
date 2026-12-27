@@ -1,10 +1,10 @@
 import {createRodResponse} from './69-rod-response.js';
-import { driverViewYaw } from './59-snowmobile-dynamics.js?v=fleet1';
+import { driverViewYaw } from './59-snowmobile-dynamics.js?v=drive2';
 import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js?v=mobile1';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=guide1';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=ice6';
 import { createRodHandle } from './21-tackle-models.js?v=nodphysics1';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -317,7 +317,7 @@ function addControls(canvas) {
   const rotate = (dx, dy) => {
     if (dx || dy) lastLook = performance.now();
     view.yaw -= dx * 0.005 * sensitivity;
-   view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity, -0.55, 0.85);
+   view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity, -0.55, 1.35);
   };
 
   window.addEventListener('keydown', event => {
@@ -674,6 +674,7 @@ const touchMove = new THREE.Vector2();
   let crankSpeed = 0;
   let cameraYaw = view.yaw;
   let cameraPitch = view.pitch;
+  let standingPitch = null;
   let cameraRoll = 0;
   let cameraReady = false;
   let driverView = false;
@@ -841,8 +842,9 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       // Keep the loaded tip above the lower edge even with a narrow field of view.
       const halfHeight = Math.tan(camera.fov * Math.PI / 360);
       const handX = Math.min(.205, halfHeight * camera.aspect * .59);
+      const restHeight=camera.aspect < .85 ? .31:.41;
       const sweep=Math.min(.18,halfHeight*camera.aspect*.53);
-      firstPersonRod.position.set(handX+response.sway+rodSide*sweep*.45, -Math.min(.213, halfHeight * .41) + castLift * .10 + lift + response.wrist, -.66);
+      firstPersonRod.position.set(handX+response.sway+rodSide*sweep*.45, -Math.min(.213, halfHeight * restHeight) + castLift * .10 + lift + response.wrist, -.66);
 
       gripAim.set(-0.32, -0.16, -0.85);
       if (hasTarget) {
@@ -852,7 +854,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       }
       gripAim.set(
         THREE.MathUtils.clamp(gripAim.x, -0.67, 0.24)+sweep*(rodSide*1.35+fishSide*tension*.46),
-        THREE.MathUtils.clamp(gripAim.y, -.15, .18) + castLift * .42 + jigLift * .21,
+        THREE.MathUtils.clamp(gripAim.y, -.15, pose==='reeling' ? .47 : .33) + castLift * .38 + jigLift * .16,
         Math.min(gripAim.z, -0.66),
       ).normalize();
       gripRight.crossVectors(UP, gripAim).normalize();
@@ -863,10 +865,20 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       else firstPersonRod.quaternion.copy(gripRotation);
       gripReady = true;
 
+      firstPersonTackle.flex(response.bend, rodPull, response.nod);
+      // When looking straight down or using a long blank, lift the wrist
+      // with the handle so the nod cannot be dragged below the ice.
+      if(hasTarget){
+        const tip=firstPersonTackle.tip.getWorldPosition(wrist);
+        const clearance=target.y+.065-tip.y;
+        if(clearance>0){
+          const elements=camera.matrixWorldInverse.elements;
+          firstPersonRod.position.add(wrist.set(elements[4],elements[5],elements[6]).multiplyScalar(clearance));
+        }
+      }
       gripHand.position.copy(firstPersonRod.position);
       gripHand.quaternion.copy(firstPersonRod.quaternion);
       wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
-      firstPersonTackle.flex(response.bend, rodPull, response.nod);
       if (reelHeld) firstPersonTackle.turnHandle(dt);
       else if (Math.abs(spoolSpeed)>.01) firstPersonTackle.turnHandle(dt,THREE.MathUtils.clamp(-spoolSpeed*24,-28,28));
     } else if (holding) {
@@ -1093,11 +1105,25 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     },
     setPose(nextPose, nextTarget, mechanics = {}) {
       const next = poseAliases[nextPose] ?? nextPose ?? 'idle';
+      const entering=!isSitting()||(!hasTarget&&nextTarget);
+      const casting=next==='fishing'&&pose!=='fishing'&&pose!=='bite';
       if (next !== pose) poseTime = 0;
       pose = next;
       seatedPose = Boolean(mechanics.seated ?? localSeatedPhases.has(next));
       hasTarget = Boolean(nextTarget);
       if (nextTarget) target.copy(nextTarget);
+      // Aim once when sitting or casting. Subsequent mouse and touch input
+      // can freely inspect the lake without a forced camera lock.
+      if(isSitting()&&hasTarget&&(entering||casting)){
+        standingPitch??=view.pitch;
+        const dx=target.x-position.x,dz=target.z-position.z;
+        const distance=Math.min(.8,Math.hypot(dx,dz));
+        if(distance>.01)view.yaw=Math.atan2(dx,dz)+Math.PI;
+        view.pitch=THREE.MathUtils.clamp(Math.atan2(position.y+1.08-target.y,distance)+(camera.aspect < .85 ? .075:-.025),.4,1.34);
+      }else if(!isSitting()&&standingPitch!==null){
+        view.pitch=standingPitch;
+        standingPitch=null;
+      }
       rodSide=mechanics.rodSide ?? 0;
       fishSide=mechanics.fishSide ?? 0;
       tension = THREE.MathUtils.clamp(mechanics.tension ?? 0, 0, 1);
@@ -1113,7 +1139,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     setEquipment(inventory, collectedCount = 0) {
       hasDrill = Boolean(inventory.drill);
       const carried=Array.isArray(inventory.carry)?inventory.carry:inventory.carry?[inventory.carry]:[];
-      carryCount=carried.length;hasCarry=carryCount>0;hasRod=carried.includes('rod');
+      carryCount=carried.length;hasCarry=carryCount>0;hasRod=Boolean(inventory.rod)||carried.includes('rod');
     },
     getForward(out = new THREE.Vector3()) {
       return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
@@ -1130,6 +1156,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     },
     travelInput,
     face(yaw, pitch = 0.15) {
+      standingPitch=null;
       view.yaw = yaw + Math.PI;
       view.pitch = pitch;
     },

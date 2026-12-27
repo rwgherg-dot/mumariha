@@ -2,10 +2,10 @@ import { mobile } from './66-mobile.js';
 import * as T from 'three';
 import { loadWinterMaterial } from './43-winter-materials.js?v=plaza2';
 import { festoonParts } from './65-festoon-model.js';
-import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27l';
+import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27m';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
-import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27l';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27l';
+import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27m';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27m';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.

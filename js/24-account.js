@@ -1,4 +1,5 @@
-import { createFreshProfile } from './17-storage.js?v=career1';
+import {recordComparison} from './73-records.js?v=book3';
+import { createFreshProfile } from './17-storage.js?v=kitchen4';
 const API = 'https://mumariha-rwgherg-7qfs.onreza.app/api/';
 const ACCOUNT_KEY = 'mumarikha.account.v1';
 const GAME_KEY = 'mumarikha.journal.v1';
@@ -226,11 +227,17 @@ export function createAccount(document, storage) {
   async function records() {
     const generation=++recordsGeneration;
     const list = find('account-records');
+    const comparison=find('record-comparison');
+    comparison.hidden=true;
     list.textContent='Загружаем рекорды…';
     try {
       const data = await call('records?period=' + period + '&species=' + encodeURIComponent(find('record-species').value));
       if(generation!==recordsGeneration)return;
       list.replaceChildren();
+      const leader=data.records?.[0];
+      const species=find('record-species').value;
+      comparison.textContent=species&&leader?.species_id===species?recordComparison(storage.state.species,leader):'';
+      comparison.hidden=!comparison.textContent;
       if (!data.records?.length) { const li = document.createElement('li'); li.textContent = 'Пока нет рекордов'; list.append(li); }
       for (const item of (data.records||[]).slice(0, 5)) {
         const li = document.createElement('li');
@@ -249,7 +256,7 @@ export function createAccount(document, storage) {
         const catchLine = document.createElement('span');
         catchLine.textContent = `${item.species_name} · ${Number(item.weight_kg).toLocaleString('ru-RU',{maximumFractionDigits:3})} кг`;
         const tackleLine = document.createElement('small');
-        tackleLine.textContent = [item.method, item.tackle, item.bait, gap>0?'До лидера '+Math.round(gap*1000)+' г':'Лидер'].filter(Boolean).join(' · ');
+        tackleLine.textContent = [item.method, item.tackle, item.bait, Math.round(gap*1000)>0?'До лидера '+Math.round(gap*1000)+' г':item===leader?'Лидер':'Вес как у лидера'].filter(Boolean).join(' · ');
         details.append(title, catchLine, tackleLine);
         li.append(fish, details);
         list.append(li);

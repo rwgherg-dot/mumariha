@@ -11,7 +11,7 @@ export function keyName(code){
   return code?.startsWith('Key')?code.slice(3):keyNames[code]||'';
 }
 
-export function touchHoleAction(state,inventory){
+export function touchHoleAction(state,inventory,nearSled=true){
   if(state.nearTipUp?.ready)return hookTip;
   const extra=state.canFeed?feed:null;
   if(state.nearTipUp)return {code:'KeyT',label:'Снять жерлицу',feed:extra};
@@ -22,6 +22,7 @@ export function touchHoleAction(state,inventory){
     ? {code:'KeyT',label:'Жерлица '+state.tipUpCount+'/'+state.tipUpLimit}:null;
   if(inventory&&(!inventory.rod||!inventory.chair)){
     const missing=!inventory.rod&&!inventory.chair?'стул и удочку':!inventory.rod?'удочку':'стул';
+    if(!state.seated&&!nearSled)return {help:'Возьми '+missing+' из корыта',findSled:true,secondary:tip,feed:extra};
     return {...(state.seated?stand:stow),help:'Для заброса возьми '+missing+' из корыта',secondary:tip,feed:extra};
   }
   return {code:'KeyF',label:'Забросить',secondary:tip,feed:extra,stand:state.seated};
@@ -35,16 +36,17 @@ export function catchAction(state,nearSled){
 
 export function walkingAction({inventory,nearSled,site,nearNpc,tow,vehicle}){
   if(vehicle)return vehicle;
+  const release=tow==='hand'?{code:'KeyG',label:'Отпустить верёвку'}:null;
   const packed=inventory.drill&&inventory.rod&&inventory.chair;
-  if(nearSled&&!packed)return {...stow,help:'В корыте выбери «Взять всё»'};
+  if(nearSled&&!packed)return {...stow,secondary:release,help:'В корыте выбери «Взять всё»'};
   if(site==='ice'&&inventory.drill){
-    return {code:'KeyE',label:'Бурить',help:'Пробурить лунку',secondary:nearSled?stow:null};
+    return {code:'KeyE',label:'Бурить',help:'Пробурить лунку',secondary:release||(nearSled?stow:null)};
   }
   if(nearSled&&tow==='none')return {...stow,secondary:{code:'KeyG',label:'Взять верёвку'},help:'Возьми верёвку, чтобы тянуть корыто'};
   if(nearNpc)return {code:'KeyB',label:'Поговорить',help:'Рыбак на берегу'};
   if(!packed)return {help:'Корыто со снастями',findSled:true};
   const help=site==='crowded'?'До соседней лунки нужно 3 м':'Выйди на лёд и выбери место для лунки';
-  if(tow==='hand')return {code:'KeyG',label:'Отпустить верёвку',help};
+  if(release)return {...release,help};
   return {help};
 }
 

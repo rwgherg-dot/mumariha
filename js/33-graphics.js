@@ -267,7 +267,11 @@ export function createGraphics(onChange) {
       const filming = cleanView && settings.cinematic;
       const now = performance.now();
       const view = filmCamera(game, filming ? settings.film : 0, now);
-      if (mobile) game.transport.updateVisibility(view);
+      if (mobile) {
+        game.transport.updateVisibility(view);
+        // Secondary reflection cameras need the complete road network.
+        world.updateRoads(settings.cinematic||settings.reflections?null:view);
+      }
       const visible = camera.visible;
       const exposure=renderer.toneMappingExposure;
       const adapt=nightExposure(game,view,now);
@@ -298,8 +302,9 @@ export function createGraphics(onChange) {
     shouldRender(now, screen) {
       if (lastScreen !== screen) {
         lastScreen = screen;
-        // Only skip opaque pages. Pause and rental still show the live scene.
-        covered = mobile && (['site','loading','start','account','admin','holiday'].includes(screen)
+        // Opaque menus and their own previews need no background lake pass.
+        // Pause still uses the live blurred view; specimen draws its own scene.
+        covered = (['site','loading','start','account','admin','holiday','market'].includes(screen)
           || document.getElementById(screen + '-screen')?.classList.contains('lake-page'));
         sampleAt = rendered = stable = 0;
         nextDraw = frames = 0;

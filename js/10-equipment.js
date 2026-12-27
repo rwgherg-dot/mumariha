@@ -564,6 +564,8 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     toggleVehicle,
     detachVehicle() { if (tow === 'vehicle') setTow('none'); },
     storeFish,tagFish,syncFish,
+    get tow(){return tow;},
+    get carriedItems(){return {...inventory};},
     interact,
     get state() {
       return { ...sledPose(root), speed: velocity.length(), tow, attached: tow !== 'none', inventory: { ...inventory } };

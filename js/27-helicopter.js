@@ -152,10 +152,14 @@ export function createAdminHelicopter(scene,world,player,toast) {
     },
     update(dt,playing,canBoard) {
       canBoardNow=canBoard;
-      panel.hidden=!allowed||!playing;
+      const hidden=!allowed||!playing;
+      if(panel.hidden!==hidden)panel.hidden=hidden;
       panel.style.display=allowed&&playing?'flex':'none';
       marker.visible=allowed&&!active;
-      up.hidden=down.hidden=!active;board.textContent=active?'Выйти · H':'Вертолёт · H';
+      if(up.hidden===active)up.hidden=!active;
+      if(down.hidden===active)down.hidden=!active;
+      const label=active?'Выйти · H':'Вертолёт · H';
+      if(board.textContent!==label)board.textContent=label;
       for(const r of remotes.values()) {
         r.model.root.position.lerp(r.target,1-Math.exp(-12*dt));
         const turn=Math.atan2(Math.sin(r.yaw-r.model.root.rotation.y),Math.cos(r.yaw-r.model.root.rotation.y));

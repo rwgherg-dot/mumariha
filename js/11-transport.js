@@ -1,10 +1,10 @@
-import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from './69-lodge-parking.js?v=base27l';
+import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSled} from './69-lodge-parking.js?v=base27m';
 import {vehicleById} from './68-career.js';
-import { steeringGrip } from './59-snowmobile-dynamics.js?v=fleet1';
+import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
 import { createRosterInterpolator } from './25-network-motion.js?v=motion-walk-3';
-import { createRemoteSled } from './10-equipment.js?v=base27l';
-import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27l';
+import { createRemoteSled } from './10-equipment.js?v=base27m';
+import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=base27m';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -24,8 +24,6 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const riderRotation = new THREE.Quaternion();
   const inverseRiderRotation = new THREE.Quaternion();
   const gripLeft = new THREE.Vector3(), gripRight = new THREE.Vector3();
-  const sledAim = new THREE.Vector3();
-  const viewDirection = new THREE.Vector3();
   const driverCamera = { yaw: 0, speed: 0 };
   const exit = new THREE.Vector3();
   let roster = [];
@@ -33,7 +31,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   const motion = createRosterInterpolator();
   let localId = null;
   let passengerOf = null;
-  const hasVehicle=()=>Boolean(storage.state.market.career.active)||storage.rentalStatus().active;
+  const hasVehicle=lease=>Boolean(storage.state.market.career.active)||(lease??storage.rentalStatus()).active;
   const syncVehicle=()=>vehicle.setEdition(vehicleById(storage.state.market.career.active));
   syncVehicle();
   function assignGarage(index){
@@ -44,7 +42,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     return true;
   }
   const atGarage=()=>garageSlot>=0&&Math.hypot(vehicle.position.x-garage.x,vehicle.position.z-garage.z)<1.9;
-  const canReturn=()=>storage.rentalStatus().active&&!vehicle.riding&&(atGarage()||garageSlot<0)&&equipment.state.tow!=='vehicle';
+  const canReturn=()=>storage.rentalStatus().active&&!vehicle.riding&&(atGarage()||garageSlot<0)&&equipment.tow!=='vehicle';
   let warnedLate=false;
   function returnRental(){
     if(!canReturn())return false;
@@ -95,7 +93,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     passengerOf = owner;
     previousYaw = null;
     if (owner) {
-      if (equipment.state.tow === 'hand') equipment.toggle(player.position);
+      if (equipment.tow === 'hand') equipment.toggle(player.position);
       const sled = models.get(owner)?.sled;
       if (sled) player.face(sled.state.yaw, 0.15);
     } else if (formerSled) {
@@ -145,7 +143,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         const lift=data.admin?Math.max(0,-(data.vehicle.pitch||0)):0;
         const ice=world.isIce?.(data.vehicle.x,data.vehicle.z)??false;
         const factor=world.travelFactor?.(data.vehicle.x,data.vehicle.z,true)??1;
-        const turn=snowmobileTurn(data.vehicle.steer||0,speed,lift,steeringGrip(ice,factor));
+        const turn=snowmobileTurn(data.vehicle.steer||0,speed,lift,steeringGrip(ice,factor),edition?.id==='trail');
         objects.lean=THREE.MathUtils.damp(objects.lean||0,THREE.MathUtils.clamp(turn*speed*.022,-.15,.15),5.4,dt);
         const magnitude=Math.abs(speed),delta=(objects.lastSpeed??magnitude)-magnitude;
         const deceleration=dt>0?THREE.MathUtils.clamp(delta/dt,-8,8):0;
@@ -201,14 +199,13 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     get vehicleEdition() { return vehicle.edition; },
     get vehicleYaw() { return vehicle.yaw; },
     get vehicleSteer() { return vehicle.steer; },
-    canHitchAimed(camera) {
+    get stopped() { return vehicle.stopped; },
+    canHitch() {
       if (!vehicle.riding || Math.abs(vehicle.speed) > HITCH_SPEED_LIMIT) return false;
-      if(equipment.state.tow==='vehicle')return true;
-      equipment.getSeatPosition(sledAim).sub(camera.position).normalize();
-      camera.getWorldDirection(viewDirection);
-      return sledAim.dot(viewDirection) >= .94 && equipment.canAccess(vehicle.hitch);
+      if(equipment.tow==='vehicle')return true;
+      return equipment.canAccess(vehicle.hitch);
     },
-    touchTarget(forward) {
+    touchTarget(forward,lease) {
       const candidates = [];
       function add(point, code, label) {
         const dx = point.x - player.position.x;
@@ -217,7 +214,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         if (distance > 0.2 && (dx * forward.x + dz * forward.z) / distance < 0.55) return;
         candidates.push({ code, label, distance });
       }
-      if (garageSlot>=0 && hasVehicle() && vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
+      if (garageSlot>=0 && hasVehicle(lease) && vehicle.inRange(player.position)) add(vehicle.position, 'KeyM', 'Снегоход');
       const owner = nearestSeat();
       const sled = owner && models.get(owner.id)?.sled;
       if (sled) {
@@ -241,7 +238,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
           if(next>=0&&next!==slot)equipment.relocateStarter(next);
         }
       }
-      if(localId&&automaticParking&&!vehicle.riding&&equipment.state.tow!=='vehicle'&&(atGarage()||garageSlot<0)){
+      if(localId&&automaticParking&&!vehicle.riding&&equipment.tow!=='vehicle'&&(atGarage()||garageSlot<0)){
         // Resolve only automatic spawns. Never teleport a vehicle that a
         // player drove back and parked manually. If every place is occupied,
         // hide the unassigned model and retry on the next real roster.
@@ -271,7 +268,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       previousYaw = null;
     },
     canReturnRental:canReturn,
-    canChangeVehicle:()=>!mode()&&(atGarage()||garageSlot<0)&&equipment.state.tow!=='vehicle',
+    canChangeVehicle:()=>!mode()&&(atGarage()||garageSlot<0)&&equipment.tow!=='vehicle',
     syncVehicle,
     returnRental,
     useVehicle() {
@@ -282,16 +279,16 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       previousYaw = null;
       if (result === 'mounted') {
         automaticParking=false;
-        if (equipment.state.tow === 'hand') equipment.toggle(player.position);
+        if (equipment.tow === 'hand') equipment.toggle(player.position);
         player.face(vehicle.yaw, .28);
       } else if (result === 'dismounted') {
-        toast(storage.rentalStatus().active&&atGarage()&&equipment.state.tow!=='vehicle'?'Снегоход на стоянке · заверши аренду в киоске':'Снегоход припаркован');
+        toast(storage.rentalStatus().active&&atGarage()&&equipment.tow!=='vehicle'?'Снегоход на стоянке · заверши аренду в киоске':'Снегоход припаркован');
       } else if (result === 'blocked') {
         toast('Подъедь к свободному месту, чтобы слезть');
       } else toast(result === 'moving' ? 'Остановись, прежде чем слезть' : 'Подойди к снегоходу у проката');
     },
     useRope() {
-      if (!vehicle.riding && equipment.state.tow !== 'vehicle') return false;
+      if (!vehicle.riding && equipment.tow !== 'vehicle') return false;
       if (!vehicle.riding && !vehicle.inRange(player.position)) { toast('Подойди к снегоходу'); return true; }
       if (Math.abs(vehicle.speed) > HITCH_SPEED_LIMIT) { toast('Остановись, чтобы закрепить верёвку'); return true; }
       const result = equipment.toggleVehicle(vehicle.hitch);
@@ -314,8 +311,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       if (Math.abs(owner.sled.speed) > 2.2) { toast('Попроси друга остановиться'); return; }
       network.requestRide(owner.id);
     },
-    update(dt, playing) {
-      const lease=storage.rentalStatus();
+    update(dt, playing, lease=storage.rentalStatus()) {
       if(lease.active&&lease.overdue&&!warnedLate){warnedLate=true;toast('Срок аренды истёк. Верни снегоход, начисляется штраф.');}
       if(!lease.active||!lease.overdue)warnedLate=false;
       drawFriends(dt);
@@ -324,7 +320,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       let eyeRoll;
       if (vehicle.riding) {
         const input = player.travelInput(false);
-        vehicle.update(playing ? dt : 0, { ...input, brake: input.brake || braking, towing: equipment.state.tow==='vehicle' });
+        vehicle.update(playing ? dt : 0, { ...input, brake: input.brake || braking, towing: equipment.tow==='vehicle' });
         vehicle.getDriverPosition(anchor);
         vehicle.getDriverEyePosition(cameraAnchor);
         driverCamera.yaw = vehicle.yaw;
@@ -349,7 +345,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     },
     updateSled(dt, forward) {
       const occupied = Boolean(localId && roster.some(data => data.riding === localId));
-      const snagged = equipment.update(dt, player.position, forward, equipment.state.tow === 'vehicle' ? vehicle.hitch : null, occupied);
+      const snagged = equipment.update(dt, player.position, forward, equipment.tow === 'vehicle' ? vehicle.hitch : null, occupied);
       if (snagged) toast('Верёвка зацепилась и отстегнулась');
     },
     drawAvatars(dt) {

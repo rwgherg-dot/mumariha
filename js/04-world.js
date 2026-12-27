@@ -1,4 +1,4 @@
-import { createMappedForest } from './58-mapped-forest.js?v=base27l';
+import { createMappedForest } from './58-mapped-forest.js?v=base27m';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=fleet1';
@@ -11,8 +11,10 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=plaza2';
 
 import { waterOutline } from './18-shoreline.js';
-import { createVillage, createTerrainClearance } from './19-village.js?v=base27l';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27l';
+import { mobile } from './66-mobile.js';
+import { createRoadVisibility } from './75-road-visibility.js?v=roads5';
+import { createVillage, createTerrainClearance } from './19-village.js?v=base27m';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27m';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 
@@ -776,6 +778,7 @@ export function createWorld(scene) {
   const village = createVillage(scene, groundSurfaceHeight, terrainHeight,clearance);
   const surfaceHeight=(x,z)=>{const ground=groundSurfaceHeight(x,z);const deck=village.deckHeight(x,z);return deck===null?ground:Math.max(ground,deck);};
   const packedSurfaces=['Дороги Мумарихи','Расчищенная парковка'].map(name=>scene.getObjectByName(name)).filter(Boolean);
+  const updateRoads=mobile?createRoadVisibility(scene.getObjectByName('Дороги Мумарихи').geometry):null;
   for(const mesh of packedSurfaces){
     const points=mesh.geometry.attributes.position,uv=new Float32Array(points.count*2);
     for(let i=0;i<points.count;i++){uv[i*2]=points.getX(i)/2.5;uv[i*2+1]=points.getZ(i)/2.5;}
@@ -1066,7 +1069,7 @@ export function createWorld(scene) {
   }
 
   return {
-    applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
+    updateRoads, applyGraphics, setViewportHeight, captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
     reset,
     weatherForecast(seconds){
       const offset=Math.max(0,Number(seconds)||0);

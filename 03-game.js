@@ -1,32 +1,32 @@
-import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=guide1';
+import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,vehicleById} from './js/68-career.js';
-import {createCareerUI} from './js/70-career-ui.js?v=base27l';
-import { createCafe, coolDown } from './js/67-cafe.js?v=1';
-import { lodgePoint, lodgePlan, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27l';
+import {createCareerUI} from './js/70-career-ui.js?v=base27m';
+import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
+import { lodgePoint, lodgePlan, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27m';
 import { reflectGoggles } from './js/54-fisherman.js?v=mobile1';
-import { createHoliday } from './js/49-holiday.js?v=fleet1';
+import { createHoliday } from './js/49-holiday.js?v=ice6';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=fleet1';
-import { createFishingMap } from './js/39-map.js?v=polish1';
-import { createCatchView } from './js/31-catch.js?v=guide1';
+import { createFishingMap } from './js/39-map.js?v=winter2';
+import { createCatchView } from './js/31-catch.js?v=ice6';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=base27l';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=fleet1';
+import { createWorld } from './js/04-world.js?v=base27m';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ice6';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
-import { createTransport } from './js/11-transport.js?v=base27l';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=guide1';
-import { createEquipment } from './js/10-equipment.js?v=base27l';
-import { createNPCs } from './js/09-fishermen.js?v=fleet1';
+import { createTransport } from './js/11-transport.js?v=base27m';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=ice6';
+import { createEquipment } from './js/10-equipment.js?v=base27m';
+import { createNPCs } from './js/09-fishermen.js?v=ice6';
 import { createGameAudio } from './js/16-audio.js?v=rental2';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=career1';
-import { createAccount } from './js/24-account.js?v=career1';
-import { createUI, bindTouch } from './js/15-ui.js?v=guide1';
-import { createMarketUI } from './js/23-market-ui.js?v=kit1';
-import { createAdminControls } from './js/28-admin.js?v=adminpanel1';
-import { createAdminHelicopter } from './js/27-helicopter.js?v=lodge1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=kitchen4';
+import { createAccount } from './js/24-account.js?v=kitchen4';
+import { createUI, bindTouch } from './js/15-ui.js?v=ice6';
+import { createMarketUI } from './js/23-market-ui.js?v=roads5';
+import { createAdminControls } from './js/28-admin.js?v=winter2';
+import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 import { spawnPoint } from './js/18-shoreline.js';
 
-import { createGraphics } from './js/33-graphics.js?v=mobile1';
+import { createGraphics } from './js/33-graphics.js?v=roads5';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=snowstorm1';
 
@@ -148,6 +148,7 @@ function changeScreen(next) {
   if (screen === 'admin' && next !== 'admin') desk.hide();
   updateMenuBalance();
   if (screen === 'market' && next !== 'market') {marketUI.hide();game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);}
+  if(screen==='cafe'&&next!=='cafe')game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);
   if(screen==='playing'&&next!=='playing')game?.fishing.clearFishAim();
   if (screen === 'playing' && next !== 'playing') stopControls();
   const menuBackground = next === 'pause' || next === 'settings' || next === 'graphics' || next === 'catch'
@@ -166,11 +167,12 @@ function changeScreen(next) {
   ui.show(next);
   if (next === 'start' || next === 'pause') find(next === 'start' ? 'start' : 'resume').focus({ preventScroll: true });
   if (next === 'admin') desk.show();
+  if (screen === 'actions') updateActionMenu();
   if (screen === 'gear') updateGear();
   if (screen === 'drink') updateThermos();
   if (screen === 'journal') ui.renderJournal(storage.state);
     if (screen === 'fish') { ui.selectFishTab('forecast'); ui.renderFish(storage.state); refreshForecast(); }
-  if (screen === 'catch') ui.renderSession(game.session.catches);
+  if (screen === 'catch') ui.renderSession(game.session.catches,game.fishing.frameState);
   game?.audio.setMuted(screen !== 'playing');
   if (game && screen==='playing') game.holiday.update(game.player.position,true);
 }
@@ -250,22 +252,24 @@ function buildGame() {
       if (event.type === 'landed' && event.fish) {
         catchView.show(event.fish,world.state.time,storage.state.species[event.fish.id]);
         changeScreen('specimen');
-        account.record(event.fish);
       }
       if (event.type === 'catch' && event.fish) {
         const before=career(storage.state);
         const saved = storage.addCatch(event.fish);
         if(saved){
+          account.record(event.fish);
           const after=career(storage.state);
           session.catches.push(saved);
           equipment.tagFish(storage.state.fishCount);
           updateMenuBalance();
-          const gain='+'+(after.xp-before.xp)+' опыта';
+          const request=storage.cafeRequest();
+          const match=request.id===saved.id&&!request.paid;
+          const gain='+'+(after.xp-before.xp)+' опыта'+(match?' · Кафе +'+request.bonus+' ₽ за заказ':'');
           const level=after.level>before.level?' · Уровень '+after.level+' · '+after.title:'';
           ui.toast([event.message,gain].filter(Boolean).join(' · ')+level,4700);
         }
       }
-      if(event.message&&!['catch','held','hook','drill-complete','stood','retrieve','seated'].includes(event.type)){
+      if(event.message&&!['catch','held','hook','drill-start','drill-complete','stood','retrieve','seated'].includes(event.type)){
         ui.toast(event.message,3000);
       }
     },
@@ -406,6 +410,43 @@ function newSession(reset) {
 }
 
 
+function updateActionMenu() {
+  const mode=game.helicopter.active?'pilot':game.transport.mode();
+  const driver=mode==='driver',pilot=mode==='pilot';
+  const page=find('actions-screen');
+  page.classList.toggle('aboard',Boolean(mode));
+  page.classList.toggle('pilot',pilot);
+  find('actions-title').textContent=pilot?'Вертолёт':driver?'Снегоход':mode?'Пассажир':'На льду';
+  const codes=pilot?['KeyH']:driver?['KeyL','KeyG','KeyM','KeyN','KeyJ']:['KeyX','KeyN','KeyJ'];
+  const fishing=game.fishing.frameState;
+  const nearby=['idle','seated'].includes(fishing.phase)&&fishing.nearIceFish;
+  const take=find('pickup-nearby');
+  if(!mode&&nearby)take.textContent='Поднять со льда · '+nearby.name+' · '+Math.round(nearby.massKg*1000)+' г';
+  const names={
+    KeyG:game.equipment.tow==='vehicle'?'Отцепить корыто':driver?'Прицепить корыто':game.equipment.tow==='hand'?'Отпустить верёвку':'Взять верёвку',
+    KeyV:fishing.phase==='holding'?'Положить рыбу на лёд':'Сменить наживку',
+    KeyM:'Слезть со снегохода',
+    KeyX:'Выйти из корыта',
+    KeyL:game.transport.headlight?'Выключить фары':'Включить фары'
+  };
+  for(const button of page.querySelectorAll('[data-game-action]')){
+    const code=button.dataset.gameAction;
+    button.hidden=mode?!codes.includes(code):code==='KeyL'||code==='KeyH';
+    button.disabled=driver&&((code==='KeyG'&&!game.transport.canHitch())||(code==='KeyM'&&!game.transport.stopped));
+    if(code==='PickUpNearby')button.hidden=Boolean(mode)||!nearby;
+    if(names[code]){
+      button.dataset.defaultLabel??=button.firstChild.textContent;
+      button.firstChild.textContent=mode||code==='KeyG'||code==='KeyV'?names[code]+' ':button.dataset.defaultLabel;
+    }
+  }
+  for(const section of page.querySelectorAll('.page-body section')){
+    section.hidden=!section.querySelector('button:not([hidden])');
+  }
+  const note=find('ride-help');
+  note.textContent=driver?(!game.transport.stopped?'Остановись, чтобы слезть.':!game.transport.canHitch()?'Подъедь задней частью снегохода к корыту.':''):mode==='passenger'?'Выйти можно после остановки.':'';
+  note.hidden=!note.textContent;
+}
+
 function updateGear() {
   ui.updateGear(game.equipment.state, game.equipment.canAccess(game.player.position), game.fishing.state.phase !== 'idle');
 }
@@ -536,13 +577,13 @@ function openMarket(kind, from) {
   marketUI.open(kind);
 }
 
-function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equipment.canAccess(game.player.position), nearNpc=game.npc.nearby(game.player.position)) {
+function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equipment.canAccess(game.player.position), nearNpc=game.npc.nearby(game.player.position), lease) {
   const { player, equipment, transport } = game;
   const phase = state.phase;
   const mode = transport.mode();
   if(game.helicopter.active)return null;
   if (mode === 'driver') {
-    const stopped = Math.round(Math.abs(transport.getVehicleSpeed()) * 3.6) === 0;
+    const stopped = transport.stopped;
     return { code: 'Space', label: 'Тормоз', secondary: stopped ? {code:'KeyM',label:'Слезть'} : null };
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
@@ -571,11 +612,15 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
       feed: state.canFeed ? { code: 'Feed', label: 'Прикормить' } : null,
     };
   }
-  if (phase === 'seated'||state.nearHole) return touchHoleAction(state,gear.inventory);
+  if (phase === 'seated'||state.nearHole) {
+    const target=touchHoleAction(state,gear.inventory,nearSled);
+    if(target.findSled)target.bearing=bearingToSled(player.position,player.getForward(game.forward),gear);
+    return target;
+  }
   const forward=player.getForward(game.forward);
   const target=walkingAction({
     inventory:gear.inventory,nearSled,nearNpc,tow:gear.tow,
-    vehicle:transport.touchTarget(forward),
+    vehicle:transport.touchTarget(forward,lease),
     site:gear.inventory.drill?game.fishing.drillSite(player.position,forward):'shore',
   });
   if(target.findSled)target.bearing=bearingToSled(player.position,forward,gear);
@@ -625,6 +670,12 @@ function say() {
   ui.toast(reply ? reply.name + ' · ' + reply.message : 'Подойди к рыбаку у берега');
 }
 
+function cycleBait(){
+  game.fishing.cycleBait();
+  const bait=game.fishing.state.bait;
+  ui.toast(bait.name+(bait.remaining===null?'':' · осталось '+bait.remaining));
+}
+
 const actions = {
   KeyY: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,false)),
   KeyU: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,true)),
@@ -648,14 +699,15 @@ const actions = {
     if (phase === 'waiting' || phase === 'bite') game.fishing.setJigging?.(true);
     else game.fishing.feed(game.player.position);
   },
+  PickUpNearby: () => {
+    if(!game.fishing.pickUpFish(game.player.position,true))ui.toast('Подойди ближе к рыбе');
+  },
   KeyV: () => {
     if (game.transport.mode()==='driver') {game.admin.setWheelie(true);return;}
     if(game.fishing.state.phase==='holding'){game.fishing.dropCatch(game.player.position,game.player.getForward(game.forward),game.world.surfaceHeight);return;}
     game.fishing.aimIceFish(game.camera,game.player.position,true);
     if(game.fishing.pickUpFish(game.player.position))return;
-    game.fishing.cycleBait();
-    const bait = game.fishing.state.bait;
-    ui.toast(bait.name + (bait.remaining === null ? '' : ' · осталось ' + bait.remaining));
+    cycleBait();
   },
   KeyH: () => {
     if (game.helicopter.active || (game.admin.allowed && game.helicopter.canBoardHere() && !game.transport.mode() && game.fishing.state.phase==='idle')) {
@@ -675,7 +727,7 @@ const actions = {
     }
   },
   HitchSled: () => {
-    if (game.transport.canHitchAimed(game.camera)) game.transport.useRope();
+    if (game.transport.canHitch()) game.transport.useRope();
   },
   KeyM: () => {
     if (game.fishing.state.phase === 'idle') game.transport.useVehicle();
@@ -701,7 +753,7 @@ function press(code) {
   if (screen !== 'playing' || !actions[code]) return;
   if (game.helicopter.active && !['KeyH', 'Space', 'Tab'].includes(code)) return;
   const mode = game.transport.mode();
-if (mode && code !== 'KeyN' && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'KeyL' || code === 'KeyV' || code === 'HitchSled' || code === 'Space'))) return;
+  if (mode && code !== 'KeyJ' && code !== 'KeyN' && code !== 'Tab' && code !== 'KeyM' && code !== 'KeyX' && !(mode === 'driver' && (code === 'KeyG' || code === 'KeyL' || code === 'KeyV' || code === 'HitchSled' || code === 'Space'))) return;
   game.audio.unlock();
   actions[code]();
 }
@@ -750,7 +802,7 @@ function escape() {
   else if (screen === 'journal') changeScreen(journalReturn);
       else if (screen === 'fish') changeScreen(fishReturn);
   else if (screen === 'rooms') changeScreen(roomsReturn);
-  else if (['gear', 'drink', 'actions', 'pause', 'specimen'].includes(screen)) changeScreen('playing');
+  else if (['gear', 'drink', 'actions', 'pause', 'specimen', 'catch'].includes(screen)) changeScreen('playing');
   else if (screen !== 'site' && siteMode) home();
 }
 
@@ -800,7 +852,13 @@ find('room-copy').addEventListener('click', async () => {
 for (const button of document.querySelectorAll('[data-launch]')) button.addEventListener('click', launch);
 find('back').addEventListener('click', home);
 find('start').addEventListener('click', () => newSession(false));
-find('again').addEventListener('click', () => newSession(true));
+find('again').addEventListener('click', () => {
+  if(find('session-pending').hidden){newSession(true);return;}
+  find('again').hidden=true;
+  find('session-confirm').hidden=false;
+  find('session-confirm').querySelector('button').focus();
+});
+find('session-discard').addEventListener('click',()=>newSession(true));
 find('pause').addEventListener('click', () => changeScreen('pause'));
 find('resume').addEventListener('click', () => changeScreen('playing'));
 find('graphics-open').addEventListener('click', () => changeScreen('graphics'));
@@ -821,14 +879,7 @@ find('forecast-preview').addEventListener('change',()=>refreshForecast());
 find('catch-journal').addEventListener('click', () => openJournal('catch'));
 find('journal-back').addEventListener('click', () => changeScreen(journalReturn));
 find('fish-back').addEventListener('click', () => changeScreen(fishReturn));
-find('finish').addEventListener('click', () => {
-  if (game.fishing.state.phase === 'holding') {
-    game.player.getForward(game.forward);
-    if (game.fishing.dropCatch) game.fishing.dropCatch(game.player.position, game.forward, game.world.surfaceHeight);
-    else game.fishing.stowCatch?.();
-  }
-  changeScreen('catch');
-});
+find('finish').addEventListener('click', () => changeScreen('catch'));
 for (const button of document.querySelectorAll('[data-rig-menu]')) {
   button.addEventListener('click', () => openMarket('rig', button.dataset.rigMenu));
 }
@@ -854,7 +905,11 @@ for (const button of document.querySelectorAll('[data-pause]')) button.addEventL
 for (const button of document.querySelectorAll('[data-resume]')) button.addEventListener('click', () => changeScreen('playing'));
 for (const button of document.querySelectorAll('[data-game-action]')) button.addEventListener('click', () => {
   changeScreen('playing');
-  const code=button.dataset.gameAction;press(code);release(code);
+  const code=button.dataset.gameAction;
+  if(code==='KeyV'&&button.closest('#actions-screen')&&game.fishing.frameState.phase!=='holding'){
+    cycleBait();return;
+  }
+  press(code);release(code);
 });
 for (const input of [volume, sensitivity]) input.addEventListener('input', () => {
   storage.setSetting(input.id, Number(input.value) / 100);
@@ -931,7 +986,9 @@ function frame(now) {
       || (screen === 'rooms' && roomsReturn === 'pause')
       || (screen === 'tutorial' && tutorialReturn === 'settings');
     const simulationActive = playing || menuActive || (game.sessionStarted && !['start','loading','site'].includes(screen));
-    const state = fishing.state;
+    const state = fishing.frameState;
+    const lease=storage.rentalStatus();
+    let gear;
     let currentFishing = state;
     const step = simulationActive ? dt : 0;
     const skins=storage.state.collection.equipped;
@@ -943,12 +1000,12 @@ function frame(now) {
     const phase = game.admin.dancing ? 'dance' : (state.phase === 'waiting' || state.phase === 'bite') ? 'fishing' : state.phase;
     let weather = world.state;
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
-    const transportRide=transport.update(dt,simulationActive&&screen!=='admin'&&!game.helicopter.active);
+    const transportRide=transport.update(dt,playing&&!game.helicopter.active,lease);
     const ride=helicopterRide||transportRide;
     const mode = transport.mode();
     audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? transport.getVehicleThrottle() : 0);
     player.setPilotHidden(game.helicopter.active);
-    player.setEquipment(equipment.state.inventory, state.catchCount || 0);
+    player.setEquipment(equipment.carriedItems, state.catchCount || 0);
     const rig = state.castRig ?? storage.getRig();
     player.setTackle(rig.rod,rig.nod);
     player.setPose(phase, state.activeHole?.position, state);
@@ -967,7 +1024,8 @@ function frame(now) {
       world.update(dt, camera);
       weather = world.state;
       transport.updateSled(dt, forward);
-      audio.setSled(equipment.state.speed);
+      gear=equipment.state;
+      audio.setSled(gear.speed);
       npc.update(dt, player.position);
       for (const {model} of game.traders) {
         model?.userData?.updateVendor?.(player.position, dt, now / 1000);
@@ -983,31 +1041,33 @@ function frame(now) {
       }
       const steerRod=playing && state.phase==='reeling' ? player.travelInput().steer : 0;
       fishing.update(dt, player.position, rodTip, world.surfaceHeight, steerRod, camera.matrixWorld.elements, playing);
-      currentFishing = fishing.state;
+      currentFishing = fishing.frameState;
       if(playing)coolDown(session,dt,weather?.storm||0);
       game.fishingMap.update(player);
       if(playing){
       fishing.aimIceFish(camera,player.position,!mode);
       const trader = aimedTrader(currentFishing.phase);
-      const gear=equipment.state,nearSled=equipment.canAccess(player.position),nearNpc=npc.nearby(player.position);
-      const target = touchAction(currentFishing,trader,gear,nearSled,nearNpc);
+      const nearSled=equipment.canAccess(player.position),nearNpc=npc.nearby(player.position);
+      const target = touchAction(currentFishing,trader,gear,nearSled,nearNpc,lease);
+      const rentalTime=rentalHud(lease);
       ui.draw(currentFishing, session.warmth, weather, {
         inventory:gear.inventory,aimedIceFish:fishing.aimedIceFish,nearSled,nearNpc,
         piloting:game.helicopter.active,tow:gear.tow,
         trader,
         insulated:session.insulated,
         holidayHint:trader==='tree'?game.holiday.hint():'',
-        rentalLabel:storage.rentalStatus().active?'Управление арендой':'Прокат и гараж',
-        rentalInfo:storage.rentalStatus().active?rentalHud():'Покупка и выбор снегохода',
+        rentalLabel:lease.active?'Управление арендой':'Прокат и гараж',
+        rentalInfo:lease.active?rentalTime:'Покупка и выбор снегохода',
         mapActive:game.fishingMap.active(),
         mapLabel:game.fishingMap.actionLabel(),
         mapHint:game.fishingMap.actionHint(),
         touchTarget: target,
-        canHitch: playing && mode === 'driver' && transport.canHitchAimed(camera),
+        vehicleStopped: transport.stopped,
+        canHitch: playing && mode === 'driver' && transport.canHitch(),
         headlight: transport.headlight,
         vehicleSpeed: transport.getVehicleSpeed(),
         travelMode: mode,
-        rentalTime:rentalHud(),
+        rentalTime,
       });
       }
     audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94));
@@ -1031,7 +1091,7 @@ function frame(now) {
     if(simulationActive)game.snowTracks.update(dt,weather,{
       position:player.position,walking:playing&&!mode&&!game.helicopter.active&&Boolean(walk?.moving),
       vehicle:{x:transport.vehiclePosition.x,z:transport.vehiclePosition.z,yaw:transport.vehicleYaw,steer:transport.vehicleSteer,edition:transport.vehicleEdition},
-      sled:{...equipment.state,loaded:transport.sledOccupied},
+      sled:{...gear,loaded:transport.sledOccupied},
       driving:mode==='driver'&&!game.helicopter.active,
     },transport.getRenderRoster());
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);

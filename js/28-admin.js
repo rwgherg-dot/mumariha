@@ -34,8 +34,9 @@ export function createAdminControls(storage,player,transport,helicopter,toast,op
       if(!playing||phase!=='idle'||mode||helicopter.active||Math.abs(input.steer)+Math.abs(input.throttle)>.05)dancing=false;
       if(!playing)transport.setWheelie(false);
       panel.style.display=allowed&&playing?'flex':'none';
-      dance.hidden=Boolean(mode)||helicopter.active;
-      wheelie.hidden=mode!=='driver';
+      const hideDance=Boolean(mode)||helicopter.active;
+      if(dance.hidden!==hideDance)dance.hidden=hideDance;
+      if(wheelie.hidden===(mode==='driver'))wheelie.hidden=mode!=='driver';
       const label=dancing?'Закончить · P':'Танец · P';
       if(dance.textContent!==label)dance.textContent=label;
     },

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { catalog,categories } from './48-skins.js?v=gift1';
-import { createSnowmobileModel } from './12-snowmobile.js?v=fleet1';
-import { previewDrill,createRemotePlayers } from './08-player.js?v=fleet1';
+import { createSnowmobileModel } from './12-snowmobile.js?v=drive2';
+import { previewDrill,createRemotePlayers } from './08-player.js?v=ice6';
 
 const el=id=>document.getElementById(id);
 const money=n=>n.toLocaleString('ru-RU')+' ₽';
@@ -21,6 +21,10 @@ export function showroom(canvas=el('style-model')) {
     rim.position.set(-4,3,-3);
     scene.add(rim);
     new ResizeObserver(()=>paint()).observe(canvas);
+  }
+  let paintToken=0;
+  function schedulePaint(){
+    if(!paintToken)paintToken=requestAnimationFrame(()=>{paintToken=0;paint();});
   }
   function paint() {
     if(!model) return;
@@ -57,7 +61,7 @@ export function showroom(canvas=el('style-model')) {
     if(pinch){if(last>4)show.zoom(span()/last);return;}
     yaw+=dx*.012;
     if(garage)pitch=T.MathUtils.clamp(pitch+dy*.006,-.12,1.18);
-    paint();
+    schedulePaint();
   };
   function show({slot,id,color,edition}){
     if(model) model.visible=false;
@@ -91,7 +95,7 @@ export function showroom(canvas=el('style-model')) {
     model.userData.ready?.then(paint);
   }
   show.reset=()=>{pitch=.2;yaw=1.02;zoom=1;paint();};
-  show.zoom=factor=>{zoom=T.MathUtils.clamp(zoom*factor,.72,2.25);paint();};
+  show.zoom=factor=>{zoom=T.MathUtils.clamp(zoom*factor,.72,2.25);schedulePaint();};
   if(garage)canvas.addEventListener('wheel',e=>{
     if(!canvas.closest('dialog[open]'))return;
     e.preventDefault();show.zoom(e.deltaY<0?1.1:1/1.1);

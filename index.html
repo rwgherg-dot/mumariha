@@ -21,10 +21,10 @@
   <link rel="stylesheet" href="./graphics.css?v=graphics1">
   <link rel="stylesheet" href="./admin.css?v=odds1">
   <link rel="stylesheet" href="./holiday.css?v=gift1">
-  <link rel="stylesheet" href="./mono.css?v=compactHud1">
-  <link rel="stylesheet" href="./cafe.css?v=1">
-  <link rel="stylesheet" href="./career.css?v=fleet1">
-  <link rel="stylesheet" href="./guidance.css?v=1">
+  <link rel="stylesheet" href="./mono.css?v=ice6">
+  <link rel="stylesheet" href="./cafe.css?v=kitchen4">
+  <link rel="stylesheet" href="./career.css?v=book3">
+  <link rel="stylesheet" href="./guidance.css?v=lake3">
   <script type="importmap">
  {
     "imports": {
@@ -33,7 +33,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=base27l"></script>
+  <script type="module" src="./03-game.js?v=base27m"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -211,7 +211,16 @@
           </aside>
           <section class="record-board">
             <nav class="career-tabs"><button id="global-records">Топ-5</button><button id="my-records">Мои рекорды</button></nav>
-            <div id="record-personal" hidden><ol id="personal-list"></ol></div>
+            <div id="record-personal" hidden>
+              <label id="record-sort">Сортировка
+                <select id="personal-order">
+                  <option value="weight">По весу</option>
+                  <option value="latest">Сначала новые</option>
+                  <option value="count">По числу уловов</option>
+                </select>
+              </label>
+              <ol id="personal-list"></ol>
+            </div>
             <div id="record-world">
           <div class="record-filters">
             <div class="account-periods">
@@ -241,6 +250,7 @@
             </select>
 
           </div>
+          <p id="record-comparison" role="status" hidden></p>
           <ol id="account-records"></ol>
             </div>
           </section>
@@ -535,14 +545,20 @@
       </section>
       <section id="catch-screen" class="menu-card lake-page results" hidden aria-labelledby="catch-title">
         <header class="page-heading">
-          <h2 id="catch-title">Улов</h2>
+          <h2 id="catch-title">Итоги рыбалки</h2>
+          <button class="button button-ghost page-return" type="button" data-resume>Вернуться на лёд</button>
         </header>
         <div class="page-body">
           <div class="field-notes">
             <p id="session-total"></p>
-            <ul id="session-fish" class="result-list"></ul>
+            <p id="session-pending" role="status" hidden></p>
             <button id="again" class="button button-orange" type="button">Новая сессия</button>
+            <div id="session-confirm" hidden>
+              <button class="button button-orange" type="button" data-resume>Вернуться за уловом</button>
+              <button id="session-discard" class="button button-ghost" type="button">Всё равно начать заново</button>
+            </div>
             <button id="catch-journal" class="button button-ghost" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19V3h14v18H6a2 2 0 0 1 0-4h13M9 7h6m-6 4h4"/></svg>Дневник рыбака</button>
+            <ul id="session-fish" class="result-list"></ul>
           </div>
           <svg class="page-art" aria-hidden="true"><use href="./assets/images/ice-menu.svg#perch"/></svg>
         </div>
@@ -676,6 +692,15 @@
                   <ellipse cx="235" cy="146" rx="28" ry="6"/><path d="M214 155v30m4-27v25"/>
                   <use href="#cafe-steam" transform="translate(126 90) scale(.6)"/>
                 </g>
+              <g id="dish-delivery">
+                <use href="#cafe-plate"/>
+                <g transform="rotate(-10 180 106)" stroke="#232323" fill="#dedacf">
+                  <path d="M70 110 46 77Q72 78 94 96Q119 65 166 64L210 42 207 67Q265 70 302 107Q266 152 191 147L169 168 155 141Q115 133 94 117L48 144Z"/>
+                  <path d="M244 78Q211 112 245 139M236 83Q205 112 237 139M233 103 189 124 230 122M291 117 274 114M116 95Q166 72 215 83M126 116Q164 135 189 132" fill="none"/>
+                  <path d="M104 106Q168 78 223 93L210 110Q149 99 104 106" fill="url(#cafe-hatch)" stroke="none"/>
+                  <circle cx="266" cy="100" r="8"/><circle cx="266" cy="100" r="4" fill="#222"/>
+                </g>
+              </g>
               </defs>
               <use id="cafe-art" href="#dish-tea"/>
             </svg>
@@ -840,6 +865,7 @@
             <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="PickUpNearby" id="pickup-nearby" hidden>Поднять со льда</button>
             <button class="button button-ghost" type="button" data-game-action="KeyV">Поднять рыбу / сменить наживку <kbd>V</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="Feed">Прикормить</button>
           </section>
@@ -852,6 +878,9 @@
             <button class="button button-ghost" type="button" data-game-action="KeyB">Поговорить <kbd>B</kbd></button>
           </section>
           <section><h3>Транспорт</h3>
+            <p id="ride-help" hidden></p>
+            <button class="button button-ghost" type="button" data-game-action="KeyH" hidden>Выйти из вертолёта <kbd>H</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyL" hidden>Фары <kbd>L</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyM">Сесть / слезть <kbd>M</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyG">Взять / закрепить верёвку <kbd>G</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyX">Сесть в корыто друга / выйти <kbd>X</kbd></button>

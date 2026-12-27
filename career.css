@@ -92,3 +92,14 @@
 @media(max-height:510px),(max-width:560px){
   #game #overlay #rental-screen #garage-expand {min-height:30px;top:2px;right:2px;font-size:12px;padding:3px 7px}
 }
+
+#record-sort {
+  display:flex;gap:16px;align-items:center;justify-content:space-between;
+  margin:16px 0 8px;color:#ccc;font-size:14px;flex-wrap:wrap
+}
+#game #overlay #record-sort select {min-height:42px;width:auto;max-width:100%}
+#personal-list li {column-gap:12px;overflow-wrap:anywhere}
+#personal-list li b {white-space:nowrap;font-variant-numeric:tabular-nums}
+#personal-list small {line-height:1.42}
+#personal-list small+small {color:#eee}
+#record-comparison {padding:12px 14px;color:#eee;line-height:1.45;border-left:2px solid white;background:#ffffff0c;margin:0 0 12px}
