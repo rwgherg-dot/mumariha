@@ -1,4 +1,4 @@
-import {keyName,steeringAdvice} from './71-guidance.js?v=guide1';
+import {keyName,steeringAdvice} from './71-guidance.js?v=lake3';
 import { createForecastUI } from './54-forecast-ui.js?v=bitefix1';
 import { FISH_STOCK, fishDiet } from './20-tackle.js?v=market3';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
@@ -245,7 +245,7 @@ export function createUI(document) {
     } else if (nearHole || phase === 'seated') {
       label=keyName(target?.code);
       headline=target?.label||target?.help;
-      hint=target?.code&&target.help?target.help:isTouch?'':[
+      hint=target?.help?(target.code?target.help:''):isTouch?'':[
         target?.secondary?'T  Жерлица':'',target?.feed?'C  Прикормить':'',seated?'R  Встать':'R  Сесть'
       ].filter(Boolean).join('   ·   ');
     } else {
@@ -253,7 +253,7 @@ export function createUI(document) {
       headline=target?.label||target?.help;
       hint=target?.code?target.help:'';
       if(target?.code==='KeyM'){headline='Сесть на снегоход';hint='После остановки можно слезть';}
-      if(target?.code==='KeyQ'&&target.secondary&&!isTouch)hint='G  Взять верёвку';
+      if(target?.code==='KeyQ'&&target.secondary&&!isTouch)hint='G  '+target.secondary.label;
       if(target?.code==='KeyE'&&!isTouch){headline=target.help;hint='';}
     }
 
@@ -278,7 +278,8 @@ export function createUI(document) {
       const left=fishing.fishSide>0;
       hint+=(isTouch?' · Джойстик '+(left?'влево':'вправо'):' · '+(left?'A  Влево':'D  Вправо'));
     }
-    if(full&&phase==='idle'&&!context.trader&&target?.code==='KeyE'&&!fishing.snowBlocked&&!isTouch)hint='Затем удерживай Пробел';
+    if(full&&phase==='idle'&&!context.trader&&target?.code==='KeyE'&&!fishing.snowBlocked&&!isTouch)
+      hint='Затем удерживай Пробел'+(target.secondary?.code==='KeyG'?'   ·   G  Отпустить верёвку':'');
     if(target?.bearing){
       if(phase==='holding'){
         headline='Корыто '+target.bearing;

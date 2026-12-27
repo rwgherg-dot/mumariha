@@ -1,3 +1,4 @@
+import {recordNotes} from './73-records.js?v=book3';
 import {readCareer,createCareerActions} from './68-career.js';
 import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=econ2';
 import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=market3';
@@ -104,7 +105,8 @@ export function createStorage() {
     const fish = { id: specimen.id, name: specimen.name.slice(0, 40), massKg: specimen.massKg, lengthCm: specimen.lengthCm, grade: specimen.grade, rarity: specimen.rarity, at: Date.now() };
     const record = state.species[fish.id];
     if(record && fish.massKg>record.massKg)market.career.bests++;
-    state.species[fish.id] = { ...(record && record.massKg >= fish.massKg ? record : fish), count: (record?.count || 0) + 1 };
+    const best=record&&record.massKg>=fish.massKg?record:{...fish,notes:recordNotes(specimen)};
+    state.species[fish.id] = { ...best, count: (record?.count || 0) + 1 };
     state.catches.unshift(fish);
     if (state.catches.length > MAX_HISTORY) state.catches.pop();
     state.fishCount++;

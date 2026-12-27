@@ -1,3 +1,4 @@
+import {personalRecords,recordLines} from './73-records.js?v=book3';
 import {showroom} from './49-holiday.js?v=winter2';
 import {career, fleet, priceFor, vehicleById} from './68-career.js';
 
@@ -25,17 +26,24 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
     if(!personal)return;
     const list=el('personal-list');
     list.replaceChildren();
-    const fish=Object.values(state.species).sort((a,b)=>b.massKg-a.massKg);
+    const fish=personalRecords(state.species,el('personal-order').value);
+    el('record-sort').hidden=fish.length<2;
     if(!fish.length)list.textContent='Здесь появится лучший улов каждого вида. Сохрани первую рыбу в корыто.';
     for(const f of fish){
       const row=document.createElement('li');
-      const name=document.createElement('strong'),info=document.createElement('small'),weight=document.createElement('b');
+      const name=document.createElement('strong'),weight=document.createElement('b');
       name.textContent=f.name;
       weight.textContent=kg(f.massKg);
-      info.textContent=Math.round(f.lengthCm)+' см  ·  Поймано '+f.count+(f.at?'  ·  '+new Date(f.at).toLocaleDateString('ru-RU'):'');
-      row.append(name,weight,info);list.append(row);
+      row.append(name,weight);
+      for(const line of recordLines(f)){
+        const info=document.createElement('small');
+        info.textContent=line;
+        row.append(info);
+      }
+      list.append(row);
     }
   }
+  el('personal-order').onchange=refreshRecords;
   el('my-records').onclick=()=>{personal=true;refreshRecords();};
   el('global-records').onclick=()=>{personal=false;refreshRecords();account.showRecords();};
   el('record-claim').onclick=()=>{

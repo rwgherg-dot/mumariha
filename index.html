@@ -23,8 +23,8 @@
   <link rel="stylesheet" href="./holiday.css?v=gift1">
   <link rel="stylesheet" href="./mono.css?v=compactHud1">
   <link rel="stylesheet" href="./cafe.css?v=1">
-  <link rel="stylesheet" href="./career.css?v=fleet1">
-  <link rel="stylesheet" href="./guidance.css?v=1">
+  <link rel="stylesheet" href="./career.css?v=book3">
+  <link rel="stylesheet" href="./guidance.css?v=lake3">
   <script type="importmap">
  {
     "imports": {
@@ -33,7 +33,7 @@
     }
   }
   </script>
-  <script type="module" src="./03-game.js?v=winter2"></script>
+  <script type="module" src="./03-game.js?v=book3"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -211,7 +211,16 @@
           </aside>
           <section class="record-board">
             <nav class="career-tabs"><button id="global-records">Топ-5</button><button id="my-records">Мои рекорды</button></nav>
-            <div id="record-personal" hidden><ol id="personal-list"></ol></div>
+            <div id="record-personal" hidden>
+              <label id="record-sort">Сортировка
+                <select id="personal-order">
+                  <option value="weight">По весу</option>
+                  <option value="latest">Сначала новые</option>
+                  <option value="count">По числу уловов</option>
+                </select>
+              </label>
+              <ol id="personal-list"></ol>
+            </div>
             <div id="record-world">
           <div class="record-filters">
             <div class="account-periods">
@@ -241,6 +250,7 @@
             </select>
 
           </div>
+          <p id="record-comparison" role="status" hidden></p>
           <ol id="account-records"></ol>
             </div>
           </section>
@@ -852,6 +862,9 @@
             <button class="button button-ghost" type="button" data-game-action="KeyB">Поговорить <kbd>B</kbd></button>
           </section>
           <section><h3>Транспорт</h3>
+            <p id="ride-help" hidden></p>
+            <button class="button button-ghost" type="button" data-game-action="KeyH" hidden>Выйти из вертолёта <kbd>H</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="KeyL" hidden>Фары <kbd>L</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyM">Сесть / слезть <kbd>M</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyG">Взять / закрепить верёвку <kbd>G</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyX">Сесть в корыто друга / выйти <kbd>X</kbd></button>

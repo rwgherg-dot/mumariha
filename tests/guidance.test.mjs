@@ -54,3 +54,23 @@ test('mobile lessons do not prescribe keyboard controls',()=>{
   assert.equal(keyName('KeyM'),'M');
   assert.equal(keyName('Space'),'Пробел');
 });
+
+test('distant sled guidance avoids sending the player into a locked inventory',()=>{
+  const state={phase:'idle',nearHole:{},tipUpCount:0,tipUpLimit:1};
+  for(const inventory of [empty,{chair:true},{rod:true}]){
+    const target=touchHoleAction(state,inventory,false);
+    assert.equal(target.code,undefined);
+    assert.equal(target.findSled,true);
+    assert.equal(target.secondary.code,'KeyT');
+    assert.equal(touchHoleAction(state,inventory,true).code,'KeyQ');
+  }
+  assert.equal(touchHoleAction(state,packed,false).code,'KeyF');
+});
+
+test('towing on ice preserves drilling with quick access to release the rope',()=>{
+  for(const nearSled of [true,false]){
+    const target=walkingAction({inventory:packed,nearSled,tow:'hand',site:'ice'});
+    assert.equal(target.code,'KeyE');
+    assert.equal(target.secondary.code,'KeyG');
+  }
+});
