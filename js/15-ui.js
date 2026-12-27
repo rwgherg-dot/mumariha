@@ -200,8 +200,12 @@ export function createUI(document) {
       amount=fishing.biteRemaining.toFixed(1).replace('.',',')+' с';
       progress=fishing.biteRemaining/Math.max(.01,fishing.biteDuration);
     } else if (phase === 'waiting') {
-      headline=fishing.lineReady?'Ожидаем поклёвку':'Приманка опускается';
-      hint=fishing.lineReady?(isTouch?'Коротко нажимай «Играть» и делай паузы':'C  Игра приманкой   ·   ↑ ↓  Глубина'):'Дождись погружения снасти';
+      headline=fishing.lineReady ? 'Ожидаем поклёвку'
+        : fishing.lineStage==='bottom' ? 'Приманка коснулась дна'
+        : fishing.lineStage==='raising' ? 'Приманка поднимается'
+        : fishing.lineStage==='settling' ? 'Приманка выравнивается'
+        : 'Приманка опускается';
+      hint=fishing.lineReady?(isTouch?'Коротко нажимай «Играть» и делай паузы':'C  Игра приманкой   ·   ↑ ↓  Глубина'):'Дождись остановки приманки';
       amount=fishing.lineDepth.toFixed(1).replace('.',',')+' / '+fishing.lineBottom.toFixed(1).replace('.',',')+' м';
     } else if (phase === 'holding') {
       label=keyName(target?.code);

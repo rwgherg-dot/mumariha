@@ -15,7 +15,7 @@ export function createDrop(bottom, rig, bait, mass, clearance) {
   const stroke = shape === 'balance' ? .34 : shape === 'spoon' ? .26 : shape === 'minnow' ? .09 : .16;
   let velocity=0, touched=false, settle=0, paidOut=0;
   const s = {
-    bottom, depth:0, clearance:clamp(clearance,0,bottom-.4), ready:false,
+    bottom, depth:0, clearance:clamp(clearance,0,bottom-.4), ready:false, stage:'lowering',
     load:0, spool:0, movement:0, slack:0,
     step(dt, lift) {
       // Sound the bottom once per cast, pause on contact, then take up the slack.
@@ -48,7 +48,12 @@ export function createDrop(bottom, rig, bait, mass, clearance) {
       const falling=clamp(running/terminal,0,1);
       s.slack=approach(s.slack,Math.max(onBottom*.91,falling*.74),20,dt);
       s.load=approach(s.load,(1-s.slack)*clamp(s.depth/.15,0,1),24,dt);
-      s.ready=touched && settle<=0 && Math.abs(bottom-s.clearance-s.depth)<.26;
+      // Wrist strokes move the lure without changing the working length of line.
+      const remaining=bottom-s.clearance-paidOut;
+      const atLevel=Math.abs(remaining)<.005 && (s.ready || Math.abs(target-s.depth)<.03);
+      s.ready=touched && settle<=0 && atLevel;
+      s.stage=!touched ? 'lowering' : settle>0 ? 'bottom' : s.ready ? 'ready'
+        : Math.abs(remaining)<.005 ? 'settling' : remaining<0 ? 'raising' : 'lowering';
     },
   };
   return s;

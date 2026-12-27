@@ -1,5 +1,5 @@
 import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, TIPUP_BITE_CHANCE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades, speciesHotspot, zoneAffinity, weightedHotspotGrades, feedWindow, feedMultiplier, fedShares } from './40-economy-rules.js?v=betaBalance1';
-import { createDrop, fightMotion } from './38-line.js?v=betaBalance1';
+import { createDrop, fightMotion } from './38-line.js?v=lineDepth28';
 import { nodSetup, extension, nodLoadAngle, advanceNod } from './37-nod.js?v=nodphysics1';
 import { standardRules, contextualCatchShares, fishingWeather, forecastShares, catchGrade } from './35-fishing-rules.js?v=betaBalance1';
 import { createIceSpray } from './29-ice-spray.js?v=paper1';
@@ -622,7 +622,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     }
     const oldLift = jigLift;
     jigLift = THREE.MathUtils.damp(jigLift, jigHeld ? .67 : 0, jigHeld ? 6 : 9, dt);
-    if (Math.abs(jigLift - oldLift) > .003) lastMoveTime = sessionTime;
+    if (Math.abs(jigLift - oldLift) > .18 * dt) lastMoveTime = sessionTime;
     drop.step(dt, jigLift);
     if(dt>0) {
       const speed=(jigLift-oldLift)/dt;
@@ -1683,6 +1683,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         jigNod,
         spoolSpeed: drop?.spool ?? 0,
         lineReady: Boolean(drop?.ready),
+        lineStage: drop?.stage,
         lineDepth: drop?.depth ?? 0,
         lineBottom: drop?.bottom ?? 0,
         biteRemaining: phase==='bite'?Math.max(0,biteWindow-elapsed):0,
