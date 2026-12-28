@@ -66,8 +66,8 @@ test('distant terrain draw ranges keep one index buffer and use hysteresis; cont
   const update=createTerrainStream([a]),index=g.index;
   update(cam);assert.equal(g.drawRange.start,120);assert.equal(g.drawRange.count,48);
   cam.position.z=-62;update(cam);assert.equal(g.drawRange.start,120);
-  cam.position.z=-84;update(cam);assert.equal(g.drawRange.start,0);
-  cam.position.z=-62;update(cam);assert.equal(g.drawRange.start,0);
+  cam.position.z=-118;update(cam);assert.equal(g.drawRange.start,0);
+  cam.position.z=-100;update(cam);assert.equal(g.drawRange.start,0);
   cam.position.z=0;update(cam);assert.equal(g.drawRange.start,120);
   g.userData.snowLOD.active=1;update(cam);assert.equal(g.drawRange.start,0);
   assert.equal(g.index,index);

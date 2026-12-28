@@ -4,41 +4,45 @@ import {Frustum,Matrix4} from 'three';
 // outside the visible map, so remote tracks survive eviction and re-entry.
 export function createTerrainStream(tiles){
   const frustum=new Frustum(),matrix=new Matrix4();
-  let previousX=Infinity,previousZ=Infinity,previousRadius=-1;
-  function residency(x,z,radius){
-    if(Math.abs(x-previousX)<12&&Math.abs(z-previousZ)<12&&radius===previousRadius)return;
-    previousX=x;previousZ=z;previousRadius=radius;
-    for(const tile of tiles){
-      const g=tile.mesh.geometry,box=g.boundingBox;
-      const dx=Math.max(0,box.min.x-x,x-box.max.x),dz=Math.max(0,box.min.z-z,z-box.max.z);
-      const d2=dx*dx+dz*dz;
-      if(!g.attributes.position&&d2<=(radius+48)**2){
-        tile.fill();
-      }else if(g.attributes.position&&d2>(radius+128)**2){
-        g.dispose();
-        for(const name of Object.keys(g.attributes))g.deleteAttribute(name);
-      }
-    }
-  }
+  let previousX=Infinity,previousZ=Infinity,previousRadius=-1,previousSecondary=null;
   return function updateTerrain(view,secondary=false){
     const {x,z}=view.position;
-    const radius=secondary?Infinity:cameraRadius(view);
-    residency(x,z,radius);
-    if(!secondary){
+    // Explicit true is retained for full-map tools. In gameplay a
+    // secondary pass uses a finite padded radius: the reflective camera
+    // shares the same horizontal position, and near shadow cameras do not
+    // need every refined village sector resident on a phone.
+    const all=secondary===true,hasSecondary=Boolean(secondary);
+    const radius=all?Infinity:cameraRadius(view)+(hasSecondary?Math.max(0,Number(secondary.padding)||0):0);
+    const moved=Math.abs(x-previousX)>=12||Math.abs(z-previousZ)>=12||
+      radius!==previousRadius||hasSecondary!==previousSecondary;
+    if(moved){previousX=x;previousZ=z;previousRadius=radius;previousSecondary=hasSecondary;}
+    if(!hasSecondary){
       view.updateWorldMatrix(true,false);
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
     }
-    for(const {mesh} of tiles){
-      mesh.visible=secondary||Boolean(mesh.geometry.attributes.position&&frustum.intersectsBox(mesh.geometry.boundingBox));
-      const g=mesh.geometry,lod=g.userData?.snowLOD;
+    const warmRadius=Math.min(radius+48,92),warm2=warmRadius*warmRadius,load2=(radius+48)**2,evict2=(radius+128)**2;
+    for(const tile of tiles){
+      const {mesh}=tile,g=mesh.geometry,box=g.boundingBox,lod=g.userData?.snowLOD;
+      const dx=Math.max(0,box.min.x-x,x-box.max.x),dz=Math.max(0,box.min.z-z,z-box.max.z);
+      const d2=dx*dx+dz*dz;
+      const inView=hasSecondary||frustum.intersectsBox(box);
+      // Keep neighboring sectors warm for fast turning. Outside that ring
+      // don't allocate a far invisible tile until its actual frustum needs
+      // it. It is filled in the same frame and never appears late.
+      if(!g.attributes.position&&d2<=load2&&(inView||d2<=warm2))tile.fill();
+      else if(moved&&g.attributes.position&&d2>evict2){
+        g.dispose();
+        for(const name of Object.keys(g.attributes))g.deleteAttribute(name);
+      }
+      mesh.visible=Boolean(g.attributes.position&&inView&&d2<=load2);
       if(lod){
-        const box=g.boundingBox,dx=Math.max(0,box.min.x-x,x-box.max.x),dz=Math.max(0,box.min.z-z,z-box.max.z);
         // Hysteresis eliminates visual oscillation around the switch.
         // No physics/active depression ever uses this distant index set.
-        const far=!lod.active&&dx*dx+dz*dz>(lod.far?132:166)**2;
-        if(far!==lod.far){
-          lod.far=far;g.setDrawRange(far?lod.fullCount:0,far?lod.farCount:lod.fullCount);
-        }
+        // The detailed .15-.32 m road relief is sub-pixel far sooner
+        // than the broad terrain. Keep full detail within the useful
+        // view range, and never simplify an active deformation patch.
+        const far=!lod.active&&d2>(lod.far?95:125)**2;
+        if(far!==lod.far){lod.far=far;g.setDrawRange(far?lod.fullCount:0,far?lod.farCount:lod.fullCount);}
       }
     }
   };

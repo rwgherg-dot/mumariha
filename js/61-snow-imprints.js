@@ -276,7 +276,9 @@ vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float pac
   float phase=endPhase+(along-len)*directionSign;
   float scan=imprintReady>.5?imprintScan(vec2(.54+lateral*.52,phase/${SCAN_REPEAT.toFixed(5)}),pixel):0.;
   float fallback=imprintReady>.5?0.:imprintTread(phase,pixel)*.21;
-  float value=mask*(mix(.072,.10,packedSurface)+scan*.83+fallback);
+  // The terrain already depresses beneath the track on soft snow.
+  // Only narrow crevice shading remains in this separate material pass.
+  float value=mask*(mix(.036,.054,packedSurface)+scan*.39+fallback*.48);
   float outside=max(max(-along,along-len),0.);
   float score=-abs(lateral)-outside*4.;
   return vec4(value,score,mask,0.);
@@ -307,7 +309,7 @@ float imprintSki(vec2 p,vec4 pose,vec4 previous,vec2 angle,float side,float pack
   float body=1.-smoothstep(.067-aa,.102+aa,d);
   float keel=1.-smoothstep(.012-aa*.35,.044+aa*.35,d);
   float edge=1.-smoothstep(.008,.04,abs(d-.072));
-  return body*(mix(.066,.075,packedSurface)+keel*.095+edge*.033+grain*.018);
+  return body*(mix(.034,.045,packedSurface)+keel*.055+edge*.020+grain*.012);
 }
 float imprintHull(vec2 p,vec4 pose,vec4 previous,float loaded,float pixel,float grain){
   vec2 a=previous.xy,b=pose.xy;
@@ -325,7 +327,7 @@ float imprintHull(vec2 p,vec4 pose,vec4 previous,float loaded,float pixel,float 
     runners=max(runners,1.-smoothstep(.019-aa*.3,.056+aa*.3,runner));
   }
   // Plastic tub: one continuous flattened strip, with shallower skid grooves.
-  return (base*(.058+grain*.028)+runners*.079)*(.95+loaded*.26);
+  return (base*(.036+grain*.015)+runners*.048)*(.95+loaded*.26);
 }
 vec3 snowImprintShade(vec2 sw,float packedSurface){
   float pixel=max(length(dFdx(sw)),length(dFdy(sw)));
@@ -370,7 +372,10 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
   }
   // No opaque layer, no white paint: the snow's own colour, lighting, fog
   // and geometry remain visible through each compressed material change.
-  return vec3(1.)-clamp(max(shade,trackShade),0.,.54)*vec3(1.0,.95,.88);
+  // Cool ambient crevice shadow, not a black/grey layer covering the
+  // sculpted snow and its existing lighting. A fresh mark is still
+  // readable on packed snow; loose ground has physical depression too.
+  return vec3(1.)-clamp(max(shade,trackShade),0.,.25)*vec3(1.0,.79,.51);
 }
 `;
 

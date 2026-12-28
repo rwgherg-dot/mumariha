@@ -4,12 +4,13 @@ import {createCareerUI} from './js/70-career-ui.js?v=hudFlags28';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27r';
 import { createHoliday } from './js/49-holiday.js?v=hudFlags28';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=terrain1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=ruts1';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
 import { createCatchView } from './js/31-catch.js?v=hudFlags28';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=terrain7';
+import { createWorld } from './js/04-world.js?v=ruts1';
+import { preloadRoadHistory } from './js/79-road-history.js?v=ruts1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=tackle3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
@@ -24,7 +25,7 @@ import { createMarketUI } from './js/23-market-ui.js?v=tackle2';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=terrain1';
+import { createGraphics } from './js/33-graphics.js?v=ruts1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=betaBalance1';
 
@@ -242,7 +243,11 @@ async function launch() {
   await nextPaint();
   const assets=startupAssets();
   try {
-    game = buildGame();
+    label.textContent='Готовим зимние дороги';
+    const preparedRoadHistory=await preloadRoadHistory();
+    label.textContent='Создаём ландшафт';
+    await nextPaint();
+    game = buildGame(preparedRoadHistory);
     graphics.apply(game);
     resize();
     message.textContent='Загружаем мир';
@@ -328,7 +333,7 @@ function home() {
   ui.showSite();
 }
 
-function buildGame() {
+function buildGame(preparedRoadHistory=null) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: graphics.antialias, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -338,7 +343,7 @@ function buildGame() {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(52, 1, 0.045, 2000);
-  const world = createWorld(scene);
+  const world = createWorld(scene,preparedRoadHistory);
   const snowTracks=createSnowTracks(scene,world);
   const catchView = createCatchView();
   const campLights = createCampLights(scene,world,storage);

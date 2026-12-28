@@ -1,7 +1,7 @@
 // A continuous height/material field, refined only where snow is scraped into
 // banks. Every query uses the same triangle interpolation as the rendered mesh.
 // DIV divides the deformation grid (24), so exchanging a patch cannot pop.
-export const SNOW_SUBDIVISIONS = 8;
+export const SNOW_SUBDIVISIONS = 24;
 export const SNOW_FIELDS = {height:0,depth:1,bank:2,packed:3,r:4,g:5,b:6,nx:7,ny:8,nz:9};
 const STRIDE=10, DIV=SNOW_SUBDIVISIONS;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -48,10 +48,10 @@ export function triangle(a,b,c,d,u,v){
 }
 // A cheaper rendering-only index set for distant refined cells. Retain
 // EVERY original edge vertex so adjacent near/far tiles never crack.
-// Four 4x4 blocks in an 8x8 cell, or one in a 4x4 cell, each fan out
-// from its true centre. The shared physics heightfield stays unchanged.
+// Each nested 4x4 or 6x6 block fans out from its true centre
+// while retaining the original vertices along the cell boundary. The shared physics heightfield stays unchanged.
 export function appendDistantSnowIndices(out,ids,d){
-  const side=d+1,step=4,at=(u,v)=>ids[v*side+u];
+  const side=d+1,step=d===6?6:4,at=(u,v)=>ids[v*side+u];
   for(let v=0;v<d;v+=step)for(let u=0;u<d;u+=step){
     const r=[],center=at(u+step/2,v+step/2);
     for(let i=0;i<step;i+=u===0?1:step)r.push(at(u,v+i));
@@ -87,7 +87,7 @@ export function createSnowGrid(gx,gz,field,shouldRefine){
     const k=j*nx+i;
     if(Math.max(coast[k],coast[k+1],coast[k+nx],coast[k+nx+1])<=-6)continue;
     const level=shouldRefine((gx[i]+gx[i+1])/2,(gz[j]+gz[j+1])/2,Math.hypot(gx[i+1]-gx[i],gz[j+1]-gz[j])/2);
-    if(level)levels.set(k,level===8?8:4);
+    if(level)levels.set(k,[6,8,12].includes(level)?level:4);
   }
   function coarseSample(k,u,v,c){
     return triangle(coarse[k*STRIDE+c],coarse[(k+1)*STRIDE+c],coarse[(k+nx)*STRIDE+c],coarse[(k+nx+1)*STRIDE+c],u,v);
@@ -114,7 +114,7 @@ export function createSnowGrid(gx,gz,field,shouldRefine){
     if(neighbor>=d)return null;
     return neighbor?[other,ou,ov,false]:[k,u/d,v/d,true];
   }
-  // Build 4x4 cells first, so an 8x8 cell sharing an edge can inherit the
+  // Build lower-resolution cells first, so a finer cell sharing an edge can inherit the
   // exact piecewise-linear boundary of its lower-resolution neighbor.
   const sorted=[...levels].sort((a,b)=>a[1]-b[1]);
   // Adjacent cells share height/material samples. Cache just the edge
@@ -162,8 +162,19 @@ export function createSnowGrid(gx,gz,field,shouldRefine){
       // Natural shallow occlusion between rounded snow clumps, measured
       // from the actual height field, not painted as a continuous line.
       const base=n*STRIDE,h=a[base],b=a[base+SNOW_FIELDS.bank];
-      const cavity=clamp((left+right+top+bottom-4*h)*1.32,0,.175)*b;
-      a[base+4]*=1-.99*cavity;a[base+5]*=1-.79*cavity;a[base+6]*=1-.55*cavity;
+      const bowl=left+right+top+bottom-4*h;
+      const cavity=clamp(bowl*1.32,0,.175)*b;
+      // The soft overcast occlusion from real rut sidewalls is subtle
+      // and is evaluated from geometry, never a repeated dark tyre stamp.
+      const pack=a[base+SNOW_FIELDS.packed];
+      const rutCavity=clamp(bowl*.78,0,.12)*pack;
+      // Sky visibility on a sloped snow face is lower than on its crest.
+      // A restrained geometry-derived tint keeps the sidewall legible
+      // in flat cloudy light without drawing texture stripes.
+      const skyShade=clamp(1-a[base+SNOW_FIELDS.ny],0,.55)*(.28*b+.23*pack);
+      a[base+4]*=1-.99*cavity-.80*rutCavity-skyShade;
+      a[base+5]*=1-.79*cavity-.63*rutCavity-skyShade*.78;
+      a[base+6]*=1-.55*cavity-.43*rutCavity-skyShade*.46;
     }
   }
   function sample(x,z,c=0){

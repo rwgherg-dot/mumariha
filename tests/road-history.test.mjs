@@ -1,53 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTerrainClearance} from '../js/19-village.js';
-import {roadHistoryProfile,createRoadHistory,roadCoordTexel} from '../js/79-road-history.js';
+import {roadHistoryProfile,roadNetworkSignature,createRoadHistory,ROAD_FIELD_VERSION} from '../js/79-road-history.js';
+import {buildTrafficNetwork,wheelStrokes} from '../js/81-road-traffic.js';
 import {worldPoint,lodgePoint} from '../js/63-lodge-layout.js';
 import {readFileSync} from 'node:fs';
+import {loadLocalRoadField} from '../scripts/load-road-field.mjs';
 
-test('road wear shape is varied, physically subtle and absent from the whole lodge plaza and fields',()=>{
-  let hMin=Infinity,hMax=-Infinity,types=[false,false,false];
-  for(let s=0;s<180;s+=.47)for(let a=-4;a<=4;a+=.1){
-    const p=roadHistoryProfile({route:2,along:s,across:a,radius:5,gap:Math.abs(a)-5,plazaGap:16});
-    hMin=Math.min(hMin,p.height);hMax=Math.max(hMax,p.height);
-    [p.car,p.heavy,p.sled].forEach((value,i)=>{if(value>.3)types[i]=true;});
-    assert.ok(p.height>=-.016&&p.height<=.062);
-  }
-  assert.ok(hMax-hMin>.05&&types.every(Boolean));
-  const clearance=createTerrainClearance();
-  for(let x=-22;x<23;x+=1.2)for(let z=-14;z<15;z+=1.2){
-    assert.equal(roadHistoryProfile(clearance.roadProjection(...lodgePoint(x,z))).height,0);
-  }
-  assert.equal(roadHistoryProfile({gap:2,plazaGap:20}).height,0);
+const clearance=createTerrainClearance(),surface=loadLocalRoadField(),network=buildTrafficNetwork(clearance.roadNetwork(),clearance.roadProjection);
+test('historic journeys use distinct physical wheel, tractor and sled strokes with continuing cornering paths',()=>{
+  assert.ok(network.passes.length>=100);
+  assert.ok(network.junctions.some(j=>j.a===0&&j.b===2));
+  assert.ok(network.passes.some(p=>p.turn&&p.kind==='tractor'));
+  const all=network.passes.flatMap(wheelStrokes);
+  const families=new Set(all.map(s=>s.type));
+  assert.deepEqual([...families].sort(),[1,2,3,4,5]);
+  assert.ok(all.some(s=>s.type===3&&s.width>.8&&s.depth>.18));
+  assert.ok(all.some(s=>s.type===2&&s.dual&&s.width>.7));
 });
-
-test('sparse road coordinates match the actual routes, with no slab or second road',()=>{
-  const clearance=createTerrainClearance();
-  const uniforms=createRoadHistory(clearance,{loadScans:false}),atlas=uniforms.roadHistoryCoords.value;
-  const [minX,minZ,w,h]=uniforms.roadHistoryBounds.value.toArray();
-  assert.ok(w<2048&&h<2048&&w*h*16<14e6);
-  const [x,z]=worldPoint(556,216);
-  assert.ok(roadCoordTexel(uniforms,x,z)?.[3]>256);
-  const [px,pz]=lodgePoint(2.8,3.7);
-  assert.equal(roadCoordTexel(uniforms,px,pz)?.[3]||0,0);
-  assert.ok(atlas.image.data.byteLength<w*h*16*.55);
-  for(let dz=0;dz<15;dz+=.71)for(let dx=0;dx<15;dx+=.73){
-    const xx=x+dx-7,zz=z+dz-7;
-    const p=clearance.roadProjection(Math.floor(xx)+.5,Math.floor(zz)+.5),t=roadCoordTexel(uniforms,xx,zz);
-    if(p.gap<=1&&p.plazaGap>.40&&Number.isFinite(p.along)){
-      assert.ok(t?.[3]>256);assert.ok(Math.abs(t[0]-p.across)<1e-4);assert.ok(Math.abs(t[1]-p.along)<1e-4);
-    }else assert.equal(t?.[3]||0,0);
+test('baked sparse field is compatible with current road network and contains real ruts and raised displaced edges',()=>{
+  assert.ok(surface,'regenerate the versioned road field with scripts/build-road-field.mjs');
+  assert.equal(surface.signature,roadNetworkSignature(clearance));
+  const manifest=JSON.parse(readFileSync(new URL('../assets/graphics/materials/road-history-field-r'+ROAD_FIELD_VERSION+'.json',import.meta.url),'utf8'));
+  assert.equal(manifest.signature,surface.signature);
+  assert.ok(surface.stats.turns>30&&surface.stats.strokes>200);
+  assert.ok(surface.lookup.image.width<=2048&&surface.lookup.image.height<=4096);
+  assert.ok(surface.stats.bytes<24e6);
+  let min=0,max=0,deep=0,rim=0;
+  const [x,z]=worldPoint(556,216),f=new Float32Array(4);
+  for(let dz=-6;dz<6;dz+=.20)for(let dx=-6;dx<6;dx+=.20){
+    const value=surface.fieldAt(x+dx,z+dz,f);
+    min=Math.min(min,value);max=Math.max(max,value);deep=Math.max(deep,f[0]);rim=Math.max(rim,f[1]);
   }
+  assert.ok(min<-.07&&max>.015&&deep>.08&&rim>.025);
+  const road=createRoadHistory(clearance,{loadScans:false,prepared:surface});
+  assert.equal(road.surface,surface);
+  assert.equal(road.uniforms.roadHistoryCoords.value,surface.lookup);
   assert.equal(readFileSync(new URL('../assets/graphics/materials/road-history-scans.webp',import.meta.url)).subarray(8,12).toString(),'WEBP');
 });
-
-test('road junctions fade old wear and centreline heights are measured at real route points',()=>{
-  const c=createTerrainClearance(),height=(x,z)=>3+.021*x-.014*z;
-  c.setRoadGrade(height);
-  const intersection=c.roadProjection(...worldPoint(552,215));
+test('the real junction retains layered traffic; plaza and surrounding untouched snow contain no static tracks',()=>{
+  const [x,z]=worldPoint(552,215),intersection=clearance.roadProjection(x,z);
   assert.ok(intersection.junction<.1&&intersection.secondGap<0);
-  assert.equal(roadHistoryProfile(intersection).height,0);
-  const straight=c.roadProjection(...worldPoint(564,220));
-  assert.ok(straight.junction>.9);
-  assert.ok(Math.abs(straight.grade-height(straight.x,straight.z))<1e-8);
+  let relief=0,profiles=[];
+  for(let dz=-3;dz<3;dz+=.24)for(let dx=-3;dx<3;dx+=.24){
+    const xx=x+dx,zz=z+dz,p=clearance.roadProjection(xx,zz);
+    if(p.gap<-.6&&p.plazaGap>2.1){
+      relief=Math.max(relief,Math.abs(surface.fieldAt(xx,zz)));
+      profiles.push(roadHistoryProfile(surface,xx,zz,p));
+    }
+  }
+  assert.ok(relief>.045&&Math.max(...profiles)-Math.min(...profiles)>.06);
+  for(let x=-22;x<23;x+=1.2)for(let z=-14;z<15;z+=1.2){
+    const [xx,zz]=lodgePoint(x,z),p=clearance.roadProjection(xx,zz);
+    if(p.plazaGap<=.4||p.gap>.16)assert.equal(roadHistoryProfile(surface,xx,zz,p),0);
+  }
+  assert.equal(roadHistoryProfile(surface,0,0,{gap:2,plazaGap:20}),0);
 });

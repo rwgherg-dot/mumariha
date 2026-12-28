@@ -280,7 +280,8 @@ export function createGraphics(onChange) {
       const filming = cleanView && settings.cinematic;
       const now = performance.now();
       const view = filmCamera(game, filming ? settings.film : 0, now);
-      world.updateTerrain(view,Boolean(settings.cinematic||settings.shadows||settings.reflections||settings.extreme));
+      const secondaryTerrain=settings.cinematic||settings.shadows||settings.reflections||settings.extreme;
+      world.updateTerrain(view,secondaryTerrain?{padding:128}:false);
       // Roads and shoulders now stream with terrain on every graphics preset.
       // There is no separate road ribbon for a mobile frame to update.
       if(mobile)game.transport.updateVisibility(view);

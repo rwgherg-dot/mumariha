@@ -173,9 +173,10 @@ def bind_maps(p,kind,old,root,meta):
   activetex(0x84C0+unit)
   if key not in texs:
    t=U();gentex(1,C.byref(t));bindtex(0x0DE1,t.value)
-   data=np.fromfile(root/'road-coords.raw',dtype=np.float32)
-   teximage(0x0DE1,0,0x8814,w,h,0,0x1908,0x1406,data.ctypes.data)
-   texparam(0x0DE1,0x2801,0x2600);texparam(0x0DE1,0x2800,0x2600)
+   byte_atlas=meta.get('roadDataType')=='rgba8'
+   data=np.fromfile(root/'road-coords.raw',dtype=np.uint8 if byte_atlas else np.float32)
+   teximage(0x0DE1,0,0x8058 if byte_atlas else 0x8814,w,h,0,0x1908,0x1401 if byte_atlas else 0x1406,data.ctypes.data)
+   texparam(0x0DE1,0x2801,0x2601 if byte_atlas else 0x2600);texparam(0x0DE1,0x2800,0x2601 if byte_atlas else 0x2600)
    texparam(0x0DE1,0x2802,0x812F);texparam(0x0DE1,0x2803,0x812F);texs[key]=t.value
   bindtex(0x0DE1,texs[key]);uniform(p,'roadHistoryCoords',unit);uniform(p,'roadHistoryBounds',meta['roadBounds']);uniform(p,'roadHistoryReady',1.)
   if 'roadLayout' in meta:uniform(p,'roadHistoryLayout',meta['roadLayout'])

@@ -179,7 +179,7 @@ function roadCurves() {
 // A spatially indexed mask for the snow relief. It keeps existing roads,
  // foundations, market/helipad and the starter equipment area free of deep drifts.
 export function createTerrainClearance() {
-  const size=24,roadSize=12,buildingsGrid=new Map(),foundationsGrid=new Map(),roadsGrid=new Map(),fencesGrid=new Map(),segments=[];
+  const size=24,roadSize=12,buildingsGrid=new Map(),foundationsGrid=new Map(),roadsGrid=new Map(),fencesGrid=new Map(),segments=[],network=[];
   const key=(x,z)=>Math.floor(x/size)+','+Math.floor(z/size);
   function register(grid,minX,minZ,maxX,maxZ,fn,cellSize=size) {
     for(let i=Math.floor(minX/cellSize);i<=Math.floor(maxX/cellSize);i++){
@@ -210,6 +210,7 @@ export function createTerrainClearance() {
   for(const [route,{width,curve}] of roadCurves().entries()){
     const points=curve.getSpacedPoints(Math.ceil(curve.getLength()/1.0));
     const radius=width/2,reach=radius+10.5;
+    const nodes=[{x:points[0].x,z:points[0].z,s:0}];
     let station=0;
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
@@ -219,7 +220,9 @@ export function createTerrainClearance() {
       register(roadsGrid,Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
         Math.max(a.x,b.x)+reach,Math.max(a.z,b.z)+reach,seg,roadSize);
       station+=Math.hypot(dx,dz);
+      nodes.push({x:b.x,z:b.z,s:station});
     }
+    network.push({id:route,radius,length:station,nodes});
   }
   const [minX,minZ]=worldPoint(517,222),[maxX,maxZ]=worldPoint(539,236);
   const parkingGap=(x,z)=>Math.max(minX-x,x-maxX,minZ-z,z-maxZ);
@@ -253,8 +256,8 @@ export function createTerrainClearance() {
     }
     if(projection){
       projection.secondGap=second;
-      // Fade the legacy wheel grooves and the centreline grading where
-      // connected road ribbons meet. No sharp seam when the nearest route changes.
+      // Blend only terrain grading where road ribbons meet. Traffic is
+      // independent of this value; no invisible belt at intersections.
       projection.junction=THREE.MathUtils.smoothstep(second,.05,2.4);
     }
     return gap;
@@ -288,6 +291,12 @@ export function createTerrainClearance() {
   clearance.roadGap=roadGap;
   clearance.roadProjection=(x,z)=>{const p={};p.gap=roadProjection(x,z,p);p.plazaGap=parkingGap(x,z);return p;};
   clearance.roadCells=()=>({size:roadSize,keys:[...roadsGrid.keys()]});
+  // Vehicle histories use the actual full splines, independent of the
+  // nearest-road projection. Junctions can therefore carry several paths.
+  clearance.roadNetwork=()=>network;
+  clearance.trafficPlazaMask=(x,z)=>THREE.MathUtils.smoothstep(parkingGap(x,z),.4,2.1);
+  clearance.trafficParkingBounds=[minX,minZ,maxX,maxZ];
+  clearance.trafficEdge=(x,z)=>roadGap(x,z);
   clearance.setRoadGrade=height=>{
     for(const seg of segments){seg.grade0=height(seg.x,seg.z);seg.grade1=height(seg.x+seg.dx,seg.z+seg.dz);}
   };
@@ -300,22 +309,34 @@ export function createTerrainClearance() {
     // carriageway stays full-width and there are no islands in the plaza.
     const edge=.16*Math.sin(x*.81+z*.37)+.085*Math.sin(x*1.73-z*.92)+.062*Math.sin(x*2.83+z*1.27);
     const edgeGap=g+edge;
-    const packed=Math.max(1-THREE.MathUtils.smoothstep(edgeGap,-.42,.55),apron);
-    const shoulder=THREE.MathUtils.smoothstep(edgeGap,-.12,.84)*(1-THREE.MathUtils.smoothstep(edgeGap,1.18,2.65));
+    const packed=Math.max(1-THREE.MathUtils.smoothstep(edgeGap,-.36,.42),apron);
+    // A plough leaves a rounded but steeper face toward the road
+    // and a long gentle back into untouched snow, not a wide pancake.
+    const mound=.12*Math.sin(x*.48+z*.37)+.07*Math.sin(x*1.53-z*.73);
+    const shoulder=THREE.MathUtils.smoothstep(edgeGap,-.16,.60+mound)*
+      (1-THREE.MathUtils.smoothstep(edgeGap,1.05+mound,2.62+mound));
     const roadBank=shoulder*protect*(1-apron);
     const perimeter=lodgeEdgeBankWeight(x,z)*(1-packed)*THREE.MathUtils.smoothstep(plazaGap,.35,1.45);
     const fence= (1-THREE.MathUtils.smoothstep(fenceGap(x,z),.12,2.5))*
       (1-packed)*THREE.MathUtils.smoothstep(g,.9,2.8)*protect;
-    return {packed,bank:Math.max(roadBank,perimeter),protect,fence};
+    // Short uneven crumbs of scraped snow on the road side of
+    // the ploughed pile. Never a continuous curb, never in the apron.
+    const crumbs=THREE.MathUtils.smoothstep(edgeGap,-.89,-.35)*
+      (1-THREE.MathUtils.smoothstep(edgeGap,-.24,.23))*protect*(1-apron)*
+      THREE.MathUtils.smoothstep(plazaGap,.65,2.25);
+    return {packed,bank:Math.max(roadBank,perimeter),protect,fence,crumbs};
   };
   clearance.bankWeight=(x,z)=>clearance.snowProfile(x,z).bank;
   clearance.needsFine=(x,z,r)=>{
     const g=roadGap(x,z),p=parkingGap(x,z);
     // Keep fine triangles wherever the bank actually rises, even in the
     // distant village. Don't refine a whole field or the cleared plaza.
-    if(g<3.3+r&&p>-.8-r&&(g>-1.2-r||p<8.5+r))return 8;
-    if(fenceGap(x,z)<2.9+r&&p>-.8-r)return 8;
-    return g<.8+r||p<4.0+r?4:0;
+    // Refine the carriageway too: the previous four subdivisions
+    // removed real ruts in the middle of the road. 6/12 are nested
+    // and both divide the dynamic 24-subdivision snow patches.
+    if(g<3.0+r&&p>-.8-r)return 12;
+    if(fenceGap(x,z)<2.9+r&&p>-.8-r)return 12;
+    return g<4.0+r||p<4.0+r?6:0;
   };
   return clearance;
 }

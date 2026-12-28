@@ -1,3 +1,4 @@
+import {loadLocalRoadField} from './load-road-field.mjs';
 // Sweep actual village routes and open shoulders using the world physics API.
 // Reports junctions, coastal transitions and buildings separately from natural fields.
 import * as T from 'three';
@@ -14,7 +15,7 @@ for(const Loader of [GLTFLoader,MarketLoader]){Loader.prototype.load=()=>{};Load
 const {createWorld}=await import('../js/04-world.js');
 const {createTerrainClearance}=await import('../js/19-village.js');
 const {lodgePoint,lodgeBounds}=await import('../js/63-lodge-layout.js');
-const scene=new T.Scene(),world=createWorld(scene),clearance=createTerrainClearance();
+const scene=new T.Scene(),world=createWorld(scene,loadLocalRoadField()),clearance=createTerrainClearance();
 const {size,keys}=clearance.roadCells();
 const stations=new Map();
 for(const key of keys){

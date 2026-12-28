@@ -1,0 +1,24 @@
+{
+  "version": 4,
+  "signature": 2806864520,
+  "encoding": "row-predictor+gzip",
+  "parts": [
+    "road-history-field-r4-0.bin",
+    "road-history-field-r4-1.bin",
+    "road-history-field-r4-2.bin",
+    "road-history-field-r4-3.bin",
+    "road-history-field-r4-4.bin",
+    "road-history-field-r4-5.bin",
+    "road-history-field-r4-6.bin",
+    "road-history-field-r4-7.bin",
+    "road-history-field-r4-8.bin"
+  ],
+  "compressedBytes": 4643602,
+  "decodedBytes": 13420198,
+  "passes": 194,
+  "junctions": 12,
+  "turns": 80,
+  "strokes": 431,
+  "tiles": 1522,
+  "bytes": 13418496
+}

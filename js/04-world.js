@@ -3,7 +3,7 @@ import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, p
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=terrain6';
 import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=fleet1';
-import { createSnowImprints } from './61-snow-imprints.js?v=terrain1';
+import { createSnowImprints } from './61-snow-imprints.js?v=ruts1';
 import { createSnowfall } from './52-snowfall.js?v=night1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
@@ -11,10 +11,10 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=terrain1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createTerrainStream } from './76-terrain-stream.js?v=terrain6';
-import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=terrain6';
-import { createVillage, createTerrainClearance } from './19-village.js?v=terrain6';
-import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=terrain7';
+import { createTerrainStream } from './76-terrain-stream.js?v=ruts1';
+import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=ruts1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=ruts1';
+import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=ruts1';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
@@ -324,35 +324,55 @@ function makeMatteSnow(material,layers,winter) {
         // Narrow irregular feathering gives windblown edges, never a hard line.
         float pack=smoothstep(.07,.93,clamp(snowMasks.x+(fine-.5)*.16,0.,1.));
         float bank=smoothstep(.04,.82,snowMasks.y)*(1.-pack)*.90;
-        vec4 oldWear=oldRoadWear(sw,dFdx(sw),dFdy(sw),pack);
+        vec2 roadRelief;
+        vec4 oldWear=oldRoadWear(sw,dFdx(sw),dFdy(sw),pack,roadRelief);
+        // Actual squeezed powder along tyre edges is more granular than
+        // the compacted trough. Reuse the bank PBR surface in those pieces.
+        float churnedSnow=clamp(bank+oldWear.z*.66*pack,0.,1.);
         #ifdef USE_MAP
-          vec3 looseColor=vec3(.95),roadColor=vec3(.78),edgeColor=vec3(.92);
+          vec3 looseColor=vec3(.95),roadColor=vec3(.89),edgeColor=vec3(.92);
           if(pack<.998)looseColor=snowyColor(snowTex(freshColor,uvSnow,dxSnow,dySnow,patches,textureDetail).rgb,.64,1.,.36,.91);
-          if(pack>.002)roadColor=snowyColor(snowTex(packedColor,uvPacked,dxPacked,dyPacked,patches,textureDetail).rgb,.62,.91,.065,.30)*
-            vec3(.993,1.,1.016);
+          if(pack>.002)roadColor=snowyColor(snowTex(packedColor,uvPacked,dxPacked,dyPacked,patches,textureDetail).rgb,.76,.953,.065,.32)*
+            vec3(.992,1.,1.010);
+          // Loose granular snow accumulates on the physically raised
+          // edges. It uses near-white snow instead of grey tire ink.
+          float powderOnRoad=clamp(oldWear.z*.61+(1.-oldWear.y)*.15*pack,0.,.75);
+          roadColor=mix(roadColor,vec3(.96,.975,.989),powderOnRoad);
           // The scanned clumped snow contains soil; remap it to clean
           // snow while preserving its irregular optical micro-relief.
-          if(bank>.002)edgeColor=snowyColor(snowTex(bankColor,uvBank,dxBank,dyBank,patches,textureDetail).rgb,.83,1.,.025,.58);
-          vec3 albedo=mix(mix(looseColor,roadColor,pack),edgeColor,bank);
+          if(churnedSnow>.002)edgeColor=snowyColor(snowTex(bankColor,uvBank,dxBank,dyBank,patches,textureDetail).rgb,.83,1.,.025,.58);
+          vec3 albedo=mix(mix(looseColor,roadColor,pack),edgeColor,churnedSnow);
           // Fine crystalline variation plus broader snow wind texture.
           // Road history is independent of the stochastic ground albedo.
           // Real tread scans don't replace the snow or paint repeated strips.
           float broad=mix(mix(.88,1.04,coarse)*mix(.92,1.045,fine),mix(.965,1.035,coarse),pack*.6);
-          float groundGrain=1.+(grit-.5)*mix(.075,.13,pack)+(micro-.5)*.045;
-          diffuseColor.rgb*=albedo*broad*groundGrain*(1.-.255*oldWear.x-.047*oldWear.y+.055*oldWear.z);
+          float groundGrain=1.+(grit-.5)*mix(.075,.105,pack)+(micro-.5)*.045;
+          // Even sharply preserved tread is a height/normal feature.
+          // Compression changes scattering only a little; no grey decal.
+          vec3 wornScatter=mix(vec3(1.),vec3(.972,.984,1.005),oldWear.y*.63);
+          // Simulate ambient occlusion inside real, deep trenches when
+          // sun shadows are hidden by clouds (or turned off on mobile).
+          // This gradient is tied to actual geometric depression depth,
+          // not the scanned drawing. The micro-tread receives only a hint
+          // of local blue crevice shade, never a solid grey strip.
+          float rutAO=smoothstep(.055,.74,roadRelief.x)*(.83-.44*roadRelief.y);
+          vec3 cavityLight=mix(vec3(1.),vec3(.76,.83,.94),rutAO);
+          vec3 microAO=mix(vec3(1.),vec3(.91,.947,.985),oldWear.x);
+          vec3 glazed=mix(vec3(1.),vec3(.958,.986,1.035),oldWear.w*.65);
+          diffuseColor.rgb*=albedo*broad*groundGrain*wornScatter*cavityLight*microAO*glazed;
         #endif
       `)
       .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor=mix(.98,.85,pack)-.12*oldWear.y-.20*oldWear.w;
+        float roughnessFactor=mix(.98,.88,pack)-.095*oldWear.y-.31*oldWear.w+.09*oldWear.z;
         #ifdef USE_ROUGHNESSMAP
           // Use one additional filtered roughness sample per present surface.
           float r0=.9,r1=.9,r2=.9;
           if(textureDetail>.005){
             if(pack<.998)r0=mix(.9,textureGrad(freshRough,uvSnow,dxSnow,dySnow).g,textureDetail);
             if(pack>.002)r1=mix(.9,textureGrad(packedRough,uvPacked,dxPacked,dyPacked).g,textureDetail);
-            if(bank>.002)r2=mix(.9,textureGrad(bankRough,uvBank,dxBank,dyBank).g,textureDetail);
+            if(churnedSnow>.002)r2=mix(.9,textureGrad(bankRough,uvBank,dxBank,dyBank).g,textureDetail);
           }
-          roughnessFactor=clamp(roughnessFactor+(mix(mix(r0,r1,pack),r2,bank)-.5)*.12,mix(.68,.56,pack),.995);
+          roughnessFactor=clamp(roughnessFactor+(mix(mix(r0,r1,pack),r2,churnedSnow)-.5)*.12,mix(.68,.36,pack),.995);
         #endif
       `)
       .replace('#include <normal_fragment_maps>', `
@@ -361,31 +381,35 @@ function makeMatteSnow(material,layers,winter) {
           if(normalDetail>.005){
             if(pack<.998)n0=snowNormal(freshNormal,uvSnow,dxSnow,dySnow,patches);
             if(pack>.002)n1=snowNormal(packedNormal,uvPacked,dxPacked,dyPacked,patches);
-            if(bank>.002)n2=snowNormal(bankNormal,uvBank,dxBank,dyBank,patches);
+            if(churnedSnow>.002)n2=snowNormal(bankNormal,uvBank,dxBank,dyBank,patches);
           }
-          n1.xy=mat2(.94,-.342,.342,.94)*n1.xy*.56;
-          n2.xy*=.85;
-          vec3 blendedN=mix(mix(n0,n1,pack),n2,bank);
+          // Polished floors suppress granular normal scattering; loose
+          // scraped snow has a stronger PBR profile at the edges.
+          n1.xy=mat2(.94,-.342,.342,.94)*n1.xy*mix(.83,.30,oldWear.w);
+          n2.xy*=.94;
+          vec3 blendedN=mix(mix(n0,n1,pack),n2,churnedSnow);
           blendedN.xy*=normalScale*normalDetail;
           normal=normalize(tbn*normalize(blendedN));
-          // Centimetre-scale tread is optically raised/recessed in addition to
-          // the physical broad rut. A millimetric height derivative supplies
-          // genuine local light response instead of simply darkening a stripe.
-          float treadHeight=-.008*oldWear.x;
+        #else
+          #include <normal_fragment_maps>
+        #endif
+          // Both high and low presets get microrelief lighting. The actual
+          // broad ruts and snow berms are already in the mesh; the fine
+          // scanned lugs cast their own normal response, not grey stripes.
+          float grainHeight=(rNoise(sw*13.8+vec2(4.,8.))-.5)*.0042*
+            oldWear.z*(1.-smoothstep(.028,.12,footprint));
+          float treadHeight=-.027*oldWear.x+grainHeight;
           vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
           vec3 rX=cross(sy,normal),rY=cross(normal,sx);
           float det=dot(sx,rX);
           vec3 grad=sign(det)*(dFdx(treadHeight)*rX+dFdy(treadHeight)*rY);
           float gLen=length(grad);
-          grad*=min(1.,abs(det)*.36/max(gLen,1e-8));
+          grad*=min(1.,abs(det)*.79/max(gLen,1e-8));
           if(abs(det)>1e-10)normal=normalize(abs(det)*normal-grad);
-        #else
-          #include <normal_fragment_maps>
-        #endif
       `)
       .replace('#include <lights_physical_fragment>', `
         #include <lights_physical_fragment>
-        material.specularColor*=mix(.25,.36,pack)+oldWear.y*.10+oldWear.w*.19;
+        material.specularColor*=mix(.25,.36,pack)+oldWear.y*.06+oldWear.w*.28;
         material.specularF90*=.25;
       `)
       .replace('#include <opaque_fragment>', `
@@ -398,7 +422,7 @@ function makeMatteSnow(material,layers,winter) {
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>'snow-unified-stochastic-v10';
+  material.customProgramCacheKey=()=>'snow-traffic-relief-v12';
   return material;
 }
 
@@ -527,7 +551,7 @@ function terrainAxis(min,max,nearMin,nearMax) {
   }
   return axis;
 }
-function addTerrain(scene, texture, clearance, snowLayers, winter) {
+function addTerrain(scene, texture, clearance, snowLayers, winter, roadSurface) {
   const gx=terrainAxis(area.west,area.east,-225,15);
   const gz=terrainAxis(area.north,area.south,-125,145);
   const nx=gx.length,nz=gz.length;
@@ -545,7 +569,7 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
     const distance=shoreDistance(x,z);
     if(distance<=0)return [Math.max(-2,distance*.12-.04),0,0,0,1,1,1,distance];
     const projection=clearance.roadProjection(x,z);
-    const {packed,bank,protect,fence}=clearance.snowProfile(x,z,projection);
+    const {packed,bank,protect,fence,crumbs}=clearance.snowProfile(x,z,projection);
     const coastFade=THREE.MathUtils.smoothstep(distance,0,2.6);
     // Measured vertical snow depth: ~34–56 cm in open fields and
     // additional drifts beside fences. A compact road is only ~2 cm.
@@ -568,15 +592,23 @@ function addTerrain(scene, texture, clearance, snowLayers, winter) {
         (1-THREE.MathUtils.smoothstep(projection.gap,4.7,10.5));
       base=THREE.MathUtils.lerp(base,projection.grade+.035+fall,influence);
     }
-    const history=packed>.3&&bank<.6?roadHistoryProfile(projection):null;
-    const height=base+snow-.04+(history?.height||0)*coastFade*packed*(1-bank);
+    // Troughs and the squeezed-out snow above them are real terrain.
+    // They survive low graphics, and the same surface is sampled for
+    // feet, vehicles, buildings and dynamic snow deformation.
+    const history=packed>.3&&bank<.6?roadHistoryProfile(roadSurface,x,z,projection):0;
+    const fallenChunks=crumbs>.02?crumbs*coastFade*Math.max(0,ploughClumps(x+.19,z-.48)-.095)*.42:0;
+    const rawHeight=base+snow-.04+history*coastFade*packed*(1-bank)+fallenChunks;
+    // Near the ice the real ruts fade with the shore. Keep the driven
+    // land surface at or just above the ice contact plane so vehicles
+    // cannot visually float over a depression clipped by surfaceHeight.
+    const height=packed>.35&&projection.gap<.15?Math.max(-.035,rawHeight):rawHeight;
     const depth=Math.min(Math.max(0,height+.02),coastFade*(soft*(1-packed)*.84+bankHeight*.76));
     tint.copy(freshSnow).lerp(packedSnow,packed*.42).multiplyScalar(.965+.035*noise(x*.047,z*.053));
     // A little crevice occlusion remains in diffuse overcast lighting,
     // not just on presets that afford full real-time terrain shadows.
     // The effect follows the same geometric lobes, and is absent on roads.
     const cavity=bank*coastFade*(1-THREE.MathUtils.smoothstep(clumps,.012,.12));
-    tint.r*=1-.075*cavity;tint.g*=1-.061*cavity;tint.b*=1-.041*cavity;
+    tint.r*=1-.107*cavity;tint.g*=1-.083*cavity;tint.b*=1-.047*cavity;
     return [height,depth,bank*coastFade,packed,tint.r,tint.g,tint.b,distance];
   },clearance.needsFine);
   const {coast,fine,coarse,stride,div}=grid;
@@ -892,7 +924,7 @@ function addLighting(scene) {
   return { ambient, daylight };
 }
 
-export function createWorld(scene) {
+export function createWorld(scene,preparedRoadHistory=null) {
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.FogExp2(FOG, 0.0015);
   const sky = addSky(scene);
@@ -905,10 +937,11 @@ export function createWorld(scene) {
   let environment = scene.environment;
   const clearance=createTerrainClearance();
   const imprints=createSnowImprints(area);
-  const snowLayers={...createRoadHistory(clearance),freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
+  const roadHistory=createRoadHistory(clearance,{prepared:preparedRoadHistory});
+  const snowLayers={...roadHistory.uniforms,freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null},
     freshRough:{value:snowTexture},packedRough:{value:snowTexture},bankRough:{value:snowTexture}};
-  const { updateTerrain, terrainHeight, surfaceHeight:groundSurfaceHeight, vehicleSurfaceHeight, snowPacking, snowDepth, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter);
+  const { updateTerrain, terrainHeight, surfaceHeight:groundSurfaceHeight, vehicleSurfaceHeight, snowPacking, snowDepth, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter,roadHistory.surface);
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
   const village = createVillage(scene, groundSurfaceHeight, terrainHeight,clearance,snowDepth);
   const surfaceHeight=(x,z)=>{const ground=groundSurfaceHeight(x,z);const deck=village.deckHeight(x,z);return deck===null?ground:Math.max(ground,deck);};

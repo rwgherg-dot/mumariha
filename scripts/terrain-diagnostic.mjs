@@ -1,3 +1,4 @@
+import {loadLocalRoadField} from './load-road-field.mjs';
 // Offline, actual project geometry/material diagnostics. No network or browser.
 // This is not a game screenshot: props use flat material colours, no live
 // NPCs, textured trees, particle postprocessing, or renderer shadow maps.
@@ -19,7 +20,7 @@ const {START_TIME}=await import('../js/64-world-clock.js');
 const {createWorld}=await import('../js/04-world.js');
 const {worldPoint,lodgePoint}=await import('../js/63-lodge-layout.js');
 const {createTerrainClearance}=await import('../js/19-village.js');
-const worldScene=new T.Scene(),world=createWorld(worldScene),camera=new T.PerspectiveCamera(52,16/9,.045,330);
+const worldScene=new T.Scene(),world=createWorld(worldScene,loadLocalRoadField()),camera=new T.PerspectiveCamera(52,16/9,.045,330);
 const terrain=worldScene.children.filter(o=>o.userData.snowTerrain),mat=terrain[0].material;
 world.applyGraphics({shadows:0,distance:330,trees:90,snow:.25,snowQuality:0,reflections:0,detail:1,filtering:4,extreme:0,cinematic:0,planar:0,ice:100,aurora:0,haze:65,bloom:70,shafts:95,sharp:25});
 // Allow texture-loader placeholders to resolve before extracting shader.
@@ -32,14 +33,14 @@ writeFileSync(resolve(out,'ground.frag'),expand(shader.fragmentShader));
 writeFileSync(resolve(out,'tonemapping.glsl'),expand(T.ShaderChunk.tonemapping_pars_fragment));
 const road=shader.uniforms.roadHistoryCoords.value;
 writeFileSync(resolve(out,'road-coords.raw'),Buffer.from(road.image.data.buffer));
-const meta={views:{},materials:[{id:'ground'}],metrics:{},profiles:{},roadBounds:shader.uniforms.roadHistoryBounds.value.toArray(),roadLayout:shader.uniforms.roadHistoryLayout.value.toArray()};
+const meta={views:{},materials:[{id:'ground'}],metrics:{},profiles:{},roadBounds:shader.uniforms.roadHistoryBounds.value.toArray(),roadLayout:shader.uniforms.roadHistoryLayout.value.toArray(),roadDataType:road.image.data instanceof Uint8Array?'rgba8':'rgba32f'};
 const cameras=JSON.parse(readFileSync(new URL('../docs/terrain-review/cameras.json',import.meta.url),'utf8'));
 const v=new T.Vector3(),n=new T.Vector3(),c=new T.Color(),cl=new T.Color(),box=new T.Box3(),sphere=new T.Sphere(),mx=new T.Matrix4(),normalMatrix=new T.Matrix3(),frustum=new T.Frustum();
 function exportView(name,view){
   const [x,z]=view.position||worldPoint(...view.photo),y=world.surfaceHeight(x,z)+view.eye;
   camera.fov=view.fov||52;camera.updateProjectionMatrix();camera.position.set(x,y,z);
   if(view.direction)camera.lookAt(camera.position.clone().add(new T.Vector3(...view.direction)));else{const [tx,tz]=worldPoint(...view.lookPhoto);camera.lookAt(tx,world.surfaceHeight(tx,tz)+.75,tz);}
-  camera.updateMatrixWorld(true);world.setNetworkClock(0,12*60-START_TIME,{snow:.25,wind:.1});
+  camera.updateMatrixWorld(true);world.setNetworkClock(0,(view.timeMinutes??12*60)-START_TIME,view.weather||{snow:.25,wind:.1});
   for(let i=0;i<8;i++)world.update(.2,camera);world.updateTerrain(camera);worldScene.updateMatrixWorld(true);
   frustum.setFromProjectionMatrix(mx.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const vertices=[],indices=[],groups=[];let terrainTriangles=0,fullTerrainTriangles=0,visibleVertices=0,tiles=0,farTiles=0;

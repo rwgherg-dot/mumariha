@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createSnowImprints } from './61-snow-imprints.js?v=stream7';
+import { createSnowImprints } from './61-snow-imprints.js?v=ruts1';
 
 // Boots retain their small existing decals. Vehicle and hull marks now live
 // on the terrain itself (shared by roads and the deformable snow surface).
@@ -8,19 +8,41 @@ function footTexture(){
   canvas.width=128;canvas.height=256;
   const c=canvas.getContext('2d');
   c.clearRect(0,0,128,256);c.save();
-  c.beginPath();c.moveTo(64,8);c.bezierCurveTo(89,8,105,24,105,70);
-  c.bezierCurveTo(104,102,91,125,89,145);c.lineTo(91,204);
-  c.quadraticCurveTo(88,245,65,247);c.quadraticCurveTo(36,245,34,209);
-  c.lineTo(39,146);c.bezierCurveTo(39,121,22,97,23,67);
-  c.bezierCurveTo(24,28,40,9,64,8);c.closePath();
-  c.fillStyle='rgba(106,128,145,.37)';c.fill();
-  c.strokeStyle='rgba(222,239,250,.50)';c.lineWidth=7;c.stroke();c.clip();
-  for(let y=23;y<240;y+=22){
+  // Compressed snow and softly lit crumbly rim, not a solid grey boot
+  // silhouette. The footprint remains dynamic and is projected onto
+  // precisely the same ground as the player's feet.
+  c.beginPath();c.moveTo(64,10);c.bezierCurveTo(89,9,104,27,104,68);
+  c.bezierCurveTo(105,100,92,126,89,145);c.lineTo(91,204);
+  c.quadraticCurveTo(88,244,65,247);c.quadraticCurveTo(36,245,34,209);
+  c.lineTo(39,146);c.bezierCurveTo(38,121,22,97,23,67);
+  c.bezierCurveTo(24,28,40,9,64,10);c.closePath();
+  const floor=c.createLinearGradient?.(0,0,128,0);
+  if(floor?.addColorStop){
+    floor.addColorStop(0,'rgba(118,146,171,.24)');
+    floor.addColorStop(.21,'rgba(152,176,195,.18)');
+    floor.addColorStop(.58,'rgba(206,225,239,.12)');
+    floor.addColorStop(1,'rgba(112,146,173,.26)');
+  }
+  c.fillStyle=floor?.addColorStop?floor:'rgba(145,173,196,.19)';c.fill();
+  c.strokeStyle='rgba(236,246,254,.35)';c.lineWidth=5;c.stroke();c.clip();
+  // Tread has separate broken lugs, with tiny snow-filled gaps.
+  let seed=8147;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296;};
+  for(let y=24;y<240;y+=22){
     const width=y<125?72:52;
-    c.strokeStyle='rgba(61,79,99,.31)';c.lineWidth=8;
-    c.beginPath();c.moveTo(64-width/2,y);c.lineTo(64,y+8);c.lineTo(64+width/2,y);c.stroke();
-    c.strokeStyle='rgba(238,247,253,.28)';c.lineWidth=3;
-    c.beginPath();c.moveTo(64-width/2,y+5);c.lineTo(64,y+13);c.lineTo(64+width/2,y+5);c.stroke();
+    for(const side of [-1,1]){
+      const x=64+side*(width*.24),shift=(rnd()-.5)*3;
+      c.beginPath();c.moveTo(x-side*width*.17,y+shift);
+      c.lineTo(x+side*width*.19,y+7+shift);
+      c.strokeStyle='rgba(98,135,166,.20)';c.lineWidth=7;c.lineCap='round';c.stroke();
+      c.beginPath();c.moveTo(x-side*width*.17,y+3+shift);
+      c.lineTo(x+side*width*.18,y+10+shift);
+      c.strokeStyle='rgba(242,249,255,.25)';c.lineWidth=2;c.stroke();
+    }
+  }
+  for(let i=0;i<140;i++){
+    const x=22+rnd()*84,y=14+rnd()*226;
+    c.fillStyle=rnd()>.45?'rgba(234,246,253,.16)':'rgba(119,156,182,.10)';
+    c.fillRect(x,y,1+rnd()*3,1+rnd()*3);
   }
   c.restore();
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return map;
@@ -54,7 +76,7 @@ function boots(scene,world,clock){
       diffuseColor.a*=trailAlpha*(1.-smoothstep(trailLife*.32,trailLife,max(0.,trailClock-trailBorn)));
     `);
   };
-  mat.customProgramCacheKey=()=>'snow-boots-fade-v3';
+  mat.customProgramCacheKey=()=>'snow-boots-relief-v4';
   const mesh=new THREE.Mesh(geo,mat);
   mesh.name='Следы ботинок';mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;mesh.renderOrder=3;scene.add(mesh);
   let next=0,oldest=0,count=0,dirty=false,rangeDirty=false;
@@ -107,7 +129,8 @@ function boots(scene,world,clock){
     const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
     const cx=x+rx*side,cz=z+rz*side;if(world.isIce(cx,cz))return;
     const packed=world.snowPackingAt?.(cx,cz)??Number(world.isCleared(cx,cz));
-    const strength=1-.31*packed,start=next*V;
+    const variation=.85+.15*Math.abs(Math.sin(cx*17.53+cz*31.29));
+    const strength=(1-.48*packed)*variation,start=next*V;
     remember(next,cx,cz);
     for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
       const r=(i/(COLS-1)-.5)*.15,f=(j/(ROWS-1)-.5)*.30;
