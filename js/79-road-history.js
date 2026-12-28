@@ -349,9 +349,9 @@ export async function preloadRoadHistory(){
     }));
     const length=parts.reduce((sum,p)=>sum+p.byteLength,0);
     if(length!==manifest.compressedBytes)throw Error('Road field payload size mismatch');
-    const compressed=new Uint8Array(length);
-    let at=0;for(const p of parts){compressed.set(p,at);at+=p.byteLength;}
-    const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    // Blob concatenates the ordered binary chunks directly; avoid keeping
+    // another multi-megabyte copy on memory-constrained phones.
+    const stream=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
     const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
     return decodeRoadField(bytes);
   }catch(error){console.warn('Колеи формируются локально:',error);return null;}
@@ -373,14 +373,62 @@ export function roadHistoryProfile(surface,x,z,projection,out=null){
   }
   const edge=(1-smooth(-.52,.12,projection.gap))*smooth(.4,2.1,projection.plazaGap);
   const old=surface.fieldAt(x,z,out);
-  const crust=.086+.029*groundVariation(x,z,3.8,812)+.018*groundVariation(x,z,1.33,912);
+  const crust=.086+.029*groundVariation(x,z,3.8,812)+.018*groundVariation(x,z,1.33,912)+
+    .012*groundVariation(x,z,.49,7128);
   return edge*(crust+old);
+}
+
+// The age-resolved baked field already contains broad ruts and the
+// last individual footprint. Deepen the coarse, surviving agricultural
+// cleats across that actual floor; an older overlapping wheel hollow
+// must not erase the new tractor tread. Apply to both real runtime
+// sources: the lossless bake and a locally generated fallback. Do it
+// before the shared CPU heightfield/geometry and GPU texture are used.
+// The bake remains a raw field, so the reproducible builder never
+// double-applies this detail. Identical guard texels remain identical.
+function applyHeavyLugRelief(surface){
+  if(surface.heavyLugsApplied)return;
+  surface.heavyLugsApplied=true;
+  const {lookup,atlasW,mapH,stats}=surface,data=lookup.image.data;
+  const cols=atlasW/P,plane=P*atlasW*4;
+  for(let tile=0;tile<stats.tiles;tile++){
+    const bx=(tile%cols)*P,by=mapH+Math.floor(tile/cols)*P*2;
+    for(let j=0;j<P;j++)for(let i=0;i<P;i++){
+      const k=((by+j)*atlasW+bx+i)*4,m=k+plane;
+      const code=data[m+3],type=code>>5,amt=code&31;
+      if((type!==3&&type!==2)||!amt)continue;
+      const cross=data[m]/255-.5,phase=data[m+1]/255,ax=Math.abs(cross);
+      let lug=0,edge=0;
+      if(type===3){
+        // Wide opposing agricultural V-lugs: alternating half-treads
+        // spread across the .96m agricultural tyre, with rounded lips.
+        const slot=wrap(phase*4+ax*1.04+(cross<0?.12:0));
+        lug=(1-smooth(.13,.41,Math.abs(slot-.50)))*
+          smooth(.018,.105,ax)*(1-smooth(.41,.51,ax));
+        edge=(1-smooth(.06,.22,Math.abs(slot-.12)))*
+          smooth(.06,.14,ax)*(1-smooth(.42,.52,ax));
+      }else{
+        // A broad dual-wheel truck print keeps its original central rib.
+        const slot=wrap(phase*5+ax*.30);
+        lug=(1-smooth(.12,.38,Math.abs(slot-.45)))*
+          smooth(.018,.065,ax)*(1-smooth(.43,.53,ax));
+      }
+      const intact=smooth(.14,.55,amt/31);
+      const pressed=(type===3?.052:.025)*lug*intact;
+      const pushed=.017*edge*intact;
+      data[k]=byte(data[k]/255+pressed/DEPTH);
+      data[k+1]=byte(data[k+1]/255+pushed/RIDGE);
+      data[k+3]=byte(Math.max(data[k+3]/255,(lug*.42+edge*.72)*intact));
+    }
+  }
+  lookup.needsUpdate=true;
 }
 
 export function createRoadHistory(clearance,{loadScans=true,prepared=null}={}){
   const matches=prepared?.signature===roadNetworkSignature(clearance);
   if(prepared&&!matches)prepared.lookup.dispose();
   const surface=matches?prepared:makeRoadSurface(clearance);
+  applyHeavyLugRelief(surface);
   const placeholder=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
   placeholder.needsUpdate=true;
   const uniforms={
@@ -464,9 +512,12 @@ vec4 oldRoadWear(vec2 world,vec2 dx,vec2 dy,float pack,out vec2 roadRelief){
         float separate=smoothstep(.015,.048,abs(cross-.5));
         residual=smoothstep(.15,.83,scan.g)*(.58+.42*separate);
       }else if(kind<3.5){
-        float ribs=fract(along*5.0+abs(cross-.5)*.86+drift*.12);
-        float lug=(1.-smoothstep(.15,.34,abs(ribs-.27)))*smoothstep(.03,.095,abs(cross-.5));
-        residual=mix(lug,scan.g,.24)*(.55+.45*smoothstep(.15,.85,crystals));
+        float cx=cross-.5,ax=abs(cx);
+        float ribs=fract(along*4.0+ax*1.04+step(cx,0.)*.12);
+        float lug=(1.-smoothstep(.13,.40,abs(ribs-.50)))*smoothstep(.018,.105,ax)*(1.-smoothstep(.41,.51,ax));
+        // Fine normal detail aligned with the actual wide chevron grooves.
+        float chip=clamp(scan.g*.65+crystals*.35,0.,1.);
+        residual=lug*mix(.81,1.13,chip)+.12*scan.g;
       }else if(kind<4.5){
         float bars=rBand(fract(along*12.0+cross*.12)-.5,.20);
         float blocks=smoothstep(.09,.16,abs(fract(cross*5.)-.5));
@@ -474,7 +525,7 @@ vec4 oldRoadWear(vec2 world,vec2 dx,vec2 dy,float pack,out vec2 roadRelief){
       }else residual=.25+.18*scan.b;
       // Soft, irregular snow-filled gaps rather than periodic fading.
       float worn=smoothstep(.12,.63,drift*.68+crystals*.32);
-      tread=residual*inside*fresh*worn*sharp*limit;
+      tread=residual*inside*fresh*worn*sharp*limit*(kind>2.5&&kind<3.5?1.42:kind>3.5&&kind<4.5?1.14:1.0);
     }
   }
   // field.r is actual rut depth, field.g the accumulated raised edges.

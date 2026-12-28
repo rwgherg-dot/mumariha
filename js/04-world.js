@@ -14,7 +14,7 @@ import { waterOutline } from './18-shoreline.js';
 import { createTerrainStream } from './76-terrain-stream.js?v=ruts1';
 import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=ruts1';
 import { createVillage, createTerrainClearance } from './19-village.js?v=ruts1';
-import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=ruts1';
+import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=ruts2';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
@@ -357,7 +357,7 @@ function makeMatteSnow(material,layers,winter) {
           // of local blue crevice shade, never a solid grey strip.
           float rutAO=smoothstep(.055,.74,roadRelief.x)*(.83-.44*roadRelief.y);
           vec3 cavityLight=mix(vec3(1.),vec3(.76,.83,.94),rutAO);
-          vec3 microAO=mix(vec3(1.),vec3(.91,.947,.985),oldWear.x);
+          vec3 microAO=mix(vec3(1.),vec3(.89,.936,.985),clamp(oldWear.x,0.,1.));
           vec3 glazed=mix(vec3(1.),vec3(.958,.986,1.035),oldWear.w*.65);
           diffuseColor.rgb*=albedo*broad*groundGrain*wornScatter*cavityLight*microAO*glazed;
         #endif
@@ -398,7 +398,7 @@ function makeMatteSnow(material,layers,winter) {
           // scanned lugs cast their own normal response, not grey stripes.
           float grainHeight=(rNoise(sw*13.8+vec2(4.,8.))-.5)*.0042*
             oldWear.z*(1.-smoothstep(.028,.12,footprint));
-          float treadHeight=-.027*oldWear.x+grainHeight;
+          float treadHeight=-.038*oldWear.x+grainHeight;
           vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
           vec3 rX=cross(sy,normal),rY=cross(normal,sx);
           float det=dot(sx,rX);
