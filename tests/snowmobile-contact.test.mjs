@@ -6,16 +6,18 @@ import { createSnowDeformation } from '../js/56-snow-deformation.js?v=rightlane1
 import { createSnowTracks } from '../js/44-snow-tracks.js?v=rightlane1';
 import { createSnowImprints, SCAN_REPEAT } from '../js/61-snow-imprints.js?v=rightlane1';
 import { createDriveState, stepDrive, steeringRate, steeringGrip, driverViewYaw } from '../js/59-snowmobile-dynamics.js?v=ride3';
+import { createSnowGrid, SNOW_FIELDS as F } from '../js/78-snow-terrain.js';
 import { createTerrainClearance } from '../js/19-village.js?v=rightlane1';
 
-function fixture(spacing=1.8,half=4,canCompress=()=>true){
+function fixture(spacing=1.8,half=4,canCompress=()=>true,packed=false){
   const axis=Array.from({length:half*2+1},(_,i)=>(i-half)*spacing),n=axis.length,N=n*n;
   const scene=new THREE.Scene(),ground=new THREE.BufferGeometry(),indices=[];
   for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){const a=j*n+i;indices.push(a,a+n,a+1,a+1,a+n,a+n+1);}
   ground.setIndex(indices);
+  const grid=packed?createSnowGrid(axis,axis,()=>[.10,0,0,1,1,1,1,10],()=>0):null;
   const deformation=createSnowDeformation(scene,new THREE.MeshBasicMaterial(),axis,axis,
-    new Float32Array(N).fill(.65),new Float32Array(N).fill(.5),new Float32Array(N),
-    Float32Array.from({length:N*3},(_,i)=>i%3===1?1:0),new Float32Array(N*3).fill(1),canCompress);
+    grid?grid.column(F.height):new Float32Array(N).fill(.65),grid?grid.column(F.depth):new Float32Array(N).fill(.5),grid?grid.column(F.bank):new Float32Array(N),
+    Float32Array.from({length:N*3},(_,i)=>i%3===1?1:0),new Float32Array(N*3).fill(1),canCompress,grid?{grid,fields:F}:{});
   deformation.registerTile(ground,0,0,n-1,n-1,new Float32Array(N).fill(1));
   return {deformation,ground,scene};
 }
@@ -46,8 +48,9 @@ test('distinct belt, ski and sled footprints, with actual steering and runner lo
 });
 test('compaction leaves load-bearing snow, even in a tall drift',()=>{
   assert.equal(snowSink(0,1),0);
-  assert.ok(snowSink(.24,.93)>.10&&snowSink(.24,.93)<.13);
-  assert.ok(snowSink(.7,.93)<.30);
+  assert.ok(snowSink(.24,.93)>.05&&snowSink(.24,.93)<.07);
+  assert.ok(snowSink(0,.93,1)>.01&&snowSink(0,.93,1)<.02);
+  assert.ok(snowSink(.7,.93)<.125);
   const base=(x,z)=>z>0?.60:.08;
   const support=(x,z,kind)=>base(x,z)-snowSink(z>0?.65:0,supportPressure(kind));
   const climb=sampleSnowmobileSupport(support,0,.4,0),level=sampleSnowmobileSupport(support,0,-2,0);
@@ -59,21 +62,21 @@ test('deformation follows three contact patches, including tile seams, and recov
     const {deformation:d,ground,scene}=fixture(spacing);
     const original=ground.index.array.slice();
     assert.ok(d.stamp(0,0,0).length);
-    assert.ok(d.offsetAt(0,-.75)>.16&&d.offsetAt(0,-.75)<.28);
-    assert.ok(d.offsetAt(.45,1.10)>.05&&d.offsetAt(-.45,1.10)>.05);
+    assert.ok(d.offsetAt(0,-.75)>.075&&d.offsetAt(0,-.75)<.13);
+    assert.ok(d.offsetAt(.45,1.10)>.025&&d.offsetAt(-.45,1.10)>.025);
     assert.ok(d.offsetAt(0,1.10)<.025);
     assert.equal(d.offsetAt(.85,1.10),0);
     assert.ok(Math.abs(d.offsetAt(-.00001,-.8)-d.offsetAt(.00001,-.8))<.001);
     for(let i=1;i<=16;i++)d.stamp(0,i*.45,0);
-    const before=d.offsetAt(0,2);assert.ok(before>.16);
-    assert.ok(d.offsetAt(.45,2)>.045);
+    const before=d.offsetAt(0,2);assert.ok(before>.075);
+    assert.ok(d.offsetAt(.45,2)>.024);
     d.tick(410);assert.ok(d.offsetAt(0,2)>0&&d.offsetAt(0,2)<before);
     d.tick(621);assert.equal(d.offsetAt(0,2),0);
     assert.equal(scene.children[0].visible,false);
     assert.deepEqual(ground.index.array,original);
   }
   const {deformation:d}=fixture(1.8,4,(x,z)=>z<.4);
-  d.stamp(0,0,0);assert.ok(d.offsetAt(0,-.8)>.16);
+  d.stamp(0,0,0);assert.ok(d.offsetAt(0,-.8)>.075);
   assert.equal(d.offsetAt(.45,1.10),0);
 });
 test('hull deforms snow without leaving a track-sized trench',()=>{
@@ -89,7 +92,7 @@ test('bounded geometry pool continues deforming new snow after long drives',()=>
     d.tick(i*.1);
     d.stamp((i%105)*1.78-92,Math.floor(i/105)*4.3-7,0);
   }
-  assert.ok(d.offsetAt((419%105)*1.78-92,Math.floor(419/105)*4.3-7-.75)>.15);
+  assert.ok(d.offsetAt((419%105)*1.78-92,Math.floor(419/105)*4.3-7-.75)>.07);
   assert.ok(scene.children[0].geometry.drawRange.count<=320*24*24*6);
 });
 test('surface projection stores actual world-space records, caps overlaps, ages and resets',()=>{
@@ -234,4 +237,43 @@ test('single ski utility sled rests on the centre runner and on two separate bel
   assert.ok(Math.abs(slope.roll-Math.atan(.15))<1e-6);
   assert.ok(Math.abs(slope.pitch)<1e-6);
   assert.ok(Math.abs(skiYaw(1,0)+skiYaw(-1,0))<1e-9);
+});
+
+test('packed road gets actual shallow deformation even with no loose powder',()=>{
+  const {deformation:d}=fixture(1.8,4,()=>true,true);
+  d.stamp(0,0,0);
+  assert.ok(d.offsetAt(0,-.75)>.009&&d.offsetAt(0,-.75)<.020);
+  assert.ok(d.offsetAt(.45,1.10)>.004&&d.offsetAt(.45,1.10)<.012);
+  assert.equal(d.offsetAt(.85,1.10),0);
+  const old=d.offsetAt(0,-.75);
+  for(let i=0;i<30;i++)d.stamp(0,0,0);
+  assert.ok(Math.abs(d.offsetAt(0,-.75)-old)<1e-6,'Repeated crossings cannot dig through the crust');
+  d.tick(621);assert.equal(d.offsetAt(0,-.75),0);
+});
+test('compressed track has a rounded cross-section, small unevenness and bounded depth',()=>{
+  const {deformation:d}=fixture(1.8);
+  for(let i=-6;i<=6;i++)d.stamp(0,i*.30,0);
+  const a=d.offsetAt(0,0),b=d.offsetAt(.17,0),c=d.offsetAt(.29,0);
+  assert.ok(a>.075&&a<.125);
+  assert.ok(a>b&&b>c&&c>0, [a,b,c].join(', '));
+  assert.ok(Math.abs(d.offsetAt(0,.4)-d.offsetAt(0,.8))>.0005);
+  assert.equal(d.offsetAt(.85,0),0);
+});
+test('physical compression follows slow motion before the next tread stamp',()=>{
+  const doc=globalThis.document,noop=()=>{};
+  globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>noop})})};
+  try{
+    const imprints=field(),calls=[],scene=new THREE.Scene();
+    const world={imprints,isIce:()=>false,isCleared:()=>true,trackHeight:()=>0,
+      deformSnow:(...a)=>{calls.push(a);return [];}};
+    const traces=createSnowTracks(scene,world),local={driving:true,vehicle:{x:0,z:0,yaw:0,steer:0}};
+    traces.update(.016,{},local);assert.equal(calls.length,0);
+    local.vehicle.z=.08;traces.update(.016,{},local);
+    assert.equal(calls.length,1);assert.equal(calls[0][1],.08);assert.equal(imprints.count,0);
+    traces.update(.016,{},local);assert.equal(calls.length,1);
+    local.vehicle.z=.39;traces.update(.016,{},local);
+    assert.equal(calls.at(-1)[1],.39);assert.equal(imprints.count,0);
+    local.vehicle.z=.5;traces.update(.016,{},local);
+    assert.equal(imprints.count,1);
+  }finally{globalThis.document=doc;}
 });

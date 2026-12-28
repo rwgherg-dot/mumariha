@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createSnowImprints } from './61-snow-imprints.js?v=ruts1';
+import { createSnowImprints } from './61-snow-imprints.js?v=softRuts1';
 
 // Boots retain their small existing decals. Vehicle and hull marks now live
 // on the terrain itself (shared by roads and the deformable snow surface).
@@ -166,8 +166,11 @@ export function createSnowTracks(scene,world){
     if(kind==='vehicle'&&pose.edition==='trail')kind='utility';
     seen.add(key);
     const x=pose.x,z=pose.z,previous=samples.get(key);
-    const start=()=>samples.set(key,{x,z,kind,carry:0,side:1,distance:0,yaw:pose.yaw,steer:pose.steer,
-      mark:(kind!=='foot'&&(world.canImprint?.(x,z)??!world.isIce(x,z)))?{x,z,yaw:pose.yaw}:null});
+    const start=()=>{
+      const mark=(kind!=='foot'&&(world.canImprint?.(x,z)??!world.isIce(x,z)))?{x,z,yaw:pose.yaw,steer:pose.steer}:null;
+      samples.set(key,{x,z,kind,carry:0,side:1,distance:0,yaw:pose.yaw,steer:pose.steer,
+        mark,physicalMark:mark,physicalTravel:0,firstContact:true});
+    };
     if(!previous||previous.kind!==kind){start();return;}
     const dx=x-previous.x,dz=z-previous.z,dist=Math.hypot(dx,dz);
     // Respawns and network resyncs never draw a long phantom mark through the square.
@@ -179,6 +182,31 @@ export function createSnowTracks(scene,world){
     const dyaw=Math.atan2(Math.sin(b-a),Math.cos(b-a));
     // Keep the 7.8cm tread phase continuous through curves and when reversing.
     const direction=Math.cos(heading-(a+dyaw*.5))<0?-1:1;
+    // Physical compression follows the current load, not the last image
+    // stamp. Keep a separate small-distance cadence; on a fast update
+    // sweep the real footprint between samples without leaving gaps.
+    if(kind!=='foot'){
+      previous.physicalTravel+=dist;
+      const allowed=world.canImprint?.(x,z)??!world.isIce(x,z);
+      if(!allowed){
+        previous.physicalMark=null;previous.firstContact=true;
+        previous.physicalTravel=0;
+      }else if(previous.physicalTravel>=(previous.firstContact?.045:.30)){
+        let from=previous.physicalMark;
+        const origin=from&&Number.isFinite(from.yaw)?from:{x:previous.x,z:previous.z,yaw:a,steer:previous.steer};
+        const deltaYaw=Math.atan2(Math.sin(b-origin.yaw),Math.cos(b-origin.yaw));
+        const count=Math.max(1,Math.ceil(Math.hypot(x-origin.x,z-origin.z)/.62),Math.ceil(Math.abs(deltaYaw)/.24));
+        for(let i=1;i<=count;i++){
+          const t=i/count,px=origin.x+(x-origin.x)*t,pz=origin.z+(z-origin.z)*t;
+          const yaw=origin.yaw+deltaYaw*t,steer=(Number(origin.steer)||0)+((Number(pose.steer)||0)-(Number(origin.steer)||0))*t;
+          if(world.canImprint?.(px,pz)??!world.isIce(px,pz)){
+            foot.changed(world.deformSnow?.(px,pz,yaw,steer,kind,Boolean(pose.loaded),from));
+            from={x:px,z:pz,yaw,steer};
+          }else from=null;
+        }
+        previous.physicalMark=from;previous.firstContact=false;previous.physicalTravel=0;
+      }
+    }
     let progress=step-previous.carry;
     while(progress<=dist){
       const t=progress/dist,px=previous.x+dx*t,pz=previous.z+dz*t;
@@ -187,7 +215,6 @@ export function createSnowTracks(scene,world){
         const yaw=a+dyaw*t;
         const steer0=Number(previous.steer)||0,steer1=Number(pose.steer)||0,steer=steer0+(steer1-steer0)*t;
         const loaded=Boolean(pose.loaded);
-        foot.changed(world.deformSnow?.(px,pz,yaw,steer,kind,loaded,previous.mark));
         imprints.stamp(px,pz,yaw,steer,previous.distance+direction*progress,kind,loaded,previous.mark);
         previous.mark={x:px,z:pz,yaw};
       }else previous.mark=null;

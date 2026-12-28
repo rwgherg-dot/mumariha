@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=fleet1';
+import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=softRuts1';
 
 // World-space imprint lookup. Each occupied 8m tile has 64 one-metre cells,
 // each holding only a handful of nearby contact records. The shader samples
@@ -256,7 +256,7 @@ vec2 imprintCentre(vec4 pose,float r,float f){
 // One continuous piece of the centre track between successive rear-contact
 // samples. Select the nearest piece at joints, never overlay several tread
 // phases on top of each other in turns.
-vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float packedSurface){
+vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float packedSurface,float grain){
   bool twin=data.z>1.125;
   float scaleZ=twin?.79:1.;
   vec2 a=imprintCentre(previous,0.,-.38*scaleZ),b=imprintCentre(pose,0.,-.38*scaleZ);
@@ -270,7 +270,9 @@ vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float pac
   float lateral=dot(delta,vec2(direction.y,-direction.x))*directionSign;
   float aa=clamp(pixel*.4,.005,.045);
   if(twin)lateral=(abs(lateral)-.222)*1.237;
-  float mask=(1.-smoothstep(.209-aa,.252+aa,abs(lateral)))*
+  // Soft, irregular lips rather than the edge of a drawn stripe.
+  float edgeDistance=abs(lateral)+(grain-.5)*.045;
+  float mask=(1.-smoothstep(.177-aa,.285+aa,edgeDistance))*
     smoothstep(-.12,-.025,along)*(1.-smoothstep(len+.025,len+.12,along));
   if(mask<.001)return vec4(0.,-100.,0.,0.);
   float phase=endPhase+(along-len)*directionSign;
@@ -278,7 +280,7 @@ vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float pac
   float fallback=imprintReady>.5?0.:imprintTread(phase,pixel)*.21;
   // The terrain already depresses beneath the track on soft snow.
   // Only narrow crevice shading remains in this separate material pass.
-  float value=mask*(mix(.036,.054,packedSurface)+scan*.39+fallback*.48);
+  float value=mask*(mix(.025,.038,packedSurface)+scan*.32+fallback*.35)*(.85+.22*grain);
   float outside=max(max(-along,along-len),0.);
   float score=-abs(lateral)-outside*4.;
   return vec4(value,score,mask,0.);
@@ -306,10 +308,10 @@ float imprintSki(vec2 p,vec4 pose,vec4 previous,vec2 angle,float side,float pack
   }
   float d=imprintStrokeDistance(p,a,b)*(side==0.?.71:1.)+(grain-.5)*.014;
   float aa=clamp(pixel*.4,.005,.042);
-  float body=1.-smoothstep(.067-aa,.102+aa,d);
+  float body=1.-smoothstep(.052-aa,.119+aa,d);
   float keel=1.-smoothstep(.012-aa*.35,.044+aa*.35,d);
   float edge=1.-smoothstep(.008,.04,abs(d-.072));
-  return body*(mix(.034,.045,packedSurface)+keel*.055+edge*.020+grain*.012);
+  return body*(mix(.023,.037,packedSurface)+keel*.038+edge*.013+grain*.011);
 }
 float imprintHull(vec2 p,vec4 pose,vec4 previous,float loaded,float pixel,float grain){
   vec2 a=previous.xy,b=pose.xy;
@@ -356,7 +358,7 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
     float value=0.;
     vec4 previous=imprintRecord(ref,3.);
     if(data.z<1.5){
-      vec4 track=imprintTrack(sw,pose,previous,data,pixel,packedSurface);
+      vec4 track=imprintTrack(sw,pose,previous,data,pixel,packedSurface,grain);
       if(track.z>.001&&track.y>trackScore){trackScore=track.y;trackShade=track.x*fade;}
       vec4 angles=imprintRecord(ref,2.);
       if(data.z>1.125){

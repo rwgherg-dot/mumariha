@@ -36,6 +36,19 @@ test('baked sparse field is compatible with current road network and contains re
   const road=createRoadHistory(clearance,{loadScans:false,prepared:surface});
   assert.equal(road.surface,surface);
   assert.equal(road.uniforms.roadHistoryCoords.value,surface.lookup);
+  let liveDepth=0,liveRim=0,liveMin=0;
+  for(let dz=-6;dz<6;dz+=.20)for(let dx=-6;dx<6;dx+=.20){
+    liveMin=Math.min(liveMin,surface.fieldAt(x+dx,z+dz,f));
+    liveDepth=Math.max(liveDepth,f[0]);liveRim=Math.max(liveRim,f[1]);
+  }
+  assert.ok(liveDepth<deep*.85&&liveMin>min&&liveRim<rim*.85);
+  assert.ok(liveDepth>.04,'Historic machinery still leaves a visible physical rut');
+  createRoadHistory(clearance,{loadScans:false,prepared:surface});
+  let reapplied=0;
+  for(let dz=-6;dz<6;dz+=.20)for(let dx=-6;dx<6;dx+=.20){
+    surface.fieldAt(x+dx,z+dz,f);reapplied=Math.max(reapplied,f[0]);
+  }
+  assert.equal(reapplied,liveDepth,'Reusing the prepared field does not flatten it again');
   assert.equal(readFileSync(new URL('../assets/graphics/materials/road-history-scans.webp',import.meta.url)).subarray(8,12).toString(),'WEBP');
 });
 test('the real junction retains layered traffic; plaza and surrounding untouched snow contain no static tracks',()=>{

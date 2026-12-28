@@ -8,6 +8,7 @@ import {buildTrafficNetwork,wheelStrokes,trafficHash,trafficWave,trafficSmooth} 
 // Historic track volume is quantised at <1 mm: geometric height is sampled
 // from this very field, and remains in low graphics and dynamic snow patches.
 const TILE=6, RES=5, N=TILE*RES, P=N+2, DEPTH=.30, RIDGE=.19;
+const ROAD_RUT_SCALE=.52, ROAD_RIM_SCALE=.66;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=trafficSmooth,lerp=(a,b,t)=>a+(b-a)*t;
 const byte=x=>Math.round(clamp(x,0,1)*255);
@@ -249,7 +250,9 @@ function surfaceFromAtlas(data,meta){
     const ridge=(data[base+1]*w00+data[base+5]*w10+data[base+row+1]*w01+data[base+row+5]*w11)*(RIDGE/255);
     // A later deep wheel impression flattens any old raised edge it
     // crosses. The remaining narrow crests and lumps stand in relief.
-    const relief=ridge*(1-.90*smooth(.045,.175,depth)) - depth;
+    // Retain the original overlap/flattening response after reducing depth.
+    const originalDepth=depth/(surface.shallowReliefApplied?ROAD_RUT_SCALE:1);
+    const relief=ridge*(1-.90*smooth(.045,.175,originalDepth)) - depth;
     if(out){
       out[0]=depth;out[1]=ridge;
       out[2]=(data[base+2]*w00+data[base+6]*w10+data[base+row+2]*w01+data[base+row+6]*w11)/255;
@@ -257,7 +260,8 @@ function surfaceFromAtlas(data,meta){
     }
     return relief;
   }
-  return {lookup,minX,minZ,mapW,mapH,atlasW,atlasH,fieldAt,stats,signature};
+  const surface={lookup,minX,minZ,mapW,mapH,atlasW,atlasH,fieldAt,stats,signature};
+  return surface;
 }
 
 // A static, losslessly compressed road field is a built asset, just like
@@ -430,6 +434,22 @@ export function createRoadHistory(clearance,{loadScans=true,prepared=null}={}){
   if(prepared&&!matches)prepared.lookup.dispose();
   const surface=matches?prepared:makeRoadSurface(clearance);
   applyHeavyLugRelief(surface);
+  // Preserve the baked paths, prints and original road layout. Only the
+  // vertical relief of old vehicle ruts and their raised rims is reduced.
+  // Modify the shared atlas once so CPU height and GPU material agree.
+  if(!surface.shallowReliefApplied){
+    surface.shallowReliefApplied=true;
+    const {lookup,atlasW,mapH,stats}=surface,data=lookup.image.data,cols=atlasW/P;
+    for(let tile=0;tile<stats.tiles;tile++){
+      const bx=(tile%cols)*P,by=mapH+Math.floor(tile/cols)*P*2;
+      for(let j=0;j<P;j++)for(let i=0;i<P;i++){
+        const k=((by+j)*atlasW+bx+i)*4;
+        data[k]=Math.round(data[k]*ROAD_RUT_SCALE);
+        data[k+1]=Math.round(data[k+1]*ROAD_RIM_SCALE);
+      }
+    }
+    lookup.needsUpdate=true;
+  }
   const placeholder=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
   placeholder.needsUpdate=true;
   const uniforms={

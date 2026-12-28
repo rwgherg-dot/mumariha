@@ -10,18 +10,25 @@ export function skiYaw(steer,side){
   if(side===0)return -steer*.71;
   return -steer*MAX_SKI_ANGLE*(side>0?(steer>0?.87:1.10):(steer>0?1.10:.87));
 }
-// Pack snow rather than excavating it. A thin cover compacts by about half;
-// a tall drift still supports the vehicle instead of collapsing completely.
-export function snowSink(looseDepth,pressure){
+// A compacted tread should resemble pressed snow, not an excavated trench.
+// Even deep powder still carries the chassis on the underlying snow.
+export function snowSink(looseDepth,pressure,packed=0){
   const depth=Math.max(0,Number(looseDepth)||0);
-  const maximum=Math.min(depth*.52,.24+.075*smooth(.28,.85,depth));
-  return maximum*clamp(pressure,0,1);
+  const loose=Math.min(depth*.26,.105+.025*smooth(.28,.85,depth));
+  // A cleared road retains a thin compressible crust. Its 2cm snow layer
+  // is not the same as the deep powder used for walking resistance.
+  const crust=.018*clamp(Number(packed)||0,0,1);
+  return Math.max(loose,crust)*clamp(pressure,0,1);
+}
+// Stable, metre-scale variations in compaction and crumbly edges.
+export function compressionVariation(x,z){
+  return .93+.045*Math.sin(x*6.37+z*3.83)+.025*Math.sin(x*13.9-z*9.71);
 }
 export function supportPressure(contact){
   return contact==='ski'?.57:contact==='sled'?.31:.93;
 }
 function contact(x,z,halfWidth,back,front,edge,endEdge=edge){
-  return (1-smooth(halfWidth-edge*.4,halfWidth+edge,Math.abs(x)))*
+  return (1-smooth(halfWidth-edge*.85,halfWidth+edge,Math.abs(x)))*
     smooth(back-endEdge,back+endEdge,z)*(1-smooth(front-endEdge,front+endEdge,z));
 }
 // A footprint swept between consecutive path samples. Never connect different
@@ -40,7 +47,7 @@ export function strokeDistance(px,pz,a,b){
   return Math.hypot(px-a[0]-t*dx,pz-a[1]-t*dz);
 }
 function contactStroke(a,b,halfWidth,edge){
-  return (px,pz)=>1-smooth(halfWidth-edge*.4,halfWidth+edge,strokeDistance(px,pz,a,b));
+  return (px,pz)=>1-smooth(halfWidth-edge*.85,halfWidth+edge,strokeDistance(px,pz,a,b));
 }
 export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false,previous=null){
   const fx=Math.sin(yaw),fz=Math.cos(yaw);
@@ -53,33 +60,39 @@ export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false,
   previous=previousContact(x,z,previous);
   const sweep=(r,f,w,edge)=>previous?contactStroke(
     contactCenter(previous.x,previous.z,previous.yaw,r,f),contactCenter(x,z,yaw,r,f),w,edge):null;
-  const skiSweeps=skis.map(ski=>sweep(ski.x,front,width,.06));
+  const skiSweeps=skis.map(ski=>sweep(ski.x,front,width,.07));
+  const beltSweeps=sled?[]:(twin?[-UTILITY.belt,UTILITY.belt]:[0]).map(r=>sweep(r,twin?-.30:-.38,twin?UTILITY.halfWidth:TRACK_WIDTH/2,twin?.031:.085));
   const hullSweep=sled?sweep(0,0,.42,.085):null;
   const runnerSweeps=sled?[-.30,.30].map(r=>sweep(r,0,.029,.047)):[];
   return (px,pz)=>{
-    const dx=px-x,dz=pz-z,side=dx*fz-dz*fx,along=dx*fx+dz*fz;
+    const dx=px-x,dz=pz-z;
+    // A centimetre-scale waviness is fixed to the snow, not the sample
+    // number, so it remains continuous across stamps and cell seams.
+    const crumbs=.008*Math.sin(px*5.7+pz*3.1)+.005*Math.sin(px*14.1-pz*9.2);
+    const side=dx*fz-dz*fx+(twin?0:crumbs),along=dx*fx+dz*fz;
     if(sled){
-      const base=(loaded?.38:.27)*(hullSweep?hullSweep(px,pz):contact(side,along,.42,-.75,.58,.085,.13));
-      const runner=(loaded?.54:.41)*(hullSweep?Math.max(runnerSweeps[0](px,pz),runnerSweeps[1](px,pz)):
-        Math.max(contact(side-.30,along,.029,-.70,.57,.047,.09),contact(side+.30,along,.029,-.70,.57,.047,.09)));
+      const base=(loaded?.38:.27)*Math.max(hullSweep?hullSweep(px,pz):0,contact(side,along,.42,-.75,.58,.085,.13));
+      const runner=(loaded?.54:.41)*Math.max(hullSweep?Math.max(runnerSweeps[0](px,pz),runnerSweeps[1](px,pz)):0,
+        contact(side-.30,along,.029,-.70,.57,.047,.09),contact(side+.30,along,.029,-.70,.57,.047,.09));
       return Math.max(base,runner);
     }
     let pressure=twin
       ?.93*contact(Math.abs(side)-UTILITY.belt,along,UTILITY.halfWidth,-.893,.292,.031,.08)
-      :.93*contact(side,along,TRACK_WIDTH/2,-1.13,.37,.075,.105);
+      :.93*contact(side,along,TRACK_WIDTH/2,-1.13,.37,.100,.16);
+    for(const belt of beltSweeps)if(belt)pressure=Math.max(pressure,.93*belt(px,pz));
     for(let i=0;i<skis.length;i++){
       const ski=skis[i];
-      if(skiSweeps[i]){pressure=Math.max(pressure,.57*skiSweeps[i](px,pz));continue;}
+      if(skiSweeps[i])pressure=Math.max(pressure,.57*skiSweeps[i](px,pz));
       const sx=side-ski.x,sz=along-front;
       const r=sx*ski.c-sz*ski.s,f=sx*ski.s+sz*ski.c;
-      pressure=Math.max(pressure,.57*contact(r,f,width,twin?-.25:-.36,twin?.45:.62,.06,.105));
+      pressure=Math.max(pressure,.57*contact(r,f,width,twin?-.25:-.36,twin?.45:.62,.07,.14));
     }
     return pressure;
   };
 }
 export function contactBounds(x,z,yaw,kind='vehicle',previous=null){
   const c=Math.cos(yaw),s=Math.sin(yaw),sled=kind==='sled';
-  const w=sled?.52:1.04,back=sled?-.89:-1.24,front=sled?.72:1.78;
+  const w=sled?.52:1.04,back=sled?-.89:-1.30,front=sled?.72:1.80;
   const points=[[-w,back],[-w,front],[w,back],[w,front]];
   const xs=points.map(([r,f])=>x+c*r+s*f),zs=points.map(([r,f])=>z-s*r+c*f);
   const bounds={minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};

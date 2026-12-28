@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeContactPressure, contactBounds, snowSink } from './60-snowmobile-contact.js?v=fleet1';
+import { makeContactPressure, contactBounds, snowSink, compressionVariation } from './60-snowmobile-contact.js?v=softRuts1';
 
 // Only replace coarse ground cells that have actually been driven over.
 // The rest of the terrain keeps its original geometry and draw calls.
@@ -165,14 +165,23 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     }
     for(let j=jl;j<=jr;j++)for(let i=il;i<=ir;i++){
       const k=j*nx+i;
-      if(tileIds[k]<0 || (!grid?.fine.has(k)&&Math.max(depths[k],depths[k+1],depths[k+nx],depths[k+nx+1])<.015))continue;
+      if(tileIds[k]<0)continue;
+      if(!grid?.fine.has(k)&&Math.max(depths[k],depths[k+1],depths[k+nx],depths[k+nx+1])<.015&&
+        (!grid||Math.max(grid.coarse[k*grid.stride+fields.packed],grid.coarse[(k+1)*grid.stride+fields.packed],
+          grid.coarse[(k+nx)*grid.stride+fields.packed],grid.coarse[(k+nx+1)*grid.stride+fields.packed])<.025))continue;
       let cell=active.get(k),modified=false;
       for(let v=0;v<SIDE;v++)for(let u=0;u<SIDE;u++){
         const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u/DIV),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v/DIV);
         const pressure=pressureAt(px,pz);
         if(pressure<.002)continue;
-        const n=v*SIDE+u,amount=snowSink(cell?cell.loose[n]:sample(depths,k,u/DIV,v/DIV),pressure);
-        if(amount<.002)continue;
+        const n=v*SIDE+u;
+        const pack=grid?grid.sampleCell(k,u/DIV,v/DIV,fields.packed):0;
+        const loose=cell?cell.loose[n]:sample(depths,k,u/DIV,v/DIV);
+        const base=cell?cell.base[n]:sample(heights,k,u/DIV,v/DIV);
+        // Keep a little packed-road compression, but never push the
+        // shoreline below its actual driving surface.
+        const amount=Math.min(Math.max(0,base+.035),snowSink(loose,pressure,pack)*compressionVariation(px,pz));
+        if(amount<.0005)continue;
         if(!cell){
           if(!canCompress(px,pz))continue;
           if(!free.length)reclaim();cell=makeCell(k);
