@@ -514,13 +514,12 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   fishShadow.visible = false;
   scene.add(fishShadow);
 
-  const dropletsVertices = new Float32Array(15 * 3);
-  const dropletsShape = new THREE.BufferGeometry();
-  dropletsShape.setAttribute('position', new THREE.BufferAttribute(dropletsVertices, 3).setUsage(THREE.DynamicDrawUsage));
-  const dropletsMaterial = new THREE.PointsMaterial({
-    color: 0xc4e6ed, size: 0.025, transparent: true, opacity: 0.86, depthWrite: false,
+  const dropletsMaterial = new THREE.MeshStandardMaterial({
+    color:0xaad7e4, roughness:.12, transparent:true, opacity:.8, depthWrite:false,
   });
-  const droplets = new THREE.Points(dropletsShape, dropletsMaterial);
+  const droplets = new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),dropletsMaterial,32);
+  droplets.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const bead=new THREE.Object3D(), up=new THREE.Vector3(0,1,0), velocity=new THREE.Vector3();
   droplets.frustumCulled = false;
   droplets.visible = false;
   scene.add(droplets);
@@ -1599,19 +1598,29 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       shadowMaterial.opacity = (1 - fight.depth / 0.82) * 0.72;
     }
 
-    droplets.visible = Boolean(fight?.landingFrom && fight.landingTime < 0.36);
+    droplets.visible = Boolean(fight?.landingFrom && fight.landingTime < .56);
     if (!droplets.visible) return;
     droplets.position.copy(activeHole.position);
     const time = fight.landingTime;
-    dropletsMaterial.opacity = 0.89 * (1 - time / 0.36);
-    for (let i = 0; i < dropletsVertices.length / 3; i += 1) {
-      const angle = i * 2.399963;
-      const travel = time * (0.28 + (i % 6) * 0.17);
-      dropletsVertices[i * 3] = Math.cos(angle) * travel;
-      dropletsVertices[i * 3 + 1] = Math.max(0.012, time * (0.9 + (i % 5) * 0.36) - time * time * 4.8);
-      dropletsVertices[i * 3 + 2] = Math.sin(angle) * travel;
+    // Stagger the splash as the fish breaks through. Remove drops on impact.
+    let live=0;
+    for(let i=0;i<droplets.instanceMatrix.count;i++){
+      const age=time-(i%4)*.021;
+      const lift=.8+(i%7)*.26;
+      const height=age*(lift-4.905*age);
+      if(age<0 || height<0)continue;
+      const angle=i*2.399963, dx=Math.cos(angle), dz=Math.sin(angle);
+      const speed=.19+(i%6)*.112, distance=.035+speed*age;
+      const radius=.0022+(i%5)*.00093;
+      bead.position.set(dx*distance,.016+height,dz*distance);
+      velocity.set(dx*speed,lift-9.81*age,dz*speed);
+      bead.scale.set(radius,radius*(1+.35*velocity.length()),radius);
+      bead.quaternion.setFromUnitVectors(up,velocity.normalize());
+      bead.updateMatrix();
+      droplets.setMatrixAt(live++,bead.matrix);
     }
-    dropletsShape.attributes.position.needsUpdate = true;
+    droplets.count=live;
+    droplets.instanceMatrix.needsUpdate = true;
   }
 
   function update(dt, position, rodTip, surfaceHeight, steer=0, view=null, interactive=true) {

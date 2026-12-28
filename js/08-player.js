@@ -4,7 +4,7 @@ import { fitFisherman, fitArms, fitAuger } from './54-fisherman.js?v=lamp12';
 import { suitStyle, drillStyle } from './48-skins.js?v=gift1';
 import { extension, nodCurve, NOD_MAX_ANGLE } from './37-nod.js?v=nodphysics1';
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=ice28c';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=splash28';
 import { createRodHandle, disposeTacklePreview } from './21-tackle-models.js?v=tackle2';
 import { detailedLiveGuide } from './80-tackle-detail.js?v=tackle2';
 
