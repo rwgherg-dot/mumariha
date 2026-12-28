@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="./mono.css?v=fps11">
   <link rel="stylesheet" href="./cafe.css?v=kitchen4">
   <link rel="stylesheet" href="./career.css?v=betaBalance1">
-  <link rel="stylesheet" href="./guidance.css?v=forecast28">
+  <link rel="stylesheet" href="./guidance.css?v=journal28b">
   <script type="importmap">
  {
     "imports": {
@@ -43,7 +43,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" src="./03-game.js?v=lakeFish3"></script>
+  <script id="game-module" type="module" src="./03-game.js?v=ice28c"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -596,7 +596,24 @@
         <div class="page-body">
           <div class="field-notes">
             <p id="journal-summary"></p>
-            <ul id="journal-fish" class="result-list"></ul>
+            <div id="journal-tools" hidden>
+              <div class="journal-tabs" role="group" aria-label="Раздел дневника">
+                <button type="button" id="journal-best">По видам</button>
+                <button type="button" id="journal-history">История</button>
+              </div>
+              <div class="journal-selects">
+                <select id="journal-kind" aria-label="Вид рыбы"></select>
+                <select id="journal-bait" aria-label="Приманка" hidden></select>
+                <select id="journal-sort" aria-label="Порядок записей">
+                  <option value="latest">Сначала новые</option>
+                  <option value="weight">По весу</option>
+                  <option value="count">По количеству</option>
+                </select>
+              </div>
+            </div>
+            <span id="journal-range" role="status" hidden></span>
+            <ul id="journal-fish"></ul>
+            <button type="button" id="journal-more" hidden>Показать ещё</button>
           </div>
           <svg class="page-art" aria-hidden="true"><use href="./assets/images/ice-menu.svg#book"/></svg>
         </div>

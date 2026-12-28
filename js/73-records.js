@@ -18,6 +18,7 @@ export function recordNotes(specimen){
     if(typeof s==='string'&&s.trim())notes[field]=s.trim().slice(0,80);
   }
   if(Number.isFinite(specimen.hookDepth)&&specimen.hookDepth>0)notes.depth=Math.round(specimen.hookDepth*10)/10;
+  if(Number.isFinite(specimen.rigHeight)&&specimen.rigHeight>=0)notes.heightCm=Math.round(specimen.rigHeight*100);
   if(Number.isFinite(specimen.fightSeconds)&&specimen.fightSeconds>0)notes.seconds=Math.round(specimen.fightSeconds);
   return notes;
 }
@@ -35,9 +36,14 @@ export function recordLines(f){
   const date=new Date(f.at);
   const summary=[Number.isFinite(f.lengthCm)&&f.lengthCm>0?Math.round(f.lengthCm)+' см':'',
     'Поймано '+f.count, f.at&&Number.isFinite(date.getTime())?date.toLocaleDateString('ru-RU'):''];
-  const n=f.notes||{};
+  return [summary.filter(Boolean).join(' · '),rigDescription(f.notes)].filter(Boolean);
+}
+
+export function rigDescription(n={}){
+  if(!n)return '';
   const gear=[n.method,n.tackle,n.bait].filter(s=>typeof s==='string'&&s.length<=80);
   if(Number.isFinite(n.depth)&&n.depth>0)gear.push('Глубина '+n.depth.toLocaleString('ru-RU')+' м');
+  if(Number.isInteger(n.heightCm)&&n.heightCm>=0)gear.push(n.heightCm?'Настройка '+n.heightCm+' см над дном':'Настройка на дне');
   if(Number.isFinite(n.seconds)&&n.seconds>0)gear.push('Вываживание '+n.seconds+' с');
-  return [summary.filter(Boolean).join(' · '),gear.join(' · ')].filter(Boolean);
+  return gear.join(' · ');
 }

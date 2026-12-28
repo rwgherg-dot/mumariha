@@ -1,31 +1,31 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,fleet,vehicleById} from './js/68-career.js?v=betaBalance1';
-import {createCareerUI} from './js/70-career-ui.js?v=lakeMenus28';
+import {createCareerUI} from './js/70-career-ui.js?v=ice28c';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27r';
-import { createHoliday } from './js/49-holiday.js?v=lakeMenus28';
+import { createHoliday } from './js/49-holiday.js?v=ice28c';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=ruts1';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
-import { createCatchView } from './js/31-catch.js?v=lakeFish3';
+import { createCatchView } from './js/31-catch.js?v=ice28c';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=lakeMenus28';
+import { createWorld } from './js/04-world.js?v=ice28c';
 import { preloadRoadHistory } from './js/79-road-history.js?v=lakeMenus28';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lakeFish3';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=ice28c';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=lakeFish3';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=ice28c';
 import { createEquipment } from './js/10-equipment.js?v=base27r';
-import { createNPCs } from './js/09-fishermen.js?v=lakeMenus28';
+import { createNPCs } from './js/09-fishermen.js?v=ice28c';
 import { createGameAudio } from './js/16-audio.js?v=lake28a';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=betaBalance1';
-import { createAccount } from './js/24-account.js?v=betaBalance1';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=lakeMenus28';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=lake28b';
+import { createAccount } from './js/24-account.js?v=lake28b';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=lake28b';
 import { createMarketUI } from './js/23-market-ui.js?v=tackle2';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=ruts1';
+import { createGraphics } from './js/33-graphics.js?v=ice28c';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=betaBalance1';
 

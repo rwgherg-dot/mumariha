@@ -1,3 +1,4 @@
+import {createJournal} from './82-journal.js?v=lake28b';
 import {keyName,steeringAdvice} from './71-guidance.js?v=lake3';
 import { createForecastUI } from './54-forecast-ui.js?v=lakeMenus28';
 import { FISH_STOCK, fishDiet } from './20-tackle.js?v=betaBalance1';
@@ -380,13 +381,13 @@ export function createUI(document) {
     text(find('rope'), equipment.attached ? 'Отпустить верёвку' : 'Взять верёвку');
   }
 
-  function showFishList(list, entries, journal = false) {
+  function showFishList(list, entries) {
     list.replaceChildren(...entries.map((fish) => {
       const row = document.createElement('li');
       const label = document.createElement('strong');
       const details = document.createElement('span');
       text(label, fish.rarity ? fish.name + ' · ' + fish.rarity : fish.name);
-      text(details, journal ? fish.count + ' шт. · рекорд ' + weight(fish.massKg) : weight(fish.massKg));
+      text(details, weight(fish.massKg));
       row.append(label, details);
       return row;
     }));
@@ -431,12 +432,7 @@ export function createUI(document) {
       return row;
     }));
   }
-  function renderJournal(state) {
-    const species = Object.values(state.species).sort((a, b) => b.massKg - a.massKg);
-    const summary = species.length ? 'Виды ' + species.length + ' · ' + state.fishCount + ' шт. · ' + weight(state.totalWeight) : 'Первый улов откроет вид и добавит запись.';
-    text(find('journal-summary'), summary);
-    showFishList(find('journal-fish'), species, true);
-  }
+  const renderJournal=createJournal(document,weight);
 
   function updateThermos(servings, warmth, nearby) {
     text(find('thermos-detail'), 'Порций ' + servings + ' · тепло ' + Math.round(warmth * 100) + '%');

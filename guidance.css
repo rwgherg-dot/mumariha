@@ -239,3 +239,35 @@
 #game #overlay #fish-screen .forecast-meter i {background:#fff}
 #game #overlay #fish-screen .forecast-delta:not([hidden]) {font:600 12px/1.2 var(--sans);font-variant-numeric:tabular-nums;text-align:right;color:#eee}
 #game #overlay #fish-screen .forecast-species li:has(.forecast-delta:not([hidden])) {opacity:1}
+
+#game #overlay #journal-screen.has-catches .page-body {
+  grid-template-columns:minmax(0,1fr);align-content:start;padding-inline:var(--gutter);
+}
+#journal-screen.has-catches .page-art,#journal-fish:empty {display:none}
+#game #overlay #journal-screen.has-catches .field-notes {
+  width:min(100%,980px);margin:auto;gap:13px;align-content:start;
+}
+#journal-tools:not([hidden]),.journal-tabs,.journal-selects {display:flex;gap:8px;min-width:0}
+#journal-tools {justify-content:space-between;flex-wrap:wrap}
+#journal-bait {max-width:100%}
+#game #overlay #journal-tools select[hidden] {display:none}
+#game #overlay #journal-tools :is(button,select),#game #overlay #journal-more {
+  min-height:44px;border:1px solid #ffffff38;border-radius:7px;padding:8px 13px;
+  background:#222;color:#fff;font:600 14px/1.25 var(--sans);min-width:0;width:auto;
+}
+#game #overlay #journal-tools [aria-pressed=true] {background:#fafafa;color:#111}
+#journal-range {font:500 13px/1.4 var(--sans);color:#cecece}
+#journal-fish {margin:0;padding:0;list-style:none;display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#journal-fish li {display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-content:start;
+  padding:14px 16px;border:1px solid #ffffff25;border-radius:9px;background:#1c1d1f}
+#journal-fish :is(strong,b) {font:600 19px/1.25 var(--display);color:#fff;overflow-wrap:anywhere}
+#journal-fish b {font-variant-numeric:tabular-nums;white-space:nowrap}
+#journal-fish small {grid-column:1/-1;font:500 13px/1.45 var(--sans);color:#d1d1d1;overflow-wrap:anywhere}
+@media(max-width:720px) {
+  #journal-fish {grid-template-columns:minmax(0,1fr)}
+  #journal-tools>div {width:100%}
+  .journal-selects {flex-wrap:wrap}
+  #game #overlay #journal-tools #journal-bait {order:1;flex-basis:100%}
+  #game #overlay #journal-tools :is(button,select) {flex:1;padding-inline:6px;font-size:13px}
+  #journal-fish li {padding:11px 13px}
+}

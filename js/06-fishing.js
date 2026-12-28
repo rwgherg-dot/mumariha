@@ -9,7 +9,7 @@ import { createTipUpModel } from './21-tackle-models.js?v=tackle2';
 import { createGameAudio } from './16-audio.js?v=lake28a';
 import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, rigHookStrength, fishForce, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=betaBalance1';
 import { createDrillMinigame } from './07-drilling.js?v=lake28a';
-import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=fix2';
+import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=ice28c';
 
 const BITE_INTERVAL=[22,40];
 function getBiteInterval(){return BITE_INTERVAL[0]+Math.random()*(BITE_INTERVAL[1]-BITE_INTERVAL[0]);}
@@ -1560,7 +1560,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       castPoint.y = 0.014;
       castPoint.z += Math.cos(fight.swimAngle) * fight.edge;
     }
-    waterFX?.disturb(castPoint,nearSurface ? 1 : fight ? .63 : .16+jigLift*.33);
+    const tug=phase==='bite' ? .42*Math.exp(-elapsed*3) : 0;
+    waterFX?.disturb(castPoint,nearSurface ? .87 : fight ? .53 : .08+jigLift*.33+tug);
     if (fight && !fight.landingFrom && fight.edge>.135) ripple.visible=true;
     if (ripple.visible) {
       const wake=fight && !fight.landingFrom;
@@ -1568,9 +1569,9 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         : jigRipple ? (sessionTime * 1.8) % 1
         : Math.min(1, elapsed / 0.42);
       ripple.position.copy(activeHole.position);
-      if(wake) ripple.position.lerp(castPoint,.66);
+      if(wake) ripple.position.lerp(castPoint,.38*(1-pulse));
       ripple.position.y=.019;
-      ripple.scale.setScalar(0.025 + pulse * (wake ? .11 : nearSurface ? 0.228 : jigRipple ? 0.095 : 0.13));
+      ripple.scale.setScalar(.014 + pulse * .101);
       rippleMaterial.opacity = (1 - pulse) * (wake ? .68 : nearSurface ? 0.57 : jigRipple ? 0.24 : 0.35);
     }
     const slack = THREE.MathUtils.clamp(1-nodTension,0,1);
@@ -1649,6 +1650,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
           const lure = usedBait.id === 'jig' ? rig?.lure ?? ITEMS[STARTER.lure] : ITEMS[usedBait.id];
           hooked = rollFish(lure, darkness, rules, drop, inHotspot(activeHole.position),inDeepZone(activeHole.position),school,inDeepTrophy(activeHole.position),activeHole);
           hooked.hookDepth = drop.depth;
+          // Keep the chosen height even if the jig is moving when the fish strikes.
+          hooked.rigHeight = drop.clearance;
           changePhase('bite');
           sound.play('bite',.85);
           const rise = ['bream','silver-bream','roach','crucian'].includes(hooked.id) ? .78 : .12;

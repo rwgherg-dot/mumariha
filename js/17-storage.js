@@ -1,5 +1,5 @@
 import {readDelivery,kitchenOrder,matchesQuote} from './74-kitchen.js?v=betaBalance1';
-import {recordNotes} from './73-records.js?v=book3';
+import {recordNotes} from './73-records.js?v=lake28b';
 import {readCareer,createCareerActions,vehicleById} from './68-career.js?v=betaBalance1';
 import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=betaBalance1';
 import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=betaBalance1';
@@ -113,9 +113,10 @@ export function createStorage() {
     const fish = { id: specimen.id, name: specimen.name.slice(0, 40), massKg: specimen.massKg, lengthCm: specimen.lengthCm, grade: specimen.grade, rarity: specimen.rarity, at: Date.now() };
     const record = state.species[fish.id];
     if(record && fish.massKg>record.massKg)market.career.bests++;
-    const best=record&&record.massKg>=fish.massKg?record:{...fish,notes:recordNotes(specimen)};
+    const entry={...fish,notes:recordNotes(specimen)};
+    const best=record&&record.massKg>=fish.massKg?record:entry;
     state.species[fish.id] = { ...best, count: (record?.count || 0) + 1 };
-    state.catches.unshift(fish);
+    state.catches.unshift(entry);
     if (state.catches.length > MAX_HISTORY) state.catches.pop();
     state.fishCount++;
     state.totalWeight += fish.massKg;

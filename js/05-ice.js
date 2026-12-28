@@ -10,56 +10,108 @@ function horizontalMesh(geometry, material, y) {
   return mesh;
 }
 
+// Bake the damp patch and chip contact shadows once, in the opening's local plane.
+function makeWetIce(chips) {
+  const size=256, span=.76, pixels=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4, u=(x+.5)/size-.5, v=(y+.5)/size-.5;
+    const r=Math.hypot(u,v)*span;
+    const grain=.5+.5*Math.sin(x*61+y*13)*Math.sin(y*29-x);
+    const noise=.012*Math.sin(u*63+v*24)*Math.cos(v*78)+.013*grain;
+    pixels[i]=pixels[i+1]=pixels[i+2]=255;
+    pixels[i+3]=r<.124?0:Math.max(0,1-Math.abs(r-.145)/(.06+noise))**2*(85+64*grain);
+  }
+  const m=new THREE.Matrix4(),scale=new THREE.Vector3();
+  for(let k=0;k<chips.count;k++){
+    chips.getMatrixAt(k,m);
+    scale.setFromMatrixScale(m);
+    const cx=size*(.5+m.elements[12]/span),cy=size*(.5-m.elements[14]/span);
+    const radius=scale.x*size*1.45/span;
+    for(let y=Math.max(0,Math.floor(cy-radius));y<Math.min(size,cy+radius);y++){
+      for(let x=Math.max(0,Math.floor(cx-radius));x<Math.min(size,cx+radius);x++){
+        const i=(y*size+x)*4+3;
+        const falloff=Math.max(0,1-((x-cx)**2+(y-cy)**2)/(radius*radius));
+        pixels[i]=Math.max(pixels[i],148*falloff**2);
+      }
+    }
+  }
+  const map=new THREE.DataTexture(pixels,size,size);
+  map.magFilter=THREE.LinearFilter;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;
+  map.needsUpdate=true;
+  const patch=horizontalMesh(new THREE.PlaneGeometry(span,span),new THREE.MeshBasicMaterial({
+    color:0x163949,map,transparent:true,depthWrite:false,
+  }),.004);
+  patch.name='wetIce';
+  return patch;
+}
+
 export function makeHoleTemplate() {
   const hole = new THREE.Group();
-  const water = horizontalMesh(new THREE.CircleGeometry(HOLE_RADIUS, 28), new THREE.MeshStandardMaterial({
+  const water = horizontalMesh(new THREE.CircleGeometry(HOLE_RADIUS, 64), new THREE.MeshStandardMaterial({
     color: 0x132c3b, roughness: 0.12, metalness: 0.18, emissive: 0x061623, emissiveIntensity: 0.58,
   }), 0.012);
   water.name = 'holeWater';
   water.receiveShadow = true;
   hole.add(water);
-  const ring = horizontalMesh(new THREE.RingGeometry(HOLE_RADIUS * 0.94, HOLE_RADIUS * 1.28, 29), new THREE.MeshStandardMaterial({
-    color: 0x9bc4d0, roughness: 0.63, side: THREE.DoubleSide,
+  const ring = horizontalMesh(new THREE.RingGeometry(HOLE_RADIUS * 0.94, HOLE_RADIUS * 1.25, 80, 4), new THREE.MeshStandardMaterial({
+    vertexColors:true, roughness: 0.39, side: THREE.DoubleSide,
   }), 0.016);
   const vertices = ring.geometry.attributes.position;
+  const edgeColors=[],tint=new THREE.Color(),snow=new THREE.Color(0xf2faff);
   for (let i = 0; i < vertices.count; i += 1) {
     const angle = Math.atan2(vertices.getY(i), vertices.getX(i));
     const radius = Math.hypot(vertices.getX(i), vertices.getY(i));
     const noise = radius > HOLE_RADIUS*1.15 ? 0.009 : 0.003;
     const adjusted = radius + noise * (Math.sin(angle * 7) + 0.35 * Math.cos(angle * 19));
-    vertices.setXY(i, Math.cos(angle) * adjusted, Math.sin(angle) * adjusted);
+    const outer=THREE.MathUtils.smoothstep(radius,.122,.158);
+    vertices.setXYZ(i, Math.cos(angle)*adjusted, Math.sin(angle)*adjusted,
+      -.013*outer+.002*Math.sin(29*angle+radius*164));
+    tint.setHex(0x6993a4).lerp(snow,.68*outer+.09*Math.sin(33*angle+radius*284)+.1);
+    edgeColors.push(tint.r,tint.g,tint.b);
   }
+  ring.geometry.setAttribute('color',new THREE.Float32BufferAttribute(edgeColors,3));
+  ring.geometry.computeVertexNormals();
   hole.add(ring);
-  const rim = horizontalMesh(new THREE.TorusGeometry(HOLE_RADIUS * 1.12, 0.019, 8, 64), new THREE.MeshStandardMaterial({
-    color: 0xe7f3f5, roughness: 0.87,
+  const rim = horizontalMesh(new THREE.TorusGeometry(HOLE_RADIUS * 1.12, 0.019, 10, 112), new THREE.MeshStandardMaterial({
+    vertexColors:true, roughness: 0.64,
   }), 0.018);
   const ridge = rim.geometry.attributes.position;
+  const frost=[];
   for (let i=0; i<ridge.count; i++) {
     const x = ridge.getX(i), y = ridge.getY(i), a = Math.atan2(y,x);
     const mound = 1 + .26*Math.sin(5*a) + .21*Math.sin(13*a) + .1*Math.cos(23*a);
     const scale = 1 + .035*Math.cos(7*a) + .023*Math.sin(17*a);
-    ridge.setXYZ(i,x*scale,y*scale,ridge.getZ(i)*mound);
+    const grain=Math.sin(47*a+ridge.getZ(i)*202)*Math.cos(37*a);
+    const z=ridge.getZ(i)*mound*.76+.003*grain;
+    ridge.setXYZ(i,x*scale,y*scale,z);
+    const dry=THREE.MathUtils.smoothstep(z+.004*grain,-.006,.012);
+    tint.setHex(0x739cad).lerp(snow,dry);
+    frost.push(tint.r,tint.g,tint.b);
   }
+  rim.geometry.setAttribute('color',new THREE.Float32BufferAttribute(frost,3));
   rim.geometry.computeVertexNormals();
   rim.receiveShadow = true;
   hole.add(rim);
-  const chips = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({
-    color: 0xe7f1f4, roughness: 0.93, flatShading: true,
-  }), 72);
+  const chips = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.48, flatShading: true,
+  }), 175);
   const transform = new THREE.Object3D();
   for (let i = 0; i < chips.count; i += 1) {
     const angle = i * 2.399963;
-    const radius = 0.143 + 0.18 * (((i * 37) % 71) / 71) ** 2;
-    const size = (0.007 + 0.024 * ((i * 7) % 19) / 19) * (radius > .23 ? .56 : 1);
-    transform.position.set(Math.cos(angle) * radius, size * 0.22 + 0.015, Math.sin(angle) * radius);
+    const radius = 0.133 + 0.19 * (((i * 37) % 173) / 173) ** 2;
+    const size = (.0025 + .017 * (((i * 7) % 19) / 19) ** 2) * (radius > .23 ? .53 : 1);
+    transform.position.set(Math.cos(angle) * radius, size*.24 + (radius < .165 ? .025 : .004), Math.sin(angle) * radius);
     transform.rotation.set(.3*Math.sin(i),i*.41,.35*Math.cos(i));
     transform.scale.set(size * 1.55, size * 0.58, size);
     transform.updateMatrix();
     chips.setMatrixAt(i, transform.matrix);
+    chips.setColorAt(i,tint.setHex(i%5===0?0x9bc5d4:i%3===0?0xc0dae6:0xf3faff));
   }
   chips.name = 'iceChips';
   chips.receiveShadow = true;
-  hole.add(chips);
+  hole.add(chips,makeWetIce(chips));
   return hole;
 }
 
@@ -117,6 +169,7 @@ export function setHoleSnow(hole, value) {
 // The surface opening stays fixed while the auger and the bottom descend together.
 export function makeBore(template) {
   const root=template.clone();
+  root.getObjectByName('wetIce').visible=false;
   const floor=root.getObjectByName('holeWater');
   floor.material=new THREE.MeshStandardMaterial({color:0x91abb6,roughness:.72});
   const chips=root.getObjectByName('iceChips');

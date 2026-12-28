@@ -1,5 +1,5 @@
-import {recordComparison} from './73-records.js?v=book3';
-import { createFreshProfile } from './17-storage.js?v=betaBalance1';
+import {recordComparison} from './73-records.js?v=lake28b';
+import { createFreshProfile } from './17-storage.js?v=lake28b';
 const API = 'https://mumariha-rwgherg-7qfs.onreza.app/api/';
 const ACCOUNT_KEY = 'mumarikha.account.v1';
 const GAME_KEY = 'mumarikha.journal.v1';

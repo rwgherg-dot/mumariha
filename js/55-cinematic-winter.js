@@ -170,7 +170,8 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
     mirrorReady:{value:0},mirrorClip:{value:new T.Matrix4()},lakeMirror:{value:null},
   };
   Object.assign(sky.material.uniforms,uniforms);
-  const waterFX=createWaterSurface(uniforms);
+  const poolDay={value:1};
+  const waterFX=createWaterSurface(uniforms,poolDay);
   let target,enabled=false,options={},width=0,next=0;
   const post={enabled:false,bloom:1,sharp:0,shafts:1,haze:0,aurora:0};
   function apply(settings,materials) {
@@ -202,13 +203,14 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
       shafts:settings.shafts/100,haze:settings.haze/100});
   }
   function update(time,seconds,light,weather,sun) {
+    uniforms.polarSeconds.value=seconds;
+    poolDay.value=light;
     if(!enabled)return;
     const clear=1-weather.cloud, warm=sun.warm*clear;
     const dawn=time<840;
     const strength=polarActivity(seconds,light,clear,options.aurora);
     uniforms.polarAurora.value=post.aurora=strength;
     uniforms.polarDawn.value=dawn?1:0;
-    uniforms.polarSeconds.value=seconds;
     uniforms.polarDrift.value=T.MathUtils.smoothstep(weather.gustWind,5,21)*(.25+.75*weather.snowfall);
     ambient.groundColor.lerp(iceSky,.23*light).lerp(violet,warm*.55*light);
     const darkness=1-light;
@@ -275,7 +277,7 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
 
 // Hole clones share one material. The line's world-space impact restricts
 // waves to the occupied hole without per-hole materials or simulation writes.
-function createWaterSurface(uniforms) {
+function createWaterSurface(uniforms,poolDay) {
   const impact={value:new T.Vector3()};
   const surfaces=[];
   let active=false;
@@ -301,35 +303,46 @@ function createWaterSurface(uniforms) {
       `);
     };
     water.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{polarSeconds:uniforms.polarSeconds,impact});
+      Object.assign(shader.uniforms,{polarSeconds:uniforms.polarSeconds,impact,poolDay});
       shader.vertexShader='varying vec4 pool;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         pool=vec4(position.xy,(modelMatrix*vec4(position,1.)).xz);
       `);
-      shader.fragmentShader='varying vec4 pool; uniform vec3 impact; uniform float polarSeconds;\n'+shader.fragmentShader
+      shader.fragmentShader='varying vec4 pool; uniform vec3 impact; uniform float polarSeconds, poolDay;\n'+shader.fragmentShader
         .replace('#include <normal_fragment_maps>',`
           #include <normal_fragment_maps>
+          vec2 delta=pool.zw-impact.xy;
+          float d=length(delta);
+          float wake=impact.z*(1.-smoothstep(.015,.24,d));
+          float t=polarSeconds;
+          vec2 p=pool.xy/.128;
+          vec2 chop=vec2(sin(dot(p,vec2(4.,9.))-t*1.7),
+                         sin(dot(p,vec2(-7.,13.))+t*1.2));
+          float crest=d*141.-t*7.6+.55*chop.x+.25*chop.y;
+          float rings=(sin(crest)+.24*sin(2.2*crest))*wake;
+          vec2 slope=rings*delta/max(d,.001)+chop*.13;
           #ifdef SUPER_WINTER
-            vec2 delta=pool.zw-impact.xy;
-            float radius=length(pool.xy);
-            float d=length(delta);
-            float wake=impact.z*(1.-smoothstep(.02,.38,d));
-            float t=polarSeconds;
-            vec2 chop=vec2(sin(dot(pool.xy,vec2(67.,41.))-t*2.1),
-                           sin(dot(pool.xy,vec2(-29.,78.))+t*1.6));
-            float crest=d*86.-t*6.4+.49*chop.x+.25*chop.y;
-            float rings=(sin(crest)+.24*sin(2.2*crest))*wake*.085;
-            vec2 slope=rings*delta/max(d,.001)+chop*.013;
-            normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));
+            normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y)*.085);
           #endif
         `).replace('#include <opaque_fragment>',`
-          #ifdef SUPER_WINTER
-            float edge=smoothstep(.127,.252,radius+.009*chop.x);
-            float glint=smoothstep(.028,.081,dot(slope,vec2(.81,.59)));
-            float skyLight=clamp(outgoingLight.g*22.,.065,1.);
-            outgoingLight*=mix(vec3(.69,.8,.86),vec3(.78,1.58,1.48),edge);
-            outgoingLight+=vec3(.16,.27,.39)*skyLight*(glint+.16*edge+.08*chop.y+.08);
-          #endif
+          // Refracted ice wall, broken skylight and a thin wet lip inside the bore.
+          float radius=length(p);
+          vec3 eye=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+          vec2 wallUV=p+vec2(eye.x,-eye.z)*.25+.044*slope;
+          float edge=smoothstep(.63,1.04,length(wallUV)+.017*chop.x);
+          float flute=sin(83.*p.x+11.*chop.x)*sin(56.*p.y+chop.y);
+          float wetRim=smoothstep(.855,.98,radius+.018*chop.y);
+          float skyBand=p.y+.16*p.x+.17*slope.y+.06*chop.x;
+          float sheen=smoothstep(-.18,.94,skyBand);
+          float glint=smoothstep(.22,.76,dot(slope,vec2(.57,.82))+.12*chop.x);
+          float fleck=sin(54.*skyBand+3.*chop.y+1.5*t);
+          float daylight=.075+.925*poolDay;
+          outgoingLight*=vec3(.68,.86,.88);
+          outgoingLight+=daylight*(
+             vec3(.048,.157,.193)*edge*(.87+.13*flute)
+            +vec3(.13,.24,.27)*wetRim
+            +vec3(.09,.142,.185)*sheen*(.67+.16*fleck+.17*chop.x)
+            +vec3(.20,.33,.41)*glint*(.68+.32*fleck));
           #include <opaque_fragment>
         `);
     };

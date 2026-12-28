@@ -1,5 +1,5 @@
 import { createMappedForest } from './58-mapped-forest.js?v=base27r';
-import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=night1';
+import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=ice28c';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=terrain6';
 import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=fleet1';
@@ -7,7 +7,7 @@ import { createSnowImprints } from './61-snow-imprints.js?v=ruts1';
 import { createSnowfall } from './52-snowfall.js?v=night1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=night1';
+import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=ice28c';
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=terrain1';
 
 import { waterOutline } from './18-shoreline.js';

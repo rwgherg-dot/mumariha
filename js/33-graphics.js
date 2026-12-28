@@ -1,6 +1,6 @@
 import { mobile } from './66-mobile.js';
 import { Vector3, MathUtils } from 'three';
-import { createFilmCamera } from './55-cinematic-winter.js?v=night1';
+import { createFilmCamera } from './55-cinematic-winter.js?v=ice28c';
 import { SNOW_QUALITY } from './52-snowfall.js?v=night1';
 import { createWinterPost } from './47-winter-post.js?v=night1';
 
