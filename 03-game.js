@@ -6,15 +6,15 @@ import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-l
 import { createHoliday } from './js/49-holiday.js?v=lakeMenus28';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=ruts1';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
-import { createCatchView } from './js/31-catch.js?v=lakeMenus28';
+import { createCatchView } from './js/31-catch.js?v=lakeFish3';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=lakeMenus28';
 import { preloadRoadHistory } from './js/79-road-history.js?v=lakeMenus28';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lakeMenus28';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lakeFish3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=lakeMenus28';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=lakeFish3';
 import { createEquipment } from './js/10-equipment.js?v=base27r';
 import { createNPCs } from './js/09-fishermen.js?v=lakeMenus28';
 import { createGameAudio } from './js/16-audio.js?v=lake28a';

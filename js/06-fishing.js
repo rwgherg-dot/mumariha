@@ -142,10 +142,12 @@ for (const [id,base,sx,sy,sz,body,back,fin] of [
 }
 const fishTemplates = new Map();
 const gltfFishTemplates = new Map();
-const TARGET_LENGTH = { perch: 0.31, bream: 0.34, pike: 0.48, burbot: 0.43, crucian: 0.385 };
+const TARGET_LENGTH = { perch: 0.31, bream: 0.34, pike: 0.48, burbot: 0.43, crucian: 0.385,
+  roach: .272, zander: .383, ruff: .219, 'silver-bream': .269, ide: .343, berch: .325,
+  dace: .285, rudd: .278, bleak: .242, chub: .364, whitefish: .361 };
 // New models were prepared with a canonical X length, Y up. Their original
 // head direction is explicit, rather than guessed from their longest axis.
-const PREPARED_FISH = { pike: -1, bream: -1, crucian: 1 };
+const PREPARED_FISH = Object.fromEntries(Object.keys(TARGET_LENGTH).map(id => [id, id === "crucian" ? 1 : -1]));
 function prepareSwimGeometry(mesh,headSign) {
   const geo=mesh.geometry,position=geo.attributes.position;
   if(!position || geo.morphAttributes.position?.length)return;
@@ -220,13 +222,21 @@ function normalizeGltfFish(root, speciesId) {
 
 import('../assets/vendor/three-addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
   const loader = new GLTFLoader();
-  for (const species of FISH) {
-    if (!TARGET_LENGTH[species.id]) continue;
-    const url = new URL(`../assets/models/${species.id}.glb${PREPARED_FISH[species.id]?'?v=fishmodels2':''}`, import.meta.url).href;
-    loader.load(url, ({ scene }) => {
-      gltfFishTemplates.set(species.id, normalizeGltfFish(scene, species.id));
-    }, undefined, () => {});
+  // Bound simultaneous image decoding and mesh preparation on mobile.
+  const pending = [...FISH];
+  async function loadNext() {
+    while (pending.length) {
+      const { id } = pending.shift();
+      try {
+        const url = new URL(`../assets/models/${id}.glb?v=lakeFish3`, import.meta.url);
+        const { scene } = await loader.loadAsync(url.href);
+        gltfFishTemplates.set(id, normalizeGltfFish(scene, id));
+      } catch {
+        // Keep the procedural fallback for this species.
+      }
+    }
   }
+  return Promise.all([loadNext(), loadNext()]);
 }).catch(() => {});
 let scales;
 
