@@ -175,8 +175,8 @@ export function createUI(document) {
       label='E';
       headline=target?.label;
       hint=context.holidayHint;
-    } else if(context.trader==='cafe'){
-      label='E';headline='Заказать еду';hint='Горячая еда и чай в термос';
+    } else if(context.trader==='door'||context.trader==='cafe'){
+      label='E';headline=target?.label;hint='';
     } else if(context.trader==='rental'){
       label='E';headline=context.rentalLabel;hint=context.rentalInfo;
     } else if (context.trader==='map') {

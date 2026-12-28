@@ -1,3 +1,4 @@
+import { createTableMenus } from './83-table-menu.js?v=book1';
 import { mobile } from './66-mobile.js';
 import * as T from 'three';
 import { loadWinterMaterial } from './43-winter-materials.js?v=plaza2';
@@ -672,22 +673,54 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     const mesh=new T.Mesh(geo,mat);mesh.castShadow=mat!==m.cafeGlass;mesh.receiveShadow=mat!==m.cafeGlass;
     cafeDoor.add(mesh);for(const g of parts)g.dispose();
   }
-  let cafeDoorOpen=false;
-  // Door movement starts well before a walking player reaches the gap.
-  // The doorway is never collision-locked, so lag or pausing cannot trap
-  // anyone inside. The leaf swings inward alongside the left wall.
+  const hingeX=lodgeOrigin.x+cafeDoor.position.x,hingeZ=lodgeOrigin.z+cafeDoor.position.z;
+  let doorTarget=0;
+  const menus=createTableMenus(root,box,m);
+  function hitsLeaf(x,z,radius,angle=cafeDoor.rotation.y){
+    const dx=x-hingeX,dz=z-hingeZ;
+    if(Math.abs(dx)>dw+radius+.12||Math.abs(dz)>dw+radius+.12)return false;
+    const c=Math.cos(angle),s=Math.sin(angle),along=dx*c-dz*s;
+    const end=Math.max(-along,along-dw,0),side=Math.max(0,Math.abs(dx*s+dz*c)-.065);
+    return end*end+side*side<radius*radius;
+  }
+  function inSwing(p,angle){
+    if(!p||Math.abs(p.y-cafeWalkY)>2.7)return false;
+    const x=p.x-hingeX,z=(hingeZ-p.z)*Math.sign(angle);
+    // Quarter-disc swept by the door, including the two radial edges.
+    return (x>=0&&z>=0&&x*x+z*z<(dw+.41)**2)||
+      hitsLeaf(p.x,p.z,.34,0)||hitsLeaf(p.x,p.z,.34,angle);
+  }
+  const cafeAccess={
+    menus,blocks:hitsLeaf,
+    get open(){return doorTarget!==0;},
+    aimed(p,dir){
+      if(Math.abs(p.y-cafeWalkY)>2.7)return false;
+      const dx=hingeX+dw/2-p.x,dz=hingeZ-p.z;
+      const range=Math.hypot(dx,dz);
+      if(range>2.25||Math.abs(dx)>1.65)return false;
+      const aimedAt=(x,z)=>dir.x*x+dir.z*z>.68*Math.hypot(x,z);
+      return aimedAt(dx,dz)||aimedAt(dx+dw*(Math.cos(cafeDoor.rotation.y)-.5),dz-dw*Math.sin(cafeDoor.rotation.y));
+    },
+    toggle(p,visitors=[]){
+      if(Math.hypot(p.x-hingeX-dw/2,p.z-hingeZ)>2.25||Math.abs(p.y-cafeWalkY)>2.7)return false;
+      if(Math.abs(doorTarget-cafeDoor.rotation.y)>.03)return false;
+      const next=doorTarget?0:(p.z>=hingeZ?1:-1)*Math.PI/2;
+      if(inSwing(p,next||doorTarget)||visitors.some(v=>inSwing(v,next||doorTarget)))return false;
+      doorTarget=next;
+      return true;
+    },
+  };
   function updateCafeDoor(camera,dt,visitors=[]){
-    if(!camera)return;
-    const wx=lodgeOrigin.x+doorX,wz=lodgeOrigin.z+cafeFront;
-    const nearby=(p,rx,rz)=>p&&Math.abs(p.x-wx)<rx&&Math.abs(p.z-wz)<rz&&
-      (!Number.isFinite(p.y)||Math.abs(p.y-cafeWalkY)<2.8);
-    const rx=cafeDoorOpen?2.45:2.15,rz=cafeDoorOpen?3.05:2.55;
-    // Each client also observes nearby remote players, so the shared door
-    // remains open for someone entering while another player is watching.
-    cafeDoorOpen=nearby(camera.position,rx,rz)||visitors.some(p=>nearby(p,rx,rz));
-    cafeDoor.rotation.y=M.damp(cafeDoor.rotation.y,cafeDoorOpen?1.62:0,11,Math.max(0,dt));
-    if(cafeDoorOpen&&(nearby(camera.position,1.10,.85)||visitors.some(p=>nearby(p,1.10,.85))))
-      cafeDoor.rotation.y=Math.max(cafeDoor.rotation.y,1.53);
+    const a=cafeDoor.rotation.y;
+    if(a===doorTarget)return;
+    const next=M.damp(a,doorTarget,13,Math.max(0,dt));
+    // Stop closing if a player steps into the opening during the swing.
+    if(!doorTarget&&(hitsLeaf(camera?.position.x,camera?.position.z,.34,next)||
+      visitors.some(p=>hitsLeaf(p.x,p.z,.34,next)))){
+      doorTarget=Math.sign(a)*Math.PI/2;
+      return;
+    }
+    cafeDoor.rotation.y=Math.abs(next-doorTarget)<.003?doorTarget:next;
   }
   // The floor top is flush with the entrance landing (only ~2 cm change).
   box(m.stone,doorX,cafeFloor+.045,cafeFront+.19,1.55,.09,.38);
@@ -707,10 +740,11 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     const chair=(x,z,yaw=0)=>{
       const c=Math.cos(yaw),s=Math.sin(yaw);
       const part=(mat,u,Y,v,w,h,d)=>box(mat,x+c*u+s*v,S+Y,z-s*u+c*v,w,h,d,0,yaw);
-      for(const a of [-1,1])for(const b of [-1,1])part(m.wood,a*.145,.29,b*.145,.055,.37,.055);
+      for(const a of [-1,1])for(const b of [-1,1])part(m.wood,a*.15,.2825,b*.15,.055,.355,.055);
       part(m.wood,0,.49,0,.38,.07,.37);part(m.prop[3],0,.535,0,.345,.045,.34);
-      for(const a of [-1,1])part(m.wood,a*.15,.78,-.15,.048,.53,.055);
-      part(m.wood,0,1.01,-.15,.38,.12,.064);
+      for(const a of [-1,1])part(m.wood,a*.15,.78,-.166,.048,.55,.055);
+      part(m.wood,0,.995,-.166,.38,.15,.064);
+      part(m.wood,0,.81,-.166,.34,.075,.05);
       solid(x,z,.41,.42,yaw);
     };
     function table(x,z,seed){
@@ -718,22 +752,24 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       box(m.wood,x,S+.81,z,1.14,.085,.84);
       solid(x,z,1.14,.84);
       for(const side of [-1,1]){
-        const xx=x+side*.77;chair(xx,z,side*Math.PI/2);
+        const xx=x+side*.82;chair(xx,z,-side*Math.PI/2);
       }
       // Two mugs and a napkin holder, very small and understated.
       for(const side of [-1,1]){
-        const cx=x+side*.28,cz=z+.09*side;
+        const cx=x+side*.416,cz=z+.09*side;
         cylinder(m.cream,cx,S+.894,cz,.047,.085,.047,10);
         cylinder(m.dark,cx,S+.939,cz,.038,.007,.038,9);
         box(m.cream,cx+.056,S+.90,cz,.035,.042,.016);
       }
-      box(m.prop[seed%m.prop.length],x,S+.88,z-.22,.115,.10,.08);
+      box(m.prop[seed%m.prop.length],x,S+.9025,z-.302,.115,.10,.08);
+      menus.place(x,S+.8525,z+.025);
     }
     for(let i=0;i<4;i++)table(annex.x+(i%2===0?-2.66:2.66),annex.z+(i<2?.92:-.96),i);
     const {x:bx,z:bz,w:counterW,d:counterD}=lodgeCafeCounter;
     solid(bx,bz,counterW,counterD);
     box(m.verticalBoards,bx,S+.54,bz,2.65,.91,.72);
     box(m.wood,bx,S+1.025,bz,2.80,.13,.82);
+    menus.place(bx,S+1.09,bz+.105,true);
     box(m.iron,bx+.80,S+1.18,bz,.35,.23,.34);box(m.dark,bx+.80,S+1.225,bz+.19,.23,.10,.03);
     for(const Y of [1.32,1.79,2.25]){
       box(m.wood,bx,S+Y,cafeBack+.23,2.76,.08,.37);
@@ -1375,5 +1411,5 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
   }
   updateLighting(1);
-  return {root,applyGraphics,updateLighting,prepareLighting,landscape,cafeShelter,deckVehicleBounds,deckHeight(x,z){const X=x-lodgeOrigin.x,Z=z-lodgeOrigin.z;for(const profile of deckProfiles){const h=profile(X,Z);if(h!==null)return h;}return null;}};
+  return {root,applyGraphics,updateLighting,prepareLighting,landscape,cafeAccess,cafeShelter,deckVehicleBounds,deckHeight(x,z){const X=x-lodgeOrigin.x,Z=z-lodgeOrigin.z;for(const profile of deckProfiles){const h=profile(X,Z);if(h!==null)return h;}return null;}};
 }

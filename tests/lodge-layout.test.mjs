@@ -60,6 +60,7 @@ test('pedestrian routes connect arrival, cafe, rentals and all three kiosks',()=
     const target=[x,z+(kind==='tree'?-3.2:kind==='rental'?-2.1:1.9)];
     const route=kind==='rental'?[start,[6.3,3.8],target]:
       kind==='tree'?[start,[-4,2.5],target]:[start,[2.8,-1.7],[x,-1.7],target];
+    if(kind==='cafe')route[route.length-1]=[x,lodgeCafeFront+.85];
     assert.equal(pathClear(route,walk),null,kind);
   }
 });
@@ -168,6 +169,18 @@ test('cafe doorway, floor, counter service and exit use real geometry on both de
   const {x,z,w,d}=lodgePlan.cafe,front=lodgeCafeFront;
   const customer=lodgeServices.cafe[1]+1.75;
   const path=[[x,front+2.2],[x,front+.8],[x,front-.5],[x,customer]];
+  const access=village.cafeAccess,door=scene.getObjectByName('Дверь кафе');
+  const visitor=dz=>{const [X,Z]=lodgePoint(x,front+dz);return {x:X,y:village.deckHeight(X,Z),z:Z};};
+  const outside=visitor(.85),inside=visitor(-1.85);
+  const camera={position:new T.Vector3(outside.x,outside.y+1.62,outside.z)};
+  const advance=()=>{for(let i=0;i<20;i++)village.updateLighting(0,camera,.05,[outside]);};
+  advance();
+  assert.equal(door.rotation.y,0,'proximity alone never opens the door');
+  assert.equal(walk(x,front),false,'closed door blocks entry');
+  assert.ok(access.aimed(outside,{x:0,z:-1}));
+  assert.ok(access.toggle(visitor(.506)),'can open when standing right against the leaf');
+  advance();assert.ok(door.rotation.y>1.5);
+  assert.equal(access.toggle(visitor(.1)),false,'cannot close through a player');
   assert.equal(pathClear(path,walk),null,'entry and central aisle');
   assert.equal(pathClear(path.slice().reverse(),walk),null,'exit');
   assert.equal(fit(x,front),false,'no snowmobile through cafe door');
@@ -184,15 +197,13 @@ test('cafe doorway, floor, counter service and exit use real geometry on both de
   const [wx,wz]=lodgePoint(...lodgeServices.cafe);
   assert.ok(Math.hypot(npc.position.x-wx,npc.position.z-wz)<.001);
   assert.equal(npc.position.y,floor);
-  const camera={position:new T.Vector3(...[wx,floor+1.65,lodgePoint(x,front+.5)[1]])};
-  const door=scene.getObjectByName('Дверь кафе');
-  assert.ok(door);
-  for(let i=0;i<20;i++)village.updateLighting(0,camera,.05);
-  assert.ok(door.rotation.y>1.5,'opens automatically');
-  camera.position.z=lodgePoint(x,front+6)[1];
-  for(let i=0;i<20;i++)village.updateLighting(0,camera,.05);
-  assert.ok(door.rotation.y<.03,'closes when empty');
-  const visitor={x:wx,y:floor,z:lodgePoint(x,front+.5)[1]};
-  for(let i=0;i<20;i++)village.updateLighting(0,camera,.05,[visitor]);
-  assert.ok(door.rotation.y>1.5,'opens for remote visitor');
+  assert.equal(access.menus.books.length,5);
+  const book=access.menus.nearest({...inside,x:inside.x+1.1},{x:1,z:0});
+  assert.equal(book?.name,'Меню на столе');
+  assert.equal(access.menus.nearest(visitor(-2.6),{x:0,z:-1})?.name,'Меню на стойке');
+  assert.ok(access.toggle(inside));advance();
+  assert.equal(walk(x,front),false,'manual close');
+  assert.ok(access.toggle(inside));advance();
+  assert.ok(door.rotation.y< -1.5,'opens away from player inside');
+  assert.equal(pathClear(path.slice().reverse(),walk),null);
 });

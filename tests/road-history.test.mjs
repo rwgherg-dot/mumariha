@@ -41,8 +41,8 @@ test('baked sparse field is compatible with current road network and contains re
     liveMin=Math.min(liveMin,surface.fieldAt(x+dx,z+dz,f));
     liveDepth=Math.max(liveDepth,f[0]);liveRim=Math.max(liveRim,f[1]);
   }
-  assert.ok(liveDepth<deep*.85&&liveMin>min&&liveRim<rim*.85);
-  assert.ok(liveDepth>.04,'Historic machinery still leaves a visible physical rut');
+  assert.ok(liveDepth<.052&&liveMin>min&&liveRim<.032);
+  assert.ok(liveDepth>.025,'Historic machinery still leaves a visible physical rut');
   createRoadHistory(clearance,{loadScans:false,prepared:surface});
   let reapplied=0;
   for(let dz=-6;dz<6;dz+=.20)for(let dx=-6;dx<6;dx+=.20){
@@ -62,7 +62,7 @@ test('the real junction retains layered traffic; plaza and surrounding untouched
       profiles.push(roadHistoryProfile(surface,xx,zz,p));
     }
   }
-  assert.ok(relief>.045&&Math.max(...profiles)-Math.min(...profiles)>.06);
+  assert.ok(relief>.02&&relief<.053&&Math.max(...profiles)-Math.min(...profiles)>.02);
   for(let x=-22;x<23;x+=1.2)for(let z=-14;z<15;z+=1.2){
     const [xx,zz]=lodgePoint(x,z),p=clearance.roadProjection(xx,zz);
     if(p.plazaGap<=.4||p.gap>.16)assert.equal(roadHistoryProfile(surface,xx,zz,p),0);

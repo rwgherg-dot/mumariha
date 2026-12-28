@@ -1,9 +1,9 @@
 import { createMappedForest } from './58-mapped-forest.js?v=base27r';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=ice28c';
 import * as THREE from 'three';
-import { createSnowDeformation } from './56-snow-deformation.js?v=softRuts1';
-import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=softRuts1';
-import { createSnowImprints } from './61-snow-imprints.js?v=softRuts1';
+import { createSnowDeformation } from './56-snow-deformation.js?v=book1';
+import { snowSink, supportPressure, compressionVariation } from './60-snowmobile-contact.js?v=book1';
+import { createSnowImprints } from './61-snow-imprints.js?v=book1';
 import { createSnowfall } from './52-snowfall.js?v=cafeWalk1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
@@ -13,8 +13,8 @@ import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepar
 import { waterOutline } from './18-shoreline.js';
 import { createTerrainStream } from './76-terrain-stream.js?v=ruts1';
 import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=ruts1';
-import { createVillage, createTerrainClearance } from './19-village.js?v=cafeWalk1';
-import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=softRuts1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=book1';
+import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=book1';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight,lodgeCafeContains } from './63-lodge-layout.js?v=cafeWalk1';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
@@ -398,7 +398,7 @@ function makeMatteSnow(material,layers,winter) {
           // scanned lugs cast their own normal response, not grey stripes.
           float grainHeight=(rNoise(sw*13.8+vec2(4.,8.))-.5)*.0042*
             oldWear.z*(1.-smoothstep(.028,.12,footprint));
-          float treadHeight=-.017*oldWear.x+grainHeight;
+          float treadHeight=-.007*oldWear.x+grainHeight;
           vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
           vec3 rX=cross(sy,normal),rY=cross(normal,sx);
           float det=dot(sx,rX);
@@ -422,7 +422,7 @@ function makeMatteSnow(material,layers,winter) {
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>'snow-traffic-relief-v13';
+  material.customProgramCacheKey=()=>'snow-traffic-relief-v14';
   return material;
 }
 
@@ -615,8 +615,11 @@ function addTerrain(scene, texture, clearance, snowLayers, winter, roadSurface) 
   // Deformed patches sample the exact same fine triangles, masks and normals
   // as the undisplaced tiles. No masking ribbon can hide the deformation.
   const heights=grid.column(F.height),looseDepth=grid.column(F.depth),bankWeights=grid.column(F.bank);
+  // The actual old traffic field remains available after building the grid.
+  // Sample the signed relief so crossing a ridge compresses its loose crest.
+  const rutAt=(x,z)=>Math.max(0,-roadSurface.fieldAt(x,z));
   const deformation=createSnowDeformation(scene,material,gx,gz,heights,looseDepth,bankWeights,null,null,
-    (x,z)=>shoreDistance(x,z)>0&&!lodgeCafeContains(x,z,.13),{grid,fields:F});
+    (x,z)=>shoreDistance(x,z)>0&&!lodgeCafeContains(x,z,.13),{grid,fields:F,rutAt});
   const tileSize=32,tiles=[];
   let tileNumber=0;
   for(let row=0;row<nz-1;row+=tileSize)for(let col=0;col<nx-1;col+=tileSize){
@@ -705,7 +708,9 @@ function addTerrain(scene, texture, clearance, snowLayers, winter, roadSurface) 
     const soft=grid.sample(x,z,F.depth);
     const firmness=soft>0&&contact==="ski"?(noise(x*.76+19,z*.76-4)-.5)*.16:0;
     const pressure=contact==="sled"&&loaded?.45:supportPressure(contact)+firmness;
-    return Math.max(0,grid.sample(x,z,F.height)+.04-Math.max(snowSink(soft,pressure,grid.sample(x,z,F.packed)),deformation.offsetAt(x,z)));
+    const packed=grid.sample(x,z,F.packed);
+    const sink=snowSink(soft,pressure,packed,packed>.01?rutAt(x,z):0)*compressionVariation(x,z);
+    return Math.max(0,grid.sample(x,z,F.height)+.04-Math.max(sink,deformation.offsetAt(x,z)));
   };
   return {updateTerrain:createTerrainStream(tiles),terrainHeight:heightAt,surfaceHeight,vehicleSurfaceHeight,
     snowPacking:(x,z)=>grid.sample(x,z,F.packed),snowDepth:(x,z)=>grid.sample(x,z,F.depth),deformation,ground:material};
@@ -1272,7 +1277,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
     canDrill(x, z) {
       return shoreDistance(x, z) < -0.65;
     },
-    surfaceHeight,vehicleSurfaceHeight,imprints,
+    surfaceHeight,vehicleSurfaceHeight,imprints,cafeAccess:village.cafeAccess,
     isInCafe(x,z,y){return lodgeCafeContains(x,z)&&(!Number.isFinite(y)||(y>=village.cafeShelter.minY&&y<=village.cafeShelter.maxY));},
     canImprint(x,z){return !lodgeCafeContains(x,z,.13)&&shoreDistance(x,z)>-2;},
     deformSnow(x,z,yaw,steer,kind,loaded,previous){return !lodgeCafeContains(x,z,.13)&&shoreDistance(x,z)>-2?deformation.stamp(x,z,yaw,steer,kind,loaded,previous):[];},

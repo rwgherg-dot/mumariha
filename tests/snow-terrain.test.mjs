@@ -141,7 +141,7 @@ test('actual raycast, mixed index ranges, material and deformed snow share one s
   assert.equal(geometry.userData.snowLOD.far,false);
   assert.ok(geometry.userData.snowLOD.active>0);
   assert.equal(geometry.drawRange.start,0);
-  assert.ok(def.offsetAt(0,-.8)>.025);
+  assert.ok(def.offsetAt(0,-.8)>.019&&def.offsetAt(0,-.8)<.041);
   const firstCount=patch.geometry.drawRange.count;
   assert.ok(firstCount>0);
   assert.notDeepEqual(geometry.index.array,original);

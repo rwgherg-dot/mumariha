@@ -48,9 +48,9 @@ test('distinct belt, ski and sled footprints, with actual steering and runner lo
 });
 test('compaction leaves load-bearing snow, even in a tall drift',()=>{
   assert.equal(snowSink(0,1),0);
-  assert.ok(snowSink(.24,.93)>.05&&snowSink(.24,.93)<.07);
-  assert.ok(snowSink(0,.93,1)>.01&&snowSink(0,.93,1)<.02);
-  assert.ok(snowSink(.7,.93)<.125);
+  assert.ok(snowSink(.24,.93)>.04&&snowSink(.24,.93)<.05);
+  assert.ok(snowSink(0,.93,1)>.025&&snowSink(0,.93,1)<.033);
+  assert.ok(snowSink(.7,.93)<.072);
   const base=(x,z)=>z>0?.60:.08;
   const support=(x,z,kind)=>base(x,z)-snowSink(z>0?.65:0,supportPressure(kind));
   const climb=sampleSnowmobileSupport(support,0,.4,0),level=sampleSnowmobileSupport(support,0,-2,0);
@@ -62,13 +62,13 @@ test('deformation follows three contact patches, including tile seams, and recov
     const {deformation:d,ground,scene}=fixture(spacing);
     const original=ground.index.array.slice();
     assert.ok(d.stamp(0,0,0).length);
-    assert.ok(d.offsetAt(0,-.75)>.075&&d.offsetAt(0,-.75)<.13);
+    assert.ok(d.offsetAt(0,-.75)>.045&&d.offsetAt(0,-.75)<.07);
     assert.ok(d.offsetAt(.45,1.10)>.025&&d.offsetAt(-.45,1.10)>.025);
     assert.ok(d.offsetAt(0,1.10)<.025);
     assert.equal(d.offsetAt(.85,1.10),0);
     assert.ok(Math.abs(d.offsetAt(-.00001,-.8)-d.offsetAt(.00001,-.8))<.001);
     for(let i=1;i<=16;i++)d.stamp(0,i*.45,0);
-    const before=d.offsetAt(0,2);assert.ok(before>.075);
+    const before=d.offsetAt(0,2);assert.ok(before>.045);
     assert.ok(d.offsetAt(.45,2)>.024);
     d.tick(410);assert.ok(d.offsetAt(0,2)>0&&d.offsetAt(0,2)<before);
     d.tick(621);assert.equal(d.offsetAt(0,2),0);
@@ -76,13 +76,13 @@ test('deformation follows three contact patches, including tile seams, and recov
     assert.deepEqual(ground.index.array,original);
   }
   const {deformation:d}=fixture(1.8,4,(x,z)=>z<.4);
-  d.stamp(0,0,0);assert.ok(d.offsetAt(0,-.8)>.075);
+  d.stamp(0,0,0);assert.ok(d.offsetAt(0,-.8)>.045);
   assert.equal(d.offsetAt(.45,1.10),0);
 });
 test('hull deforms snow without leaving a track-sized trench',()=>{
   const {deformation:d}=fixture(1.8);
   d.stamp(0,0,0,0,'sled',true);
-  assert.ok(d.offsetAt(0,0)>.04&&d.offsetAt(0,0)<.14);
+  assert.ok(d.offsetAt(0,0)>.018&&d.offsetAt(0,0)<.035);
   assert.ok(d.offsetAt(.30,0)>d.offsetAt(0,0));
   assert.equal(d.offsetAt(.73,0),0);
 });
@@ -92,7 +92,7 @@ test('bounded geometry pool continues deforming new snow after long drives',()=>
     d.tick(i*.1);
     d.stamp((i%105)*1.78-92,Math.floor(i/105)*4.3-7,0);
   }
-  assert.ok(d.offsetAt((419%105)*1.78-92,Math.floor(419/105)*4.3-7-.75)>.07);
+  assert.ok(d.offsetAt((419%105)*1.78-92,Math.floor(419/105)*4.3-7-.75)>.038);
   assert.ok(scene.children[0].geometry.drawRange.count<=320*24*24*6);
 });
 test('surface projection stores actual world-space records, caps overlaps, ages and resets',()=>{
@@ -242,8 +242,8 @@ test('single ski utility sled rests on the centre runner and on two separate bel
 test('packed road gets actual shallow deformation even with no loose powder',()=>{
   const {deformation:d}=fixture(1.8,4,()=>true,true);
   d.stamp(0,0,0);
-  assert.ok(d.offsetAt(0,-.75)>.009&&d.offsetAt(0,-.75)<.020);
-  assert.ok(d.offsetAt(.45,1.10)>.004&&d.offsetAt(.45,1.10)<.012);
+  assert.ok(d.offsetAt(0,-.75)>.024&&d.offsetAt(0,-.75)<.032);
+  assert.ok(d.offsetAt(.45,1.10)>.011&&d.offsetAt(.45,1.10)<.019);
   assert.equal(d.offsetAt(.85,1.10),0);
   const old=d.offsetAt(0,-.75);
   for(let i=0;i<30;i++)d.stamp(0,0,0);
@@ -254,7 +254,7 @@ test('compressed track has a rounded cross-section, small unevenness and bounded
   const {deformation:d}=fixture(1.8);
   for(let i=-6;i<=6;i++)d.stamp(0,i*.30,0);
   const a=d.offsetAt(0,0),b=d.offsetAt(.17,0),c=d.offsetAt(.29,0);
-  assert.ok(a>.075&&a<.125);
+  assert.ok(a>.045&&a<.068);
   assert.ok(a>b&&b>c&&c>0, [a,b,c].join(', '));
   assert.ok(Math.abs(d.offsetAt(0,.4)-d.offsetAt(0,.8))>.0005);
   assert.equal(d.offsetAt(.85,0),0);
@@ -276,4 +276,13 @@ test('physical compression follows slow motion before the next tread stamp',()=>
     local.vehicle.z=.5;traces.update(.016,{},local);
     assert.equal(imprints.count,1);
   }finally{globalThis.document=doc;}
+});
+
+test('old wheel floors leave only a few mm of additional give and scans use full rib spacing',()=>{
+  assert.equal(SCAN_REPEAT,.078*96);
+  const bare=snowSink(0,.93,1);
+  for(const old of [.01,.02,.03,.046]){
+    const extra=snowSink(0,.93,1,old);
+    assert.ok(extra<bare&&extra>0&&old+extra<=Math.max(.033,old+.003));
+  }
 });

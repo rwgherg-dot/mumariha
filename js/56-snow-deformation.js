@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeContactPressure, contactBounds, snowSink, compressionVariation } from './60-snowmobile-contact.js?v=softRuts1';
+import { makeContactPressure, contactBounds, snowSink, compressionVariation } from './60-snowmobile-contact.js?v=book1';
 
 // Only replace coarse ground cells that have actually been driven over.
 // The rest of the terrain keeps its original geometry and draw calls.
@@ -17,7 +17,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   const nx=gx.length,nz=gz.length;
   const tileIds=new Int32Array(nx*nz).fill(-1),offsets=new Int32Array(nx*nz);
   const indexCounts=new Int32Array(nx*nz);
-  const {grid,fields}=options;
+  const {grid,fields,rutAt}=options;
   const tiles=[],active=new Map(),slots=[],free=[];
   const geom=new THREE.BufferGeometry();
   const attr=(name,size)=>{const a=new THREE.BufferAttribute(new Float32Array(CAP*V*size),size).setUsage(THREE.DynamicDrawUsage);geom.setAttribute(name,a);return a;};
@@ -180,7 +180,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
         const base=cell?cell.base[n]:sample(heights,k,u/DIV,v/DIV);
         // Keep a little packed-road compression, but never push the
         // shoreline below its actual driving surface.
-        const amount=Math.min(Math.max(0,base+.035),snowSink(loose,pressure,pack)*compressionVariation(px,pz));
+        const amount=Math.min(Math.max(0,base+.035),snowSink(loose,pressure,pack,pack>.01&&rutAt?rutAt(px,pz):0)*compressionVariation(px,pz));
         if(amount<.0005)continue;
         if(!cell){
           if(!canCompress(px,pz))continue;

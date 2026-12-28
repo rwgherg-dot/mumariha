@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=softRuts1';
+import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=book1';
 
 // World-space imprint lookup. Each occupied 8m tile has 64 one-metre cells,
 // each holding only a handful of nearby contact records. The shader samples
@@ -9,7 +9,9 @@ import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.
 const TILE=8, SIDE=8, REFS=8, INDEX_WIDTH=SIDE*SIDE*REFS/4;
 const TILE_LIMIT=192, RECORD_LIMIT=4096, RECORD_WIDTH=256, RECORD_TEXELS=4;
 const RECORD_ROWS=RECORD_LIMIT*RECORD_TEXELS/RECORD_WIDTH;
-export const TREAD_PITCH=.078, SCAN_REPEAT=TREAD_PITCH*24;
+// The 512 × 2048 scan has ~96 bars down its long axis (21 px per lug).
+// Mapping all of it to 24 lugs collapsed four ribs into each model pitch.
+export const TREAD_PITCH=.078, SCAN_REPEAT=TREAD_PITCH*96;
 export const IMPRINT_LIFE=620;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const wrap=(v,m)=>((v%m)+m)%m;
@@ -110,7 +112,15 @@ export function createSnowImprints(area,{loadScans=true}={}){
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(yaw))return;
     const sled=kind==='sled';
     previous=previousContact(x,z,previous);
-    const bounds=contactBounds(x,z,yaw,sled?'sled':'vehicle',previous);
+    const bounds=contactBounds(x,z,yaw,kind,previous);
+    // Only the thin segment between two centres contributes to the overlay.
+    // Avoid evicting valid earlier tread samples with future empty AABBs.
+    if(previous&&!sled){
+      bounds.minX=Math.max(bounds.minX,Math.min(previous.x,x)-1.24);
+      bounds.maxX=Math.min(bounds.maxX,Math.max(previous.x,x)+1.24);
+      bounds.minZ=Math.max(bounds.minZ,Math.min(previous.z,z)-1.24);
+      bounds.maxZ=Math.min(bounds.maxZ,Math.max(previous.z,z)+1.24);
+    }
     const minX=clamp(Math.floor(bounds.minX-ox),0,w*TILE-1),maxX=clamp(Math.floor(bounds.maxX-ox),0,w*TILE-1);
     const minZ=clamp(Math.floor(bounds.minZ-oz),0,h*TILE-1),maxZ=clamp(Math.floor(bounds.maxZ-oz),0,h*TILE-1);
     if(bounds.maxX<ox||bounds.minX>=ox+w*TILE||bounds.maxZ<oz||bounds.minZ>=oz+h*TILE)return;
@@ -239,7 +249,11 @@ float imprintScan(vec2 uv,float pixel){
   vec4 c=textureGrad(imprintColor,uv,du,dv);
   float grey=dot(c.rgb,vec3(.2126,.7152,.0722));
   float relief=textureGrad(imprintBump,uv,du,dv).r;
-  return c.a*clamp((.925-grey)*2.65+(.52-relief)*1.25,0.,.48);
+  // Midtones of the nearly white albedo are ~0.88 in linear space.
+  // Read only the scanned grooves. A diffuse white source is neutral.
+  float grooves=smoothstep(.018,.185,.91-grey);
+  float crevice=smoothstep(.015,.16,.50-relief);
+  return c.a*clamp(grooves*.79+crevice*.35,0.,1.);
 }
 float imprintTread(float phase,float pixel){
   // Fallback only: one set of straight transverse ribs, never over the real scan.
@@ -280,7 +294,7 @@ vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float pac
   float fallback=imprintReady>.5?0.:imprintTread(phase,pixel)*.21;
   // The terrain already depresses beneath the track on soft snow.
   // Only narrow crevice shading remains in this separate material pass.
-  float value=mask*(mix(.025,.038,packedSurface)+scan*.32+fallback*.35)*(.85+.22*grain);
+  float value=mask*(mix(.018,.026,packedSurface)+scan*.30+fallback*.64)*(.85+.22*grain);
   float outside=max(max(-along,along-len),0.);
   float score=-abs(lateral)-outside*4.;
   return vec4(value,score,mask,0.);
@@ -377,7 +391,7 @@ vec3 snowImprintShade(vec2 sw,float packedSurface){
   // Cool ambient crevice shadow, not a black/grey layer covering the
   // sculpted snow and its existing lighting. A fresh mark is still
   // readable on packed snow; loose ground has physical depression too.
-  return vec3(1.)-clamp(max(shade,trackShade),0.,.25)*vec3(1.0,.79,.51);
+  return vec3(1.)-clamp(max(shade,trackShade),0.,.32)*vec3(1.0,.88,.71);
 }
 `;
 

@@ -275,11 +275,11 @@ export function createGraphics(onChange) {
         refresh();
       }
     },
-    render(game, cleanView=false) {
+    render(game, cleanView=false, inspection=null) {
       const {renderer, world, scene, camera} = game;
       const filming = cleanView && settings.cinematic;
       const now = performance.now();
-      const view = filmCamera(game, filming ? settings.film : 0, now);
+      const view = inspection || filmCamera(game, filming ? settings.film : 0, now);
       const secondaryTerrain=settings.cinematic||settings.shadows||settings.reflections||settings.extreme;
       world.updateTerrain(view,secondaryTerrain?{padding:128}:false);
       // Roads and shoulders now stream with terrain on every graphics preset.
@@ -292,8 +292,9 @@ export function createGraphics(onChange) {
       renderer.toneMappingExposure=settings.brightness/100*adapt;
       try {
         if (view !== camera) camera.visible = false;
-        if (settings.cinematic) world.captureLake(renderer, view, now);
-        if (post) {
+        if (settings.cinematic && !inspection) world.captureLake(renderer, view, now);
+        // Keep small type clear of film grading, glare and depth of field.
+        if (post && !inspection) {
           if (post.render(scene, view, world.postLight, filming ? settings.focus : 0)) return;
           post.dispose();
           post = null;
@@ -326,7 +327,7 @@ export function createGraphics(onChange) {
         if (settings.counter && screen === 'playing') counter.textContent = '— FPS';
       }
       if (covered) return false;
-      const menuLimit=screen==='playing'?0:screen==='specimen'?45:mobile?10:20;
+      const menuLimit=screen==='playing'?0:screen==='specimen'||screen==='cafe'?45:mobile?10:20;
       const limit=settings.limit&&menuLimit?Math.min(settings.limit,menuLimit):settings.limit||menuLimit;
       if (limit) {
         const interval = 1000 / limit;

@@ -8,7 +8,7 @@ import {buildTrafficNetwork,wheelStrokes,trafficHash,trafficWave,trafficSmooth} 
 // Historic track volume is quantised at <1 mm: geometric height is sampled
 // from this very field, and remains in low graphics and dynamic snow patches.
 const TILE=6, RES=5, N=TILE*RES, P=N+2, DEPTH=.30, RIDGE=.19;
-const ROAD_RUT_SCALE=.52, ROAD_RIM_SCALE=.66;
+const ROAD_RUT_SCALE=.17, ROAD_RIM_SCALE=.16;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=trafficSmooth,lerp=(a,b,t)=>a+(b-a)*t;
 const byte=x=>Math.round(clamp(x,0,1)*255);
@@ -380,7 +380,7 @@ export function roadHistoryProfile(surface,x,z,projection,out=null){
   // The compacted bed is already graded. Only add local variation and ruts.
   const crust=.029*groundVariation(x,z,3.8,812)+.018*groundVariation(x,z,1.33,912)+
     .012*groundVariation(x,z,.49,7128);
-  return edge*(crust+old);
+  return edge*(crust*.40+old);
 }
 
 // The age-resolved baked field already contains broad ruts and the
@@ -502,7 +502,7 @@ vec4 oldRoadWear(vec2 world,vec2 dx,vec2 dy,float pack,out vec2 roadRelief){
   float compact=field.b*limit,grit=field.a*limit;
   float crystals=rNoise(world*5.7+vec2(7.1,1.8));
   float drift=rNoise(world*.68+vec2(-4.3,1.7));
-  float ice=compact*smoothstep(.16,.68,field.r)*smoothstep(.24,.83,rNoise(world*.88+vec2(39.,8.)))*(.92-.65*grit);
+  float ice=compact*smoothstep(.16,.68,field.r/${ROAD_RUT_SCALE.toFixed(3)})*smoothstep(.24,.83,rNoise(world*.88+vec2(39.,8.)))*(.92-.65*grit);
   float tread=0.;
   if(sharp>.001){
     // Discrete per-imprint coordinates reconstruct sub-texel positions in

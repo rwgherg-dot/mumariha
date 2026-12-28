@@ -12,12 +12,12 @@ export function skiYaw(steer,side){
 }
 // A compacted tread should resemble pressed snow, not an excavated trench.
 // Even deep powder still carries the chassis on the underlying snow.
-export function snowSink(looseDepth,pressure,packed=0){
+export function snowSink(looseDepth,pressure,packed=0,oldRut=0){
   const depth=Math.max(0,Number(looseDepth)||0);
-  const loose=Math.min(depth*.26,.105+.025*smooth(.28,.85,depth));
-  // A cleared road retains a thin compressible crust. Its 2cm snow layer
-  // is not the same as the deep powder used for walking resistance.
-  const crust=.018*clamp(Number(packed)||0,0,1);
+  const loose=Math.min(depth*.19,.060+.016*smooth(.28,.85,depth));
+  // Ordinary tyre grooves and a fresh belt share the same pressure budget.
+  // On existing wheel floors the remaining crust yields by a few mm.
+  const crust=Math.max(.003,.032-Math.max(0,oldRut))*clamp(Number(packed)||0,0,1);
   return Math.max(loose,crust)*clamp(pressure,0,1);
 }
 // Stable, metre-scale variations in compaction and crumbly edges.

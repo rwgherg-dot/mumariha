@@ -1,16 +1,17 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,fleet,vehicleById} from './js/68-career.js?v=betaBalance1';
 import {createCareerUI} from './js/70-career-ui.js?v=splash28';
-import { createCafe, coolDown } from './js/67-cafe.js?v=cafeWalk1';
+import { createBookReader } from './js/83-table-menu.js?v=book1';
+import { coolDown } from './js/67-cafe.js?v=book1';
 import { lodgeServiceApproach } from './js/63-lodge-layout.js?v=cafeWalk1';
 import { createHoliday } from './js/49-holiday.js?v=splash28';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=softRuts1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=book1';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
 import { createCatchView } from './js/31-catch.js?v=splash28';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=softRuts1';
-import { preloadRoadHistory } from './js/79-road-history.js?v=softRuts1';
+import { createWorld } from './js/04-world.js?v=book1';
+import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=splash28';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
@@ -20,12 +21,12 @@ import { createNPCs } from './js/09-fishermen.js?v=splash28';
 import { createGameAudio } from './js/16-audio.js?v=lake28a';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=lake28b';
 import { createAccount } from './js/24-account.js?v=lake28b';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=cafeWalk1';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=book1';
 import { createMarketUI } from './js/23-market-ui.js?v=tackle2';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=ice28c';
+import { createGraphics } from './js/33-graphics.js?v=book1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=betaBalance1';
 
@@ -35,7 +36,7 @@ const root = find('game');
 const ui = createUI(document);
 const storage = createStorage();
 const account = createAccount(document, storage);
-const openCafe=createCafe(storage,updateMenuBalance,()=>changeScreen('playing'));
+const cafeReader=createBookReader(storage,updateMenuBalance,()=>changeScreen('playing'));
 const progression=createCareerUI(storage,account,()=>game,updateMenuBalance);
 const marketUI = createMarketUI(document,storage,closeMarket,()=>game?.fishing.tipUpStock());
 const menuBalances = document.querySelectorAll('[data-menu-balance]');
@@ -118,7 +119,8 @@ function resize() {
   canvas.style.width = portrait ? width + 'px' : '';
   canvas.style.height = portrait ? height + 'px' : '';
   canvas.style.margin = portrait ? 'auto' : '';
-  const ratio = graphics.pixelRatio(width, height);
+  const scale = graphics.pixelRatio(width, height);
+  const ratio = screen==='cafe'?Math.max(scale,Math.min(1,Math.sqrt(1500000/(width*height)))):scale;
   if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)
       || game.renderer.getPixelRatio() !== ratio) {
     game.renderer.setDrawingBufferSize(width, height, ratio);
@@ -156,7 +158,10 @@ function changeScreen(next) {
   updateMenuBalance();
   if(next==='pause') pauseUpdatedAt=-Infinity;
   if (screen === 'market' && next !== 'market') {marketUI.hide();game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);}
-  if(screen==='cafe'&&next!=='cafe')game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);
+  if(screen==='cafe'&&next!=='cafe'){
+    cafeReader.close();
+    game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);
+  }
   if(screen==='playing'&&next!=='playing')game?.fishing.clearFishAim();
   if(screen!==next)storage.flushRentalTime();
   if(game)game.previousTime=null;
@@ -176,7 +181,9 @@ function changeScreen(next) {
   if(next==='graphics')find('frame-report').textContent=stalls
     ? 'За сеанс · '+stalls+' задержек от 100 мс. Максимум · '+Math.round(slowest)+' мс\n'+lastStall
     : 'За сеанс не было задержек от 100 мс во время игры.';
+  const readingChanged=(screen==='cafe')!==(next==='cafe');
   screen = next;
+  if(readingChanged)resize();
   if(next !== 'playing') setCleanView(false);
   ui.show(next);
   if (next === 'start' || next === 'pause') find(next === 'start' ? 'start' : 'resume').focus({ preventScroll: true });
@@ -619,6 +626,9 @@ function aimedTrader(phase = game.fishing.state.phase) {
   if (game.transport.mode() || phase !== 'idle') return '';
   const { x,z } = game.player.position;
   const direction = game.player.getForward(game.forward);
+  const access=game.world.cafeAccess;
+  if(access.aimed(game.player.position,direction))return 'door';
+  if(game.world.isInCafe(x,z,game.player.position.y)&&access.menus.nearest(game.player.position,direction))return 'cafe';
   let closest = 4.1;
   let kind = '';
   for (const stand of game.traders) {
@@ -738,7 +748,8 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && game.fishing.aimedIceFish) return {code:'KeyV',label:'Поднять рыбу',secondary:state.nearTipUp?{code:'KeyT',label:'Жерлица'}:null};
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state,gear.inventory);
-  if (trader==='cafe') return {code:'KeyE',label:'Меню кафе'};
+  if (trader==='door') return {code:'KeyE',label:game.world.cafeAccess.open?'Закрыть дверь':'Открыть дверь'};
+  if (trader==='cafe') return {code:'KeyE',label:'Читать меню'};
   if (trader==='tree') return {code:'KeyE',label:game.holiday.label()};
   if(trader==='rental')return {code:'KeyE',label:'Снегоходы'};
   if (trader==='map') return {code:'KeyE', label:game.fishingMap.actionLabel()};
@@ -779,7 +790,17 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
 function interact() {
   const { fishing, player, forward } = game;
   const trader = aimedTrader();
-  if (trader==='cafe') {changeScreen('cafe');openCafe(game.session);return;}
+  if(trader==='door'){
+    if(!game.world.cafeAccess.toggle(player.position,game.transport.getRenderRoster()))ui.toast('Отойди от двери, чтобы она могла повернуться');
+    return;
+  }
+  if(trader==='cafe'){
+    const menus=game.world.cafeAccess.menus;
+    const book=menus.nearest(player.position,player.getForward(forward))||menus.books.find(b=>b.userData.counter);
+    changeScreen('cafe');
+    cafeReader.open(book,game);
+    return;
+  }
   if (trader==='tree') {openHoliday(true);return;}
   if (trader==='rental') {openRental();return;}
   if (trader==='map') { changeScreen('mapshop');game.fishingMap.renderShop();return; }
@@ -1271,7 +1292,7 @@ function frame(now) {
       if (graphics.adapt(now, screen)) resize();
       if (screen === 'specimen') game.catchView.draw(renderer, now);
       else {
-        graphics.render(game,root.classList.contains('clean-view'));
+        graphics.render(game,root.classList.contains('clean-view'),screen==='cafe'?cafeReader.camera(now,camera):null);
       }
     }
     if(playing&&screen==='playing'&&!document.hidden){
