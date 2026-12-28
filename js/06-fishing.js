@@ -771,19 +771,21 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     }
     const previewItem=ITEMS[preview];
     const hypothetical=Boolean(previewItem&&(previewItem.slot==='lure'||previewItem.hook&&previewItem.slot==='supply'));
-    const current=!hypothetical&&Boolean(drop && activeHole && ['waiting','bite'].includes(phase));
+    const inWater=Boolean(drop && activeHole && ['waiting','bite'].includes(phase));
+    const current=!hypothetical && inWater;
     const selected=hypothetical?BAIT.findIndex(b=>b.id===(previewItem.slot==='lure'?'jig':previewItem.id)):selectedBaitIndex();
     const empty=!hypothetical&&!current && amount(selected)<=0;
     const bait=current?usedBait:BAIT[empty?BAIT.length-1:selected];
     const equipped=loadout?.getRig()??Object.fromEntries(Object.entries(STARTER).map(([slot,id])=>[slot,ITEMS[id]]));
-    const gear=current?rig:hypothetical&&previewItem.slot==='lure'?{...equipped,lure:previewItem}:equipped;
+    const baseRig=inWater && rig ? rig : equipped;
+    const gear=current?rig:hypothetical&&previewItem.slot==='lure'?{...baseRig,lure:previewItem}:baseRig;
     const lure=bait.id==='jig'?gear?.lure??ITEMS[STARTER.lure]:ITEMS[bait.id];
     const rod=gear?.rod??ITEMS[STARTER.rod];
-    const hole=current?activeHole:findNearby(position);
+    const hole=inWater || phase==='seated'?activeHole:findNearby(position);
     const location=hole?.position??position;
     const hasWater=Boolean(hole || canDrill(location.x,location.z));
     const bottom=hasWater?(hole?bottomAt(hole):Math.max(.7,depthAt?.(location.x,location.z)??2.5)):null;
-    const height=bottom===null?null:current?drop.ready?drop.bottom-drop.depth:drop.clearance:
+    const height=bottom===null?null:inWater?drop.ready?drop.bottom-drop.depth:drop.clearance:
       THREE.MathUtils.clamp(hole?.clearance??.10,0,bottom-.4);
     const water=bottom===null?null:{bottom,depth:bottom-height};
     const hotspot=hasWater&&inHotspot(location),deepZone=hasWater&&inDeepZone(location),deepTrophy=hasWater&&inDeepTrophy(location);

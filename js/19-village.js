@@ -309,11 +309,11 @@ export function createTerrainClearance() {
     // carriageway stays full-width and there are no islands in the plaza.
     const edge=.16*Math.sin(x*.81+z*.37)+.085*Math.sin(x*1.73-z*.92)+.062*Math.sin(x*2.83+z*1.27);
     const edgeGap=g+edge;
-    const packed=Math.max(1-THREE.MathUtils.smoothstep(edgeGap,-.36,.42),apron);
+    const packed=Math.max(1-THREE.MathUtils.smoothstep(edgeGap,-.48,.50),apron);
     // A plough leaves a rounded but steeper face toward the road
     // and a long gentle back into untouched snow, not a wide pancake.
     const mound=.12*Math.sin(x*.48+z*.37)+.07*Math.sin(x*1.53-z*.73);
-    const shoulder=THREE.MathUtils.smoothstep(edgeGap,-.16,.60+mound)*
+    const shoulder=THREE.MathUtils.smoothstep(edgeGap,-.16,.92+mound)*
       (1-THREE.MathUtils.smoothstep(edgeGap,1.05+mound,2.62+mound));
     const roadBank=shoulder*protect*(1-apron);
     const perimeter=lodgeEdgeBankWeight(x,z)*(1-packed)*THREE.MathUtils.smoothstep(plazaGap,.35,1.45);

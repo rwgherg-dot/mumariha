@@ -1,26 +1,26 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,fleet,vehicleById} from './js/68-career.js?v=betaBalance1';
-import {createCareerUI} from './js/70-career-ui.js?v=hudFlags28';
+import {createCareerUI} from './js/70-career-ui.js?v=lakeMenus28';
 import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
 import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27r';
-import { createHoliday } from './js/49-holiday.js?v=hudFlags28';
+import { createHoliday } from './js/49-holiday.js?v=lakeMenus28';
 import { createSnowTracks } from './js/44-snow-tracks.js?v=ruts1';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
-import { createCatchView } from './js/31-catch.js?v=hudFlags28';
+import { createCatchView } from './js/31-catch.js?v=lakeMenus28';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=ruts2';
-import { preloadRoadHistory } from './js/79-road-history.js?v=ruts2';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=tackle3';
+import { createWorld } from './js/04-world.js?v=lakeMenus28';
+import { preloadRoadHistory } from './js/79-road-history.js?v=lakeMenus28';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lakeMenus28';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=hudFlags28';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=lakeMenus28';
 import { createEquipment } from './js/10-equipment.js?v=base27r';
-import { createNPCs } from './js/09-fishermen.js?v=hudFlags28';
+import { createNPCs } from './js/09-fishermen.js?v=lakeMenus28';
 import { createGameAudio } from './js/16-audio.js?v=lake28a';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=betaBalance1';
 import { createAccount } from './js/24-account.js?v=betaBalance1';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=hudFlags28';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=lakeMenus28';
 import { createMarketUI } from './js/23-market-ui.js?v=tackle2';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
@@ -149,7 +149,9 @@ function recordStall(total,simulation,render,gap){
   slowest=Math.max(slowest,total);
   lastStall='Последний кадр · '+Math.round(total)+' мс\nИгра · '+Math.round(simulation)+' мс\nВызов отрисовки · '+Math.round(render)+' мс\nМежду кадрами · '+Math.round(gap)+' мс';
 }
+let actionsReturn='playing';
 function changeScreen(next) {
+  if(next==='actions' && screen!=='actions') actionsReturn=screen==='pause'?'pause':'playing';
   if (next === 'admin' && !game?.admin.allowed) return;
   if (screen === 'admin' && next !== 'admin') desk.hide();
   updateMenuBalance();
@@ -261,7 +263,7 @@ async function launch() {
     world.update(0,camera);
     graphics.render(game);
     const {renderer,scene}=game;
-    if(renderer.compileAsync){
+    if(renderer.compile){
       try{
         // Use the live scene for lighting. Visit only active renderables,
         // including those behind the camera, without attaching them twice.
@@ -289,7 +291,10 @@ async function launch() {
         await world.prepareLighting(async level=>{
           label.textContent=['Озеро','Берег','База'][level]+' · '+(3-level)+' / 3';
           await nextPaint();
-          await renderer.compileAsync(batch,camera,scene);
+          // Streaming can dispose a material between compileAsync polls.
+          // Queue the programs, then let the overview render resolve them.
+          renderer.compile(batch,camera,scene);
+          await nextPaint();
           try{
             renderer.shadowMap.autoUpdate=false;
             renderer.setScissor(0,0,1,1);
@@ -933,7 +938,10 @@ function refreshForecast(now=performance.now()){
   if(!game)return;
   const {world,fishing,player}=game;
   const weather=world.state;
-  ui.renderForecast(fishing.getForecast(player.position,weather,find('forecast-method').value,find('forecast-preview').value),weather,[60,180].map(seconds=>({seconds,weather:world.weatherForecast(seconds)})));
+  const method=find('forecast-method').value;
+  const forecast=fishing.getForecast(player.position,weather,method,find('forecast-preview').value);
+  if(forecast.hypothetical) forecast.baseline=fishing.getForecast(player.position,weather,method);
+  ui.renderForecast(forecast,weather,[60,180].map(seconds=>({seconds,weather:world.weatherForecast(seconds)})));
   forecastUpdatedAt=now;
 }
 function openFish(from) {
@@ -956,7 +964,8 @@ function escape() {
   else if (screen === 'journal') changeScreen(journalReturn);
       else if (screen === 'fish') changeScreen(fishReturn);
   else if (screen === 'rooms') changeScreen(roomsReturn);
-  else if (['gear', 'drink', 'actions', 'pause', 'specimen', 'catch'].includes(screen)) changeScreen('playing');
+  else if (screen==='actions') changeScreen(actionsReturn);
+  else if (['gear', 'drink', 'pause', 'specimen', 'catch'].includes(screen)) changeScreen('playing');
   else if (screen !== 'site' && siteMode) home();
 }
 
@@ -1056,7 +1065,7 @@ for (const button of document.querySelectorAll('[data-item]')) button.addEventLi
   updateGear();
 });
 for (const button of document.querySelectorAll('[data-pause]')) button.addEventListener('click', () => changeScreen('pause'));
-for (const button of document.querySelectorAll('[data-resume]')) button.addEventListener('click', () => changeScreen('playing'));
+for (const button of document.querySelectorAll('[data-resume]')) button.addEventListener('click', () => changeScreen(screen==='actions'?actionsReturn:'playing'));
 for (const button of document.querySelectorAll('[data-game-action]')) button.addEventListener('click', () => {
   changeScreen('playing');
   const code=button.dataset.gameAction;

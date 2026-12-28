@@ -15,6 +15,13 @@ function text(element,value){if(element.textContent!==value)element.textContent=
 export function createForecastUI(document){
   const find=id=>document.getElementById(id);
   const rows=new Map();
+  const filter=find('forecast-filter');
+  let positiveOnly=true;
+  function filterRows(){
+    filter.setAttribute('aria-pressed',String(positiveOnly));
+    for(const {row} of rows.values()) row.hidden=positiveOnly && row.dataset.available==='false';
+  }
+  filter.addEventListener('click',()=>{positiveOnly=!positiveOnly;filterRows();});
   const preview=find('forecast-preview');
   for(const [category,label] of [['jig','Мормышки'],['spoon','Блёсны'],['balance','Балансиры'],['bait','Наживки']]){
     const group=document.createElement('optgroup');group.label=label;
@@ -25,6 +32,8 @@ export function createForecastUI(document){
   }
   const tabs=[...document.querySelectorAll('[data-fish-tab]')];
   function selectFishTab(tab){
+    const container=find('fish-screen').querySelector?.('.page-body');
+    if(container) container.scrollTop=0;
     for(const button of tabs){
       const active=button.dataset.fishTab===tab;
       button.setAttribute('aria-pressed',String(active));
@@ -52,7 +61,10 @@ export function createForecastUI(document){
         const row=document.createElement('li'),head=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),meter=document.createElement('div'),bar=document.createElement('i');
         head.className='forecast-row';meter.className='forecast-meter';meter.setAttribute('aria-hidden','true');
         label.textContent=stock.name+(id==='burbot'?' (ночь)':'');head.append(label,value);meter.append(bar);row.append(head,meter);
-        list.append(row);rows.set(id,{row,value,bar});
+        const delta=document.createElement('small');
+        delta.className='forecast-delta';
+        row.append(delta);
+        list.append(row);rows.set(id,{row,value,bar,delta});
       }
     }
     find('forecast-preview-label').hidden=preview.hidden=Boolean(f.tipUp);
@@ -66,10 +78,25 @@ export function createForecastUI(document){
     text(find('forecast-real'),percent(f.realChance));
     text(find('forecast-cycle-label'),f.tipUp?'Интервал проверки жерлицы':'Базовый цикл новой снасти');
     text(find('forecast-interval'),f.tipUp?(f.interval[0]%60===0?number.format(f.interval[0]/60)+' мин':f.interval[0]+' с'):f.interval.every(Number.isFinite)?Math.round(f.interval[0])+'–'+Math.round(f.interval[1])+' с':'Клёв остановлен');
-    text(find('forecast-explainer'),f.tipUp?'Доли видов при поднятии флажка. Жерлица проверяет клёв через указанный интервал; снег и ветер не меняют частоту проверок.':'Вероятность для выбранной приманки, а не для всего озера. 0% — вид не берёт эту приманку или недоступен сейчас. Сравни другие приманки в списке выше.');
+    text(find('forecast-explainer'),f.baseline?'Изменение доли в процентных пунктах относительно приманки «'+f.baseline.bait+'». Оснастка остаётся прежней.':f.tipUp?'Доли видов при поднятии флажка. Погода не меняет частоту проверок.':'Доли видов при настоящей поклёвке. Зависят от приманки и условий.');
+    text(filter,f.baseline?'С шансом хотя бы у одной':'Только с шансом');
+    const ranked=[...rows.keys()].sort((a,b)=>(f.weights[b]||0)-(f.weights[a]||0));
+    const best=ranked[0];
+    text(find('forecast-leader'),f.weights[best]>0?'Чаще всего · '+FISH_STOCK[best].name+' '+percent(f.weights[best]):'');
+    const order=ranked.join(',');
+    if(list.dataset.order!==order){
+      list.dataset.order=order;
+      list.replaceChildren(...ranked.map(id=>rows.get(id).row));
+    }
     for(const [id,entry] of rows){
       const p=f.weights[id]||0;
       text(entry.value,percent(p));entry.row.dataset.zero=String(p===0);
+      const before=f.baseline?.weights[id]||0;
+      const diff=Math.round((p-before)*1000)/10;
+      entry.delta.hidden=!f.baseline || !diff;
+      text(entry.delta,!diff?'':(diff>0?'+':'−')+number.format(Math.abs(diff))+' п. п.');
+      entry.row.hidden=positiveOnly && !p && !before;
+      entry.row.dataset.available=String(Boolean(p||before));
       const width=(Math.min(1,p)*100)+'%';if(entry.bar.style.width!==width)entry.bar.style.width=width;
     }
     metrics(find('forecast-grades'),[['Обычная',percent((f.grades[0]+f.grades[1])/1000)],['Трофейная',percent(f.grades[2]/1000)],['Редкий трофей',percent(f.grades[3]/1000)]]);

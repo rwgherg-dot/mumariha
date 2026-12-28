@@ -1,5 +1,5 @@
 import {personalRecords,recordLines} from './73-records.js?v=book3';
-import {showroom} from './49-holiday.js?v=hudFlags28';
+import {showroom} from './49-holiday.js?v=lakeMenus28';
 import {career, fleet, priceFor, vehicleById} from './68-career.js?v=betaBalance1';
 
 const el=id=>document.getElementById(id);

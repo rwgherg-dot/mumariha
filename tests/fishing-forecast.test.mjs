@@ -43,6 +43,7 @@ test('forecast UI lists every fish, switches all three sections and refreshes wi
   class El{
     constructor(){this.children=[];this.dataset={};this.style={};this.hidden=false;this.textContent='';this.attrs={};}
     append(...nodes){this.children.push(...nodes);}
+    replaceChildren(...nodes){this.children=nodes;}
     get firstElementChild(){return this.children[0];}
     get lastElementChild(){return this.children.at(-1);}
     setAttribute(k,v){this.attrs[k]=v;}
@@ -58,6 +59,21 @@ test('forecast UI lists every fish, switches all three sections and refreshes wi
   ui.selectFishTab('forecast');ui.renderForecast(f,weather,future);
   assert.equal(ids.get('forecast-fish').children.length,16);
   assert.equal(ids.get('forecast-real').textContent,'80%');
+  const species=ids.get('forecast-fish').children;
+  assert.equal(species.filter(r=>!r.hidden).length,Object.values(weights).filter(n=>n>0).length);
+  const first=species[0].children[0].children[1].textContent;
+  assert.ok(Math.abs(parseFloat(first.replace(',','.'))-Math.max(...Object.values(weights))*100)<.06);
+  ids.get('forecast-filter').click();
+  assert.ok(species.every(r=>!r.hidden));
+  const oldWeights={...weights};
+  const key=Object.keys(weights).find(id=>weights[id]>0);
+  const changed={...weights,[key]:0};
+  ui.renderForecast({...f,weights:changed,baseline:{bait:'Живец',weights:oldWeights}},weather,future);
+  ids.get('forecast-filter').click();
+  const lost=ids.get('forecast-fish').children.find(row=>row.lastElementChild.textContent.startsWith('−'));
+  assert.ok(lost && !lost.hidden);
+  assert.equal(lost.firstElementChild.lastElementChild.textContent,'0%');
+  assert.match(ids.get('forecast-explainer').textContent,/Живец/);
   assert.equal(ids.get('forecast-weather-details').children.length,8);
   assert.equal(ids.get('forecast-weather-next').children.length,2);
   ui.renderForecast({...f,feedStatus:{pending:true,seconds:45}},weather,future);

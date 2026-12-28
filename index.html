@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="./mono.css?v=fps11">
   <link rel="stylesheet" href="./cafe.css?v=kitchen4">
   <link rel="stylesheet" href="./career.css?v=betaBalance1">
-  <link rel="stylesheet" href="./guidance.css?v=pause28">
+  <link rel="stylesheet" href="./guidance.css?v=forecast28">
   <script type="importmap">
  {
     "imports": {
@@ -43,7 +43,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" src="./03-game.js?v=ruts2"></script>
+  <script id="game-module" type="module" src="./03-game.js?v=lakeMenus28"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -620,7 +620,7 @@
               <select id="forecast-preview"><option value="">Текущая приманка</option></select>
               <div class="forecast-context">
                 <strong id="forecast-bait"></strong><p id="forecast-location"></p>
-                <p id="forecast-conditions"></p><p id="forecast-note" hidden></p>
+                <p id="forecast-conditions"></p><p id="forecast-leader"></p><p id="forecast-note" hidden></p>
               </div>
               <div class="forecast-metrics">
                 <div><small>Настоящая поклёвка за проверку</small><strong id="forecast-real"></strong></div>
@@ -628,7 +628,10 @@
               </div>
             </div>
             <div class="forecast-report">
-              <h3>Какой вид клюнет</h3>
+              <div class="forecast-heading">
+                <h3>Что клюёт</h3>
+                <button type="button" id="forecast-filter" aria-controls="forecast-fish" aria-pressed="true">Только с шансом</button>
+              </div>
               <p id="forecast-explainer">Доли среди настоящих поклёвок, а не гарантия улова.</p>
               <ul id="forecast-fish" class="forecast-species"></ul>
               <h3>Размер рыбы при поклёвке</h3>

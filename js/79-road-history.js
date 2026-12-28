@@ -373,7 +373,8 @@ export function roadHistoryProfile(surface,x,z,projection,out=null){
   }
   const edge=(1-smooth(-.52,.12,projection.gap))*smooth(.4,2.1,projection.plazaGap);
   const old=surface.fieldAt(x,z,out);
-  const crust=.086+.029*groundVariation(x,z,3.8,812)+.018*groundVariation(x,z,1.33,912)+
+  // The compacted bed is already graded. Only add local variation and ruts.
+  const crust=.029*groundVariation(x,z,3.8,812)+.018*groundVariation(x,z,1.33,912)+
     .012*groundVariation(x,z,.49,7128);
   return edge*(crust+old);
 }
