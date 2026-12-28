@@ -105,6 +105,45 @@ const fishTemplates = new Map();
 const gltfFishTemplates = new Map();
 const TARGET_LENGTH = { perch: 0.31, bream: 0.34, pike: 0.48, burbot: 0.43 };
 
+const PREPARED_FISH = Object.fromEntries(Object.keys(TARGET_LENGTH).map(id => [id, -1]));
+function prepareSwimGeometry(mesh,headSign) {
+  const geo=mesh.geometry,position=geo.attributes.position;
+  if(!position || geo.morphAttributes.position?.length)return;
+  const left=new Float32Array(position.count*3),right=new Float32Array(position.count*3);
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i);
+    const t=THREE.MathUtils.clamp((-headSign*x-.04)/.46,0,1);
+    // Keep head/shoulders steady; bending grows along the rear body.
+    const theta=.58*t*t,span=Math.max(0,-headSign*x-.04);
+    for(const [delta,sign] of [[left,-1],[right,1]]){
+      const a=theta*sign;
+      delta[i*3]=(-headSign*span)*(Math.cos(a)-1)+z*Math.sin(a);
+      delta[i*3+2]=headSign*span*Math.sin(a)+z*(Math.cos(a)-1);
+    }
+  }
+  geo.morphTargetsRelative=true;
+  geo.morphAttributes.position=[new THREE.BufferAttribute(left,3),new THREE.BufferAttribute(right,3)];
+  mesh.updateMorphTargets();
+  mesh.userData.preparedSwim=true;
+}
+function attachSwimTail(model) {
+  const meshes=[];
+  model.traverse(o=>{if(o.isMesh&&o.userData.preparedSwim&&o.morphTargetInfluences?.length===2)meshes.push(o);});
+  if(!meshes.length)return;
+  const tail=new THREE.Object3D();tail.name='tail';tail.swimMeshes=meshes;
+  model.add(tail);
+}
+function animateTail(tail,angle) {
+  if(!tail)return;
+  if(!tail.swimMeshes){tail.rotation.y=angle;return;}
+  const weight=THREE.MathUtils.clamp(angle/.75,-1,1);
+  for(const mesh of tail.swimMeshes){
+    mesh.morphTargetInfluences[0]=Math.max(0,-weight);
+    mesh.morphTargetInfluences[1]=Math.max(0,weight);
+  }
+}
+
+
 function normalizeGltfFish(root, speciesId) {
   const wrapper = new THREE.Group();
   const box = new THREE.Box3().setFromObject(root);
@@ -117,7 +156,9 @@ function normalizeGltfFish(root, speciesId) {
 
   const aligned = new THREE.Group();
   aligned.add(root);
-  if (axes[0].axis === 'z') aligned.rotation.y = Math.PI / 2;
+  const prepared=PREPARED_FISH[speciesId];
+  if(prepared) aligned.rotation.y=prepared<0?Math.PI:0;
+  else if (axes[0].axis === 'z') aligned.rotation.y = Math.PI / 2;
   else if (axes[0].axis === 'y') aligned.rotation.z = -Math.PI / 2;
 
   const alignedBox = new THREE.Box3().setFromObject(aligned, true);
@@ -129,6 +170,7 @@ function normalizeGltfFish(root, speciesId) {
     if (obj.isMesh) {
       obj.castShadow = true;
       obj.receiveShadow = true;
+      if(prepared)prepareSwimGeometry(obj,prepared);
     }
   });
 
@@ -138,12 +180,21 @@ function normalizeGltfFish(root, speciesId) {
 
 import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
   const loader = new GLTFLoader();
-  for (const species of FISH) {
-    const url = new URL(`../assets/models/${species.id}.glb`, import.meta.url).href;
-    loader.load(url, ({ scene }) => {
-      gltfFishTemplates.set(species.id, normalizeGltfFish(scene, species.id));
-    }, undefined, () => {});
+  // Bound simultaneous image decoding and mesh preparation on mobile.
+  const pending = [...FISH];
+  async function loadNext() {
+    while (pending.length) {
+      const { id } = pending.shift();
+      try {
+        const url = new URL(`../assets/models/${id}.glb?v=lakeFish3`, import.meta.url);
+        const { scene } = await loader.loadAsync(url.href);
+        gltfFishTemplates.set(id, normalizeGltfFish(scene, id));
+      } catch {
+        // Keep the procedural fallback for this species.
+      }
+    }
   }
+  return Promise.all([loadNext(), loadNext()]);
 }).catch(() => {});
 let scales;
 
@@ -318,6 +369,7 @@ function instantiateFish(specimen, shared) {
   const gltfModel = gltfFishTemplates.get(species.id);
   if (gltfModel) {
     const model = gltfModel.clone(true);
+    attachSwimTail(model);
     model.scale.setScalar(species.size * (specimen?.scale ?? 1));
     return model;
   }
@@ -1192,7 +1244,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
         item.model.quaternion.copy(iceQuaternion);
         if (previous < 0) sound.play('splash', .35);
       }
-      if (item.tail) item.tail.rotation.y = Math.sin(step * Math.PI * 4) * hop * energy * .8;
+      animateTail(item.tail, Math.sin(step * Math.PI * 4) * hop * energy * .8);
     }
   }
 
@@ -1213,7 +1265,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     model.position.lerpVectors(landingFrom, handPoint, swing);
     model.position.y = THREE.MathUtils.lerp(landingFrom.y, handPoint.y, lift) + .10 * Math.sin(Math.PI * t);
     model.quaternion.slerpQuaternions(landingRotation, handRotation, swing);
-    if (tail) tail.rotation.y = Math.sin(t * Math.PI * 14) * (1 - t) * .7;
+    animateTail(tail, Math.sin(t * Math.PI * 14) * (1 - t) * .7);
     if (t === 1) finishCatch();
   }
 
@@ -1257,7 +1309,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     model.position.y = -fight.depth;
     const incline = reelHeld ? THREE.MathUtils.lerp(0.10, 1.0, 1 - Math.min(1, fight.depth * 1.55)) : -0.16;
     model.rotation.set(0.15 * Math.sin(fight.swimAngle), fight.swimAngle, incline);
-  if (tail) tail.rotation.y = Math.sin(elapsed * (6.6 + pull * 4.3)) * (0.22 + pull * 0.54);
+  animateTail(tail, Math.sin(elapsed * (6.6 + pull * 4.3)) * (0.22 + pull * 0.54));
 
     if (fight.depth <= SURFACE_DEPTH) {
       fight.depth = 0;
@@ -1380,7 +1432,7 @@ export function createFishing(scene, { canDrill, depthAt, audio = createGameAudi
     if (heldCatch) {
       const twitch = Math.sin(elapsed * 12) * Math.exp(-elapsed / 2.3);
       heldCatch.model.rotation.x = .18 * twitch;
-      if (heldCatch.tail) heldCatch.tail.rotation.y = .46 * twitch;
+      animateTail(heldCatch.tail, .46 * twitch);
     }
     updateShavings(drillState);
     showWaterEffects();

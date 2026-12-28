@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=remote-visibility-3';
+import { createRemoteFishModel, remoteFishModelKey } from './06-fishing.js?v=lakeFish3';
 import { createRodHandle } from './21-tackle-models.js';
 
 const UP = new THREE.Vector3(0, 1, 0);

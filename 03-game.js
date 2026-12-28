@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=shared-world-2';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=manual-auger';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lakeFish3';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=shared-snow-legs';
 import { createTransport } from './js/11-transport.js?v=buran-ski-mounts';
-import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=shared-ice-fish';
+import { createFishing, createRemoteTipUps } from './js/06-fishing.js?v=lakeFish3';
 import { createEquipment } from './js/10-equipment.js?v=smooth-rooms';
 import { createNPCs } from './js/09-fishermen.js?v=tutorial-animations';
 import { createGameAudio } from './js/16-audio.js?v=steady-snowmobile';
