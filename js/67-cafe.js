@@ -29,10 +29,12 @@ export function orderCafe(id,session,cash,pay){
   return true;
 }
 
-export function coolDown(session,dt,storm){
+export function coolDown(session,dt,storm,sheltered=false){
   const protectedTime=Math.min(session.insulated||0,dt);
   session.insulated=(session.insulated||0)-protectedTime;
-  session.warmth=Math.max(.04,session.warmth-(dt-protectedTime)*(.00115+storm*.0021));
+  // The roof stops heat loss, but is not a free warmth refill; food and
+  // tea keep their existing effects, and timed insulation still elapses.
+  if(!sheltered)session.warmth=Math.max(.04,session.warmth-(dt-protectedTime)*(.00115+storm*.0021));
 }
 
 export function createCafe(storage,refreshBalance,leave){

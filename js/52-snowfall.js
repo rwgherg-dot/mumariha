@@ -37,6 +37,8 @@ const vertexShader = `
   uniform float quality;
   uniform float light;
   uniform float countFade;
+  uniform vec4 cafeShelterXZ;
+  uniform vec2 cafeShelterY;
   uniform vec4 lampPosition[3];
   uniform vec4 lampDirection[3];
   uniform vec3 lampPower[3];
@@ -61,6 +63,12 @@ const vertexShader = `
     float fallSpeed = .47+1.05*variation.y;
     float altitude = bottom + mod(position.y*height-bottom-fallTime*fallSpeed + .12*sin(flutterClock)*turbulent,height);
     vec3 world = vec3(ground.x,altitude,ground.y);
+    // Do not generate snow inside the physical cafe. Outdoor flakes are
+    // still visible through its glass and open doorway.
+    if(altitude>=cafeShelterY.x&&altitude<=cafeShelterY.y&&
+       all(greaterThan(world.xz,cafeShelterXZ.xy))&&all(lessThan(world.xz,cafeShelterXZ.zw))){
+      gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
+    }
     vec4 mvPosition = modelViewMatrix * vec4(world,1.);
     float depth = -mvPosition.z;
     // A conservative sprite margin also preserves points touching the viewport.
@@ -165,11 +173,13 @@ const fragmentShader = `
   }
 `;
 
-export function createSnowfall(scene) {
+export function createSnowfall(scene,shelter=null) {
   const common = {
     cameraOrigin: {value:new THREE.Vector3()}, windTravel:{value:new THREE.Vector2()},
     wind:{value:new THREE.Vector2()}, fallTime:{value:0}, weatherTime:{value:0},
     pixelScale:{value:540}, quality:{value:0}, light:{value:1},
+    cafeShelterXZ:{value:shelter?new THREE.Vector4(shelter.minX,shelter.minZ,shelter.maxX,shelter.maxZ):new THREE.Vector4()},
+    cafeShelterY:{value:shelter?new THREE.Vector2(shelter.minY,shelter.maxY):new THREE.Vector2(1,0)},
     lampPosition:{value:Array.from({length:3},()=>new THREE.Vector4())},
     lampDirection:{value:Array.from({length:3},()=>new THREE.Vector4())},
     lampPower:{value:Array.from({length:3},()=>new THREE.Vector3())},

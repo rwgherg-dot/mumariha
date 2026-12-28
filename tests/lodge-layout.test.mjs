@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import {mobile} from '../js/66-mobile.js';
 import { GLTFLoader } from '../assets/vendor/market-three-addons/loaders/GLTFLoader.js';
 import { createVillage,createTerrainClearance } from '../js/19-village.js';
-import { lodgePlan,lodgePoint,lodgeLocal,lodgeServices,lodgeParkingPoint,lodgeServiceApproach,lodgeServiceFront,lodgeCafeFront } from '../js/63-lodge-layout.js';
+import { lodgePlan,lodgePoint,lodgeLocal,lodgeServices,lodgeParkingPoint,lodgeServiceApproach,lodgeServiceFront,lodgeCafeFront,lodgeCafeCounter,lodgeCafeContains } from '../js/63-lodge-layout.js';
 
 const noop=()=>{};
 function setup(){
@@ -81,7 +82,14 @@ test('service cannot be activated from behind a kiosk or across its side wall',(
   }
 });
 test('buildings and fences stop players, garage is open only at the front',()=>{
-  for(const {x,z} of [lodgePlan.main,lodgePlan.cafe,lodgePlan.rental])assert.equal(walk(x,z),false);
+  for(const {x,z} of [lodgePlan.main,lodgePlan.rental])assert.equal(walk(x,z),false);
+  const cafe=lodgePlan.cafe;
+  assert.equal(walk(cafe.x,cafe.z),true,'central cafe aisle');
+  assert.equal(walk(cafe.x,cafe.z-cafe.d/2),false,'cafe rear wall');
+  assert.equal(walk(cafe.x+cafe.w/2,cafe.z),false,'cafe side wall');
+  assert.equal(walk(cafe.x+2.49,lodgeCafeFront),false,'window is not a doorway');
+  assert.equal(walk(cafe.x+2.66,cafe.z+.92),false,'table furniture');
+  assert.equal(walk(lodgeCafeCounter.x,lodgeCafeCounter.z),false,'counter');
   const p=lodgePlan.parking;
   assert.equal(walk(p.x,p.z+p.d/2),false,'rear wall');
   assert.equal(walk(p.x+p.w/2,p.z),false,'side wall');
@@ -143,7 +151,7 @@ test('only broad lighting remains at medium distances, full fixtures restored ne
   update(63);assert.ok(active().length<all.length&&active().length>=3);
   assert.ok(active().some(o=>o.isSpotLight&&o.distance>=20),'central broad lights remain active');
   update(130);assert.equal(active().length,0);
-  update(94);assert.ok(active().length>0&&active().length<all.length);
+  update(mobile?54:94);assert.ok(active().length>0&&active().length<all.length);
   update(0);assert.equal(active().length,all.length);
 });
 test('all six parking numbers occupy their own cells in one batched sign atlas',()=>{
@@ -153,4 +161,38 @@ test('all six parking numbers occupy their own cells in one batched sign atlas',
   const u=sign.geometry.attributes.uv,seen=new Set();
   for(let i=0;i<u.count;i++)seen.add(Math.floor(u.getX(i)*6));
   assert.deepEqual([...seen].sort((a,b)=>a-b),[0,1,2,3,4,5]);
+});
+
+
+test('cafe doorway, floor, counter service and exit use real geometry on both device types',()=>{
+  const {x,z,w,d}=lodgePlan.cafe,front=lodgeCafeFront;
+  const customer=lodgeServices.cafe[1]+1.75;
+  const path=[[x,front+2.2],[x,front+.8],[x,front-.5],[x,customer]];
+  assert.equal(pathClear(path,walk),null,'entry and central aisle');
+  assert.equal(pathClear(path.slice().reverse(),walk),null,'exit');
+  assert.equal(fit(x,front),false,'no snowmobile through cafe door');
+  assert.ok(lodgeCafeContains(...lodgePoint(x,customer)));
+  assert.equal(lodgeCafeContains(...lodgePoint(x,front+.6)),false);
+  assert.equal(lodgeServiceApproach('cafe',...lodgePoint(x,front+.6)),false,'no service through front door');
+  assert.equal(lodgeServiceApproach('cafe',...lodgePoint(x,customer)),true);
+  const floor=village.deckHeight(...lodgePoint(x,customer));
+  const porch=village.deckHeight(...lodgePoint(x,front+.3));
+  assert.ok(Math.abs(floor-porch)<.08,'small floor transition');
+  assert.equal(village.deckHeight(...lodgePoint(x,front-.75)),floor,'fixed floor height');
+  const npc=scene.getObjectByName('cafe-trader');
+  assert.ok(npc&&scene.getObjectByName('map-trader'),'separate staff anchors');
+  const [wx,wz]=lodgePoint(...lodgeServices.cafe);
+  assert.ok(Math.hypot(npc.position.x-wx,npc.position.z-wz)<.001);
+  assert.equal(npc.position.y,floor);
+  const camera={position:new T.Vector3(...[wx,floor+1.65,lodgePoint(x,front+.5)[1]])};
+  const door=scene.getObjectByName('Дверь кафе');
+  assert.ok(door);
+  for(let i=0;i<20;i++)village.updateLighting(0,camera,.05);
+  assert.ok(door.rotation.y>1.5,'opens automatically');
+  camera.position.z=lodgePoint(x,front+6)[1];
+  for(let i=0;i<20;i++)village.updateLighting(0,camera,.05);
+  assert.ok(door.rotation.y<.03,'closes when empty');
+  const visitor={x:wx,y:floor,z:lodgePoint(x,front+.5)[1]};
+  for(let i=0;i<20;i++)village.updateLighting(0,camera,.05,[visitor]);
+  assert.ok(door.rotation.y>1.5,'opens for remote visitor');
 });

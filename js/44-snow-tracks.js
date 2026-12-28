@@ -125,9 +125,9 @@ function boots(scene,world,clock){
     rangeDirty=false;
   }
   function stamp(x,z,yaw,side=0){
-    if(world.isIce(x,z))return;
+    if(world.isIce(x,z)||world.canImprint?.(x,z)===false)return;
     const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
-    const cx=x+rx*side,cz=z+rz*side;if(world.isIce(cx,cz))return;
+    const cx=x+rx*side,cz=z+rz*side;if(world.isIce(cx,cz)||world.canImprint?.(cx,cz)===false)return;
     const packed=world.snowPackingAt?.(cx,cz)??Number(world.isCleared(cx,cz));
     const variation=.85+.15*Math.abs(Math.sin(cx*17.53+cz*31.29));
     const strength=(1-.48*packed)*variation,start=next*V;
@@ -135,7 +135,7 @@ function boots(scene,world,clock){
     for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
       const r=(i/(COLS-1)-.5)*.15,f=(j/(ROWS-1)-.5)*.30;
       const px=cx+rx*r+fx*f,pz=cz+rz*r+fz*f,n=start+j*COLS+i;
-      position[n*3]=px;position[n*3+2]=pz;birth[n]=clock.value;opacity[n]=world.isIce(px,pz)?0:strength;
+      position[n*3]=px;position[n*3+2]=pz;birth[n]=clock.value;opacity[n]=world.isIce(px,pz)||world.canImprint?.(px,pz)===false?0:strength;
     }
     project(next);
     for(const name of ['trailBirth','trailOpacity'])geo.attributes[name].addUpdateRange(start,V);

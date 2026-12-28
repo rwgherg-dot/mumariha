@@ -4,8 +4,8 @@ import { loadWinterMaterial } from './43-winter-materials.js?v=plaza2';
 import { festoonParts } from './65-festoon-model.js';
 import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27r';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
-import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=base27r';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=base27r';
+import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=cafeWalk1';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeCafeDoorWidth, lodgeCafeCounter, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=cafeWalk1';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -20,45 +20,6 @@ function texture(name,color=false){
   t.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;
   t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;textureCache.set(key,t);
   return t;
-}
-// Small warm interior texture, intentionally separate from geometry and mullions.
-// Can be replaced by a licensed photograph/render later without touching any wall.
-function cafeInteriorTexture(){
-  const c=document.createElement('canvas');c.width=512;c.height=384;
-  const g=c.getContext('2d');
-  const wall=g.createLinearGradient(0,0,0,384);
-  wall.addColorStop(0,'#70513b');wall.addColorStop(.38,'#dbad73');wall.addColorStop(1,'#75533c');
-  g.fillStyle=wall;g.fillRect(0,0,512,384);
-  // Cladding and back-wall picture frames in perspective.
-  g.strokeStyle='#825e44';g.lineWidth=2;
-  for(let y=42;y<315;y+=26){g.beginPath();g.moveTo(0,y);g.lineTo(512,y);g.stroke();}
-  for(const [x,y,w,h] of [[45,97,145,116],[340,91,117,104]]){
-    g.fillStyle='#59402c';g.fillRect(x,y,w,h);g.fillStyle='#d5bc8f';g.fillRect(x+7,y+7,w-14,h-14);
-    g.fillStyle='#718375';g.fillRect(x+13,y+h*.47,w-26,h*.39);
-    g.fillStyle='#9ba38e';g.beginPath();g.moveTo(x+13,y+h*.73);g.lineTo(x+w*.43,y+h*.28);g.lineTo(x+w-.13*w,y+h*.73);g.fill();
-  }
-  g.fillStyle='#563a24';g.fillRect(0,287,512,8);
-  g.fillStyle='#6b482d';g.fillRect(0,295,512,89);
-  // Two comfortable tables and a couple of chair backs, not a fully modeled
-  // interior that players cannot enter yet.
-  for(const [x,y,w] of [[93,274,145],[376,287,160]]){
-    g.fillStyle='#543c2b';g.fillRect(x-12,y+5,9,65);g.fillRect(x-w*.38,y+7,10,75);g.fillRect(x+w*.34,y+7,10,70);
-    g.fillStyle='#9c6836';g.beginPath();g.ellipse(x,y,w*.55,17,0,0,Math.PI*2);g.fill();
-    g.fillStyle='#623d24';g.fillRect(x-34,y-38,10,42);g.fillRect(x+25,y-38,9,42);g.fillRect(x-34,y-37,68,9);
-    g.fillStyle='#e7d4a0';g.fillRect(x+7,y-14,13,12);g.fillStyle='#936c46';g.fillRect(x+21,y-12,7,5);
-  }
-  // Diffused warm ceiling light with gently illuminated background, matching
-  // real lamp fixtures rather than flat orange rectangles.
-  for(const x of [105,386]){
-    const halo=g.createRadialGradient(x,78,2,x,95,141);
-    halo.addColorStop(0,'#fff0bebe');halo.addColorStop(.48,'#ffc47155');halo.addColorStop(1,'#ffc47100');
-    g.fillStyle=halo;g.fillRect(x-143,0,286,238);
-    g.fillStyle='#503727';g.fillRect(x-2,0,4,50);g.beginPath();g.moveTo(x-16,47);g.lineTo(x+16,47);g.lineTo(x+31,73);g.lineTo(x-31,73);g.closePath();g.fill();
-    g.fillStyle='#ffe2a6';g.fillRect(x-27,73,54,4);
-  }
-  const glaze=g.createLinearGradient(0,0,512,384);glaze.addColorStop(0,'#ebd1af24');glaze.addColorStop(.5,'#dfcdb811');glaze.addColorStop(1,'#6c737822');
-  g.fillStyle=glaze;g.fillRect(0,0,512,384);
-  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
 // Small original end-grain tile for decorative firewood. It can later be
 // replaced with a licensed PBR end-grain scan without changing dimensions.
@@ -131,12 +92,9 @@ function materials(){
   const dark=standard(0x26373d,.78,.08), iron=standard(0x293138,.55,.42), bronze=standard(0x936a3e,.52,.45);
   const cream=standard(0xcbbba1,.86), inside=standard(0x796451,.89), shelf=standard(0x705543,.8);
   const glass=standard(0xeeb26e,.6,.05,{emissive:0xffae56,emissiveIntensity:.3});
-  // The actual room is visible through clear panes on desktop. On mobile,
-  // keep the same framed exterior and a small baked-style interior texture:
-  // no transparent depth ordering or extra interior lights on weak GPUs.
-  const cafeInterior=mobile?cafeInteriorTexture():null;
-  const cafeGlass=mobile?standard(0xf1daba,.72,.01,{map:cafeInterior,emissiveMap:cafeInterior,emissive:0xffd7a1,emissiveIntensity:.15})
-    :standard(0xc9d2ce,.27,0,{transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide,envMapIntensity:.30,emissive:0x9d8b63,emissiveIntensity:.02});
+  // Real room and transparent double-sided panes on every graphics tier.
+  // Furniture is merged into existing material batches on phones, too.
+  const cafeGlass=standard(0xc9d2ce,.27,0,{transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide,envMapIntensity:.30,emissive:0x9d8b63,emissiveIntensity:.02});
   const shade=standard(0x39464a,.78), bulb=standard(0xffe6ad,.37,.03,{emissive:0xffcd74,emissiveIntensity:2});
   const signFrame=standard(0x171717,.8,.2);
   const logEnd=standard(0xe4c7a3,.95,0,{map:endGrainTexture()});logEnd.userData.logEnd=true;
@@ -459,9 +417,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     const part=(material,u,Y,v,W,H,D)=>{
       const [x,z]=at(u,v);box(material,x,Y,z,W,H,D,0,yaw);
     };
-    // Frame the actual wall opening. Never close a desktop window with an
-    // opaque black square behind it. The mobile proxy keeps its shallow recess.
-    if(cafe&&!mobile){
+    // Actual glazing on desktop and phones: a solid frame, clear aperture.
+    if(cafe){
       for(const side of [-1,1]){
         part(m.dark,side*(w/2+.011),y,.006,.13,h+.17,.13);
         part(m.dark,0,y+side*(h/2+.012),.006,w+.17,.13,.13);
@@ -491,7 +448,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   foundation(main.x,main.z,main.w,main.d,floor);
   foundation(annex.x,annex.z,annex.w,annex.d,cafeFloor);
   solid(main.x,main.z+.28,main.w+.18,main.d+.75);
-  solid(annex.x,annex.z+.06,annex.w+.22,annex.d+.32);
+  // Raised cafe is pedestrian-only; replace its old solid building collider
+  // with the actual walls, staff counter and furniture below.
+  deckVehicleBounds.push([...lodgePoint(annex.x,annex.z),annex.w/2+.12,annex.d/2+.16,0]);
   box(m.siding,main.x,floor+h/2,back,main.w,h,.17);
   box(m.inside,main.x,floor+h/2,back+.12,main.w-.13,h-.08,.09);
   box(m.inside,main.x,floor+.075,main.z,main.w-.12,.095,main.d-.15);
@@ -628,10 +587,10 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   box(m.iron,main.x,eave-.25,front+1.23,main.w+.36,.055,.075);
 
   // Cafe is a distinct, cozy side cottage behind the trading apron.
-  // The closed front entrance opens the existing cafe menu via its service target.
+  // True walk-in interior, with a hinged entrance and a staffed counter.
   const cafeFront=lodgeCafeFront,cafeBack=annex.z-annex.d/2;
   const cafeH=2.91,cafeEave=cafeFloor+cafeH,cafeRise=1.13;
-  // Cafe faces in local coordinates; openings are real cutouts on desktop.
+  // Cafe faces in local coordinates; openings are real cutouts on every device.
   // Lower/upper cladding and trim are the same material as the trading row.
   function cafeFacade(cx,cz,width,yaw,openings){
     const c=Math.cos(yaw),s=Math.sin(yaw);
@@ -641,8 +600,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       const [x,z]=at(u,v);box(material,x,cafeFloor+Y,z,W,H,D,0,yaw);
     };
     const pieces=[];
-    if(mobile)pieces.push([-width/2,width/2,0,cafeH]);
-    else{
+    {
       let end=-width/2;
       for(const {u,w,h,y} of [...openings].sort((a,b)=>a.u-b.u)){
         const left=u-w/2,right=u+w/2,low=Math.max(0,y-h/2),high=Math.min(cafeH,y+h/2);
@@ -655,7 +613,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
     for(const [a,b,low,high] of pieces){
       part(m.siding,(a+b)/2,(low+high)/2,0,b-a,high-low,.18);
-      if(!mobile)part(m.inside,(a+b)/2,(low+high)/2,-.10,b-a,high-low,.055);
+      part(m.inside,(a+b)/2,(low+high)/2,-.10,b-a,high-low,.055);
       for(let y=.36;y<cafeH-.20;y+=.31)if(y>low+.025&&y<high-.025)
         part(m.dark,(a+b)/2,y,.094,b-a,.014,.010);
     }
@@ -669,42 +627,81 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
   }
   cafeFacade(annex.x,cafeFront,annex.w,0,[
-    {u:-2.49,w:1.75,h:1.33,y:1.49},{u:0,w:1.38,h:2.27,y:1.135,door:true},{u:2.49,w:1.75,h:1.33,y:1.49}]);
+    {u:-2.49,w:1.75,h:1.33,y:1.49},{u:0,w:lodgeCafeDoorWidth,h:2.27,y:1.135,door:true},{u:2.49,w:1.75,h:1.33,y:1.49}]);
   cafeFacade(annex.x,cafeBack,annex.w,Math.PI,[{u:-2.35,w:1.57,h:1.22,y:1.54},{u:2.35,w:1.57,h:1.22,y:1.54}]);
   for(const side of [-1,1])cafeFacade(annex.x+side*annex.w/2,annex.z,annex.d,side*Math.PI/2,
     [{u:-1.62,w:1.57,h:1.37,y:1.56},{u:1.62,w:1.57,h:1.37,y:1.56}]);
-  const doorX=annex.x;
-  if(mobile){
-    box(m.dark,doorX,cafeFloor+1.14,cafeFront+.115,1.52,2.30,.14);
-    box(m.wood,doorX,cafeFloor+1.11,cafeFront+.19,1.16,2.17,.085);
-  }else{
-    // Real solid door panels surround a glazed aperture, with a closed
-    // doorway collider. No new interior gameplay is introduced.
-    for(const side of [-1,1]){
-      box(m.dark,doorX+side*.70,cafeFloor+1.15,cafeFront+.115,.13,2.30,.16);
-      box(m.wood,doorX+side*.515,cafeFloor+1.11,cafeFront+.18,.23,2.17,.12);
-    }
-    box(m.wood,doorX,cafeFloor+.61,cafeFront+.18,.98,1.18,.12);
-    box(m.wood,doorX,cafeFloor+2.08,cafeFront+.18,.98,.20,.12);
-    box(m.wood,doorX,cafeFloor+2.24,cafeFront+.14,1.41,.14,.21);
-    box(m.wood,doorX,cafeFloor+.60,cafeFront+.25,.82,.79,.023);
-    box(m.verticalBoards,doorX,cafeFloor+.60,cafeFront+.266,.68,.64,.018);
+  const doorX=annex.x,cafeWalkY=cafeFloor+.105;
+  // Collide with the actual wall perimeter, never with the interior.
+  // The framed opening is 1.27 m clear, more than the .68 m player.
+  const clearDoor=lodgeCafeDoorWidth-.11;
+  for(const side of [-1,1]){
+    solid(annex.x+side*annex.w/2,annex.z,.24,annex.d+.18);
+    const halfWall=(annex.w-clearDoor)/2;
+    solid(doorX+side*(clearDoor/2+halfWall/2),cafeFront,halfWall,.25);
+    box(m.dark,doorX+side*.70,cafeFloor+1.15,cafeFront+.115,.13,2.30,.16);
   }
-  add(m.cafeGlass,new T.PlaneGeometry(.80,.78),doorX,cafeFloor+1.58,cafeFront+.24);
-  box(m.wood,doorX,cafeFloor+1.58,cafeFront+.265,.055,.78,.045);
-  box(m.wood,doorX,cafeFloor+1.58,cafeFront+.265,.8,.060,.045);
-  box(m.iron,doorX+.43,cafeFloor+1.05,cafeFront+.272,.057,.16,.037);
-  box(m.bronze,doorX+.46,cafeFloor+1.09,cafeFront+.298,.16,.035,.059);
-  // A low threshold lies inside the walkable ramp, not an isolated step.
-  box(m.stone,doorX,cafeFloor+.045,cafeFront+.23,1.55,.09,.38);
+  solid(annex.x,cafeBack,annex.w+.18,.25);
+  box(m.wood,doorX,cafeFloor+2.24,cafeFront+.14,1.41,.14,.21);
+  // A real pivoting timber/glass leaf. Keep its rendering separate from
+  // static architecture, but merge its panels by material as well.
+  const cafeDoor=new T.Group();cafeDoor.name='Дверь кафе';
+  cafeDoor.position.set(doorX-clearDoor/2,cafeWalkY,cafeFront+.10);
+  root.add(cafeDoor);
+  const dw=clearDoor,doorParts=new Map();
+  function leaf(mat,g,x,y,z){
+    g.translate(x,y,z);
+    if(!doorParts.has(mat))doorParts.set(mat,[]);
+    doorParts.get(mat).push(g);
+  }
+  const leafBox=(mat,x,y,z,w,h,d)=>leaf(mat,boxUV(new T.BoxGeometry(w,h,d),w,h,d,mat),x,y,z);
+  for(const x of [.095,dw-.095])leafBox(m.wood,x,1.065,0,.19,2.13,.115);
+  leafBox(m.wood,dw/2,.545,0,dw-.38,1.09,.115);
+  leafBox(m.wood,dw/2,2.035,0,dw-.38,.19,.115);
+  for(const side of [-1,1]){
+    leafBox(m.wood,dw/2,.53,side*.068,.82,.82,.027);
+    leafBox(m.verticalBoards,dw/2,.53,side*.088,.76,.76,.018);
+    leafBox(m.wood,dw/2,1.55,side*.065,.055,.83,.038);
+    leafBox(m.wood,dw/2,1.55,side*.065,dw-.38,.055,.038);
+    leafBox(m.iron,dw-.16,1.02,side*.067,.057,.16,.037);
+    leafBox(m.bronze,dw-.21,1.06,side*.099,.16,.035,.059);
+  }
+  leaf(m.cafeGlass,new T.PlaneGeometry(dw-.38,.85),dw/2,1.55,0);
+  for(const [mat,parts] of doorParts){
+    const geo=mergeGeometries(parts,false);
+    const mesh=new T.Mesh(geo,mat);mesh.castShadow=mat!==m.cafeGlass;mesh.receiveShadow=mat!==m.cafeGlass;
+    cafeDoor.add(mesh);for(const g of parts)g.dispose();
+  }
+  let cafeDoorOpen=false;
+  // Door movement starts well before a walking player reaches the gap.
+  // The doorway is never collision-locked, so lag or pausing cannot trap
+  // anyone inside. The leaf swings inward alongside the left wall.
+  function updateCafeDoor(camera,dt,visitors=[]){
+    if(!camera)return;
+    const wx=lodgeOrigin.x+doorX,wz=lodgeOrigin.z+cafeFront;
+    const nearby=(p,rx,rz)=>p&&Math.abs(p.x-wx)<rx&&Math.abs(p.z-wz)<rz&&
+      (!Number.isFinite(p.y)||Math.abs(p.y-cafeWalkY)<2.8);
+    const rx=cafeDoorOpen?2.45:2.15,rz=cafeDoorOpen?3.05:2.55;
+    // Each client also observes nearby remote players, so the shared door
+    // remains open for someone entering while another player is watching.
+    cafeDoorOpen=nearby(camera.position,rx,rz)||visitors.some(p=>nearby(p,rx,rz));
+    cafeDoor.rotation.y=M.damp(cafeDoor.rotation.y,cafeDoorOpen?1.62:0,11,Math.max(0,dt));
+    if(cafeDoorOpen&&(nearby(camera.position,1.10,.85)||visitors.some(p=>nearby(p,1.10,.85))))
+      cafeDoor.rotation.y=Math.max(cafeDoor.rotation.y,1.53);
+  }
+  // The floor top is flush with the entrance landing (only ~2 cm change).
+  box(m.stone,doorX,cafeFloor+.045,cafeFront+.19,1.55,.09,.38);
+  const cafeFloorProfile=(x,z)=>Math.abs(x-annex.x)<=annex.w/2&&Math.abs(z-annex.z)<=annex.d/2?cafeWalkY:null;
+  deckProfiles.push(cafeFloorProfile);
+  const cafeShelter={minX:lodgeOrigin.x+annex.x-annex.w/2+.10,maxX:lodgeOrigin.x+annex.x+annex.w/2-.10,
+    minZ:lodgeOrigin.z+cafeBack+.10,maxZ:lodgeOrigin.z+cafeFront-.10,minY:cafeFloor-.05,maxY:cafeFloor+2.82};
   pitchedRoof(annex.x,annex.z,annex.w,annex.d,cafeEave,cafeRise,[-2.42],true,.45,1.0);
 
-  if(!mobile){
-    // Full shallow interior for parallax through windows: floor, warm wood
-    // lining, a small service counter, tables, chairs and proper pendant lamps.
-    // These meshes join the existing material batches; no extra per-prop draw calls.
+  {
+    // Same furnished interior as before, now walkable on all devices.
+    // Furniture stays in the material batches, with a clear central aisle.
     const S=cafeFloor;
-    box(m.wood,annex.x,S+.115,annex.z,annex.w-.22,.13,annex.d-.22);
+    box(m.wood,annex.x,S+.040,annex.z,annex.w-.22,.13,annex.d-.22);
     box(m.cream,annex.x,S+2.75,annex.z,annex.w-.18,.13,annex.d-.18);
     for(const x of [annex.x-2.95,annex.x,annex.x+2.95])box(m.wood,x,S+2.59,annex.z,.18,.22,annex.d-.25);
     const chair=(x,z,yaw=0)=>{
@@ -714,10 +711,12 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       part(m.wood,0,.49,0,.38,.07,.37);part(m.prop[3],0,.535,0,.345,.045,.34);
       for(const a of [-1,1])part(m.wood,a*.15,.78,-.15,.048,.53,.055);
       part(m.wood,0,1.01,-.15,.38,.12,.064);
+      solid(x,z,.41,.42,yaw);
     };
     function table(x,z,seed){
       for(const a of [-1,1])for(const b of [-1,1])box(m.wood,x+a*.40,S+.45,z+b*.26,.085,.68,.085);
       box(m.wood,x,S+.81,z,1.14,.085,.84);
+      solid(x,z,1.14,.84);
       for(const side of [-1,1]){
         const xx=x+side*.77;chair(xx,z,side*Math.PI/2);
       }
@@ -730,8 +729,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       }
       box(m.prop[seed%m.prop.length],x,S+.88,z-.22,.115,.10,.08);
     }
-    for(let i=0;i<4;i++)table(annex.x+(i%2===0?-2.25:2.25),annex.z+(i<2?.92:-1.14),i);
-    const bx=annex.x,bz=cafeBack+.95;
+    for(let i=0;i<4;i++)table(annex.x+(i%2===0?-2.66:2.66),annex.z+(i<2?.92:-.96),i);
+    const {x:bx,z:bz,w:counterW,d:counterD}=lodgeCafeCounter;
+    solid(bx,bz,counterW,counterD);
     box(m.verticalBoards,bx,S+.54,bz,2.65,.91,.72);
     box(m.wood,bx,S+1.025,bz,2.80,.13,.82);
     box(m.iron,bx+.80,S+1.18,bz,.35,.23,.34);box(m.dark,bx+.80,S+1.225,bz+.19,.23,.10,.03);
@@ -747,8 +747,13 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       cylinder(m.shade,x,S+2.25,annex.z+.20,.23,.17,.092,14);
       cylinder(m.bulb,x,S+2.148,annex.z+.20,.13,.035,.13,14);
     }
-    // A single shared real interior source lights both pendant fixtures.
-    lamp(annex.x,S+2.31,annex.z,49,10,0xffd2a0,.45);
+    // Existing Marina character (a separate instance, not the map seller).
+    const [staffX,staffZ]=lodgeServices.cafe,[wx,wz]=lodgePoint(staffX,staffZ);
+    createLodgeTrader(scene,wx,cafeWalkY,wz,'cafe');
+    solid(staffX-.16,staffZ-.08,.62,.56);
+    // One warm source with a short reach keeps the whole cabin readable,
+    // including the staff member, without flooding the snow outside.
+    lamp(annex.x,S+2.31,annex.z-.35,44,5.7,0xffd2a0,.78);
   }
   // Entry canopy and warm exterior fixture.
   const awningY=cafeFloor+2.48;
@@ -1334,7 +1339,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   }
   const wideLight=({intensity,light})=>intensity>=45||light.distance>=12;
   let localLightsActive=true,closeLightsActive=true;
-  function updateLighting(day,camera){
+  function updateLighting(day,camera,dt=1/60,visitors=[]){
+    updateCafeDoor(camera,dt,visitors);
     const darkness=1-day;
     if(camera){
       const far=Math.hypot(camera.position.x-lodgeOrigin.x,camera.position.z-lodgeOrigin.z);
@@ -1352,7 +1358,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     m.bulb.emissiveIntensity=.48+.72*darkness;
     m.festiveGlass.emissiveIntensity=.42+.85*darkness;
     m.glass.emissiveIntensity=.25+1.00*darkness;
-    m.cafeGlass.emissiveIntensity=mobile?.12+.59*darkness:.015+.065*darkness;
+    m.cafeGlass.emissiveIntensity=.015+.065*darkness;
     haloMat.opacity=.10+.24*darkness;
   }
   // Three.js specializes the shaders for each number of point and spot lights.
@@ -1369,5 +1375,5 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
   }
   updateLighting(1);
-  return {root,applyGraphics,updateLighting,prepareLighting,landscape,deckVehicleBounds,deckHeight(x,z){const X=x-lodgeOrigin.x,Z=z-lodgeOrigin.z;for(const profile of deckProfiles){const h=profile(X,Z);if(h!==null)return h;}return null;}};
+  return {root,applyGraphics,updateLighting,prepareLighting,landscape,cafeShelter,deckVehicleBounds,deckHeight(x,z){const X=x-lodgeOrigin.x,Z=z-lodgeOrigin.z;for(const profile of deckProfiles){const h=profile(X,Z);if(h!==null)return h;}return null;}};
 }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=terrain6';
 import { snowSink, supportPressure } from './60-snowmobile-contact.js?v=fleet1';
 import { createSnowImprints } from './61-snow-imprints.js?v=ruts1';
-import { createSnowfall } from './52-snowfall.js?v=night1';
+import { createSnowfall } from './52-snowfall.js?v=cafeWalk1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
 import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=ice28c';
@@ -13,9 +13,9 @@ import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepar
 import { waterOutline } from './18-shoreline.js';
 import { createTerrainStream } from './76-terrain-stream.js?v=ruts1';
 import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=ruts1';
-import { createVillage, createTerrainClearance } from './19-village.js?v=lakeMenus28';
+import { createVillage, createTerrainClearance } from './19-village.js?v=cafeWalk1';
 import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=lakeMenus28';
-import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
+import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight,lodgeCafeContains } from './63-lodge-layout.js?v=cafeWalk1';
 
 import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 
@@ -944,7 +944,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
   const { updateTerrain, terrainHeight, surfaceHeight:groundSurfaceHeight, vehicleSurfaceHeight, snowPacking, snowDepth, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter,roadHistory.surface);
   const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
   const village = createVillage(scene, groundSurfaceHeight, terrainHeight,clearance,snowDepth);
-  const surfaceHeight=(x,z)=>{const ground=groundSurfaceHeight(x,z);const deck=village.deckHeight(x,z);return deck===null?ground:Math.max(ground,deck);};
+  const surfaceHeight=(x,z)=>{const ground=groundSurfaceHeight(x,z);const deck=village.deckHeight(x,z);return deck===null?ground:lodgeCafeContains(x,z,.13)?deck:Math.max(ground,deck);};
   // Compile tread marks independently from the original PBR snow. Even if
   // a device cannot run the extra scan samplers, its downloaded snow and
   // all terrain geometry continue rendering normally.
@@ -1040,7 +1040,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
 
   const woodland=createMappedForest(scene,village,surfaceHeight,shoreDistance,area);
   addShoreDetails(scene, village, surfaceHeight);
-  const snowEffect = createSnowfall(scene);
+  const snowEffect = createSnowfall(scene,village.cafeShelter);
   const { updateSnow, setSnowAmount, setViewportHeight } = snowEffect;
   const forest = woodland.meshes;
   const extreme = createExtreme(scene,sky,daylight,ambient,forest,randomSequence(2958));
@@ -1122,7 +1122,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
   }
   reset();
 
-  function updateWeather(dt, camera) {
+  function updateWeather(dt, camera,visitors=[]) {
     const nextElapsed = networkClock
       ? networkClock.elapsed + (performance.now() - networkClock.receivedAt) / 1000
       : elapsed + dt;
@@ -1200,7 +1200,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
     extreme.update(time,elapsed,light,storm,camera,DAWN,NIGHTFALL);
     extreme.postLight.clear *= 1 - skyOvercast;
     cinema.update(time,elapsed,light,{...visual,cloud:Math.max(visual.cloud,skyOvercast)},extreme.postLight);
-    village.updateLighting(light,camera);
+    village.updateLighting(light,camera,dt,visitors);
     updateSnow(dt, camera, conditions, elapsed, light);
   }
 
@@ -1273,16 +1273,17 @@ export function createWorld(scene,preparedRoadHistory=null) {
       return shoreDistance(x, z) < -0.65;
     },
     surfaceHeight,vehicleSurfaceHeight,imprints,
-    canImprint(x,z){return shoreDistance(x,z)>-2;},
-    deformSnow(x,z,yaw,steer,kind,loaded,previous){return shoreDistance(x,z)>-2?deformation.stamp(x,z,yaw,steer,kind,loaded,previous):[];},
+    isInCafe(x,z,y){return lodgeCafeContains(x,z)&&(!Number.isFinite(y)||(y>=village.cafeShelter.minY&&y<=village.cafeShelter.maxY));},
+    canImprint(x,z){return !lodgeCafeContains(x,z,.13)&&shoreDistance(x,z)>-2;},
+    deformSnow(x,z,yaw,steer,kind,loaded,previous){return !lodgeCafeContains(x,z,.13)&&shoreDistance(x,z)>-2?deformation.stamp(x,z,yaw,steer,kind,loaded,previous):[];},
     updateSnowDeformation(clock){return deformation.tick(clock);},
     resetSnowDeformation(){deformation.reset();},
     isIce(x,z){return shoreDistance(x,z)<=0;},
     isCleared(x,z){return clearance.isCleared(x,z);},
     snowPackingAt(x,z){return shoreDistance(x,z)<=0?1:snowPacking(x,z);},
-    snowDepthAt(x,z){return shoreDistance(x,z)<=0?0:Math.max(0,snowDepth(x,z)-deformation.offsetAt(x,z));},
+    snowDepthAt(x,z){return lodgeCafeContains(x,z)||shoreDistance(x,z)<=0?0:Math.max(0,snowDepth(x,z)-deformation.offsetAt(x,z));},
     travelFactor(x,z,vehicle=false){
-      if(shoreDistance(x,z)<=0)return 1;
+      if(lodgeCafeContains(x,z)||shoreDistance(x,z)<=0)return 1;
       const depth=Math.max(0,snowDepth(x,z)-deformation.offsetAt(x,z));
       const effort=THREE.MathUtils.smoothstep(depth,.04,vehicle?.66:.52);
       return THREE.MathUtils.lerp(1,vehicle?.59:.34,effort);
@@ -1304,9 +1305,9 @@ export function createWorld(scene,preparedRoadHistory=null) {
     },
     starterSledCapacity:lodgeSledCount,
     getStarterSledSpot(index=0){return lodgeSledPose(index);},
-    update(dt, camera) {
+    update(dt, camera,visitors=[]) {
       sky.position.copy(camera.position);
-      updateWeather(dt, camera);
+      updateWeather(dt, camera,visitors);
       woodland.update(camera);
     },
   };

@@ -71,15 +71,23 @@ export const lodgePlan={
 export const lodgeJunctionYaw=-Math.PI/2-.10;
 export const lodgeServiceFront=main.z+main.d/2;
 export const lodgeCafeFront=cafe.z+cafe.d/2;
+export const lodgeCafeDoorWidth=1.38;
+export const lodgeCafeCounter={x:cafe.x,z:cafe.z-cafe.d/2+1.30,w:2.80,d:.82};
+// True room bounds, in world coordinates. Used for interaction, floor height,
+// snow and shelter; facade/traffic geometry keeps using the original plan.
+export function lodgeCafeContains(x,z,margin=0){
+  [x,z]=lodgeLocal(x,z);
+  return Math.abs(x-cafe.x)<cafe.w/2-.13+margin&&Math.abs(z-cafe.z)<cafe.d/2-.13+margin;
+}
 export const lodgeRentalFront=rental.z-rental.d/2;
 export const lodgeBayCenters=Array.from({length:3},(_,i)=>main.x+(i-1)*main.w/3);
-// Interaction positions coincide with NPC roots, and with the closed cafe
-// entrance (cafe is a menu, not a walk-through interior).
+// Interaction positions coincide with the actual NPC roots. Cafe orders are
+// taken inside the cottage, at the staff side of its counter.
 export const lodgeServices={
   fish:[lodgeBayCenters[0],lodgeServiceFront-.65],
   shop:[lodgeBayCenters[1],lodgeServiceFront-.65],
   map:[lodgeBayCenters[2],lodgeServiceFront-.65],
-  cafe:[cafe.x,lodgeCafeFront+.30],
+  cafe:[cafe.x,cafe.z-cafe.d/2+.63],
   rental:[rental.x,lodgeRentalFront+.64],
   tree:[tree.x,tree.z],
 };
@@ -87,8 +95,13 @@ export const lodgeServices={
 export function lodgeServiceApproach(kind,x,z) {
   const pos=lodgeServices[kind];
   if(!pos||kind==='tree')return Boolean(pos);
+  if(kind==='cafe'){
+    if(!lodgeCafeContains(x,z))return false;
+    [x,z]=lodgeLocal(x,z);
+    const front=lodgeCafeCounter.z+lodgeCafeCounter.d/2;
+    return z>=front+.16&&Math.abs(x-pos[0])<=1.55&&Math.hypot(x-pos[0],z-pos[1])<=3.25;
+  }
   [x,z]=lodgeLocal(x,z);
-  if(kind==='cafe')return z>=lodgeCafeFront+.10&&Math.abs(x-pos[0])<=2.35&&Math.hypot(x-pos[0],z-pos[1])<=3.25;
   if(kind==='rental')return z<=lodgeRentalFront-.22&&Math.abs(x-pos[0])<=2.45;
   // Players cannot open a stall through its side or rear wall. The width
   // admits friends standing beside each other at a 3.7 m counter.

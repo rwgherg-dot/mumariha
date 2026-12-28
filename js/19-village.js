@@ -1,5 +1,5 @@
-import { createShoreLodge } from './63-shore-lodge.js?v=warm10';
-import { lodgePoint,lodgePlan,lodgePackingWeight,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=base27r';
+import { createShoreLodge } from './63-shore-lodge.js?v=cafeWalk1';
+import { lodgePoint,lodgePlan,lodgePackingWeight,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=cafeWalk1';
 import * as THREE from 'three';
 
 // Centers, dimensions and road bends were traced from the wide satellite
@@ -542,7 +542,7 @@ export function createVillage(scene, surfaceHeight, terrainHeight,clearance=crea
     // Raised wooden ramps are walkable but cannot be traversed by vehicles
     // and sled footprints: they retain a separate snow contact height.
     blocks(x,z,w,d=0,yaw=0){return collisions.blocks(x,z,w,d,yaw)||(d>0&&vehicleDecks.blocks(x,z,w,d,yaw));},
-    applyGraphics:lodge.applyGraphics,updateLighting:lodge.updateLighting,prepareLighting:lodge.prepareLighting,deckHeight:lodge.deckHeight,lodgeTrees:lodge.landscape,
+    applyGraphics:lodge.applyGraphics,updateLighting:lodge.updateLighting,prepareLighting:lodge.prepareLighting,deckHeight:lodge.deckHeight,cafeShelter:lodge.cafeShelter,lodgeTrees:lodge.landscape,
     blocksRope: collisions.crosses,
     clearsTree(x, z, radius) {
       if (Math.hypot(x-padX,z-padZ)<radius+6) return true;

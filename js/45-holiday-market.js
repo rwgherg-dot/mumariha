@@ -99,7 +99,7 @@ function replaceWhenReady(root,fallback,name,scale=1,targetHeight=0) {
 }
 // Keep the interaction anchor alive even if the network or GLB fails.
 async function dressTrader(trader, kind) {
-  const [name, phase] = {fish:['Petrovich',0], tackle:['Alexey',1.6], map:['Marina',3.2], rental:['Alexey',.7]}[kind];
+  const [name, phase] = {fish:['Petrovich',0], tackle:['Alexey',1.6], map:['Marina',3.2], rental:['Alexey',.7], cafe:['Marina',2.4]}[kind];
   const url = new URL('../assets/models/'+name+'.glb?v=vendors1', import.meta.url);
   const {scene} = await loader.loadAsync(url.href);
   function part(id) {

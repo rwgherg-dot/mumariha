@@ -1,15 +1,15 @@
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=lake3';
 import {career,fleet,vehicleById} from './js/68-career.js?v=betaBalance1';
 import {createCareerUI} from './js/70-career-ui.js?v=splash28';
-import { createCafe, coolDown } from './js/67-cafe.js?v=kitchen4';
-import { lodgePoint, lodgeServices, lodgeServiceApproach } from './js/63-lodge-layout.js?v=base27r';
+import { createCafe, coolDown } from './js/67-cafe.js?v=cafeWalk1';
+import { lodgeServiceApproach } from './js/63-lodge-layout.js?v=cafeWalk1';
 import { createHoliday } from './js/49-holiday.js?v=splash28';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=ruts1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=cafeWalk1';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
 import { createCatchView } from './js/31-catch.js?v=splash28';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=ice28c';
+import { createWorld } from './js/04-world.js?v=cafeWalk1';
 import { preloadRoadHistory } from './js/79-road-history.js?v=lakeMenus28';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=splash28';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
@@ -20,7 +20,7 @@ import { createNPCs } from './js/09-fishermen.js?v=splash28';
 import { createGameAudio } from './js/16-audio.js?v=lake28a';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=lake28b';
 import { createAccount } from './js/24-account.js?v=lake28b';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=lake28b';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=cafeWalk1';
 import { createMarketUI } from './js/23-market-ui.js?v=tackle2';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
@@ -36,7 +36,6 @@ const ui = createUI(document);
 const storage = createStorage();
 const account = createAccount(document, storage);
 const openCafe=createCafe(storage,updateMenuBalance,()=>changeScreen('playing'));
-const [cafeX,cafeZ]=lodgePoint(...lodgeServices.cafe);
 const progression=createCareerUI(storage,account,()=>game,updateMenuBalance);
 const marketUI = createMarketUI(document,storage,closeMarket,()=>game?.fishing.tipUpStock());
 const menuBalances = document.querySelectorAll('[data-menu-balance]');
@@ -462,7 +461,7 @@ function buildGame(preparedRoadHistory=null) {
     renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
     fishingMap,snowTracks,holiday,
     traders: [
-      {kind:'cafe',model:{position:{x:cafeX,z:cafeZ}}},
+      {kind:'cafe',model:scene.getObjectByName('cafe-trader')},
       {kind:'tree',model:holiday.tree},
       {kind:'rental',model:scene.getObjectByName('rental-trader')},
       { kind:'map', model:fishingMap.seller },
@@ -739,7 +738,7 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
   if ((phase === 'idle' || phase === 'seated') && game.fishing.aimedIceFish) return {code:'KeyV',label:'Поднять рыбу',secondary:state.nearTipUp?{code:'KeyT',label:'Жерлица'}:null};
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state,gear.inventory);
-  if (trader==='cafe') return {code:'KeyE',label:'В кафе'};
+  if (trader==='cafe') return {code:'KeyE',label:'Меню кафе'};
   if (trader==='tree') return {code:'KeyE',label:game.holiday.label()};
   if(trader==='rental')return {code:'KeyE',label:'Снегоходы'};
   if (trader==='map') return {code:'KeyE', label:game.fishingMap.actionLabel()};
@@ -1187,7 +1186,7 @@ function frame(now) {
     player.getForward(forward);
     player.getRodTip(rodTip);
     if (simulationActive) {
-      world.update(dt, camera);
+      world.update(dt, camera,transport.getRenderRoster());
       weather = world.state;
       transport.updateSled(dt, forward);
       gear=equipment.state;
@@ -1212,7 +1211,8 @@ function frame(now) {
         updateTripSummary(currentFishing,weather,session.warmth);
         pauseUpdatedAt=now;
       }
-      if(playing)coolDown(session,dt,weather?.storm||0);
+      const inCafe=world.isInCafe(player.position.x,player.position.z,player.position.y);
+      if(playing)coolDown(session,dt,weather?.storm||0,inCafe);
       game.fishingMap.update(player);
       if(playing){
       fishing.aimIceFish(camera,player.position,!mode);
@@ -1240,7 +1240,7 @@ function frame(now) {
         rentalTime,
       });
       }
-    audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94));
+    audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94)*(inCafe ? .12 : 1));
       audio.setMovementSound(!mode && walk?.moving ? (walk.running ? 'run' : 'walk') : null);
       if (walk?.stepped && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
         audio.play('ice');
