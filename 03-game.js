@@ -19,7 +19,7 @@ import { createNPCs } from './js/09-fishermen.js?v=hudFlags28';
 import { createGameAudio } from './js/16-audio.js?v=lake28a';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=betaBalance1';
 import { createAccount } from './js/24-account.js?v=betaBalance1';
-import { createUI, bindTouch } from './js/15-ui.js?v=hudFlags28';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=hudFlags28';
 import { createMarketUI } from './js/23-market-ui.js?v=tackle2';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
@@ -152,6 +152,7 @@ function changeScreen(next) {
   if (next === 'admin' && !game?.admin.allowed) return;
   if (screen === 'admin' && next !== 'admin') desk.hide();
   updateMenuBalance();
+  if(next==='pause') pauseUpdatedAt=-Infinity;
   if (screen === 'market' && next !== 'market') {marketUI.hide();game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);}
   if(screen==='cafe'&&next!=='cafe')game?.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);
   if(screen==='playing'&&next!=='playing')game?.fishing.clearFishAim();
@@ -913,6 +914,15 @@ function openJournal(from) {
   journalReturn = from;
   changeScreen('journal');
 }
+let pauseUpdatedAt=-Infinity;
+function updateTripSummary(fishing,weather,warmth) {
+  const minutes=Math.floor(weather.time??480);
+  find('trip-time').textContent=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+  find('pause-weather').textContent=weather.label||'';
+  find('trip-heat').textContent=Math.round(warmth*100)+'%';
+  find('trip-catch').textContent=fishing.catchCount+' · '+weight(fishing.totalMassKg);
+  find('trip-flags').textContent=fishing.tipUpCount+' / '+fishing.tipUpLimit;
+}
 let forecastUpdatedAt=-Infinity;
 function refreshForecast(now=performance.now()){
   if(!game)return;
@@ -1184,6 +1194,10 @@ function frame(now) {
       const steerRod=playing && state.phase==='reeling' ? player.travelInput().steer : 0;
       fishing.update(dt, player.position, rodTip, world.surfaceHeight, steerRod, camera.matrixWorld.elements, playing);
       currentFishing = fishing.frameState;
+      if(screen==='pause' && now-pauseUpdatedAt>=500){
+        updateTripSummary(currentFishing,weather,session.warmth);
+        pauseUpdatedAt=now;
+      }
       if(playing)coolDown(session,dt,weather?.storm||0);
       game.fishingMap.update(player);
       if(playing){
