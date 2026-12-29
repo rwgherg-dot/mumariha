@@ -14,7 +14,6 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=travel29';
 import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=swim1';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=home-1e2c81e';
 import { createTransport } from './js/11-transport.js?v=winterPlay1';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=swim1';
 import { createEquipment } from './js/10-equipment.js?v=rods1';
@@ -25,7 +24,6 @@ import { createNPCs } from './js/09-fishermen.js?v=swim1';
 import { createSonar } from './js/86-sonar.js?v=monitor1';
 import { createGameAudio } from './js/16-audio.js?v=sonar1';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=swim1';
-import { createAccount } from './js/24-account.js?v=lake28b';
 import { createUI, bindTouch, weight } from './js/15-ui.js?v=swim1';
 import { createMarketUI } from './js/23-market-ui.js?v=swim1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
@@ -46,9 +44,14 @@ if(installed){
   if(!['player','admin'].includes(offlineRole))throw new Error('Требуется активация офлайн-версии');
 }
 const localAdmin=offlineRole==='admin';
-const soloBeta = installed || location.hostname === 'win-mo31rmqk94c.tail850b10.ts.net'
+const soloBeta = installed || Boolean(find('game-module')?.hasAttribute('data-solo'))
   || Boolean(find('beta-gate') || document.querySelector('template#game-view'))
   || (new URL(import.meta.url).searchParams.get('v') || '').startsWith('closed-');
+// Only an explicitly networked shell needs the account and room clients.
+const [{createAccount}, {createPublicMultiplayer}] = soloBeta ? [{}, {}] : await Promise.all([
+  import('./js/24-account.js?v=lake28b'),
+  import('./js/26-public-network.js?v=home-1e2c81e'),
+]);
 const canvas = find('viewport');
 const root = find('game');
 const ui = createUI(document);

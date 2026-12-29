@@ -1,13 +1,7 @@
-# Publish only the closed game entry link, leaving development files in Git.
+# Serve the standalone game as-is. Jekyll still renders offline/release.json.
 exclude:
   - art
-  - assets
   - docs
-  - js
   - scripts
   - tests
-  - 03-game.js
-  - "*.css"
   - "*.md"
-  - bay.svg
-  - index.html
