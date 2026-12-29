@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2132">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
+<title>Мумариха · Закрытая бета</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--ice:#a9e3ed;--soft:#bad0dc}
+body{margin:0;color:white;background:radial-gradient(ellipse at 60% 0,#21465c,#071c2a 76%);font:16px/1.48 system-ui,sans-serif}
+main{min-height:100svh;display:grid;place-items:center;padding:clamp(16px,5vw,46px) 14px}
+article{width:min(100%,560px);background:#0b2132;border:1px solid #335466;border-radius:22px;box-shadow:0 20px 70px #020f1988;overflow:hidden}
+header{padding:26px 26px 30px;background:linear-gradient(120deg,#0f3046,#2d697f);position:relative;isolation:isolate}
+svg{position:absolute;bottom:-1px;left:0;width:100%;z-index:-1}
+h1{font-size:clamp(35px,8vw,48px);font-weight:760;letter-spacing:-.05em;line-height:1;margin:8px 0 15px}
+small{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--ice)}
+section{padding:12px 26px 22px}
+h2{font-size:21px;margin:0 0 8px}p{color:var(--soft);margin:0 0 14px}
+label{font-weight:600;display:block;margin:13px 0 6px}
+button,input,textarea{border-radius:11px;background:#071b2a;border:1px solid #325568;min-height:44px;padding:12px;color:white;font:inherit;width:100%}
+textarea,input{font:15px/1.4 monospace;resize:none}
+button{color:var(--ice);background:#142f40;border-color:#416477;cursor:pointer;font-weight:650;font-size:15px}
+button:active{transform:translateY(1px)}button:disabled{opacity:.55;cursor:wait}
+.primary{color:#081c28;background:var(--ice);border:0;min-height:51px;font-size:17px;margin-top:8px}
+.row{display:flex;gap:8px;align-items:center}.row button{width:auto;flex:none}.row input{min-width:0}
+#error{color:#ffcca4}.info{font-size:14px}
+progress{width:100%;height:13px;accent-color:#83e3f9;margin-top:14px}
+details{border-top:1px solid #2e4657;color:var(--soft);padding:14px 0 0;font-size:14px}
+details p{margin:8px 0 0}summary{cursor:pointer;color:var(--ice)}
+#status{margin-top:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#game{position:fixed;inset:0;border:0;width:100%;height:100%;background:#0b2132}
+@media(max-width:480px){section,header{padding-inline:16px}.row{display:block}.row button{margin-top:6px;width:100%}}
+@media(max-height:520px){header{padding-block:12px 16px}h1{font-size:29px}main{padding:6px}.row input{font-size:14px}}
+</style>
+<script src="access.js" defer></script>
+<script src="launcher.js" defer></script>
+</head>
+<body>
+<main id="home"><article>
+<header>
+<svg viewBox="0 0 580 145" aria-hidden="true">
+<defs><path id="pine" d="M0 0 -7 18 -4 17 -12 32 -7 30 -15 48 15 48 7 30 12 32 4 17 7 18Z"/></defs>
+<circle cx="486" cy="55" r="30" fill="#ffcc91"/>
+<path fill="#6693a2" d="M0 112 56 93 114 108 272 119 382 89 419 102 580 53V145H0Z"/>
+<g fill="#1b4558"><use href="#pine" x="416" y="58"/><use href="#pine" x="439" y="66"/><use href="#pine" x="488" y="69"/><use href="#pine" x="511" y="57"/><use href="#pine" x="533" y="61"/><use href="#pine" x="551" y="34"/><use href="#pine" x="570" y="40"/>
+<path d="M0 112 247 128 409 98 465 111 580 66V145H0Z"/></g>
+<path fill="#0b2132" d="M0 112Q175 143 396 119T580 92V145H0Z"/>
+</svg>
+<small>Закрытая бета · Соло</small><h1>Мумариха</h1>
+</header>
+<section>
+<div id="activation" hidden>
+<h2>Первый вход</h2>
+<p>Отправь код устройства организатору беты. После подтверждения оплаты он выдаст тебе код доступа.</p>
+<label for="device">Код устройства</label>
+<div class="row"><input id="device" readonly><button id="copy">Скопировать</button></div>
+<label for="license">Код доступа</label>
+<textarea id="license" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Вставь код для этого устройства"></textarea>
+<button id="activate" class="primary">Активировать и скачать</button>
+<p class="info" style="margin-top:12px">Для загрузки понадобится около 100 МБ. На iPhone сначала добавь игру на экран «Домой» и получи код устройства уже в приложении.</p>
+</div>
+<div id="library" hidden>
+<h2 id="profile"></h2>
+<p id="installed" class="info"></p>
+<button id="play" class="primary" hidden>Выйти на лёд</button>
+<progress id="progress" hidden max="100"></progress>
+</div>
+<p class="info" id="status" role="status">Открываем хранилище…</p>
+<p class="info" id="error" role="alert" hidden></p>
+<button id="retry" hidden>Повторить загрузку</button>
+<button id="repair" hidden>Восстановить файлы</button>
+<button id="add" hidden>Установить на устройство</button>
+<details><summary>Как играть без интернета</summary>
+<p>Чтобы вернуться сюда из игры, нажми на свой уровень в меню. Если активировать другой профиль, его прогресс будет храниться отдельно.</p>
+<p>На Android выбери в меню Chrome «Установить приложение» или «Добавить на главный экран». На iPhone открой Safari → «Поделиться» → «На экран Домой».</p>
+<p>Дождись сообщения о готовности игры. Прогресс, код и файлы хранятся на этом устройстве. После очистки данных сайта потребуется повторная активация. В приватном режиме сохранения могут исчезнуть.</p>
+<p>При запуске с интернетом игра скачает обновления. Во время рыбалки текущая версия останется открытой.</p>
+</details>
+<details id="change" hidden><summary>Сменить профиль</summary>
+<p>Для нового профиля нужен свой код доступа. Сохранение предыдущего профиля останется на устройстве. Сохрани его код для обратного входа.</p>
+<button id="switch">Ввести другой код</button>
+</details>
+<noscript>Для запуска игры включи JavaScript.</noscript>
+</section>
+</article></main>
+<iframe id="game" title="Мумариха" allow="fullscreen; gamepad" allowfullscreen hidden></iframe>
+</body></html>
