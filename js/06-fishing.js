@@ -190,7 +190,7 @@ function attachSwimTail(model) {
   const tail=new THREE.Object3D();tail.name='tail';tail.swimMeshes=meshes;
   model.add(tail);
 }
-function animateTail(tail,angle) {
+export function animateTail(tail,angle) {
   if(!tail)return;
   if(!tail.swimMeshes){tail.rotation.y=angle;return;}
   const weight=THREE.MathUtils.clamp(angle/.75,-1,1);
@@ -572,6 +572,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let jigLift = 0;
   let spring = null, springModel = null;
   let drop = null, hooked = null, gust = 0;
+  let approaching=null;
   let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
   let liftVelocity=0, liftAcceleration=0, nodTension=0;
  let biteAccum = 0;
@@ -591,6 +592,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
 
   function resetJigging() {
+    approaching=null;
     technique.reset();
     jigHeld = false;
     jigLift = 0;
@@ -1712,6 +1714,12 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       const weights=forecastShares(raw);
       const feedMult=feedMultiplier(activeHole,performance.now(),weights);
       biteAccum += dt*approachRate(visitor,moving,usedBait.id)*(rules.speed/100)/Math.max(1,nextBiteInterval*climate.factor*feedMult*activityMult*zoneTiming(fedShares(activeHole,performance.now(),weights),hot,deepTrophy)*(usedBait.id==='jig'&&rig?.lure?.condition===(darkness?'dark':flurry>.4?'cloud':'clear')?1/1.12:1));
+      // Pick the actual visitor once it enters the lure zone, even when the
+      // camera is off. A false take still lets this fish swim away.
+      if(approaching && !weights[approaching.id])approaching=null;
+      if(!approaching && biteAccum>=.57){
+        approaching=rollFish(fedShares(activeHole,performance.now(),weights),rules,hot,deepTrophy,visitor);
+      }
       if(visitor.stage<2 && biteAccum>=(visitor.stage===0?.73:.91)){
         visitor.stage++;
         if(Math.random()<.08+.39*visitor.caution+.34*visitor.curiosity-.15*visitor.aggression){
@@ -1727,7 +1735,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
           visitor.moving=moving;
           visitor.paused=!moving && sessionTime-pauseStarted<4;
           biteWindow*=1+.18*(visitor.hunger-visitor.caution);
-          hooked=rollFish(fedShares(activeHole,performance.now(),weights),rules,hot,deepTrophy,visitor);
+          hooked=approaching;
+          approaching=null;
           visitor=null;
           hooked.hookDepth = drop.depth;
           // Keep the chosen height even if the jig is moving when the fish strikes.
@@ -1739,7 +1748,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
           biteStyle = drop.load>.4 && Math.random()<rise ? 0 : hooked.massKg>.55 || Math.random()<.12+.5*hooked.temperament.aggression ? 1 : 2;
         } else {
           biteAccum = 0;
-          visitor=null;
+          approaching=null;visitor=null;
           nextBiteInterval = Math.max(5, nextBiteInterval * 0.6);
           tapUntil = sessionTime + .12;
         }
@@ -1868,6 +1877,34 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     tipUpStock,
     get state(){return snapshot(true);},
     get frameState(){return snapshot(false);},
+    cameraStation(hole){
+      let nearest=null,dist=6.01;
+      for(const h of holes){
+        if(h===hole || h.snow>=SNOW_BLOCK || h.tipUp || h.remoteTipUp)continue;
+        const d=h.position.distanceTo(hole.position);
+        if(d<dist){dist=d;nearest=h;}
+      }
+      return nearest;
+    },
+    underwaterReading(hole){
+      const here=activeHole===hole;
+      const fishing=here && (phase==='waiting'||phase==='bite');
+      const hookedFight=here && phase==='reeling' && fight && !fight.landingFrom ? fight:null;
+      const bottom=bottomAt(hole);
+      return {
+        bottom,school:passingSchool(hole.position,{bottom},climate,20),
+        time:climate.seconds,sessionTime,
+        lineDepth:fishing?drop?.depth:hookedFight?.depth,
+        clearance:fishing?drop.clearance:hole.clearance??.10,
+        lift:fishing?jigLift:0,
+        bait:fishing||hookedFight?(usedBait.id==='jig'?rig?.lure??ITEMS[STARTER.lure]:ITEMS[usedBait.id]):null,
+        fish:hookedFight?.species??(fishing?hooked??approaching:null),
+        progress:phase==='bite'||hookedFight?1:biteAccum,
+        tapping:fishing&&sessionTime<tapUntil,
+        taking:here&&phase==='bite',style:biteStyle,
+        run:hookedFight?.model.position,
+      };
+    },
     sonarReading(hole,angle){
       const bottom=bottomAt(hole);
       const school=passingSchool(hole.position,{bottom},climate,angle);

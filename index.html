@@ -27,17 +27,21 @@
   <link rel="stylesheet" href="./guidance.css?v=lakeLife1">
   <link rel="stylesheet" href="./sonar.css?v=sonar1">
   <link rel="stylesheet" href="./winter-play.css?v=1">
+  <link rel="stylesheet" href="./underwater.css?v=1">
   <script type="importmap">
  {
     "imports": {
-      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=lakeScales29",
-      "./js/08-player.js?v=splash28": "./js/08-player.js?v=lakeScales29",
+      "./js/06-fishing.js?v=lakeScales29": "./js/06-fishing.js?v=underice1",
+      "./js/08-player.js?v=lakeScales29": "./js/08-player.js?v=underice1",
+      "./js/08-player.js?v=lakeLife1": "./js/08-player.js?v=underice1",
+      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=underice1",
+      "./js/08-player.js?v=splash28": "./js/08-player.js?v=underice1",
       "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=sonar1",
       "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=sonar1",
       "./js/84-lake-life.js": "./js/84-lake-life.js?v=sonar1",
       "./js/86-sonar.js?v=sonar1": "./js/86-sonar.js?v=mobilePerf2",
       "./js/10-equipment.js?v=base27r": "./js/10-equipment.js?v=winterPlay1",
-      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=lakeScales29",
+      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=underice1",
       "three": "./assets/vendor/three.module.min.js",
      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
     }
@@ -53,7 +57,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" src="./03-game.js?v=lakeScales29"></script>
+  <script id="game-module" type="module" src="./03-game.js?v=underice1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -479,6 +483,7 @@
             <details>
               <summary class="button button-ghost"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M2 12Q10 2 18 12 10 22 2 12ZM18 12l4-4v8zM7 11h.2"/></svg>Техника ловли</summary>
               <p>В корыте выбери «Ящик» или «Взять всё». Когда сядешь у лунки, ящик откроется рядом. Чтобы сменить снасти, подними удочку и нажми 1 или «Ящик».</p>
+              <p>Подводная камера входит в комплект. У свободной лунки нажми 3 или «Под воду». Лови как обычно. Небольшие касания видны до поклёвки. Подсекай, когда рыба действительно взяла приманку. На экране можно включить свет, приблизить изображение и выбрать глубину. Проведи пальцем или мышью для обзора. Нажми «В центр» или 8 для возврата к снасти. Для бокового ракурса пробури вторую лунку в 3–6 м.</p>
               <p>Эхолот продаётся в разделе «Эхолоты». Нажми O рядом с лункой. На телефоне коснись кнопки «Эхолот». Справа на экране прибора новые сигналы, слева история. Голубая линия — приманка, жёлтые отметки — рыба, оранжевая полоса — дно. Внизу показан профиль дна поперёк луча. Размер отметки приблизительный.</p>
               <p>I меняет чувствительность, K приближает придонный слой, 0 отключает сигнал. Повторно нажми O или отойди от лунки, чтобы убрать датчик. Выключенный прибор заряжается сам.</p>
               <p>Вес оснастки должен попадать в диапазон кивка. Для балансира 14 г подойдёт кивок 8–25 г. При ловле на натуральную наживку учитывается и грузило.</p>
@@ -522,6 +527,10 @@
                     <div><dt>Бурить, подсекать, подматывать</dt><dd><kbd>Пробел</kbd></dd></div>
                     <div><dt>Жерлица</dt><dd><kbd>T</kbd></dd></div>
                     <div><dt>Сменить наживку</dt><dd><kbd>V</kbd></dd></div>
+                    <div><dt>Подводная камера</dt><dd><kbd>3</kbd></dd></div>
+                    <div><dt>Подсветка / приближение</dt><dd><kbd>4</kbd> <kbd>5</kbd></dd></div>
+                    <div><dt>Вернуть камеру к снасти</dt><dd><kbd>8</kbd></dd></div>
+                    <div><dt>Глубина камеры / ракурс</dt><dd><kbd>6</kbd> <kbd>7</kbd></dd></div>
                     <div><dt>Открыть рыболовный ящик</dt><dd><kbd>1</kbd></dd></div>
                     <div><dt>Сменить проводку</dt><dd><kbd>2</kbd></dd></div>
                     <div><dt>Прикормить или играть приманкой</dt><dd><kbd>C</kbd></dd></div>
@@ -887,6 +896,7 @@
             <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="Digit1">Открыть ящик <kbd>1</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="Digit2">Сменить проводку <kbd>2</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="Digit3">Подводная камера <kbd>3</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyO">Эхолот <kbd>O</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="PickUpNearby" id="pickup-nearby" hidden>Поднять со льда</button>

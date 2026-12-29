@@ -364,8 +364,10 @@ function addControls(canvas) {
   const view = { yaw: 0.32, pitch: 0.19 };
   let sensitivity = 1;
   let lastLook = -Infinity;
+  let alternateLook=null;
   let drag;
   const rotate = (dx, dy) => {
+    if(alternateLook){alternateLook(dx*sensitivity,dy*sensitivity);return;}
     if (dx || dy) lastLook = performance.now();
     view.yaw -= dx * 0.005 * sensitivity;
    view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity, -0.55, 1.35);
@@ -415,6 +417,7 @@ function addControls(canvas) {
   return {
     pressed, view,
     look: rotate,
+    setCameraLook(fn){alternateLook=fn;},
     recentlyLooked: () => performance.now() - lastLook < 1300,
     setSensitivity(value) {
       if (Number.isFinite(value)) sensitivity = THREE.MathUtils.clamp(value, 0.2, 2);
@@ -1258,6 +1261,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       view.yaw += deltaYaw;
     },
     look: controls.look,
+    setCameraLook:controls.setCameraLook,
     setSensitivity: controls.setSensitivity,
     resetInput() {
       controls.reset();
