@@ -59,3 +59,6 @@ async function verify(code){
 async function role(){return verify(await record('license'))}
 const CONTENT='mumariha-files-v1';
 const objectURL=hash=>new URL('objects/'+hash,typeof document==='undefined'?self.registration.scope:location.href).href;
+
+// The same verifier also runs as a module on the direct solo page.
+if(typeof window!=='undefined')window.verifyMumarihaCode=verify;

@@ -23,7 +23,7 @@ import { installTouchEditor } from './js/89-touch-editor.js?v=swim1';
 import { createNPCs } from './js/09-fishermen.js?v=swim1';
 import { createSonar } from './js/86-sonar.js?v=monitor1';
 import { createGameAudio } from './js/16-audio.js?v=buran1';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=swim1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=localdev1';
 import { createUI, bindTouch, weight } from './js/15-ui.js?v=buran1';
 import { createMarketUI } from './js/23-market-ui.js?v=swim1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
@@ -42,6 +42,18 @@ if(installed){
   const access=await fetch(new URL('./access.json',import.meta.url),{cache:'no-store'});
   if(access.ok)offlineRole=(await access.json()).role;
   if(!['player','admin'].includes(offlineRole))throw new Error('Требуется активация офлайн-версии');
+}
+// The public solo page accepts only an issuer-signed admin code for this
+// browser. Keep guest saves separate and never apply this to external hosts.
+if(!installed && find('game-module')?.hasAttribute('data-solo') &&
+   !document.querySelector('#beta-gate, template#game-view')){
+  try{
+    const code=localStorage.getItem('mumariha.developer.v1');
+    if(code){
+      await import('./offline/access.js?v=localdev1');
+      if(await window.verifyMumarihaCode(code)==='admin')offlineRole='admin';
+    }
+  }catch{ /* Unavailable browser storage must not block ordinary play. */ }
 }
 const localAdmin=offlineRole==='admin';
 const soloBeta = installed || Boolean(find('game-module')?.hasAttribute('data-solo'))

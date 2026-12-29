@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#071924">
+<title>Мумариха · Разработчик</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:16px;background:#071924;color:#eff8ff;font:16px/1.45 system-ui,sans-serif}
+main{width:min(100%,480px);padding:clamp(18px,5vw,32px);background:#102e40;border:1px solid #31556a;border-radius:20px}
+small{color:#8edced;letter-spacing:2px}h1{font-size:26px;margin:6px 0 16px}
+p{color:#bad3df}label{display:block;font-weight:600;margin-top:18px}
+button,input,textarea{width:100%;margin-top:7px;min-height:44px;border-radius:10px;font:inherit;padding:10px}
+input,textarea{background:#071924;color:white;border:1px solid #446379;font:16px monospace;resize:vertical}
+button{color:#132d3b;background:#a5e8f4;font-weight:700;cursor:pointer;border:none}
+#copy,#leave{background:#1b4056;color:#edfaff}a{color:#9fe6ef}#status{color:#ffe2ae}
+</style>
+<script src="access.js?v=localdev1"></script>
+</head>
+<body>
+<main>
+<small>МУМАРИХА</small>
+<h1>Профиль разработчика</h1>
+<p>Прогресс разработчика и обычная игра сохраняются отдельно.</p>
+<form id="activation" hidden>
+<label for="id">Код этого браузера</label>
+<input id="id" readonly>
+<button type="button" id="copy">Скопировать код устройства</button>
+<label for="code">Код администратора</label>
+<textarea id="code" rows="3" placeholder="M1.admin.…" spellcheck="false" autocapitalize="off" autocomplete="off" required></textarea>
+<button>Активировать и играть</button>
+</form>
+<button id="leave" hidden>Вернуться к обычному профилю</button>
+<p id="status" role="status"></p>
+<a href="../">Открыть игру</a>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const slot='mumariha.developer.v1';
+const say=value=>el('status').textContent=value;
+const unavailable=()=>say('Разрешите хранение данных сайта и откройте страницу в обычном браузере.');
+const play=()=>location.replace('../');
+async function activate(code){
+  if(await verify(code)!=='admin')return say('Нужен код администратора для этого браузера.');
+  localStorage.setItem(slot,code);
+  play();
+}
+el('copy').onclick=async()=>{
+  el('id').select();
+  try{await navigator.clipboard.writeText(el('id').value);say('Код скопирован.')}
+  catch{say('Скопируйте выделенный код.')}
+};
+el('activation').onsubmit=event=>{
+  event.preventDefault();
+  activate(el('code').value.replace(/\s+/g,'')).catch(unavailable);
+};
+el('leave').onclick=()=>{localStorage.removeItem(slot);play()};
+async function init(){
+  if(await verify(localStorage.getItem(slot))==='admin'){
+    say('Админка уже включена в этом браузере.');
+    el('leave').hidden=false;
+    return;
+  }
+  el('id').value=await device();
+  el('activation').hidden=false;
+  const previous=await record('license');
+  if(await verify(previous)==='admin'){
+    el('code').value=previous;
+    say('Найден ваш код администратора. Нажмите «Активировать и играть».');
+  }
+}
+init().catch(unavailable);
+</script>
+</body></html>

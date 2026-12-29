@@ -221,7 +221,7 @@ export function createStorage({soloBeta = false, offlineRole = null, onWriteErro
   }
   const hasSonar=()=>market.owned.some(id=>ITEMS[id]?.slot==='sonar');
   function cameraRequirement() {
-    if(market.owned.includes('ice-camera'))return '';
+    if(offlineRole==='admin'||market.owned.includes('ice-camera'))return '';
     if(!hasSonar())return 'Сначала купи любой эхолот и сохрани ещё '+CAMERA_CATCHES+' рыб в корыто.';
     const count=Math.max(0,state.fishCount-(market.sonarStart??0));
     return count<CAMERA_CATCHES?'После покупки эхолота сохрани улов в корыто · '+count+' из '+CAMERA_CATCHES:'';

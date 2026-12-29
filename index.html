@@ -44,9 +44,9 @@
       "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=swim1",
       "./js/08-player.js?v=splash28": "./js/08-player.js?v=swim1",
       "./js/20-tackle.js?v=sonar1": "./js/20-tackle.js?v=swim1",
-      "./js/17-storage.js?v=sonar1": "./js/17-storage.js?v=swim1",
+      "./js/17-storage.js?v=sonar1": "./js/17-storage.js?v=localdev1",
       "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=swim1",
-      "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=swim1",
+      "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=localdev1",
       "./js/84-lake-life.js": "./js/84-lake-life.js?v=sonar1",
       "./js/86-sonar.js?v=sonar1": "./js/86-sonar.js?v=monitor1",
       "./js/10-equipment.js?v=base27r": "./js/10-equipment.js?v=rods1",
@@ -57,7 +57,7 @@
       "./js/71-guidance.js?v=winterPlay1": "./js/71-guidance.js?v=swim1",
       "./js/95-camera-unit.js?v=1": "./js/95-camera-unit.js?v=rods1",
       "./js/06-fishing.js?v=rods1": "./js/06-fishing.js?v=swim1",
-      "./js/17-storage.js?v=rods1": "./js/17-storage.js?v=swim1",
+      "./js/17-storage.js?v=rods1": "./js/17-storage.js?v=localdev1",
       "./js/20-tackle.js?v=monitor1": "./js/20-tackle.js?v=swim1",
       "./js/35-fishing-rules.js?v=lakeLife1": "./js/35-fishing-rules.js?v=catchBalance2",
       "./js/35-fishing-rules.js?v=betaBalance1": "./js/35-fishing-rules.js?v=catchBalance2",
@@ -82,7 +82,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" data-solo src="./03-game.js?v=solo-buran1"></script>
+  <script id="game-module" type="module" data-solo src="./03-game.js?v=solo-localdev1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -466,6 +466,10 @@
             <div class="ad-row"><label for="ad-time-range">Время · <output id="ad-time-value">09:00</output></label></div>
             <input id="ad-time-range" type="range" min="0" max="1439" step="1" value="540" style="width:100%">
             <button type="button" id="ad-time-apply">Применить время</button>
+            <div class="ad-row">
+              <button type="button" data-hour="0">Ночь · 00:00</button>
+              <button type="button" data-hour="720">День · 12:00</button>
+            </div>
             <button type="button" data-hour="reset">Вернуть обычное время</button>
             <h3>Снег и ветер</h3>
             <p id="ad-weather-mode">Погода меняется у всех игроков после применения.</p>
