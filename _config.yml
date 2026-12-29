@@ -1,0 +1,13 @@
+# Publish only the closed game entry link, leaving development files in Git.
+exclude:
+  - art
+  - assets
+  - docs
+  - js
+  - scripts
+  - tests
+  - 03-game.js
+  - "*.css"
+  - "*.md"
+  - bay.svg
+  - index.html
