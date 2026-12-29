@@ -572,7 +572,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let jigLift = 0;
   let spring = null, springModel = null;
   let drop = null, hooked = null, gust = 0;
-  let approaching=null;
+  let approaching=null, approachStart=0;
   let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
   let liftVelocity=0, liftAcceleration=0, nodTension=0;
  let biteAccum = 0;
@@ -1512,6 +1512,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
     const { species, model, tail } = fight;
     const {pull,target:targetTension,turn,depth,energy} = fight.motion(dt,fight.depth,reelHeld);
+    fight.pull=pull;
+    fight.turn=turn;
     // Resolve the underwater run onto the camera's right axis. The side
     // the player sees is the side that counts, even when looking backwards.
     fight.swimAngle += dt*turn;
@@ -1719,6 +1721,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       if(approaching && !weights[approaching.id])approaching=null;
       if(!approaching && biteAccum>=.57){
         approaching=rollFish(fedShares(activeHole,performance.now(),weights),rules,hot,deepTrophy,visitor);
+        approachStart=sessionTime;
       }
       if(visitor.stage<2 && biteAccum>=(visitor.stage===0?.73:.91)){
         visitor.stage++;
@@ -1897,12 +1900,19 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         lineDepth:fishing?drop?.depth:hookedFight?.depth,
         clearance:fishing?drop.clearance:hole.clearance??.10,
         lift:fishing?jigLift:0,
+        motion:fishing?drop.movement:0,
+        slack:fishing?drop.slack:0,
+        approachAge:Math.max(0,sessionTime-approachStart),
         bait:fishing||hookedFight?(usedBait.id==='jig'?rig?.lure??ITEMS[STARTER.lure]:ITEMS[usedBait.id]):null,
         fish:hookedFight?.species??(fishing?hooked??approaching:null),
         progress:phase==='bite'||hookedFight?1:biteAccum,
-        tapping:fishing&&sessionTime<tapUntil,
-        taking:here&&phase==='bite',style:biteStyle,
+        // A short tap can fall between two rendered frames on phones.
+        tapAge:fishing && tapUntil>0 ? sessionTime-tapUntil+.12 : Infinity,
+        taking:here&&phase==='bite',style:biteStyle,phaseTime:elapsed,
         run:hookedFight?.model.position,
+        pull:hookedFight?.pull??0,turn:hookedFight?.turn??0,
+        tension:hookedFight?.tension??0,energy:hookedFight?.energy??1,
+        slip:hookedFight?.slip??0,reeling:!!hookedFight&&reelHeld,
       };
     },
     sonarReading(hole,angle){

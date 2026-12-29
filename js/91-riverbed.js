@@ -15,6 +15,9 @@ const sandFragment=`
   varying vec3 n;
   uniform float seconds, day, lamp, ceiling, murk;
   uniform vec3 waterColor;
+  uniform vec3 beamDirection;
+  uniform vec4 fishShadow;
+  uniform vec2 fishAxis;
   uniform vec2 seed;
   float hash(vec2 q){
     vec3 v=fract(q.xyx*vec3(.1031,.103,.0973));
@@ -33,7 +36,8 @@ const sandFragment=`
     float grit=noise(q*62.);
     float r=length(p.xz);
     float lightPool=exp(-r*r*1.2);
-    float torch=lamp*exp(-r*r*.64)/(1.+.33*distanceToEye*distanceToEye);
+    float cone=dot(normalize(p-cameraPosition),beamDirection);
+    float torch=lamp*smoothstep(.86,.99,cone)/(1.+.33*distanceToEye*distanceToEye);
     float waves=sin(q.x*13.+sin(q.y*9.+seconds*.37)*2.+seconds*.25)
       +sin(q.y*15.+sin(q.x*6.-seconds*.28)*2.);
     float caustic=pow(max(0.,1.-abs(waves)*.75),5.);
@@ -43,12 +47,17 @@ const sandFragment=`
       color=mix(vec3(.087,.25,.29),vec3(.46,.69,.66),min(1.,broad))*(.1+day*.94);
       color*=.81+grit*.17+veins*.18;
       color+=vec3(.79,.94,.96)*(.15+day*2.)*(1.-smoothstep(.07,.1,r));
+      color+=vec3(.24,.33,.31)*torch;
     }else{
       color=mix(vec3(.095,.11,.061),vec3(.39,.32,.195),smoothstep(.12,1.35,broad));
       color*=.55+.58*grit+.18*noise(q*22.);
       color*=.65+.55*max(0.,dot(normalize(n),normalize(vec3(-.55,.9,.3))));
       color*=vec3(.54,.91,.94)*day*(.55+.45*lightPool+.14*caustic)+vec3(.055,.105,.115);
       color+=vec3(.45,.44,.28)*torch*(.49+.43*grit);
+      vec2 d=(p.xz-fishShadow.xy)*fishShadow.z;
+      float longAxis=dot(d,fishAxis);
+      float shortAxis=dot(d,vec2(-fishAxis.y,fishAxis.x));
+      color*=1.-fishShadow.w*exp(-longAxis*longAxis*5.-shortAxis*shortAxis*38.);
     }
     float visibility=exp(-pow(distanceToEye*murk,2.));
     gl_FragColor=vec4(mix(waterColor,color,visibility),1.);
@@ -58,7 +67,9 @@ const sandFragment=`
 
 export function createRiverbed(scene,world,waterColor){
   const uniforms={seconds:{value:0},day:{value:1},lamp:{value:0},murk:{value:.3},
-    waterColor:{value:waterColor},seed:{value:new T.Vector2()}};
+    waterColor:{value:waterColor},seed:{value:new T.Vector2()},
+    beamDirection:{value:new T.Vector3()},fishShadow:{value:new T.Vector4(0,0,0,0)},
+    fishAxis:{value:new T.Vector2(1,0)}};
   function surface(ceiling){
     const cuts=ceiling?1:mobile?42:68;
     const geometry=new T.PlaneGeometry(26,26,cuts,cuts);
@@ -69,6 +80,20 @@ export function createRiverbed(scene,world,waterColor){
     scene.add(mesh);return mesh;
   }
   const floor=surface(false),ice=surface(true);
+  // Sample the very triangles visible on screen, including small sand ridges.
+  // Avoid repeated world coastline/noise queries for every swimmer.
+  const cuts=floor.geometry.parameters.widthSegments;
+  const vertices=floor.geometry.attributes.position;
+  function height(x,z){
+    const u=clamp((x+13)*cuts/26,0,cuts-.00001);
+    const v=clamp((z+13)*cuts/26,0,cuts-.00001);
+    const i=Math.floor(u),j=Math.floor(v),index=j*(cuts+1)+i;
+    const dx=u-i,dz=v-j;
+    const b=vertices.getY(index+1),c=vertices.getY(index+cuts+1);
+    return dx+dz<=1
+      ? vertices.getY(index)*(1-dx-dz)+b*dx+c*dz
+      : vertices.getY(index+cuts+2)*(dx+dz-1)+b*(1-dz)+c*(1-dx);
+  }
   ice.position.y=.015;
   const amount=mobile?125:290,tufts=mobile?32:61;
   const stones=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.99}),amount);
@@ -112,6 +137,7 @@ export function createRiverbed(scene,world,waterColor){
   let seed=1;
   function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function build(origin){
+    silt.reset();
     seed=(Math.round(origin.x*100)*7411^Math.round(origin.z*100)*3119)>>>0;
     uniforms.seed.value.set(origin.x%75,origin.z%75);
     const depth=world.depthAt(origin.x,origin.z);
@@ -180,11 +206,110 @@ export function createRiverbed(scene,world,waterColor){
   const flecks=new T.Points(dots,new T.PointsMaterial({color:0xcbecda,size:.005,transparent:true,
     opacity:.32,depthWrite:false,blending:T.AdditiveBlending}));
   scene.add(flecks);
-  return {build,update(t,day,lamp,murk,camera){
+  const silt=createSilt(scene);
+  return {build,height,update(t,day,lamp,murk,camera,actor,bait,dt,pixels){
+    camera.getWorldDirection(uniforms.beamDirection.value);
+    const shade=uniforms.fishShadow.value;
+    if(actor){
+      const {x,y,z}=actor.group.position;
+      const gap=Math.max(0,y-height(x,z)-actor.girth);
+      shade.set(x,z,1/(actor.length+gap*.9),.61*Math.exp(-gap*4.8));
+      uniforms.fishAxis.value.set(Math.cos(actor.yaw),-Math.sin(actor.yaw));
+    }else shade.w=0;
+    silt.update(actor,bait,height,day,lamp,dt,pixels);
     uniforms.seconds.value=t;uniforms.day.value=day;uniforms.lamp.value=lamp;uniforms.murk.value=murk;
     flecks.position.copy(camera.position);
     flecks.position.x+=.39*Math.sin(t*.23);flecks.position.y+=.21*Math.sin(t*.14);
     flecks.rotation.y=t*.026;
     flecks.material.opacity=.14+.25*day+.24*lamp;
   }};
+}
+
+// Short clouds of disturbed sediment. A fixed ring of soft points services
+// both the tackle and the fish. No per-frame geometry or texture creation.
+function createSilt(scene){
+  const count=mobile?32:72;
+  const geometry=new T.BufferGeometry();
+  const positions=new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage);
+  const age=new T.BufferAttribute(new Float32Array(count),1).setUsage(T.DynamicDrawUsage);
+  const velocity=new Float32Array(count*3);
+  geometry.setAttribute('position',positions);
+  geometry.setAttribute('age',age);
+  const uniforms={brightness:{value:1},pixels:{value:1}};
+  const material=new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute float age;
+      uniform float pixels;
+      varying float strength;
+      void main(){
+        vec4 v=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*v;
+        float size=(.016+.083*age)*pixels*projectionMatrix[1][1]*.5/max(.18,-v.z);
+        gl_PointSize=clamp(size,1.,86.);
+        strength=smoothstep(.0,.085,age)*(1.-smoothstep(.16,1.,age))*.22;
+      }`,
+    fragmentShader:`
+      uniform float brightness;
+      varying float strength;
+      void main(){
+        vec2 d=gl_PointCoord*2.-1.;
+        float alpha=strength*pow(max(0.,1.-dot(d,d)),2.);
+        gl_FragColor=vec4(vec3(.58,.54,.39)*brightness,alpha);
+      }`
+  });
+  const points=new T.Points(geometry,material);
+  points.frustumCulled=false;scene.add(points);
+  let head=0,cooldown=0,onBed=false;
+  function reset(){
+    age.array.fill(1);points.visible=false;onBed=false;cooldown=0;
+  }
+  function puff(x,y,z,power){
+    const n=Math.ceil((mobile?5:9)*power);
+    for(let i=0;i<n;i++){
+      const index=head++%count;
+      const angle=head*2.39996,speed=(.04+.026*(index%5))*power;
+      positions.setXYZ(index,x+.019*Math.cos(angle),y+.009,z+.019*Math.sin(angle));
+      velocity[index*3]=Math.cos(angle)*speed;
+      velocity[index*3+1]=(.042+.024*(index%4))*power;
+      velocity[index*3+2]=Math.sin(angle)*speed;
+      age.setX(index,0);
+    }
+    points.visible=true;
+  }
+  function update(a,bait,height,day,lamp,dt,pixels){
+    cooldown-=dt;
+    const touch=bait&&bait.y-height(bait.x,bait.z)<.016;
+    if(touch&&!onBed)puff(bait.x,bait.y,bait.z,.61);
+    onBed=Boolean(touch);
+    if(a&&cooldown<=0){
+      const feeding=a.state==='bottom'&&a.mouth.y-height(a.mouth.x,a.mouth.z)<.037;
+      const pos=a.group.position;
+      const tailX=pos.x-.39*a.length*Math.cos(a.yaw);
+      const tailZ=pos.z+.39*a.length*Math.sin(a.yaw);
+      const floor=height(tailX,tailZ);
+      if(feeding){
+        puff(a.mouth.x,a.mouth.y,a.mouth.z,.66);cooldown=.34;
+      }else if(a.effort>.46&&pos.y-.39*a.length*Math.sin(a.pitch)-floor<a.girth+.08){
+        puff(tailX,floor,tailZ,.65+.63*a.effort);cooldown=.17;
+      }
+    }
+    if(!points.visible)return;
+    const v=positions.array;
+    let live=0;
+    for(let i=0;i<count;i++){
+      if(age.array[i]>=1)continue;
+      live++;
+      const u=age.array[i]=Math.min(1,age.array[i]+dt*(.55+.04*(i%4)));
+      const k=3*i;
+      v[k]+=dt*(.036+velocity[k]*(1-u));
+      v[k+1]+=dt*(velocity[k+1]*(1-u)-.039*u);
+      v[k+2]+=dt*velocity[k+2]*(1-u);
+    }
+    points.visible=live>0;
+    uniforms.brightness.value=.16+.72*day+.24*lamp;
+    uniforms.pixels.value=pixels;
+    age.needsUpdate=positions.needsUpdate=true;
+  }
+  return {reset,update};
 }
