@@ -154,20 +154,32 @@ const PREPARED_FISH = Object.fromEntries(Object.keys(TARGET_LENGTH).map(id => [i
 function prepareSwimGeometry(mesh,headSign) {
   const geo=mesh.geometry,position=geo.attributes.position;
   if(!position || geo.morphAttributes.position?.length)return;
-  const left=new Float32Array(position.count*3),right=new Float32Array(position.count*3);
-  for(let i=0;i<position.count;i++){
-    const x=position.getX(i),z=position.getZ(i);
-    const t=THREE.MathUtils.clamp((-headSign*x-.04)/.46,0,1);
-    // Keep head/shoulders steady; bending grows along the rear body.
-    const theta=.58*t*t,span=Math.max(0,-headSign*x-.04);
-    for(const [delta,sign] of [[left,-1],[right,1]]){
-      const a=theta*sign;
-      delta[i*3]=(-headSign*span)*(Math.cos(a)-1)+z*Math.sin(a);
-      delta[i*3+2]=headSign*span*Math.sin(a)+z*(Math.cos(a)-1);
-    }
-  }
+  const normal=geo.attributes.normal;
   geo.morphTargetsRelative=true;
-  geo.morphAttributes.position=[new THREE.BufferAttribute(left,3),new THREE.BufferAttribute(right,3)];
+  geo.morphAttributes.position=[];
+  if(normal)geo.morphAttributes.normal=[];
+  // Bend the centreline into an arc. Turn the cross-sections and their normals
+  // by its local tangent so the wet highlights follow the moving tail.
+  for(const sign of [-1,1]){
+    const delta=new Float32Array(position.count*3);
+    const normals=normal && new Float32Array(position.count*3);
+    const radius=sign*.46/1.2;
+    for(let i=0;i<position.count;i++){
+      const span=-headSign*position.getX(i)-.04;
+      if(span<=0)continue;
+      const angle=span/radius, c=Math.cos(angle), s=Math.sin(angle);
+      const z=position.getZ(i);
+      delta[i*3]=-headSign*(radius*s-span)+z*s;
+      delta[i*3+2]=headSign*radius*(1-c)+z*(c-1);
+      if(normal){
+        const nx=normal.getX(i),nz=normal.getZ(i);
+        normals[i*3]=nx*(c-1)+nz*s;
+        normals[i*3+2]=-nx*s+nz*(c-1);
+      }
+    }
+    geo.morphAttributes.position.push(new THREE.BufferAttribute(delta,3));
+    if(normal)geo.morphAttributes.normal.push(new THREE.BufferAttribute(normals,3));
+  }
   mesh.updateMorphTargets();
   mesh.userData.preparedSwim=true;
 }
@@ -231,7 +243,7 @@ import('../assets/vendor/three-addons/loaders/GLTFLoader.js').then(({ GLTFLoader
     while (pending.length) {
       const { id } = pending.shift();
       try {
-        const url = new URL(`../assets/models/${id}.glb?v=lakeFish3`, import.meta.url);
+        const url = new URL(`../assets/models/${id}.glb?v=lakeScales29`, import.meta.url);
         const { scene } = await loader.loadAsync(url.href);
         gltfFishTemplates.set(id, normalizeGltfFish(scene, id));
       } catch {
