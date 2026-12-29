@@ -1329,6 +1329,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     item.model.removeFromParent();
     item.model.position.set(0, 0, 0);
     item.model.rotation.set(0, 0, 0, 'XYZ');
+    // Rest bounds include the fins but exclude any temporary tail bend.
+    item.model.userData.catchSize = item.bounds.getSize(new THREE.Vector3());
     heldFishAnchor?.add(item.model);
     changePhase('holding');
     announce('held', `В руках ${item.species.name.toLowerCase()}`, item.species);

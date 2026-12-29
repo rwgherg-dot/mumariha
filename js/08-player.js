@@ -693,8 +693,8 @@ export function createPlayer(scene, camera, canvas) {
   const cameraFish = new THREE.Group();
   cameraFish.position.set(0, -0.24, -0.72);
   camera.add(cameraFish);
-  const holdingRight = new THREE.Vector3(.12, -.059, .062);
-  const holdingLeft = new THREE.Vector3(-.11, -.076, .064);
+  const holdingRight = new THREE.Vector3();
+  const holdingLeft = new THREE.Vector3();
   const holdingWrist = new THREE.Vector3(.027, -.045, .045);
 
   const heldFish = new THREE.Group();
@@ -892,6 +892,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     fishHand.visible = holding || carryingGear && carryCount>1;
     const raise = holding ? THREE.MathUtils.smoothstep(poseTime, 0, .28) : 0;
     const fishSway = Math.sin(phase) * stride * .010;
+    const catchSize=holding && cameraFish.children[0]?.userData.catchSize;
     const reach = Math.max(.72, .46 / camera.aspect);
     cameraFish.position.set(fishSway, -.26 + .07 * raise, -reach);
     cameraFish.rotation.set(.12, -.32, .08 + fishSway);
@@ -969,6 +970,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       else if (Math.abs(spoolSpeed)>.01) firstPersonTackle.turnHandle(dt,THREE.MathUtils.clamp(-spoolSpeed*24,-28,28));
     } else if (holding) {
       gripReady = false;
+      // Follow the length of the catch instead of gripping empty air around small fish.
+      const spread=THREE.MathUtils.clamp((catchSize?.x ?? .4)*.24,.061,.174);
+      const support=THREE.MathUtils.clamp((catchSize?.y ?? .14)*.22+.043,.052,.138);
+      holdingRight.set(spread,-support+.004,.032).applyQuaternion(cameraFish.quaternion);
+      holdingLeft.set(-spread,-support-.007,.032).applyQuaternion(cameraFish.quaternion);
       glove.position.copy(cameraFish.position).add(holdingRight);
       fishHand.position.copy(cameraFish.position).add(holdingLeft);
       wrist.copy(glove.position).add(holdingWrist);
