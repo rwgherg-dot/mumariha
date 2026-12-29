@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=travel29';
 import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rods1';
-import { createPublicMultiplayer } from './js/26-public-network.js?v=home1';
+import { createPublicMultiplayer } from './js/26-public-network.js?v=home-1e2c81e';
 import { createTransport } from './js/11-transport.js?v=winterPlay1';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=rods1';
 import { createEquipment } from './js/10-equipment.js?v=rods1';
