@@ -1,3 +1,4 @@
+import { speciesActivity } from './84-lake-life.js';
 import { TIPUP_CHECK_SECONDS, NORMAL_GRADES, speciesHotspot } from './40-economy-rules.js?v=betaBalance1';
 import { FISH_STOCK, fishWeights } from './20-tackle.js?v=betaBalance1';
 
@@ -30,7 +31,7 @@ export function catchGrade(grades) {
 
 
 // The same conditional species distribution drives the real catch and the guide.
-export function contextualCatchShares(tackle,dark,rules,water=null,hotspot=false,deepZone=false,school=null,deepTrophy=false) {
+export function contextualCatchShares(tackle,dark,rules,water=null,hotspot=false,deepZone=false,school=null,deepTrophy=false,climate=null) {
   const weights = {...catchShares(tackle, dark, rules)};
   if (hotspot||deepTrophy) {
     let total = 0;
@@ -50,18 +51,22 @@ export function contextualCatchShares(tackle,dark,rules,water=null,hotspot=false
     }
     if (total>0) for (const id of Object.keys(weights)) weights[id] /= total;
   }
-  // A school follows the last successful depth, but cannot override bait,
+  if(climate){
+    let total=0;
+    for(const id of Object.keys(weights)) total+=weights[id]*=speciesActivity(id,climate,water,deepZone);
+    if(total>0)for(const id of Object.keys(weights))weights[id]/=total;
+  }
+  // A passing school cannot override bait,
   // time of day or species disabled by a moderator.
   if (school && weights[school.id]>0) {
-    const extra=weights[school.id]*2.2;
+    const extra=weights[school.id]*2.2*(school.density??1);
     weights[school.id]+=extra;
     for(const id of Object.keys(weights)) weights[id]/=1+extra;
   }
   return weights;
 }
 
-// The original weather modifier: higher values lengthen the wait, not the
-// relative chances of individual species.
+// Factor scales the wait. Species preferences are applied before normalization.
 export function fishingWeather(weather) {
   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
   const kind=typeof weather==='string'?weather:weather?.kind??weather?.condition??weather?.id;
@@ -74,8 +79,10 @@ export function fishingWeather(weather) {
   const storm=Number.isFinite(weather?.storm)?clamp(weather.storm,0,1)
     :['storm','blizzard','windy','snowstorm'].includes(kind)?.74:0;
   const flurry=clamp(Number.isFinite(weather?.snowfall)?weather.snowfall:.12+storm*.88,0,1);
-  const factor=clamp((Number(weather?.biteFactor)||1)+extremes+storm*.39,.76,1.62);
-  return {dark,storm,flurry,factor};
+  const dawn=weather?.time>=360 && weather.time<450;
+  const abrupt=Boolean(weather?.abrupt),stable=Boolean(weather?.stable);
+  const factor=clamp(((Number(weather?.biteFactor)||1)+extremes+storm*.39)*(abrupt?1.32:stable?.82:1),.68,1.9);
+  return {dark,storm,flurry,factor,dawn,stable,abrupt,frost:temperature<=-18,seconds:weather?.lakeSeconds??0};
 }
 
 // Match the existing fallback if all compatible species are disabled. Tiny shares are represented

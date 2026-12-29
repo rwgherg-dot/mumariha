@@ -64,7 +64,8 @@ export function fightMotion(species, line, holeDepth, reelSpeed=1, clean=false) 
   const gauge = lineDiameter(line);
   const predator = ['pike','zander','berch','chub'].includes(species.id);
   const bottomFish = ['bream','silver-bream','burbot','ruff'].includes(species.id);
-  const drive = predator ? 1.16 : bottomFish ? .84 : 1;
+  const aggression=species.temperament?.aggression??.5;
+  const drive=(predator?1.16:bottomFish?.84:1)*(.84+.32*aggression);
   const quick=['perch','ruff','dace','bleak'].includes(species.id);
   let energy=clean ? .88 : 1, pulse=0, turn=0, direction=Math.random()<.5?-1:1;
   let rest=(clean ? .87 : .34)+Math.random()*.43, duration=1, lastRun=false;
@@ -92,14 +93,14 @@ export function fightMotion(species, line, holeDepth, reelSpeed=1, clean=false) 
     pulse=Math.max(0,pulse-dt);
     if(!pulse && rest===0) {
       pair=quick && !pair && !yielded && Math.random()<.54;
-      rest=pair ? .17 : (.64+Math.random()*1.45)*species.surgePeriod/2.5;
+      rest=pair ? .17 : (.64+Math.random()*1.45)*species.surgePeriod/2.5*(1.22-.44*aggression)*(1.55-.55*energy);
       if(yielded) {
         rest=Math.max(1.05,rest);
         recovery=.95;
       }
     }
-    energy=clamp(energy+dt*((reeling?-.032:.015)-burst*.12)/(1+.42*power),0,1);
-    const pull=(.18+.82*burst)*species.strength*(.55+.45*energy)*(.8+.18*power)*drive;
+    energy=clamp(energy+dt*((reeling?-.052:.018)-burst*(.15+.09*aggression))/(1+.42*power),0,1);
+    const pull=(.18+.82*burst)*species.strength*(.32+.68*energy)*(.8+.18*power)*drive;
     const load=clamp((.81+.21*power)*(.10/gauge)**.32,.68,1.52);
     const target=reeling ? .43+.11*load+.60*pull*load:.14+.33*pull;
     turn=approach(turn,direction*(.58+pull*2.35),5,dt);
@@ -107,7 +108,7 @@ export function fightMotion(species, line, holeDepth, reelSpeed=1, clean=false) 
     const dive=(.055+pull*.22)*(bottomFish?1.38:1);
     const run=predator && energy>.38 ? Math.max(0,burst-.62)*.72 : 0;
     const change=reeling ? -gain+run : dive+run;
-    return {pull,target,turn,depth:Math.min(holeDepth-.04,depth+dt*change)};
+    return {pull,target,turn,energy,depth:Math.min(holeDepth-.04,depth+dt*change)};
   };
 }
 

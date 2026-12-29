@@ -57,6 +57,7 @@ export function createCatchView() {
     panel.dataset.grade=fish.grade;
     label('rank',fish.rarity);
     label('species',fish.name);
+    label('observation',fish.observation||'');
     label('mass',fish.massKg<1?Math.round(fish.massKg*1000)+' г':number.format(fish.massKg)+' кг');
     label('length',fish.lengthCm+' см');
     label('value',number.format(fishPrice(fish))+' ₽');

@@ -119,7 +119,7 @@ for (const item of TACKLE) {
   if (item.slot === 'rod') item.category = item.cat;
   if (item.slot === 'nod') {
     item.category = item.id.includes('steel') ? 'steel' : 'lavsan';
-    item.description = 'Рабочий вес приманки: ' + item.range.join('–') + ' г. Совпадение веса улучшает регистрацию поклёвки.';
+    item.description = 'Рабочий вес приманки: ' + item.range.join('–') + ' г. Вне диапазона заброс недоступен.';
   }
   if (item.slot === 'line') {
     item.diameter ??= Number(item.id.slice(-3))/100;
@@ -174,7 +174,7 @@ for (const item of TACKLE.filter(item => item.slot === 'tipup')) {
   Object.assign(item, tipUpFeatures[item.id]);
   item.strength=({'base-tipup':5,'tipup-fold':7,'round-tipup':9,'tipup-insulated':12,'tipup-bright':15})[item.id];
   item.limit = MAX_ACTIVE_TIPUPS;
-  item.description = 'Общий лимит — ' + MAX_ACTIVE_TIPUPS + ' жерлицы всех моделей. Проверка клёва каждые 12 минут, шанс 40%. На подсечку после флажка — 2 минуты. Живец расходуется при поклёвке. '
+  item.description = 'Общий лимит — ' + MAX_ACTIVE_TIPUPS + ' жерлицы всех моделей. Базовый шанс за проверку 40%. Текущий шанс зависит от погоды. На подсечку после флажка — 2 минуты. Живец расходуется при поклёвке. '
     + 'Цена за штуку. Одна купленная жерлица — одна установка. Сигнал поклёвки в радиусе ' + item.noticeRange + ' м. Нагрузка '+item.strength+' кгс. '
     + (item.price ? 'Запас по натяжению +' + Math.round(item.fightCushion * 100)
       + ' п.п.; допустимая слабина дольше на ' + item.slackBonus.toFixed(2) + ' с.'

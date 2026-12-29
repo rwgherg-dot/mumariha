@@ -22,10 +22,10 @@ export function tipUpPlacement(total, modelPlaced, owned) {
 }
 
 // No missed check consumes bait; no real-time catch-up after a pause.
-export function tipUpTransition(flag, now, random = Math.random) {
+export function tipUpTransition(flag, now, random = Math.random, chance=TIPUP_BITE_CHANCE) {
   if (now < flag.mark) return 'wait';
   if (flag.ready) return 'expired';
-  return random() < TIPUP_BITE_CHANCE ? 'bite' : 'retry';
+  return random() < chance ? 'bite' : 'retry';
 }
 
 export function mapQuote(now) {

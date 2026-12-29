@@ -6,6 +6,7 @@ import { snowSink, supportPressure, compressionVariation } from './60-snowmobile
 import { createSnowImprints } from './61-snow-imprints.js?v=book1';
 import { createSnowfall } from './52-snowfall.js?v=cafeWalk1';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
+import { lakeClimate } from './84-lake-life.js';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
 import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=ice28c';
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=terrain1';
@@ -1241,7 +1242,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
       const future=sampleWeather(elapsed+offset,override);
       const night=futureTime>=NIGHTFALL||futureTime<DAWN;
       const visibility=snowOptics(future.snowfall,future.wind,1-futureLight).visibility;
-      return {...future,time:Math.floor(futureTime),night,visibility,label:weatherLabel({...future,night,visibility})};
+      return {...future,...lakeClimate(elapsed+offset,future,sampleWeather(Math.max(0,elapsed+offset-45),override)),time:Math.floor(futureTime),night,visibility,label:weatherLabel({...future,night,visibility})};
     },
     get weatherOverride(){return {...override};},
     // Legacy relay: the admin can still preview weather locally until deploy.
@@ -1260,7 +1261,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
       const night = time >= NIGHTFALL || time < DAWN;
       const kind = conditions.storm > .55 ? 'storm' : night ? 'night' : 'clear';
       return {
-        ...conditions, visibility, light, night, kind,
+        ...conditions, ...lakeClimate(elapsed,conditions,sampleWeather(Math.max(0,elapsed-45),override)), visibility, light, night, kind,
         label:weatherLabel({...conditions,visibility,night}),
         time: Math.floor(time),
       };

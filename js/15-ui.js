@@ -1,6 +1,6 @@
 import {createJournal} from './82-journal.js?v=lake28b';
 import {keyName,steeringAdvice} from './71-guidance.js?v=lake3';
-import { createForecastUI } from './54-forecast-ui.js?v=lakeMenus28';
+import { createForecastUI } from './54-forecast-ui.js?v=lakeLife1';
 import { FISH_STOCK, fishDiet } from './20-tackle.js?v=betaBalance1';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
@@ -17,6 +17,11 @@ export function createUI(document) {
   const hud = find('hud');
   const gearLoad=document.createElement('section');
   gearLoad.className='gear-load-panel'; hide(gearLoad,true);
+  const loadHeader=document.createElement('header'),loadTitle=document.createElement('strong');
+  const tensionValue=document.createElement('output'),clutch=document.createElement('small');
+  loadTitle.textContent='Натяжение';
+  loadHeader.append(loadTitle,tensionValue);
+  gearLoad.append(loadHeader,clutch);
   const gearLoadRows=Object.entries({rod:'Удилище',reel:'Катушка',line:'Леска',hook:'Крючок'}).map(([id,label])=>{
     const row=document.createElement('div'), head=document.createElement('span'), value=document.createElement('b'), meter=document.createElement('progress');
     head.textContent=label;meter.max=100;meter.value=0;meter.setAttribute('aria-label',label);
@@ -140,8 +145,18 @@ export function createUI(document) {
   function draw(fishing, warmth, weather, context) {
     const { phase, nearHole, tension = 0 } = fishing;
     hide(gearLoad,phase!=='reeling'||!fishing.gearLoads);
+    if(!gearLoad.hidden) {
+      text(tensionValue,Math.round(tension*100)+'%');
+      const slipping=fishing.dragSpeed>.04;
+      const mode=slipping?'slip':fishing.strainPart?'over':tension<fishing.tensionLimits.low?'slack':'normal';
+      if(gearLoad.dataset.mode!==mode)gearLoad.dataset.mode=mode;
+      text(clutch,slipping?'Фрикцион · '+fishing.dragSpeed.toFixed(2).replace('.',',')+' м/с':
+        mode==='over'?'Перегрузка · отпусти':mode==='slack'?'Слабина · подмотай':'Фрикцион держит');
+    }
     if(!gearLoad.hidden) for(const {id,row,value,meter} of gearLoadRows){
       const n=Math.round((fishing.gearLoads[id]||0)*100);text(value,n+'%');
+      const level=n>=95?'danger':n>=75?'warn':'safe';
+      if(row.dataset.level!==level)row.dataset.level=level;
       if(meter.value!==Math.min(100,n))meter.value=Math.min(100,n);
       if(row.dataset.over!==String(n>=100))row.dataset.over=String(n>=100);
     }
@@ -337,6 +352,7 @@ export function createUI(document) {
     const fighting=phase==='reeling' && !fishing.landing;
     hide(legend,!fighting);
     if(fighting) {
+      text(legend.children[1],'Натяжение · '+Math.round(tension*100)+'%');
       meter.style.setProperty('--low',(limits.low*100)+'%');
       meter.style.setProperty('--high',(limits.high*100)+'%');
       meter.style.setProperty('--pull',(tension*100)+'%');

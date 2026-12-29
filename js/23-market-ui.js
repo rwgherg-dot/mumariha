@@ -1,3 +1,4 @@
+import { nodWarning } from './85-rig-load.js';
 import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=betaBalance1';
 import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=nodphysics1';
 import { portableModel } from './30-lighting.js?v=camp2';
@@ -250,8 +251,8 @@ export function createMarketUI(document, storage, close, getTipUpStock=()=>null)
       const degrees=Math.round(setup.angle*180/Math.PI);
       label.textContent='Рабочая длина · '+(setup.length/10).toLocaleString('ru-RU')+' см';
       const load=market.bait==='jig'?rig.lure.name:(ITEMS[market.bait]?.name||'Наживка')+' с огрузкой';
-      const advice=degrees<20?'Слишком жёсткий. Выдвини кивок или возьми мягче.':
-        degrees>50?'Перегрузка. Укороти кивок или возьми жёстче.':'Рабочий изгиб.';
+      const advice=nodWarning({...rig,nod:item},market.bait) || (degrees<20?'Слишком жёсткий. Выдвини кивок или возьми мягче.':
+        degrees>50?'Перегрузка. Укороти кивок или возьми жёстче.':'Рабочий изгиб.');
       info.textContent=load+' · '+setup.mass.toLocaleString('ru-RU')+' г · около '+degrees+'°. '+advice;
     }
     if (adjustable) {
@@ -499,7 +500,10 @@ export function createMarketUI(document, storage, close, getTipUpStock=()=>null)
       const bait=item.slot==='lure'?'jig':market.bait;
       const before=tackleTiming(rig,bait),after=tackleTiming(candidate,bait);
       const delta=Math.round(100*(after/before-1));
-      node('p','Интервал клёва с '+(bait==='jig'?'искусственной приманкой':'текущей наживкой')+': '+(delta>0?'+':'')+delta+'% после замены. Меньше — быстрее.',detail);
+      const warning=nodWarning(candidate,bait);
+      if(warning) node('p','Заброс недоступен. '+warning,detail);
+      else if(nodWarning(rig,bait))node('p','После замены можно забрасывать.',detail);
+      else node('p','Интервал клёва с '+(bait==='jig'?'искусственной приманкой':'текущей наживкой')+': '+(delta>0?'+':'')+delta+'% после замены. Меньше — быстрее.',detail);
     }
     if(item.slot==='lure' && item.profile==='heavy' && rig.rod.action==='light') node('p','Тяжёлая приманка хуже работает с установленной лёгкой удочкой.',detail);
     if(item.slot==='sinker' && market.bait==='jig')node('p','Грузило не влияет на искусственную приманку: у неё собственный вес.',detail);

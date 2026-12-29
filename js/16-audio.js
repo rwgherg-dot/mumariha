@@ -68,6 +68,30 @@ export function createGameAudio() {
   let moveToken = 0;
 
   let muted = false;
+  // One pawl strike per tooth. Reuse the short mechanical transient.
+  let ratchet;
+  function dragClick(speed) {
+    if(!context || muted || context.state!=='running')return;
+    if(!ratchet){
+      const rate=context.sampleRate;
+      ratchet=context.createBuffer(1,Math.ceil(rate*.036),rate);
+      const samples=ratchet.getChannelData(0);
+      for(let i=0;i<samples.length;i++){
+        const t=i/rate;
+        const impact=(Math.random()-.5)*Math.exp(-t*950);
+        const ring=(.38*Math.sin(2*Math.PI*2180*t)+.21*Math.sin(2*Math.PI*3720*t))*Math.exp(-t*215);
+        samples[i]=impact+ring+.19*Math.sin(2*Math.PI*780*t)*Math.exp(-t*145);
+      }
+    }
+    const source=context.createBufferSource(), gain=context.createGain();
+    source.buffer=ratchet;
+    source.playbackRate.value=.93+.09*Math.random()+speed*.07;
+    gain.gain.value=.29+.18*Math.min(1,speed);
+    source.connect(gain).connect(master);
+    source.onended=()=>{source.disconnect();gain.disconnect();};
+    source.start();
+  }
+
   let volume = 0.85;
 
   function updateMaster() {
@@ -364,6 +388,7 @@ export function createGameAudio() {
   }
 
   return {
+    dragClick,
     firework() { if(context && !muted) fireworkSound(context,master); },
     unlock() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;

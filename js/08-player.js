@@ -964,7 +964,8 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       gripHand.position.copy(firstPersonRod.position);
       gripHand.quaternion.copy(firstPersonRod.quaternion);
       wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
-      if (reelHeld) firstPersonTackle.turnHandle(dt);
+      if (pose==='reeling' && spoolSpeed>.04) firstPersonTackle.turnHandle(dt,-spoolSpeed*24);
+      else if (reelHeld) firstPersonTackle.turnHandle(dt);
       else if (Math.abs(spoolSpeed)>.01) firstPersonTackle.turnHandle(dt,THREE.MathUtils.clamp(-spoolSpeed*24,-28,28));
     } else if (holding) {
       gripReady = false;
@@ -1136,7 +1137,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       aim.sub(rod.position).normalize();
       rod.quaternion.setFromUnitVectors(ROD_AXIS, aim);
     }
-    crankSpeed = THREE.MathUtils.damp(crankSpeed, reeling && reelHeld ? 6.8 : 0, 13, dt);
+    crankSpeed = THREE.MathUtils.damp(crankSpeed, reeling && spoolSpeed>.04 ? -spoolSpeed*24 : reeling && reelHeld ? 6.8 : 0, 13, dt);
     tackle.turnHandle(dt,crankSpeed);
   }
 

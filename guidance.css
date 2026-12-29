@@ -271,3 +271,76 @@
   #game #overlay #journal-tools :is(button,select) {flex:1;padding-inline:6px;font-size:13px}
   #journal-fish li {padding:11px 13px}
 }
+
+/* The numeric readout stays legible against bright snow and in night mode. */
+#game #hud .gear-load-panel:not([hidden]) {
+  --signal:#80edd6;
+  box-sizing:border-box;z-index:3;pointer-events:none;
+  color:#f6fafc;background:linear-gradient(145deg,#172b39fa,#09141cf7);
+  border:1px solid #b6daf052;border-radius:15px;
+  box-shadow:0 6px 24px #06141b42,inset 0 1px #ffffff12;
+  font:500 14px/1.2 var(--sans);font-variant-numeric:tabular-nums;
+}
+#game #hud .gear-load-panel[data-mode=slip] {--signal:#ffd178}
+#game #hud .gear-load-panel[data-mode=over] {--signal:#ff9087}
+#game #hud .gear-load-panel[data-mode=slack] {--signal:#a2d8ff}
+#game #hud .gear-load-panel header {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  grid-column:1/-1;font:600 14px/1.1 var(--sans);
+}
+#game #hud .gear-load-panel output {color:var(--signal);font:700 24px/1 var(--display)}
+#game #hud .gear-load-panel small {
+  display:block;grid-column:1/-1;color:var(--signal);font-size:13px;
+  padding:6px 0 10px;border-bottom:1px solid #ffffff26;
+}
+#game #hud .gear-load-panel div {--bar:#64dfc7;gap:5px;color:#deebf1}
+#game #hud .gear-load-panel [data-level=warn] {--bar:#ffc56b}
+#game #hud .gear-load-panel [data-level=danger] {--bar:#ff8076}
+#game #hud .gear-load-panel div[data-over=true] {padding:0;background:transparent;color:#ffafa9}
+#game #hud .gear-load-panel div b {font-weight:700;color:var(--bar)}
+#game #hud .gear-load-panel div progress {
+  appearance:none;filter:none;height:8px;border-radius:8px;overflow:hidden;
+  background:#ffffff25;accent-color:var(--bar);
+}
+#game #hud .gear-load-panel div progress::-webkit-progress-bar {background:transparent}
+#game #hud .gear-load-panel div progress::-webkit-progress-value {background:var(--bar);border-radius:8px}
+#game #hud .gear-load-panel div progress::-moz-progress-bar {background:var(--bar);border-radius:8px}
+#game #hud .interaction[data-phase=reeling] #action-meter {
+  height:11px;border-radius:4px;
+  background:linear-gradient(90deg,#699abc var(--low),#32b79e var(--low) var(--high),#ef655e var(--high));
+}
+#game #hud .interaction[data-phase=reeling] #action-fill {
+  position:absolute;top:-4px;height:19px;width:5px;box-shadow:0 0 0 2px #09151d,0 0 7px #fff8;
+}
+@media(min-width:681px) and (min-height:501px) {
+  #game #hud .gear-load-panel:not([hidden]) {
+    top:46%;transform:translateY(-50%);right:max(18px,3vw);
+    width:clamp(204px,18vw,252px);padding:16px 18px;
+  }
+  #game #hud .gear-load-panel div {margin:13px 0 0}
+}
+@media(max-width:680px) and (orientation:portrait) {
+  #game #hud .gear-load-panel:not([hidden]) {font-size:11px;padding:8px 12px;gap:4px}
+  #game #hud .gear-load-panel small {padding:0 0 4px;font-size:12px}
+  #game #hud .gear-load-panel output {font-size:19px}
+}
+@media(orientation:landscape) and (max-height:500px), (orientation:landscape) and (max-width:680px) {
+  #game #hud .gear-load-panel:not([hidden]) {
+    top:max(58px,env(safe-area-inset-top));width:148px;padding:8px 10px;font-size:11px;
+  }
+  #game #hud .gear-load-panel header,#game #hud .gear-load-panel small {font-size:11px}
+  #game #hud .gear-load-panel output {font-size:16px}
+  #game #hud .gear-load-panel small {padding:4px 0}
+  #game #hud .gear-load-panel div {margin:4px 0;gap:2px}
+  #game #hud .gear-load-panel div progress {height:5px}
+}
+#game #overlay #fish-forecast .lake-pulse {
+  border-inline-start:3px solid #4ea895;background:#60958b1c;
+  padding:12px 14px;border-radius:3px 12px 12px 3px;line-height:1.45;
+}
+#game #overlay #fish-forecast .lake-pulse p {margin:6px 0 0;font-size:14px}
+#game #overlay #fish-forecast #lake-school {font-weight:650}
+#game #overlay #fish-forecast [hidden] {display:none}
+#game #overlay #fish-forecast #forecast-note {font-weight:650}
+#specimen-screen .fish-observation {color:var(--medal);font-size:clamp(12px,1.3vw,16px);margin:5px auto;line-height:1.35}
+@media(max-height:500px) {#specimen-screen footer {max-height:94dvh;overflow-y:auto}}
