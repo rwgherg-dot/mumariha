@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=travel29';
 import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=swim1';
-import { createTransport } from './js/11-transport.js?v=winterPlay1';
+import { createTransport } from './js/11-transport.js?v=buran1';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=swim1';
 import { createEquipment } from './js/10-equipment.js?v=rods1';
 import { createUnderwater } from './js/90-underwater.js?v=swim1';
@@ -22,14 +22,14 @@ import { createBirds } from './js/88-birds.js';
 import { installTouchEditor } from './js/89-touch-editor.js?v=swim1';
 import { createNPCs } from './js/09-fishermen.js?v=swim1';
 import { createSonar } from './js/86-sonar.js?v=monitor1';
-import { createGameAudio } from './js/16-audio.js?v=sonar1';
+import { createGameAudio } from './js/16-audio.js?v=buran1';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=swim1';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=swim1';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=buran1';
 import { createMarketUI } from './js/23-market-ui.js?v=swim1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=monitor1';
+import { createGraphics } from './js/33-graphics.js?v=buran1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=swim1';
 
@@ -484,7 +484,7 @@ function buildGame(preparedRoadHistory=null) {
 
   const remotePlayers = soloBeta ? null : createRemotePlayers(scene);
   const remoteTipUps = soloBeta ? null : createRemoteTipUps(scene);
-  const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast,storage,updateMenuBalance);
+  const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast,storage,updateMenuBalance,audio.readIdlePulse);
   const helicopter = createAdminHelicopter(scene, world, player, ui.toast);
   const admin = createAdminControls(storage, player, transport, helicopter, ui.toast, openAdmin);
   if(localAdmin)admin.setAllowed(true);
@@ -629,6 +629,7 @@ function updateActionMenu() {
   find('actions-title').textContent=pilot?'Вертолёт':driver?'Снегоход':mode?'Пассажир':'На льду';
   const codes=pilot?['KeyH']:driver?['KeyL','KeyG','KeyM','KeyN','KeyJ']:['KeyX','KeyN','KeyJ'];
   const fishing=game.fishing.frameState;
+  const parkedLight=!mode&&fishing.phase==='idle'&&game.transport.canSwitchParkedLight();
   const nearby=['idle','seated'].includes(fishing.phase)&&fishing.nearIceFish;
   const take=find('pickup-nearby');
   if(!mode&&nearby)take.textContent='Поднять со льда · '+nearby.name+' · '+Math.round(nearby.massKg*1000)+' г';
@@ -641,12 +642,12 @@ function updateActionMenu() {
   };
   for(const button of page.querySelectorAll('[data-game-action]')){
     const code=button.dataset.gameAction;
-    button.hidden=mode?!codes.includes(code):code==='KeyL'||code==='KeyH';
+    button.hidden=mode?!codes.includes(code):(code==='KeyL'&&!parkedLight)||code==='KeyH';
     button.disabled=driver&&((code==='KeyG'&&!game.transport.canHitch())||(code==='KeyM'&&!game.transport.stopped));
     if(code==='PickUpNearby')button.hidden=Boolean(mode)||!nearby;
     if(names[code]){
       button.dataset.defaultLabel??=button.firstChild.textContent;
-      button.firstChild.textContent=mode||code==='KeyG'||code==='KeyV'?names[code]+' ':button.dataset.defaultLabel;
+      button.firstChild.textContent=mode||code==='KeyG'||code==='KeyV'||code==='KeyL'?names[code]+' ':button.dataset.defaultLabel;
     }
   }
   for(const section of page.querySelectorAll('.page-body section')){
@@ -1003,7 +1004,8 @@ const actions = {
   KeyG: () => { if (game.fishing.state.phase === 'idle') toggleRope(); },
   KeyP: () => game.admin.toggleDance(),
   KeyL: () => {
-    if (game.transport.mode() === 'driver') {
+    if (game.transport.mode() === 'driver' ||
+        (game.fishing.state.phase==='idle'&&game.transport.canSwitchParkedLight())) {
       game.transport.toggleHeadlight();
     }
   },
@@ -1314,7 +1316,9 @@ function frame(now) {
     const transportRide=transport.update(dt,playing&&!game.helicopter.active,lease);
     const ride=helicopterRide||transportRide;
     const mode = transport.mode();
-    audio.setEngine(playing && mode === 'driver', transport.getVehicleSpeed(), playing && mode === 'driver' ? transport.getVehicleThrottle() : 0);
+    const driving=playing&&mode==='driver';
+    audio.setEngine(driving, transport.getVehicleSpeed(), driving ? transport.getVehicleThrottle() : 0,
+      playing&&!mode&&!game.helicopter.active ? transport.parkedIdleGain(lease) : 0);
     player.setPilotHidden(game.helicopter.active);
     player.setEquipment(equipment.carriedItems, state.catchCount || 0);
     const rig = state.castRig ?? storage.getRig();

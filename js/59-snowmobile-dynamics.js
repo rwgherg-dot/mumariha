@@ -6,6 +6,14 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const approach = (x, y, d) => x + clamp(y - x, -d, d);
 export const createDriveState = () => ({ speed: 0, power: 0, brake: false, hold: 0, brakePressure: 0 });
 
+// Shared by the engine recording and the generator. Revving under load
+// raises the engine speed even before the track starts to turn.
+export function engineRevs(speed, throttle) {
+  const movement = Math.min(1, Math.abs(speed) / 15);
+  const load = Math.abs(throttle);
+  return Math.min(1, movement * (.42 + .23 * load) + .39 * load);
+}
+
 export function stepDrive(state, dt, input, surface = {}) {
   const { ice = false, factor = 1, admin = false, towing = false } = surface;
   const snow = clamp((1 - factor) / .3, 0, 1);

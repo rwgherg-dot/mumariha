@@ -3,7 +3,8 @@ import { mobile,updateParkedModel } from './66-mobile.js';
 import { fitArms } from './54-fisherman.js?v=lamp12';
 import { sledStyle } from './48-skins.js?v=career1';
 import { UTILITY, SKI_X, SKI_Z, TRACK_WIDTH, skiYaw, sampleSnowmobileSupport } from './60-snowmobile-contact.js?v=fleet1';
-import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering } from './59-snowmobile-dynamics.js?v=drive2';
+import { MAX_SPEED, createDriveState, stepDrive, steeringGrip, steeringRate, approachSteering, engineRevs } from './59-snowmobile-dynamics.js?v=buran1';
+import { createBuranHeadlight } from './98-buran-headlight.js?v=buran1';
 import * as THREE from 'three';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 
@@ -440,6 +441,7 @@ export function createSnowmobileModel(scene, options = {}) {
   const lampMesh=new THREE.Mesh(L.build(),matLamp), tailMesh=new THREE.Mesh(T.build(),matTail);
   chassis.add(lampMesh,tailMesh,new THREE.Mesh(R.build(),matReflect));
   const tailGlowMap=glowTexture();
+  const bulb=single?createBuranHeadlight(lampMesh,tailGlowMap,options.readIdlePulse):null;
   const tailGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:tailGlowMap,color:0xff2b0e,opacity:.08,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
   tailGlow.position.set(0,.765,-1.474);tailGlow.scale.set(.51,.21,1);chassis.add(tailGlow);
   let brakeOn=false, headlightOn=true, lampLevel=.32;
@@ -789,7 +791,7 @@ export function createSnowmobileModel(scene, options = {}) {
 
   return {
     root,
-    lights:{root,chassis,yl,zl,get on(){return headlightOn;},get brake(){return brakeOn;}},
+    lights:{root,chassis,yl,zl,bulb,get on(){return headlightOn;},get brake(){return brakeOn;}},
     setSkins(skins,color) {
       const key=[skins?.[0]||0,skins?.[2]||0,color||0].join(':');
       if(key===lastSkin)return;lastSkin=key;
@@ -850,11 +852,13 @@ export function createSnowmobileModel(scene, options = {}) {
     },
     setHeadlight(on) {
       headlightOn=Boolean(on);
+      if(bulb)return;
       matLamp.color.setHex(headlightOn?0xfff0d7:0x56606b);
       matLamp.emissiveIntensity=headlightOn?2.1:0;
     },
-    stepMotion(dt=.016,speed=0,surface={}) {
+    stepMotion(dt=.016,speed=0,surface={},throttle=0) {
       if(dt<=0)return;
+      if(bulb&&root.visible)bulb.update(dt,headlightOn,engineRevs(speed,throttle));
       spray.update(dt,speed,{...surface,braking:brakeOn});
       animTime+=dt;
       if(riderArms.visible&&!specialSuit&&animTime>=armRefreshTime&&originals[0]?.visible){armRefreshTime=animTime+.35;updateRiderArms();}
@@ -871,7 +875,7 @@ export function createSnowmobileModel(scene, options = {}) {
       proArms.dispose();
       spray.dispose();
       root.removeFromParent();
-      tailGlowMap.dispose();dashboard.map?.dispose();
+      bulb?.dispose();tailGlowMap.dispose();dashboard.map?.dispose();
       const geometries = new Set();
       const materials = new Set();
       root.traverse(part => {
@@ -902,10 +906,10 @@ export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0, steer=0) {
   root.userData.snowSuspensionReady=true;
 }
 
-export function createSnowmobile(scene, world, spawn, initialEdition) {
+export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePulse) {
   let edition=initialEdition,currentSkins;
   function assemble(value){
-    const sled=createSnowmobileModel(scene,{edition:value});
+    const sled=createSnowmobileModel(scene,{edition:value,readIdlePulse});
     sled.root.name='Snowmobile '+(value?.id||'rental');
     return sled;
   }
@@ -1034,7 +1038,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition) {
     wheelieAngle=THREE.MathUtils.damp(wheelieAngle,
       admin&&wheelieHeld&&speed>2&&!drive.brake?70*Math.PI/180:0,3.2,dt);
     updatePose(dt);
-    model.stepMotion(dt,speed,{ice,factor,ground});
+    model.stepMotion(dt,speed,{ice,factor,ground},drive.brake?0:drive.power);
   }
 
   reset();

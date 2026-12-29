@@ -6,6 +6,7 @@ export function createVehicleLights(scene){
   const main=new SpotLight(0xffedce,0,95,.24,.74,2);
   const fill=new SpotLight(0xffedce,0,30,.59,.74,2);
   const rear=new PointLight(0xff2108,0,2.7,2);
+  const standardColor=main.color.clone();
   main.castShadow=true;
   main.shadow.mapSize.set(1024,1024);
   main.shadow.camera.near=.15;
@@ -18,8 +19,14 @@ export function createVehicleLights(scene){
 
   const lastPosition=main.position.clone(),lastTarget=main.target.position.clone();
   let lastSource=null,lastUpdate=-Infinity;
+  // Keep the slot while a switched-off lamp is still cooling. Other sleds
+  // retain their instantaneous switch and the original colour and intensity.
+  const lit=source=>source?.bulb ? source.bulb.power>.0001 : source?.on;
   function beam(light,source,power,distance,angle,reach,height){
-    light.intensity=source?power:0;
+    const bulb=source?.bulb;
+    light.color.copy(bulb?.color??standardColor);
+    light.intensity=source?power*(bulb?.power??1):0;
+    light.userData.buranFlux=bulb?.power;
     if(!source)return;
     light.distance=distance;
     light.angle=angle;
@@ -33,17 +40,18 @@ export function createVehicleLights(scene){
     let closest=null,second=null,near=85**2,next=85**2;
     for(const {vehicle} of others.values()){
       const source=vehicle?.lights;
-      if(!source?.on||!source.root.visible)continue;
+      if(!lit(source)||!source.root.visible)continue;
       const d=source.root.position.distanceToSquared(p);
       if(d<near){
         second=closest;next=near;closest=source;near=d;
       }else if(d<next){second=source;next=d;}
     }
-    const driver=own?.on?own:null;
+    const driver=lit(own)?own:null;
     const primary=driver||closest;
     const other=driver?closest:second;
     if(driver)beam(main,driver,880,95,.24,39,.12);
     else beam(main,primary,660,66,.31,28,.12);
+    if(primary?.bulb&&primary!==lastSource)scene.dispatchEvent({type:'headlight-on'});
     // Moving beams track every frame. A parked beam still refreshes
     // passing characters, but avoids a second shadow pass at monitor Hz.
     if(primary){

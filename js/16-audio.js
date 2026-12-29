@@ -1,3 +1,4 @@
+import { engineRevs } from './59-snowmobile-dynamics.js?v=buran1';
 import { fireworkSound } from './50-radio.js?v=hook1';
 const SOUND_FILES = {
   'lake-ice-long-1': 'lake-ice-long-1.wav', 'lake-ice-long-2': 'lake-ice-long-2.wav', 'lake-ice-long-3': 'lake-ice-long-3.wav',
@@ -329,11 +330,33 @@ export function createGameAudio() {
     source.start(now, offset, duration);
   }
 
-  function setEngine(active, speed, throttle) {
+  // Tap only the idle loop, upstream of volume, mute and the rev crossfade.
+  // Never feed ambient sounds or the microphone into the headlamp.
+  let idleMeter, idleSamples;
+  function readIdlePulse() {
+    const idle = engineSources[0];
+    if (!idle || context.state !== 'running' || !context.createAnalyser) return;
+    if (!idleMeter) {
+      idleMeter = context.createAnalyser();
+      idleMeter.fftSize = 2048;
+      idleSamples = new Float32Array(idleMeter.fftSize);
+      idle.source.connect(idleMeter);
+    }
+    idleMeter.getFloatTimeDomainData(idleSamples);
+    // About 40 ms of the recording smooths individual exhaust transients.
+    // Its steady RMS is 0.096 with excursions of roughly ±0.02.
+    const n = Math.min(idleSamples.length, Math.round(context.sampleRate * .04));
+    let sum = 0;
+    for (let i = idleSamples.length - n; i < idleSamples.length; i++) {
+      sum += idleSamples[i] * idleSamples[i];
+    }
+    if (sum > 0) return Math.max(-1, Math.min(1, (Math.sqrt(sum / n) - .096) / .02));
+  }
+
+  function setEngine(active, speed, throttle, parkedGain = 0) {
     if (!context || !engineSources.some(Boolean)) return;
     const movement = Math.min(1, Math.abs(speed) / 15);
-    const load = Math.abs(throttle);
-    const revs = Math.min(1, movement * (0.42 + 0.23 * load) + 0.39 * load);
+    const revs = engineRevs(speed, throttle);
     const mix = Math.max(0, Math.min(1, (revs - 0.12) / 0.82));
     const now = context.currentTime;
 
@@ -353,7 +376,7 @@ export function createGameAudio() {
 
     const [idle, rev] = engineSources;
     if (idle) {
-      idle.gain.gain.setTargetAtTime(active ? 0.8 * (1 - (rev ? mix : 0)) : 0, now, 0.22);
+      idle.gain.gain.setTargetAtTime(active ? 0.8 * (1 - (rev ? mix : 0)) : parkedGain, now, 0.22);
       idle.source.playbackRate.setTargetAtTime(0.95 + revs * 0.35, now, 0.35);
     }
     if (rev) {
@@ -432,7 +455,7 @@ export function createGameAudio() {
       source.onended = () => { source.disconnect(); gain.disconnect(); };
       source.start();
     },
-    setEngine,
+    setEngine, readIdlePulse,
     setSled,
     setMovementSound,
     startDrill,

@@ -146,7 +146,8 @@ export function createGraphics(onChange) {
     const night=1-game.world.postLight.day;
     const transport=game.transport;
     let target=0;
-    if(night>.001&&transport?.headlight){
+    const light=transport?.headlightLevel??0;
+    if(night>.001&&light>0){
       if(transport.mode()==='driver'){
         target=1;
       }else{
@@ -163,6 +164,9 @@ export function createGraphics(onChange) {
         }
       }
     }
+    // Adapt to sustained light, not individual engine beats. Only the beam
+    // and nearby objects should pulse, never the entire night sky.
+    if(target)target*=Math.pow(light,.35);
     const dt=exposureAt?Math.min(.25,Math.max(0,(now-exposureAt)/1000)):1/60;
     exposureAt=now;
     // Rapid constriction; gradual dark adaptation, measured in actual seconds.

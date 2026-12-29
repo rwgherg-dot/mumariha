@@ -2,7 +2,7 @@ import {chooseLodgeParking,mustYieldParking,chooseStarterSled,mustYieldStarterSl
 import {vehicleById} from './68-career.js?v=betaBalance1';
 import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
-import {createVehicleLights} from './77-vehicle-lights.js?v=frame13';
+import {createVehicleLights} from './77-vehicle-lights.js?v=buran1';
 import { createRosterInterpolator } from './25-network-motion.js?v=lake28a';
 import { createRemoteSled } from './10-equipment.js?v=winterPlay1';
 import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=lamp12';
@@ -11,8 +11,8 @@ const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to -
 const wrapYaw = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
 const HITCH_SPEED_LIMIT = 1.2;
 
-export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast, storage, refreshMoney) {
-  const vehicle = createSnowmobile(scene, world, spawn,vehicleById(storage.state.market.career.active||storage.rentalStatus().model));
+export function createTransport(scene, world, spawn, player, equipment, remotePlayers, toast, storage, refreshMoney, readIdlePulse) {
+  const vehicle = createSnowmobile(scene, world, spawn,vehicleById(storage.state.market.career.active||storage.rentalStatus().model),readIdlePulse);
   const garage = vehicle.position.clone();
   const parkingSpots=Array.from({length:world.parkingCapacity||3},(_,i)=>world.getParkingSpot(i));
   const starterSpots=Array.from({length:world.starterSledCapacity||0},(_,i)=>world.getStarterSledSpot(i));
@@ -34,6 +34,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
   let localId = null;
   let passengerOf = null;
   const hasVehicle=lease=>Boolean(storage.state.market.career.active)||(lease??storage.rentalStatus()).active;
+  const parkedBuran=lease=>vehicle.edition==='trail'&&garageSlot>=0&&!mode()&&hasVehicle(lease);
   const syncVehicle=()=>{
     if(hasVehicle())vehicle.setEdition(vehicleById(storage.state.market.career.active||storage.rentalStatus().model));
     vehicle.setAvailable(hasVehicle());
@@ -197,6 +198,11 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     get sledOccupied(){return Boolean(localId&&renderRoster.some(data=>data.riding===localId));},
     getVehicleSpeed() { return vehicle.speed; },
     getVehicleThrottle(){return vehicle.throttle;},
+    parkedIdleGain(lease){
+      if(!parkedBuran(lease))return 0;
+      const d2=vehicle.position.distanceToSquared(player.position);
+      return .34*(1-THREE.MathUtils.smoothstep(d2,9,64))/(1+.11*d2);
+    },
     get vehiclePosition() { return vehicle.position; },
     get parkingSlot() { return garageSlot; },
     get parkingLabel() { return garageSlot<0?'':('№ '+(garageSlot+1)+(garageSlot<3?' под навесом':' у северной ограды')); },
@@ -233,7 +239,11 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
         add(seat, 'KeyX', 'Сесть в корыто');
       }
       candidates.sort((a, b) => a.distance - b.distance);
-      return candidates[0] || null;
+      const target=candidates[0];
+      if(target?.code==='KeyM'&&vehicle.edition==='trail'){
+        target.secondary={code:'KeyL',label:vehicle.headlight?'Выкл. фару':'Вкл. фару'};
+      }
+      return target || null;
     },
     setRoster(values, id, now, clockOffset) {
       const previousId = localId;
@@ -269,6 +279,11 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     setWheelie(value) { vehicle.setWheelie(value); },
     setBrake(active) { braking = active; },
     get headlight() { return vehicle.headlight; },
+    get headlightLevel() {
+      const {root,bulb,on}=vehicle.lights;
+      return root.visible?(bulb?.meanPower??Number(on)):0;
+    },
+    canSwitchParkedLight(){return parkedBuran()&&vehicle.inRange(player.position);},
     toggleHeadlight() {
       return vehicle.toggleHeadlight?.();
     },

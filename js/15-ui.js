@@ -311,7 +311,10 @@ export function createUI(document) {
       label=keyName(target?.code);
       headline=target?.label||target?.help;
       hint=target?.code?target.help:'';
-      if(target?.code==='KeyM'){headline='Сесть на снегоход';hint='После остановки можно слезть';}
+      if(target?.code==='KeyM'){
+        headline='Сесть на снегоход';
+        hint=target.secondary?.code==='KeyL'?'L  '+(context.headlight?'Выключить фару':'Включить фару'):'После остановки можно слезть';
+      }
       if(target?.code==='KeyQ'&&target.secondary&&!isTouch)hint='G  '+target.secondary.label;
       if(target?.code==='KeyE'&&!isTouch){headline=target.help;hint='';}
     }

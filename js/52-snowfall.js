@@ -215,6 +215,8 @@ export function createSnowfall(scene,shelter=null) {
   let quality=0, amount=100, visualSnow=0, visualWind=0, initialized=false;
   let farFlakes=true,litSnow=true;
   let scanAt=-Infinity, candidates=[];
+  // Pick up a warming headlight without waiting for the next periodic scan.
+  scene.addEventListener('headlight-on',()=>{scanAt=-Infinity;});
   const position=new THREE.Vector3(), target=new THREE.Vector3();
   function sampleLights(time,camera){
     // Scan sparingly; positions/aim of selected lamps refresh every frame.
@@ -237,7 +239,9 @@ export function createSnowfall(scene,shelter=null) {
       common.lampPosition.value[i].set(position.x,position.y,position.z,Math.min(42,lamp.distance));
       target.sub(position).normalize();
       common.lampDirection.value[i].set(target.x,target.y,target.z,Math.cos(lamp.angle));
-      const power=Math.min(1.7,lamp.intensity*.095);
+      // The usual flake clamp saturates far below even the Buran's idle power.
+      const flux=lamp.userData.buranFlux;
+      const power=flux===undefined?Math.min(1.7,lamp.intensity*.095):1.7*flux;
       common.lampPower.value[i].set(lamp.color.r*power,lamp.color.g*power,lamp.color.b*power);
     }
   }
