@@ -1,0 +1,59 @@
+#game #overlay #gear-screen #gear-items {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:600px) and (orientation:portrait){
+  #game #overlay #gear-screen #gear-items {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #game #overlay #gear-screen #gear-items svg {height:clamp(54px,11vh,96px)}
+}
+#game #hud .touch-actions #touch-technique:not([hidden]) {
+  position:absolute;bottom:calc(100% + 51px);right:0;
+  border:1px solid #8ccfca;color:#c3fff4;background:#132731ed;
+}
+#game #hud .touch-actions #touch-box {grid-column:1;grid-row:2}
+#game #hud.is-touch .touch-actions:has(#touch-stand:not([hidden])) #touch-stand {grid-column:2;grid-row:2}
+@media(orientation:portrait){
+  #game #hud.is-touch:has(#touch-technique:not([hidden])) .game-bottom {
+    bottom:calc(max(17px,env(safe-area-inset-bottom)) + 198px);
+  }
+}
+#layout-editor {
+  position:fixed;inset:0;box-sizing:border-box;margin:0;
+  width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  background:linear-gradient(180deg,#0b1821fa,#142c3ae8);
+  color:#e7f2f9;border:0;user-select:none;touch-action:none;font:500 14px/1.3 var(--sans,sans-serif);
+}
+#layout-editor::backdrop {background:#08131cbb}
+.pad-grid {position:absolute;inset:0;background-image:linear-gradient(#bbdfff0a 1px,transparent 1px),linear-gradient(90deg,#bbdfff0a 1px,transparent 1px);background-size:28px 28px}
+#layout-editor .pad-tools {position:relative;display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;padding:6px}
+#layout-editor button,#layout-editor select {
+  color:#f1f8ff;background:#263f4c;border:1px solid #9db8c455;border-radius:10px;
+  min-height:38px;min-width:0;padding:5px 11px;font:inherit;touch-action:none;
+}
+#layout-editor select {color-scheme:dark;touch-action:manipulation}
+#layout-editor [data-pad=save],#layout-editor .moving {color:#052521;background:#8ae5d4;border-color:#95ffe9}
+#layout-editor .pad-preview {position:absolute;cursor:grab;padding:3px;box-sizing:border-box;font-size:13px;font-weight:600;line-height:1.04}
+#layout-editor .pad-preview.moving {z-index:3;cursor:grabbing;box-shadow:0 6px 20px #0005}
+#layout-editor [data-slot=joystick] {border-radius:50%;box-shadow:inset 0 0 0 16px #0f1d2b63}
+#layout-editor .pad-help {pointer-events:none;position:absolute;top:31%;left:50%;width:min(90%,420px);text-align:center;transform:translate(-50%,-50%);color:#abccdb;z-index:-1}
+#layout-editor .pad-grid {z-index:1}
+#layout-editor .pad-tools {z-index:2}
+#layout-editor .pad-help {z-index:0}
+@media(max-width:509px){
+  #layout-editor .pad-tools {gap:4px;padding:4px;font-size:12px}
+  #layout-editor .pad-tools :is(button,select) {padding:3px 7px;min-height:37px}
+}
+#game #hud.pad-custom.is-touch #touch-controls :is(.touch-actions,.touch-hole-actions){display:contents!important}
+#game #hud.pad-custom.is-touch #touch-controls .pad-position:not([hidden]){
+  position:fixed!important;inset:var(--pad-y) auto auto var(--pad-x)!important;
+  width:var(--pad-w)!important;height:var(--pad-h)!important;box-sizing:border-box;
+  min-width:0!important;min-height:0!important;margin:0!important;padding:3px!important;
+  white-space:normal;line-height:1.06;font-size:12px;z-index:6;
+}
+#game #hud.is-touch #touch-controls [hidden]{display:none!important}
+@media(orientation:portrait){
+  #game #hud.is-touch:has(#touch-box:not([hidden])) .game-bottom {
+    bottom:calc(max(17px,env(safe-area-inset-bottom)) + 149px);
+  }
+}
+#game #hud.pad-custom.is-touch #touch-controls .touch-actions .pad-position:not([hidden]) {
+  overflow-wrap:anywhere;white-space:normal;
+}

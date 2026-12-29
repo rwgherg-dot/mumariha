@@ -1,3 +1,4 @@
+import { createJigPatterns } from './87-jig-patterns.js';
 import { passingSchool, fishTemperament, approachRate, describeCatch } from './84-lake-life.js';
 import { nodWarning } from './85-rig-load.js';
 import { MAX_ACTIVE_TIPUPS, TIPUP_RESPONSE_SECONDS, HOTSPOT_RATE, TIPUP_BITE_CHANCE, ownedTipUpLimit, tipUpPlacement, tipUpTransition, hotspotGrades, speciesHotspot, zoneAffinity, weightedHotspotGrades, feedWindow, feedMultiplier, fedShares } from './40-economy-rules.js?v=lakeLife1';
@@ -554,6 +555,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let fight = null;
   let reelHeld = false;
 
+ const technique=createJigPatterns();
  let jigHeld = false;
   let jigLift = 0;
   let spring = null, springModel = null;
@@ -577,6 +579,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
 
   function resetJigging() {
+    technique.reset();
     jigHeld = false;
     jigLift = 0;
     jigNod = nodVelocity = tapUntil = 0;
@@ -588,7 +591,18 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     biteAccum = 0;
   }
 
+  function cycleTechnique(){
+    if(phase!=='waiting')return;
+    const name=technique.cycle();
+    jigHeld=false;liftStarted=-1;rhythm=0;pauseStarted=-999;
+    announce('notice',name+(technique.manual?' · удерживай для подъёма, отпусти для сброса':' · одно нажатие или удерживай для повтора'));
+  }
+
   function setJigging(held) {
+    if(!technique.manual){
+      if(phase==='waiting')technique.press(Boolean(held));
+      return;
+    }
     const next = Boolean(held);
     if (phase !== 'waiting' && phase !== 'bite') {
       jigHeld = false;
@@ -640,7 +654,17 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       spring = nodSetup(indicator, rig?.lure ?? ITEMS[STARTER.lure], usedBait.id,rig?.sinker);
     }
     const oldLift = jigLift;
-    jigLift = THREE.MathUtils.damp(jigLift, jigHeld ? .67 : 0, jigHeld ? 6 : 9, dt);
+    if(technique.manual){
+      jigLift=THREE.MathUtils.damp(jigLift,jigHeld ? .67 : 0,jigHeld?6:9,dt);
+    }else{
+      const paused=technique.pause;
+      const goal=phase==='waiting'?technique.step(dt,drop.ready):0;
+      jigLift=THREE.MathUtils.damp(jigLift,goal,22,dt);
+      if(!paused&&technique.pause){
+        pauseStarted=sessionTime;
+        rhythm=Math.min(3,rhythm+1);
+      }
+    }
     if (Math.abs(jigLift - oldLift) > .18 * dt) lastMoveTime = sessionTime;
     drop.step(dt, jigLift);
     if(dt>0) {
@@ -691,6 +715,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const pause=sessionTime-pauseStarted;
     const jig=usedBait.id==='jig';
     const wide=jig && ['spoon','balance'].includes(rig?.lure?.shape);
+    if(!technique.manual && technique.running){
+      if(!technique.pause)return 1;
+      return 1/(1+Math.min(3,rhythm)*(jig ? .38 : .20));
+    }
     // Let the lure settle. Rapid tapping or holding the key cannot stack the bonus.
     if(!jigHeld && pause>.16 && pause<(wide?5:3.2) && rhythm>0)
       return 1/(1+rhythm*(jig ? .45 : .23));
@@ -1037,6 +1065,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const heights = [0,.10,.30,.6,1,1.5,2,3,4,5,6,7,8,9,10,11].filter(h=>h<=drop.bottom-.4);
     const i = Math.max(0, heights.indexOf(drop.clearance));
     const next = direction ? THREE.MathUtils.clamp(i+direction,0,heights.length-1) : (i+1)%heights.length;
+    if(next!==i){technique.reset();rhythm=0;pauseStarted=-999;}
     activeHole.clearance = drop.clearance = heights[next];
     const label = drop.clearance ? Math.round(drop.clearance*100)+' см над дном' : 'на дне';
     announce('depth', 'Глубина '+drop.bottom.toFixed(1).replace('.',',')+' м · Приманка '+label);
@@ -1077,6 +1106,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if(!useBait(index)){announce('notice','Наживка закончилась. Выбери другую.');return;}
     activeHole = hole;
     rig = selectedRig ? {...selectedRig} : null;
+    technique.select(usedBait.id==='jig'?rig?.lure?.category:'bait');
     springModel = rig?.nod ?? ITEMS[STARTER.nod];
     spring = nodSetup(springModel,rig?.lure ?? ITEMS[STARTER.lure],usedBait.id,rig?.sinker);
     drop = createDrop(bottomAt(hole),rig,usedBait.id,spring.mass,hole.clearance ?? .10);
@@ -1688,6 +1718,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
           hooked.hookDepth = drop.depth;
           // Keep the chosen height even if the jig is moving when the fish strikes.
           hooked.rigHeight = drop.clearance;
+          technique.reset();jigHeld=false;
           changePhase('bite');
           sound.play('bite',.85);
           const rise = ['bream','silver-bream','roach','crucian'].includes(hooked.id) ? .78 : .12;
@@ -1791,6 +1822,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         jigLift,
         jigNod,
         spoolSpeed: fight?.slip ?? drop?.spool ?? 0,
+        technique:technique.name, manualJig:technique.manual,
+        jigRunning:technique.running,jigPause:technique.pause,jigSeconds:technique.remaining,
         lineReady: Boolean(drop?.ready),
         lineStage: drop?.stage,
         lineDepth: drop?.depth ?? 0,
@@ -1847,7 +1880,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     get fishAimDistance(){return fishAimDistance;},
     depositCatch,
     setReeling,
-    setJigging,
+    setJigging,cycleTechnique,
     setBait,
     cycleBait,
     feed,

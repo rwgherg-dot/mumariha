@@ -1,5 +1,6 @@
 import {createJournal} from './82-journal.js?v=lake28b';
-import {keyName,steeringAdvice} from './71-guidance.js?v=lake3';
+import {touchMode} from './89-touch-editor.js';
+import {keyName,steeringAdvice} from './71-guidance.js?v=winterPlay1';
 import { createForecastUI } from './54-forecast-ui.js?v=lakeLife1';
 import { FISH_STOCK, fishDiet } from './20-tackle.js?v=betaBalance1';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
@@ -144,6 +145,7 @@ export function createUI(document) {
 
   function draw(fishing, warmth, weather, context) {
     const { phase, nearHole, tension = 0 } = fishing;
+    touchMode(phase,context.travelMode);
     hide(gearLoad,phase!=='reeling'||!fishing.gearLoads);
     if(!gearLoad.hidden) {
       text(tensionValue,Math.round(tension*100)+'%');
@@ -223,7 +225,13 @@ export function createUI(document) {
         : fishing.lineStage==='raising' ? 'Приманка поднимается'
         : fishing.lineStage==='settling' ? 'Приманка выравнивается'
         : 'Приманка опускается';
-      hint=fishing.lineReady?(isTouch?'Коротко нажимай «Играть» и делай паузы':'C  Игра приманкой   ·   ↑ ↓  Глубина'):'Дождись остановки приманки';
+      if(fishing.lineReady){
+        const mode=fishing.technique;
+        headline=fishing.jigPause?'Пауза · '+fishing.jigSeconds.toFixed(1).replace('.',',')+' с':
+          fishing.jigRunning?mode+' · проводка':'Проводка · '+mode;
+        hint=fishing.manualJig?(isTouch?'Удерживай «Играть» для подъёма':'C · подъём   2 · смена проводки'):
+          (isTouch?'«Играть» один раз или удерживай':'C · играть или удерживать   2 · сменить');
+      }else hint='Дождись остановки приманки';
       amount=fishing.lineDepth.toFixed(1).replace('.',',')+' / '+fishing.lineBottom.toFixed(1).replace('.',',')+' м';
     } else if (phase === 'holding') {
       label=keyName(target?.code);
@@ -323,6 +331,10 @@ export function createUI(document) {
     action.classList.toggle('compact-guide',assist);
     if(quiet&&!assist){label='';hint='';}
     hide(action,suppress||!headline||(quiet&&assist));
+    const method=find('touch-technique'),boxButton=find('touch-box');
+    hide(method,!isTouch||phase!=='waiting');
+    if(!method.hidden)text(method,'↻ '+fishing.technique);
+    hide(boxButton,!isTouch||!context.inventory.box||phase!=='seated'||Boolean(context.travelMode));
     hide(touchStrike,!isTouch || !lineDown);
     hide(touchDepth,!isTouch || !lineDown);
     hide(touchDepthDown,!isTouch || !lineDown);

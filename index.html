@@ -26,15 +26,18 @@
   <link rel="stylesheet" href="./career.css?v=betaBalance1">
   <link rel="stylesheet" href="./guidance.css?v=lakeLife1">
   <link rel="stylesheet" href="./sonar.css?v=sonar1">
+  <link rel="stylesheet" href="./winter-play.css?v=1">
   <script type="importmap">
  {
     "imports": {
-      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=sonar1",
+      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=winterPlay1",
       "./js/08-player.js?v=splash28": "./js/08-player.js?v=lakeLife1",
       "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=sonar1",
       "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=sonar1",
       "./js/84-lake-life.js": "./js/84-lake-life.js?v=sonar1",
       "./js/86-sonar.js?v=sonar1": "./js/86-sonar.js?v=mobilePerf2",
+      "./js/10-equipment.js?v=base27r": "./js/10-equipment.js?v=winterPlay1",
+      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=winterPlay1",
       "three": "./assets/vendor/three.module.min.js",
      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
     }
@@ -50,7 +53,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" src="./03-game.js?v=mobilePerf2"></script>
+  <script id="game-module" type="module" src="./03-game.js?v=winterPlay1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -59,6 +62,17 @@
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
+  <dialog id="layout-editor" aria-label="Расположение сенсорных кнопок">
+    <div class="pad-grid"></div>
+    <div class="pad-tools">
+      <select aria-label="Ситуация"><option value="fish">Рыбалка</option><option value="walk">На льду</option><option value="ride">Транспорт</option></select>
+      <button type="button" data-pad="mirror">Отразить</button>
+      <button type="button" data-pad="reset">Сброс</button>
+      <button type="button" data-pad="cancel">Отмена</button>
+      <button type="button" data-pad="save">Готово</button>
+    </div>
+    <p class="pad-help"></p>
+  </dialog>
   <main id="game" class="game" aria-label="Зимняя рыбалка" data-screen="loading">
     <canvas id="viewport" tabindex="-1" aria-label="Игровое поле"></canvas>
     <div class="game-vignette"></div>
@@ -116,11 +130,13 @@
         <div id="joystick" class="joystick" role="group" aria-label="Движение"><div id="stick"></div></div>
         <div class="touch-actions">
           <button type="button" data-action="KeyE" id="touch-use" class="touch-primary">Действие</button>
-          <button type="button" data-action="Tab" class="touch-more" aria-label="Другие действия">Ещё</button>
+          <button type="button" data-action="Tab" class="touch-more" id="touch-more" aria-label="Другие действия">Ещё</button>
           <button type="button" id="touch-stand" data-action="KeyR" hidden>Встать</button>
           <button type="button" id="touch-strike" data-action="Space" hidden>Подсечь</button>
           <button type="button" id="touch-depth" data-action="ArrowUp" hidden>Выше</button>
           <button type="button" id="touch-depth-down" data-action="ArrowDown" hidden>Ниже</button>
+          <button type="button" id="touch-technique" data-action="Digit2" hidden aria-label="Сменить проводку">↻ Проводка</button>
+          <button type="button" id="touch-box" data-action="Digit1" hidden>Ящик</button>
           <div class="touch-hole-actions">
             <button type="button" data-action="KeyT" id="touch-secondary" hidden>Поставить жерлицу</button>
             <button type="button" data-action="Feed" id="touch-feed" hidden>Прикормить</button>
@@ -454,6 +470,7 @@
             <input id="volume" type="range" min="0" max="100" step="1" value="60">
             <label class="slider" for="sensitivity">Чувствительность камеры <output id="sensitivity-value" for="sensitivity">100%</output></label>
             <input id="sensitivity" type="range" min="25" max="200" step="5" value="100">
+            <button type="button" id="edit-layout" class="button button-ghost">Расположение сенсорных кнопок</button>
             <button id="graphics-open" class="button button-ghost" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM12 17v4M7 21h10"/></svg>Графика</button>
             <label class="guide-option" for="guide-mode">Подсказки
               <select id="guide-mode"><option value="auto">Краткие</option><option value="full">Подробные</option><option value="off">Выкл.</option></select>
@@ -461,11 +478,13 @@
             <button id="tutorial-open" class="button button-ghost" type="button"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Обучение</button>
             <details>
               <summary class="button button-ghost"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M2 12Q10 2 18 12 10 22 2 12ZM18 12l4-4v8zM7 11h.2"/></svg>Техника ловли</summary>
+              <p>В корыте выбери «Ящик» или «Взять всё». Когда сядешь у лунки, ящик откроется рядом. Чтобы сменить снасти, подними удочку и нажми 1 или «Ящик».</p>
               <p>Эхолот продаётся в разделе «Эхолоты». Нажми O рядом с лункой. На телефоне коснись кнопки «Эхолот». Справа на экране прибора новые сигналы, слева история. Голубая линия — приманка, жёлтые отметки — рыба, оранжевая полоса — дно. Внизу показан профиль дна поперёк луча. Размер отметки приблизительный.</p>
               <p>I меняет чувствительность, K приближает придонный слой, 0 отключает сигнал. Повторно нажми O или отойди от лунки, чтобы убрать датчик. Выключенный прибор заряжается сам.</p>
               <p>Вес оснастки должен попадать в диапазон кивка. Для балансира 14 г подойдёт кивок 8–25 г. При ловле на натуральную наживку учитывается и грузило.</p>
               <p>При касании дна кивок распрямится. Снасть сама приподнимет приманку на 10 см или вернётся к выбранной высоте для этой лунки. Меняй высоту колёсиком, стрелками ↑ ↓ или по кругу кнопкой «Глубина» (Z). Следи за кивком. Плавно приподними приманку, выдержи паузу около секунды и коротко качни её. Если кончик резко согнулся или распрямился, подсекай пробелом или кнопкой «Подсечь».</p>
-              <p>На мормышке делай паузы 1–3 секунды, на блесне и балансире — 2–5 секунд. На мотыля можно ловить неподвижно. Одиночный тычок ещё не означает, что рыба взяла наживку.</p>
+              <p>После заброса нажми 2 или кнопку ↻ для смены проводки. Нажми C или «Играть» для одного цикла с паузой. Удерживай для повторения. На мормышке попробуй дрожь, на блесне сброс, на балансире взмах. Смена глубины прерывает цикл.</p>
+              <p>В ручном режиме на мормышке делай паузы 1–3 секунды, на блесне и балансире — 2–5 секунд. На мотыля можно ловить неподвижно. Одиночный тычок ещё не означает, что рыба взяла наживку.</p>
               <p>Если леска ушла вправо, веди удочку влево клавишей A. Если влево — жми D. На телефоне двигай джойстик в противоположную сторону. Когда леска вернётся в центр, отпусти управление. При сильном рывке отпусти подмотку. Как только удочка начнёт разгибаться, снова тяни. Треск фрикциона означает, что катушка отдаёт леску. На панели справа следи за нагрузкой на каждую часть снасти.</p>
               <p>Стаи перемещаются между лунками. В разделе «Прогноз клёва» смотри, какая рыба проходит рядом с приманкой и как на клёв влияет погода.</p>
             </details>
@@ -503,6 +522,8 @@
                     <div><dt>Бурить, подсекать, подматывать</dt><dd><kbd>Пробел</kbd></dd></div>
                     <div><dt>Жерлица</dt><dd><kbd>T</kbd></dd></div>
                     <div><dt>Сменить наживку</dt><dd><kbd>V</kbd></dd></div>
+                    <div><dt>Открыть рыболовный ящик</dt><dd><kbd>1</kbd></dd></div>
+                    <div><dt>Сменить проводку</dt><dd><kbd>2</kbd></dd></div>
                     <div><dt>Прикормить или играть приманкой</dt><dd><kbd>C</kbd></dd></div>
                     <div><dt>Переносной свет</dt><dd><kbd>Y</kbd></dd></div>
                     <div><dt>Поставить или забрать свет</dt><dd><kbd>U</kbd></dd></div>
@@ -830,6 +851,7 @@
           <div id="gear-items" class="gear-items">
             <button class="button button-ghost" type="button" data-item="drill"><svg aria-hidden="true"><use href="./assets/images/tackle.svg#drill"/></svg><span>Ледобур</span><small></small></button>
             <button class="button button-ghost" type="button" data-item="chair"><svg aria-hidden="true"><use href="./assets/images/tackle.svg#chair"/></svg><span>Стул</span><small></small></button>
+            <button class="button button-ghost" type="button" data-item="box"><svg aria-hidden="true" viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M12 32 19 21H101L108 32V42H12ZM15 42H105L101 77H19ZM43 21V12Q43 8 48 8H72Q77 8 77 12V21M12 32H108"/><path d="M27 37H40V53H27ZM80 37H93V53H80Z" fill="#455b52"/><path d="M47 61Q60 47 73 61Q60 74 47 61L41 56V66Z"/></svg><span>Ящик</span><small></small></button>
             <button class="button button-ghost" type="button" data-item="rod"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#rod"/></svg><span>Удочка</span><small></small></button>
           </div>
           <button type="button" id="rig-open" class="button button-ghost"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
@@ -863,6 +885,8 @@
             <button class="button button-ghost" type="button" data-game-action="KeyQ">Корыто <kbd>Q</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyR">Сесть / встать <kbd>R</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyF">Забросить / поднять снасть <kbd>F</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="Digit1">Открыть ящик <kbd>1</kbd></button>
+            <button class="button button-ghost" type="button" data-game-action="Digit2">Сменить проводку <kbd>2</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyO">Эхолот <kbd>O</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="KeyT">Жерлица <kbd>T</kbd></button>
             <button class="button button-ghost" type="button" data-game-action="PickUpNearby" id="pickup-nearby" hidden>Поднять со льда</button>

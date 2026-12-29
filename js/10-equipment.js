@@ -8,6 +8,7 @@ export const EQUIPMENT = Object.freeze([
   { id: 'drill', label: 'Ледобур' },
   { id: 'chair', label: 'Складной стул' },
   { id: 'rod', label: 'Удочки' },
+  { id: 'box', label: 'Рыболовный ящик' },
 ]);
 
 const CONTACT_DISTANCE = 2.95;
@@ -337,7 +338,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
   const lastAnchor = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   const anchorSpeed = new THREE.Vector3();
-  const inventory = { drill: false, chair: false, rod: false };
+  const inventory = { drill: false, chair: false, rod: false, box:false };
   const catchModels=new THREE.Group();root.add(catchModels);let fishCount=0;
   const height = world.surfaceHeight;
   let tow = 'none',starterSlot=0,starterPristine=true;
@@ -363,6 +364,25 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     root.updateMatrixWorld();
   }
 
+  function placeBox(dt,state,position){
+    const box=items.box;
+    const hole=inventory.box && state?.seated && state.activeHole;
+    if(hole){
+      if(box.parent!==scene)scene.add(box);
+      const p=hole.position,yaw=Math.atan2(position.x-p.x,position.z-p.z);
+      box.position.set(p.x+.49*Math.cos(yaw)+.16*Math.sin(yaw),.015,
+        p.z-.49*Math.sin(yaw)+.16*Math.cos(yaw));
+      box.rotation.set(0,yaw-.38,0);
+      box.visible=true;
+    }else{
+      if(box.parent!==root){
+        root.add(box);box.position.set(0,.15,-.285);box.rotation.set(0,0,0);
+      }
+      box.visible=!inventory.box;
+    }
+    box.userData.setOpen(Boolean(hole&&state.phase==='seated'));
+    box.userData.tick(dt);
+  }
   function syncItems() {
     for (const { id } of EQUIPMENT) items[id].visible = !inventory[id];
     coil.visible = tow === 'none';
@@ -389,6 +409,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     angularSpeed = lean = 0;
     for (const { id } of EQUIPMENT) inventory[id] = false;
     catchModels.clear();fishCount=0;
+    placeBox(1);
     ground();
     syncItems();
   }
@@ -433,6 +454,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
       inventory.drill = true;
       inventory.chair = true;
       inventory.rod = true;
+      inventory.box = true;
     } else if (Object.hasOwn(inventory, item)) {
       inventory[item] = !inventory[item];
     } else {
@@ -558,6 +580,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     setDrill:items.drill.userData.paint,
     updateVisibility(camera) { updateParkedModel(root, camera); },
     reset,
+    placeBox,
     get starterSlot(){return starterSlot;},canRelocateStarter,relocateStarter,
     canAccess,
     toggle,

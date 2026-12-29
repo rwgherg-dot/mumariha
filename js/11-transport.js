@@ -4,7 +4,7 @@ import { steeringGrip } from './59-snowmobile-dynamics.js?v=drive2';
 import * as THREE from 'three';
 import {createVehicleLights} from './77-vehicle-lights.js?v=frame13';
 import { createRosterInterpolator } from './25-network-motion.js?v=lake28a';
-import { createRemoteSled } from './10-equipment.js?v=base27r';
+import { createRemoteSled } from './10-equipment.js?v=winterPlay1';
 import { createSnowmobile, createSnowmobileModel, snowmobileTurn, alignSnowmobileToGround } from './12-snowmobile.js?v=lamp12';
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -394,7 +394,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       const { x, y, z, yaw, pitch, roll, tow, inventory, speed } = equipment.state;
       const record = garageSlot>=0&&(hasVehicle() || tow === 'vehicle') ? vehicle.getSnapshot() : null;
       return {
-        sled: { x, y, z, yaw: wrapYaw(yaw), pitch, roll, tow, inventory, speed },
+        sled: { x, y, z, yaw: wrapYaw(yaw), pitch, roll, tow, inventory:{...inventory,bucket:inventory.box}, speed },
         vehicle: record && { ...record, yaw: wrapYaw(record.yaw) },
       };
     },
