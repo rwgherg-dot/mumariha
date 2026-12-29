@@ -6,12 +6,12 @@ import { createBookReader } from './js/83-table-menu.js?v=book1';
 import { coolDown } from './js/67-cafe.js?v=book1';
 import { lodgeServiceApproach } from './js/63-lodge-layout.js?v=cafeWalk1';
 import { createHoliday } from './js/49-holiday.js?v=splash28';
-import { createSnowTracks, warmTravelSurfaces } from './js/44-snow-tracks.js?v=mobilePerf2';
+import { createSnowTracks, warmTravelSurfaces } from './js/44-snow-tracks.js?v=travel29';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
 import { createCatchView } from './js/31-catch.js?v=lakeLife1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=mobilePerf2';
+import { createWorld } from './js/04-world.js?v=travel29';
 import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rods1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
@@ -329,6 +329,19 @@ async function launch() {
             renderer.shadowMap.autoUpdate=shadows;
           }
         });
+        // The overhead passes skip shadows. Resolve the depth variants for
+        // the restored, live light set before handing the camera to controls.
+        if(renderer.shadowMap.enabled && shadows){
+          await nextPaint();
+          try{
+            renderer.setScissor(0,0,1,1);
+            renderer.setScissorTest(true);
+            renderer.render(scene,camera);
+          }finally{
+            renderer.setScissor(scissor);
+            renderer.setScissorTest(test);
+          }
+        }
       }catch(error){
         console.warn('Deferred shader compilation',error);
       }

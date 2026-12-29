@@ -1,7 +1,7 @@
-import { createMappedForest } from './58-mapped-forest.js?v=mobilePerf2';
+import { createMappedForest } from './58-mapped-forest.js?v=travel29';
 import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=mobilePerf2';
 import * as THREE from 'three';
-import { createSnowDeformation } from './56-snow-deformation.js?v=book1';
+import { createSnowDeformation } from './56-snow-deformation.js?v=travel29';
 import { snowSink, supportPressure, compressionVariation } from './60-snowmobile-contact.js?v=book1';
 import { createSnowImprints } from './61-snow-imprints.js?v=book1';
 import { createSnowfall } from './52-snowfall.js?v=mobilePerf2';
@@ -12,7 +12,7 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=terrain1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createTerrainStream } from './76-terrain-stream.js?v=mobilePerf2';
+import { createTerrainStream } from './76-terrain-stream.js?v=travel29';
 import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=ruts1';
 import { createVillage, createTerrainClearance } from './19-village.js?v=mobilePerf2';
 import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=book1';

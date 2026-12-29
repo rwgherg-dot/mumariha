@@ -286,3 +286,30 @@ test('old wheel floors leave only a few mm of additional give and scans use full
     assert.ok(extra<bare&&extra>0&&old+extra<=Math.max(.033,old+.003));
   }
 });
+
+test('moving track bounds cover live geometry and recovery spreads across ticks',()=>{
+  const {deformation,scene}=fixture(1.8,35);
+  const g=scene.children[0].geometry;
+  for(let i=0;i<40;i++)deformation.stamp(0,i*1.8-36,0);
+  const live=g.drawRange.count/(24*24*6);
+  assert.ok(live>30);
+  const p=new THREE.Vector3();
+  for(let i=0;i<g.drawRange.count;i+=23){
+    p.fromBufferAttribute(g.attributes.position,g.index.getX(i));
+    assert.ok(g.boundingSphere.containsPoint(p));
+    assert.ok(g.boundingBox.containsPoint(p));
+  }
+  deformation.tick(199);
+  let processed=0;
+  for(let i=1;i<=120;i++){
+    const changes=deformation.tick(199+i/60);
+    assert.ok(changes.length<=3);
+    processed+=changes.length;
+  }
+  assert.equal(processed,live);
+  deformation.tick(625);
+  assert.equal(g.drawRange.count,0);
+  deformation.stamp(15,12,0);
+  assert.ok(g.boundingSphere.containsPoint(new THREE.Vector3(15,.65,12)));
+  assert.equal(deformation.offsetAt(0,0),0);
+});

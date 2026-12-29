@@ -15,7 +15,7 @@ test('the mobile graphics render loop streams the unified terrain with no legacy
  const graphics=createGraphics(()=>{}),camera=new PerspectiveCamera(52,1,.04,300),scene=new Scene();
  scene.fog=new FogExp2(0xdddddd,.01);
  const calls=[];
- const game={camera,scene,renderer:{toneMappingExposure:1,render(s,v){assert.equal(s,scene);assert.equal(v,camera);calls.push('render');}},
+ const game={camera,scene,renderer:{shadowMap:{autoUpdate:true},toneMappingExposure:1,render(s,v){assert.equal(s,scene);assert.equal(v,camera);calls.push('render');}},
    world:{postLight:{day:1},updateTerrain(v,secondary){assert.equal(v,camera);assert.equal(secondary,false);calls.push('terrain');}},
    transport:{updateVisibility(v){assert.equal(v,camera);calls.push('vehicles');},updateLights(v){assert.equal(v,camera);calls.push('lights');}}};
  graphics.render(game);
