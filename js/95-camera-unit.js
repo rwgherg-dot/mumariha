@@ -43,6 +43,7 @@ export function cameraUnit(texture,tilt=.46){
   }
   const screen=new T.Mesh(new T.PlaneGeometry(.32,.20),
     new T.MeshBasicMaterial({map:texture,toneMapped:false,fog:false}));
+  screen.name='camera-screen';
   screen.position.set(0,.006,.0255);body.add(screen);
   return rig;
 }

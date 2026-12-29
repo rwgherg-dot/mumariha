@@ -28,22 +28,28 @@
   <link rel="stylesheet" href="./sonar.css?v=sonar1">
   <link rel="stylesheet" href="./winter-play.css?v=1">
   <link rel="stylesheet" href="./underwater.css?v=3">
+  <link rel="stylesheet" href="./rod-controls.css?v=1">
   <script type="importmap">
  {
     "imports": {
-      "./js/06-fishing.js?v=lakeScales29": "./js/06-fishing.js?v=monitor1",
-      "./js/08-player.js?v=lakeScales29": "./js/08-player.js?v=monitor1",
-      "./js/08-player.js?v=lakeLife1": "./js/08-player.js?v=monitor1",
-      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=monitor1",
-      "./js/08-player.js?v=splash28": "./js/08-player.js?v=monitor1",
+      "./js/06-fishing.js?v=lakeScales29": "./js/06-fishing.js?v=rods1",
+      "./js/08-player.js?v=lakeScales29": "./js/08-player.js?v=rods1",
+      "./js/08-player.js?v=lakeLife1": "./js/08-player.js?v=rods1",
+      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=rods1",
+      "./js/08-player.js?v=splash28": "./js/08-player.js?v=rods1",
       "./js/20-tackle.js?v=sonar1": "./js/20-tackle.js?v=monitor1",
-      "./js/17-storage.js?v=sonar1": "./js/17-storage.js?v=monitor1",
+      "./js/17-storage.js?v=sonar1": "./js/17-storage.js?v=rods1",
       "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=monitor1",
-      "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=monitor1",
+      "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=rods1",
       "./js/84-lake-life.js": "./js/84-lake-life.js?v=sonar1",
       "./js/86-sonar.js?v=sonar1": "./js/86-sonar.js?v=monitor1",
-      "./js/10-equipment.js?v=base27r": "./js/10-equipment.js?v=winterPlay1",
-      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=monitor1",
+      "./js/10-equipment.js?v=base27r": "./js/10-equipment.js?v=rods1",
+      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=rods1",
+      "./js/06-fishing.js?v=monitor1": "./js/06-fishing.js?v=rods1",
+      "./js/10-equipment.js?v=winterPlay1": "./js/10-equipment.js?v=rods1",
+      "./js/37-nod.js?v=nodphysics1": "./js/37-nod.js?v=rods1",
+      "./js/71-guidance.js?v=winterPlay1": "./js/71-guidance.js?v=rods1",
+      "./js/95-camera-unit.js?v=1": "./js/95-camera-unit.js?v=rods1",
       "three": "./assets/vendor/three.module.min.js",
      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
     }
@@ -59,7 +65,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" src="./03-game.js?v=monitor1"></script>
+  <script id="game-module" type="module" src="./03-game.js?v=rods1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -68,6 +74,14 @@
 </head>
 <body>
   <div id="site" hidden><button type="button" data-launch>Играть</button></div>
+  <dialog id="rod-sets" aria-labelledby="rod-sets-title">
+    <article>
+      <header><h2 id="rod-sets-title">Собранные удочки</h2><button type="button" data-dismiss aria-label="Закрыть">✕</button></header>
+      <p data-current></p>
+      <div data-list></div>
+      <output aria-live="polite"></output>
+    </article>
+  </dialog>
   <dialog id="layout-editor" aria-label="Расположение сенсорных кнопок">
     <div class="pad-grid"></div>
     <div class="pad-tools">
@@ -102,6 +116,14 @@
     </header>
 
     <div id="hud" class="game-hud" hidden>
+      <nav id="rod-controls" aria-label="Обзор у лунки и удочки" hidden>
+        <button data-view="minus" aria-label="Отдалить" disabled>−</button>
+        <button data-view="reset" title="Общий вид" aria-label="Вернуть общий вид">1×</button>
+        <button data-view="plus" aria-label="Приблизить">+</button>
+        <button data-view="tip" title="Посмотреть на кивок ([)">Кивок</button>
+        <button data-view="display" title="Посмотреть на монитор (])" hidden>Экран</button>
+        <button data-view="swap" title="Сменить удочку (9)">Удочки</button>
+      </nav>
       <span id="graphics-fps" hidden>— FPS</span>
       <section class="stats control-card" aria-label="Улов и тепло">
         <div class="warmth">
@@ -485,6 +507,8 @@
             <details>
               <summary class="button button-ghost"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M2 12Q10 2 18 12 10 22 2 12ZM18 12l4-4v8zM7 11h.2"/></svg>Техника ловли</summary>
               <p>В корыте выбери «Ящик» или «Взять всё». Нажми 1 или «Ящик», чтобы сменить оснастку. Если удочка в воде и поклёвки ещё нет, снасть поднимется автоматически. После замены забрось снова.</p>
+              <p>В ящике выбери оснастку и открой «Собранные удочки». Сохрани до трёх сборок, например мормышку и балансир со стальным поводком. Возьми «Удочки» из корыта. Пока нет поклёвки, нажми «Удочки» или 9 и выбери номер. Если снасть уже в воде, новая опустится сама. Быстрая смена с клавиатуры — Shift и номер от 1 до 3.</p>
+              <p>У лунки нажми «Кивок» или «Экран», чтобы рассмотреть их поближе. Меняй увеличение кнопками − и +. Нажми на число между ними, чтобы вернуть общий вид. После поимки нажми «На лёд сбоку» или V, чтобы остаться на стуле.</p>
               <p>Подводная камера «Омут 7» продаётся в магазине в разделе «Подводные камеры» за 4 200 ₽. У открытой лунки нажми 3 или «Камера». Монитор встанет слева. Камеру и эхолот можно использовать только по очереди. Нажми кнопку прибора ещё раз, чтобы убрать его.</p>
               <p>Камера остаётся на выбранной глубине. Рыба может уйти из кадра при вываживании. Клавиша 4 переключает свет, 5 меняет увеличение, 6 — глубину, 7 поворачивает объектив, 8 возвращает исходный ракурс у дна. Коснись глубины на панели для подсказок о поведении рыбы.</p>
               <p>Часть рыб пробует наживку и отходит. При ранней подсечке рыба уходит. Дождись уверенной хватки, затем нажми «Подсечь» или пробел. Если мелочь разбежалась, рядом может быть щука. Она приходит даже к мормышке. Можно открыть ящик, поставить подходящий балансир с кивком или выбрать живца и снова опустить снасть. Щука может пройти мимо.</p>
@@ -536,6 +560,10 @@
                     <div><dt>Исходный ракурс у дна</dt><dd><kbd>8</kbd></dd></div>
                     <div><dt>Глубина камеры / поворот</dt><dd><kbd>6</kbd> <kbd>7</kbd></dd></div>
                     <div><dt>Открыть рыболовный ящик</dt><dd><kbd>1</kbd></dd></div>
+                    <div><dt>Собранные удочки</dt><dd><kbd>9</kbd></dd></div>
+                    <div><dt>Быстро сменить удочку</dt><dd><kbd>Shift</kbd> <kbd>1–3</kbd></dd></div>
+                    <div><dt>Кивок / монитор</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd></div>
+                    <div><dt>Приблизить / отдалить взгляд</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd></div>
                     <div><dt>Сменить проводку</dt><dd><kbd>2</kbd></dd></div>
                     <div><dt>Прикормить или играть приманкой</dt><dd><kbd>C</kbd></dd></div>
                     <div><dt>Переносной свет</dt><dd><kbd>Y</kbd></dd></div>
@@ -827,6 +855,7 @@
           <button type="button" data-close aria-label="Закрыть"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
         </div>
         <div class="rig-setup" data-rig-setup hidden>
+          <button type="button" data-rod-sets class="button button-ghost">Собранные удочки</button>
           <label>Наживка <select data-rig-bait></select></label>
           <details>
             <summary>Текущая сборка</summary>
@@ -865,8 +894,9 @@
             <button class="button button-ghost" type="button" data-item="drill"><svg aria-hidden="true"><use href="./assets/images/tackle.svg#drill"/></svg><span>Ледобур</span><small></small></button>
             <button class="button button-ghost" type="button" data-item="chair"><svg aria-hidden="true"><use href="./assets/images/tackle.svg#chair"/></svg><span>Стул</span><small></small></button>
             <button class="button button-ghost" type="button" data-item="box"><svg aria-hidden="true" viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M12 32 19 21H101L108 32V42H12ZM15 42H105L101 77H19ZM43 21V12Q43 8 48 8H72Q77 8 77 12V21M12 32H108"/><path d="M27 37H40V53H27ZM80 37H93V53H80Z" fill="#455b52"/><path d="M47 61Q60 47 73 61Q60 74 47 61L41 56V66Z"/></svg><span>Ящик</span><small></small></button>
-            <button class="button button-ghost" type="button" data-item="rod"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#rod"/></svg><span>Удочка</span><small></small></button>
+            <button class="button button-ghost" type="button" data-item="rod"><svg aria-hidden="true"><use href="./assets/images/ice-menu.svg#rod"/></svg><span>Удочки</span><small></small></button>
           </div>
+          <button type="button" data-rod-sets class="button button-ghost">Собранные удочки</button>
           <button type="button" id="rig-open" class="button button-ghost"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 19 3l2 1v10a3 3 0 0 1-6 0v-2l2 2M6 17a3 3 0 1 0 5-3"/></svg>Удилище и оснастка</button>
           <button id="take-all" class="button button-orange" type="button">Взять всё</button>
           <button id="rope" class="button button-ghost" type="button">Взять верёвку</button>

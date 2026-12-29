@@ -29,7 +29,7 @@ export function touchHoleAction(state,inventory,nearSled=true){
 }
 
 export function catchAction(state,nearSled){
-  if(state.seated)return {...stand,label:'Встать с рыбой',secondary:putDown,help:'Отнеси рыбу в корыто, чтобы зачесть улов'};
+  if(state.seated)return {...putDown,label:'На лёд сбоку',secondary:{...stand,label:'Встать с рыбой'},help:'Рыбу можно забрать со льда позже'};
   if(nearSled)return {code:'KeyE',label:'В корыто',secondary:putDown,help:'Сохрани улов в корыте'};
   return {...putDown,help:'Донеси рыбу до корыта для продажи'};
 }

@@ -378,5 +378,7 @@ export function createUnderwater(scene,world,storage,fishing,toast,player,openRi
     if(note.hidden!==!frame.note)note.hidden=!frame.note;
     if(frame.note&&note.textContent!==frame.note)note.textContent=frame.note;
   }
-  return {toggle,adjust,close,update,render};
+  return {toggle,adjust,close,update,render,
+    get screen(){return hole ? unit.getObjectByName('camera-screen') : null;}
+  };
 }

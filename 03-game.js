@@ -1,4 +1,5 @@
-import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=winterPlay1';
+import { createRodControls } from './js/97-rod-controls.js?v=1';
+import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=rods1';
 import {career,fleet,vehicleById} from './js/68-career.js?v=betaBalance1';
 import {createCareerUI} from './js/70-career-ui.js?v=splash28';
 import { createBookReader } from './js/83-table-menu.js?v=book1';
@@ -12,20 +13,20 @@ import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=mobilePerf2';
 import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=monitor1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rods1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=winterPlay1';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=monitor1';
-import { createEquipment } from './js/10-equipment.js?v=winterPlay1';
-import { createUnderwater } from './js/90-underwater.js?v=monitor1';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=rods1';
+import { createEquipment } from './js/10-equipment.js?v=rods1';
+import { createUnderwater } from './js/90-underwater.js?v=rods1';
 import { createBirds } from './js/88-birds.js';
 import { installTouchEditor } from './js/89-touch-editor.js';
 import { createNPCs } from './js/09-fishermen.js?v=mobilePerf2';
 import { createSonar } from './js/86-sonar.js?v=monitor1';
 import { createGameAudio } from './js/16-audio.js?v=sonar1';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=monitor1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=rods1';
 import { createAccount } from './js/24-account.js?v=lake28b';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=winterPlay1';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=rods1';
 import { createMarketUI } from './js/23-market-ui.js?v=monitor1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
@@ -83,6 +84,10 @@ const graphics = createGraphics(() => {
   resize();
 });
 let screen = 'site';
+const rodControls=createRodControls(storage,()=>game,ui.toast,()=>{
+  if(screen==='market')marketUI.refreshStock();
+  if(screen==='gear')updateGear();
+},stopControls);
 let adminReturn = 'playing';
 const desk = createAdminPanel(() => game, () => changeScreen(adminReturn), () => changeScreen('playing'));
 function openAdmin() {
@@ -160,6 +165,7 @@ function recordStall(total,simulation,render,gap,terrain,worldMs){
 }
 let actionsReturn='playing';
 function changeScreen(next) {
+  if(rodControls.dialog.open)rodControls.dialog.close();
   if(next==='actions' && screen!=='actions') actionsReturn=screen==='pause'?'pause':'playing';
   if (next === 'admin' && !game?.admin.allowed) return;
   if (screen === 'admin' && next !== 'admin') desk.hide();
@@ -594,6 +600,9 @@ function updateActionMenu() {
 function updateGear() {
   const phase=game.fishing.frameState.phase;
   ui.updateGear(game.equipment.state,game.equipment.canAccess(game.player.position),phase!=='idle');
+  const sets=find('gear-screen').querySelector('[data-rod-sets]');
+  sets.disabled=!['idle','seated','waiting'].includes(phase);
+  sets.textContent='Собранные удочки · '+storage.state.market.rodSets.filter(Boolean).length+'/3';
   find('rig-open').disabled=phase!=='idle'&&!(phase==='seated'&&game.equipment.carriedItems.box);
 }
 
@@ -820,7 +829,7 @@ function interact() {
   const state = fishing.state;
   if (state.phase === 'holding') {
     if (!state.seated && game.equipment.canAccess(player.position)) fishing.depositCatch(game.equipment.storeFish);
-    else if(state.seated)fishing.toggleSeat(player.position);
+    else if(state.seated)fishing.dropCatch(player.position,player.getForward(forward),game.world.surfaceHeight);
     else ui.toast('Подойди к корыту, чтобы сохранить улов');
     return;
   }
@@ -859,6 +868,16 @@ function cycleBait(){
 }
 
 const actions = {
+  Digit9: () => rodControls.open(),
+  BracketLeft: () => rodControls.view('tip'),
+  BracketRight: () => rodControls.view('display'),
+  Equal: () => rodControls.view('plus'),
+  NumpadAdd: () => rodControls.view('plus'),
+  Minus: () => rodControls.view('minus'),
+  NumpadSubtract: () => rodControls.view('minus'),
+  Rod1: () => rodControls.take(0,true),
+  Rod2: () => rodControls.take(1,true),
+  Rod3: () => rodControls.take(2,true),
   Digit3: () => game.underwater.toggle(),
   Digit4: () => game.underwater.adjust('light'),
   Digit5: () => game.underwater.adjust('zoom'),
@@ -1142,7 +1161,7 @@ let mouseCaptured = false;
 document.addEventListener('pointerlockchange', () => {
   const wasCaptured = mouseCaptured;
   mouseCaptured = document.pointerLockElement === canvas;
-  if (wasCaptured && !mouseCaptured && screen === 'playing') changeScreen('pause');
+  if (wasCaptured && !mouseCaptured && screen === 'playing' && !rodControls.dialog.open) changeScreen('pause');
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && screen === 'playing') changeScreen('pause');
@@ -1156,6 +1175,13 @@ find('hide-hud').addEventListener('click',()=>{changeScreen('playing');setCleanV
 find('restore-hud').addEventListener('click',()=>setCleanView(false));
 window.addEventListener('keydown', (event) => {
   if(find('layout-editor').open)return;
+  if(rodControls.dialog.open){
+    if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&/^Digit[123]$/.test(event.code)){
+      event.preventDefault();
+      if(!event.repeat)rodControls.take(Number(event.code.at(-1))-1);
+    }
+    return;
+  }
   if(screen === 'playing' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing && event.code === 'KeyU') {
     event.preventDefault();
     if(!event.repeat) setCleanView(!root.classList.contains('clean-view'));
@@ -1179,7 +1205,7 @@ window.addEventListener('keydown', (event) => {
       spaceDrilling = true;
       return;
     }
-    if (!event.repeat) press(event.code);
+    if (!event.repeat) press(event.shiftKey&&/^Digit[123]$/.test(event.code)?'Rod'+event.code.at(-1):event.code);
   }
 });
 window.addEventListener('keyup', (event) => release(event.code));
@@ -1217,6 +1243,7 @@ function frame(now) {
     const skins=storage.state.collection.equipped;
     player.setSkins(skins);
     equipment.setDrill(skins[1]);
+    equipment.syncRods(storage.state.market.rodSets);
     transport.setSkins(skins);
     game.holiday.update(player.position,playing);
     game.admin.update(playing, state.phase, transport.mode());
@@ -1273,6 +1300,7 @@ function frame(now) {
         const busy=Boolean(mode||game.helicopter.active);
         game.sonar.update(dt,currentFishing,busy);
         game.underwater.update(currentFishing,busy);
+        rodControls.update(currentFishing,busy,gear.inventory.rod);
       }
       if(screen==='pause' && now-pauseUpdatedAt>=500){
         updateTripSummary(currentFishing,weather,session.warmth);

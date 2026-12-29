@@ -23,7 +23,7 @@ export function setExtension(nod, mm) {
 
 // Effective cantilever: the end slope grows with load and free length squared.
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-export const NOD_MAX_ANGLE=1.48;
+export const NOD_MAX_ANGLE=66*Math.PI/180;
 export function nodSetup(nod,lure,bait,sinker) {
   const mass=bait==='jig'?lure.weight:(naturalLoad[bait]??.5)+Math.max(0,(sinker?.weight||.2)-.2);
   const length=extension(nod);
@@ -31,8 +31,8 @@ export function nodSetup(nod,lure,bait,sinker) {
   const rated=(nod.range[0]+nod.range[1])*.5;
   const stress=mass/rated*ratio*ratio;
   const steel=nod.category==='steel';
-  const slope=Math.tan((steel?25:40)*Math.PI/180)*stress;
-  const angle=Math.atan(slope);
+  const slope=Math.tan((steel?20:30)*Math.PI/180)*stress;
+  const angle=Math.min(NOD_MAX_ANGLE,Math.atan(slope));
   // A shorter or stiffer spring responds faster; a loaded tip adds inertia.
   const omega=clamp((steel?36:25)/(ratio*ratio*Math.sqrt(.58+.42*stress)),12,52);
   const dampingRatio=steel?.64:.78;

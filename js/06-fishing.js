@@ -660,7 +660,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
           spring=nodSetup(indicator,gear?.lure ?? ITEMS[STARTER.lure],usedBait.id,gear?.sinker);
         }
         // Fight tension is a normalized gameplay load, not a force in newtons.
-        const target=Math.atan(Math.max(0,fight.tension)*9);
+        const target=nodLoadAngle(spring,1+Math.max(0,fight.tension)*3.2);
         ({angle:jigNod,velocity:nodVelocity}=advanceNod(jigNod,nodVelocity,target,spring,dt));
       } else {
         jigNod=THREE.MathUtils.damp(jigNod,0,20,dt);
@@ -1415,17 +1415,30 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (phase !== 'holding' || !heldCatch) return false;
     const wasSeated=Boolean(activeHole);
     const item = heldCatch;
-    const dirX = forward?.x ?? 0;
-    const dirZ = forward?.z ?? -1;
-    // Leave the actual hole/flag clear; a seated fisherman lays a fish to the side.
-    const options=wasSeated?[[.68,.78],[-.68,.78],[.95,.25],[-.95,.25]]:[[0,1.05],[.75,.65],[-.75,.65],[.90,.20]];
-    let dropX=position.x+dirX*1.05,dropZ=position.z+dirZ*1.05;
+    // Throw beside the chair even when the player is looking at the monitor.
+    const dx=wasSeated?activeHole.position.x-position.x:0;
+    const dz=wasSeated?activeHole.position.z-position.z:0;
+    const distance=Math.hypot(dx,dz);
+    const dirX=distance>.01?dx/distance:forward?.x??0;
+    const dirZ=distance>.01?dz/distance:forward?.z??-1;
+    const reach=THREE.MathUtils.clamp(.84+item.species.lengthCm*.004,1.02,1.48);
+    let dropX,dropZ,best=-Infinity;
+    const options=wasSeated?[]:[[0,1.05]];
+    for(const offset of [0,.38,-.37,.73]){
+      for(const sign of [1,-1]){
+        options.push([reach*sign,.38+offset],[(reach+.42)*sign,.38+offset]);
+      }
+    }
     for(const [side,ahead] of options){
       const x=position.x+dirX*ahead+dirZ*side,z=position.z+dirZ*ahead-dirX*side;
-      if(holes.some(h=>Math.hypot(h.position.x-x,h.position.z-z)<.55))continue;
-      if(iceFish.some(f=>Math.hypot(f.baseX-x,f.baseZ-z)<.42))continue;
-      dropX=x;dropZ=z;break;
+      const clearance=.42+item.species.lengthCm*.004;
+      if(holes.some(h=>Math.hypot(h.position.x-x,h.position.z-z)<clearance))continue;
+      let gap=Infinity;
+      for(const other of iceFish)gap=Math.min(gap,Math.hypot(other.baseX-x,other.baseZ-z));
+      if(gap>best){dropX=x;dropZ=z;best=gap;}
+      if(gap>.43)break;
     }
+    if(dropX===undefined){announce('notice','Рядом лунки. Встань и выбери свободное место');return false;}
     const groundY = surfaceHeight ? surfaceHeight(dropX, dropZ) : position.y;
     const tossStart = heldFishAnchor
       ? item.model.getWorldPosition(new THREE.Vector3())
@@ -1498,7 +1511,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       if (item.flopTime < 0) {
         const progress = 1 + item.flopTime / TOSS_SECONDS;
         item.model.position.lerpVectors(item.tossStart, handPoint.set(x, y, z), progress);
-        item.model.position.y += .10 * Math.sin(Math.PI * progress);
+        item.model.position.y += 4.905*TOSS_SECONDS*TOSS_SECONDS*progress*(1-progress);
         item.model.quaternion.slerpQuaternions(item.tossRotation, iceQuaternion, progress);
       } else {
         item.model.position.set(x, y, z);

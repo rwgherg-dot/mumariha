@@ -176,7 +176,6 @@ function makeRod(parent, m) {
   let coils;
   const coilPose = new THREE.Object3D();
   let activeRod, activeNod, activeCrank, activeHandleKey;
-  const handleBounds=new THREE.Box3(), crankBounds=new THREE.Box3(), viewCorner=new THREE.Vector3();
   const handles = new Map();
   const positions = new Float32Array((sections + 1) * sides * 3);
   const normals = new Float32Array(positions.length);
@@ -210,8 +209,10 @@ function makeRod(parent, m) {
     if(parent.isCamera)assembly.traverse(o=>{if(o.isMesh)o.castShadow=false;});
     return [section,{radius,assembly}];
   }));
-  const tip=ring(rod,marker,.0022,.00055,0,0,0,16);
-  guides.set(sections,{radius:.0022,hoop:tip});
+  const tip=ring(rod,marker,.003,.00075,0,0,0,16);
+  const band=bar(rod,m.rubber,[0,0,0],[0,.008,0],.0034);
+  const flag=bar(rod,marker,[0,0,0],[0,.014,0],.0036);
+  guides.set(sections,{radius:.003,hoop:tip});
   const guideBasis=new THREE.Matrix4(),guideRight=new THREE.Vector3();
   const tangent = new THREE.Vector3();
   const tubeNormal = new THREE.Vector3();
@@ -229,18 +230,6 @@ function makeRod(parent, m) {
       handles.delete(key); handles.set(key,handle);
       if(handles.size>6){const [oldKey,oldHandle]=handles.entries().next().value;disposeTacklePreview(oldHandle);handles.delete(oldKey);}
       activeCrank = handle.getObjectByName('crank');
-      // Envelope is computed in the detached model's own metre-scale coordinates.
-      // Cover all crank angles once, not a per-frame world-space geometry scan.
-      handle.updateMatrixWorld(true);handleBounds.setFromObject(handle);
-      if(activeCrank){
-        crankBounds.setFromObject(activeCrank);
-        const c=activeCrank.position,r=Math.max(Math.hypot(crankBounds.min.y-c.y,crankBounds.min.z-c.z),
-          Math.hypot(crankBounds.max.y-c.y,crankBounds.min.z-c.z),
-          Math.hypot(crankBounds.min.y-c.y,crankBounds.max.z-c.z),
-          Math.hypot(crankBounds.max.y-c.y,crankBounds.max.z-c.z));
-        handleBounds.expandByPoint(viewCorner.set(crankBounds.min.x,c.y-r,c.z-r));
-        handleBounds.expandByPoint(viewCorner.set(crankBounds.max.x,c.y+r,c.z+r));
-      }
       if(parent.isCamera)handle.traverse(o=>{if(o.isMesh)o.castShadow=false;});
       rod.add(handle);
       stockHandle.visible = false;
@@ -270,9 +259,11 @@ function makeRod(parent, m) {
     }
   }
 
-  function flex(bend, direction, nod = 0) {
+  function flex(bend, direction, nod = 0, pitch = 0) {
     bend *= bendScale;
-    const softTip = THREE.MathUtils.clamp(nod,-.12,NOD_MAX_ANGLE);
+    // Under heavy load the shaft already accounts for part of the end slope.
+    const available = THREE.MathUtils.degToRad(83) + pitch - bend * .63;
+    const softTip = THREE.MathUtils.clamp(nod,-.12,Math.min(NOD_MAX_ANGLE,Math.max(0,available)));
     const step = nodLength/(sections-springStart);
     const sectionAngle = (index) => {
       const tail = Math.max(0, (index - springStart) / (sections - springStart));
@@ -331,6 +322,11 @@ function makeRod(parent, m) {
       } else if(guide?.hoop){
         guide.hoop.position.copy(center).addScaledVector(tubeNormal, guide.radius + radius * flattened * 0.55);
         guide.hoop.quaternion.setFromUnitVectors(ROD_AXIS, tangent);
+        // High-contrast paint at the free end remains legible against snow.
+        flag.quaternion.setFromUnitVectors(UP,tangent);
+        band.quaternion.copy(flag.quaternion);
+        flag.position.copy(center).addScaledVector(tangent,-.007);
+        band.position.copy(center).addScaledVector(tangent,-.018);
       }
     }
     if (steel) coils.instanceMatrix.needsUpdate = true;
@@ -338,28 +334,42 @@ function makeRod(parent, m) {
     normal.needsUpdate = true;
   }
 
-  // Keep the actual grip and reel inside a narrow camera frustum. The blank
-  // is deliberately excluded: it may extend beyond the frame when sweeping.
-  function fitHorizontalView(halfWidth){
-    if(handleBounds.isEmpty())return;
-    let lo=-Infinity,hi=Infinity;
-    for(const x of [handleBounds.min.x,handleBounds.max.x])
-      for(const y of [handleBounds.min.y,handleBounds.max.y])
-        for(const z of [handleBounds.min.z,handleBounds.max.z]){
-          viewCorner.set(x,y,z).applyQuaternion(rod.quaternion).add(rod.position);
-          const edge=Math.max(.01,-viewCorner.z)*halfWidth*.94;
-          lo=Math.max(lo,-edge-viewCorner.x);hi=Math.min(hi,edge-viewCorner.x);
-        }
-    rod.position.x+=lo<=hi?THREE.MathUtils.clamp(0,lo,hi):(lo+hi)*.5;
+  const tipOffset=new THREE.Vector3(), inverseView=new THREE.Quaternion();
+  const down=new THREE.Vector3(0,-1,0);
+  function seatDistance(){
+    return Math.max(.76,arcLength+.108+nodLength+.22);
   }
-  flex(0.08, new THREE.Vector3(0, -1, 0));
-  return { rod, tip, crank: spool, flex, configure, fitHorizontalView, turnHandle(dt, speed=7) {
+
+  // Solve the grip from the bent tip in level coordinates. Only the final
+  // transform goes into the camera frame, so looking around never drags the rod.
+  function overHole(hole,dx,dz,bend,nod,lift,cast,side,fighting,progress,wristMotion){
+    const length=.108+arcLength+nodLength;
+    const yaw=Math.atan2(dx,dz);
+    const pitch=fighting ? .15+.31*progress+.21*cast : -.245+.23*lift+.43*cast;
+    const reachAngle=Math.asin(Math.min(.43,.17/length));
+    rod.rotation.set(-pitch,yaw+reachAngle-.22*side,0,'YXZ');
+    flex(bend,down,nod,pitch);
+    tipOffset.copy(tip.position).applyQuaternion(rod.quaternion);
+    const sweep=side*.19;
+    const height=.43+.15*length+.092*lift+.09*cast+wristMotion+(fighting ? .19 : 0);
+    rod.position.set(
+      hole.x-Math.cos(yaw)*sweep-tipOffset.x,
+      hole.y+Math.max(height,.095-tipOffset.y),
+      hole.z+Math.sin(yaw)*sweep-tipOffset.z,
+    );
+    if(parent.isCamera){
+      rod.position.applyMatrix4(parent.matrixWorldInverse);
+      rod.quaternion.premultiply(inverseView.copy(parent.quaternion).invert());
+    }
+  }
+  flex(0.08,down);
+  return { rod, tip, crank: spool, flex, configure, seatDistance, overHole, turnHandle(dt, speed=7) {
     const reel = activeRod ? activeCrank : spool;
     if (reel) reel.rotation.x -= dt*speed;
   } };
 }
 
-function addControls(canvas) {
+function addControls(canvas,camera) {
   const pressed = new Set();
   const view = { yaw: 0.32, pitch: 0.19 };
   let sensitivity = 1;
@@ -367,8 +377,8 @@ function addControls(canvas) {
   let drag;
   const rotate = (dx, dy) => {
     if (dx || dy) lastLook = performance.now();
-    view.yaw -= dx * 0.005 * sensitivity;
-   view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity, -0.55, 1.35);
+    view.yaw -= dx * 0.005 * sensitivity / camera.zoom;
+    view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity / camera.zoom, -0.55, 1.35);
   };
 
   window.addEventListener('keydown', event => {
@@ -656,7 +666,7 @@ export function createPlayer(scene, camera, canvas) {
   let hiddenPilot = false;
   const position = root.position;
   position.set(0, 0, 5);
-  const controls = addControls(canvas);
+  const controls = addControls(canvas,camera);
   const { pressed, view } = controls;
   root.rotation.y = view.yaw + Math.PI;
   torso.position.y = 0.89;
@@ -682,11 +692,6 @@ export function createPlayer(scene, camera, canvas) {
   }));
   const glove = oval(camera, m.mitten, 0.24, -0.35, -0.55, 0.075, 0.085, 0.10);
   const fishHand = oval(camera, m.mitten, 0.05, -0.34, -0.49, 0.075, 0.08, 0.10);
-  const gripAim = new THREE.Vector3();
-  const gripRight = new THREE.Vector3();
-  const gripUp = new THREE.Vector3();
-  const gripBasis = new THREE.Matrix4();
-  const gripRotation = new THREE.Quaternion();
   const wrist = new THREE.Vector3();
   const sleeveAxis = new THREE.Vector3();
   const sleeveBase = new THREE.Vector3(0.42, -0.49, -0.30);
@@ -709,7 +714,6 @@ export function createPlayer(scene, camera, canvas) {
   const delta = new THREE.Vector3();
   const focus = new THREE.Vector3();
   const center = new THREE.Vector3();
-  const rodPull = new THREE.Vector3(0, -1, 0);
 const touchMove = new THREE.Vector2();
   const stepResult = { stepped: false, running: false, moving: false };
   let pose = 'idle';
@@ -727,6 +731,7 @@ const touchMove = new THREE.Vector2();
   let cameraPitch = view.pitch;
   let standingPitch = null;
   let framedMonitor = false;
+  let viewZoom = 1, lastReach = 0;
   let cameraRoll = 0;
   let cameraReady = false;
   let driverView = false;
@@ -748,7 +753,6 @@ const touchMove = new THREE.Vector2();
   let seatedPose = false;
   let hasDrill = false;
   let hasCarry=false,hasRod=false,carryCount=0;
-  let gripReady = false;
   let drillAngle = 0;
   let drillDepth = 0;
   let drillSpeed = 0;
@@ -801,10 +805,15 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       const dx = target.x - position.x;
       const dz = target.z - position.z;
       const dist = Math.hypot(dx, dz);
-      const want = 0.75;
-      if (dist > want + 0.05) {
-        position.x += (dx / dist) * Math.min((dist - want) * 0.12, dt * 2);
-        position.z += (dz / dist) * Math.min((dist - want) * 0.12, dt * 2);
+      const want=firstPersonTackle.seatDistance();
+      if(Math.abs(dist-want)>.005){
+        const step=THREE.MathUtils.clamp((dist-want)*(1-Math.exp(-11*dt)),-dt*2,dt*2);
+        const x=position.x+(dist>.001?dx/dist:-Math.sin(view.yaw))*step;
+        const z=position.z+(dist>.001?dz/dist:-Math.cos(view.yaw))*step;
+        if(!canWalk||canWalk(x,z)){
+          position.x=x;position.z=z;
+          if(surfaceHeight)position.y=surfaceHeight(x,z);
+        }
       }
     }
     if (aim.lengthSq() > 0.005) {
@@ -821,6 +830,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
   }
 
   function followCamera(dt, { eyeHeight, eyeRoll = 0, driverCamera, anchor, cameraAnchor } = {}) {
+    if(camera.zoom!==viewZoom){
+      camera.zoom=THREE.MathUtils.damp(camera.zoom,viewZoom,15,dt);
+      if(Math.abs(camera.zoom-viewZoom)<.002)camera.zoom=viewZoom;
+      camera.updateProjectionMatrix();
+    }
     const driving = Boolean(driverCamera);
     const blend = cameraReady && driverView === driving ? 1 - Math.exp(-12 * dt) : 1;
     if(driving){
@@ -899,7 +913,6 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     cameraFish.rotation.set(.12, -.32, .08 + fishSway);
 
     if (byHand) {
-      gripReady=false;
       glove.visible=fishHand.visible=true;
       const cycle=handPull*Math.PI*2;
       const lift=.5-.5*Math.cos(cycle);
@@ -920,49 +933,9 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       handPoints.needsUpdate=true;
       wrist.copy(glove.position).add(holdingWrist);
     } else if (fishing) {
-      const castLift = pose === 'fishing' && poseTime < 0.54
-        ? Math.sin(Math.PI * poseTime / 0.54) : 0;
-      const lift = pose === 'reeling' ? 0.04 + reelProgress * 0.045
-        + .065*Math.sin(Math.PI*Math.min(1,poseTime/.34)) : jigLift * 0.085;
-      // Keep the loaded tip above the lower edge even with a narrow field of view.
-      const halfHeight = Math.tan(camera.fov * Math.PI / 360);
-      const portrait=THREE.MathUtils.smoothstep(camera.aspect,.45,1.15);
-      const handX = Math.min(.205, halfHeight * camera.aspect * THREE.MathUtils.lerp(.27,.59,portrait));
-      const restHeight=camera.aspect < .85 ? .31:.41;
-      const sweep=Math.min(.18,halfHeight*camera.aspect*.53);
-      firstPersonRod.position.set(handX+response.sway+rodSide*sweep*.45, -Math.min(.213, halfHeight * restHeight) + castLift * .10 + lift + response.wrist, -.66);
-
-      gripAim.set(-0.32, -0.16, -0.85);
-      if (hasTarget) {
-        gripAim.copy(target);
-        gripAim.y += pose === 'reeling' ? 0.53 : 0.20;
-        camera.worldToLocal(gripAim).sub(firstPersonRod.position);
-      }
-      gripAim.set(
-        THREE.MathUtils.clamp(gripAim.x, -0.67, 0.24)+sweep*(rodSide*1.35+fishSide*tension*.46),
-        THREE.MathUtils.clamp(gripAim.y, -.15, pose==='reeling' ? .47 : .33) + castLift * .38 + jigLift * .16,
-        Math.min(gripAim.z, -0.66),
-      ).normalize();
-      gripRight.crossVectors(UP, gripAim).normalize();
-      gripUp.crossVectors(gripAim, gripRight);
-      gripBasis.makeBasis(gripRight, gripUp, gripAim);
-      gripRotation.setFromRotationMatrix(gripBasis);
-      if (gripReady) firstPersonRod.quaternion.slerp(gripRotation, 1 - Math.exp(-15 * dt));
-      else firstPersonRod.quaternion.copy(gripRotation);
-      gripReady = true;
-
-      firstPersonTackle.flex(response.bend, rodPull, response.nod);
-      // When looking straight down or using a long blank, lift the wrist
-      // with the handle so the nod cannot be dragged below the ice.
-      if(hasTarget){
-        const tip=firstPersonTackle.tip.getWorldPosition(wrist);
-        const clearance=target.y+.065-tip.y;
-        if(clearance>0){
-          const elements=camera.matrixWorldInverse.elements;
-          firstPersonRod.position.add(wrist.set(elements[4],elements[5],elements[6]).multiplyScalar(clearance));
-        }
-      }
-      firstPersonTackle.fitHorizontalView(halfHeight*camera.aspect);
+      const cast=rodStroke();
+      firstPersonTackle.overHole(target,target.x-position.x,target.z-position.z,
+        response.bend,response.nod,jigLift,cast,rodSweep(),pose==='reeling',reelProgress,response.wrist);
       gripHand.position.copy(firstPersonRod.position);
       gripHand.quaternion.copy(firstPersonRod.quaternion);
       wrist.set(-0.052, -0.059, -0.077).applyQuaternion(gripHand.quaternion).add(gripHand.position);
@@ -970,7 +943,6 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       else if (reelHeld) firstPersonTackle.turnHandle(dt);
       else if (Math.abs(spoolSpeed)>.01) firstPersonTackle.turnHandle(dt,THREE.MathUtils.clamp(-spoolSpeed*24,-28,28));
     } else if (holding) {
-      gripReady = false;
       // Follow the length of the catch instead of gripping empty air around small fish.
       const spread=THREE.MathUtils.clamp((catchSize?.x ?? .4)*.24,.061,.174);
       const support=THREE.MathUtils.clamp((catchSize?.y ?? .14)*.22+.043,.052,.138);
@@ -980,7 +952,6 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       fishHand.position.copy(cameraFish.position).add(holdingLeft);
       wrist.copy(glove.position).add(holdingWrist);
     } else if (carryingGear) {
-      gripReady = false;
       const sway = Math.sin(phase) * stride;
       const swayY = Math.abs(Math.cos(phase)) * stride * 0.014;
       glove.position.set(.24*Math.min(1,camera.aspect), -.27 - swayY, -.63 + sway * .02);
@@ -989,7 +960,6 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       wrist.y -= 0.048;
       wrist.z += 0.055;
     } else {
-      gripReady = false;
       glove.position.set(0.24, -0.35, -0.55);
       wrist.copy(glove.position);
       wrist.y -= 0.061;
@@ -1043,6 +1013,13 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     }
   }
 
+  function rodStroke(){
+    if(pose==='reeling')return Math.sin(Math.PI*Math.min(1,poseTime/.34));
+    return pose==='cast'||pose==='fishing' ? Math.sin(Math.PI*Math.min(1,poseTime/.54)) : 0;
+  }
+  function rodSweep(){
+    return pose==='reeling' ? rodSide+fishSide*tension*.26+response.sway : 0;
+  }
   function animateAvatar(dt) {
     const blend = 1 - Math.exp(-14 * dt);
     const sitting = isSitting();
@@ -1051,8 +1028,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     const drilling = pose === 'drilling';
     const reeling = pose === 'reeling';
     response=rodResponse(dt,tension,jigLift,jigNod,reeling,rodFlex,fishSide);
-    const casting = pose === 'cast' || pose === 'fishing' && poseTime < 0.5;
-    const castMotion = casting ? Math.sin(Math.PI * Math.min(1, poseTime / 0.55)) : 0;
+    const castMotion=rodStroke();
     const swing = Math.sin(phase);
     sittingAmount = THREE.MathUtils.damp(sittingAmount, sitting ? 1 : 0, 12, dt);
     gearAmount = THREE.MathUtils.damp(gearAmount, gear ? 1 : 0, 11, dt);
@@ -1088,6 +1064,11 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       rotor.rotation.y = 0;
     }
 
+    rod.visible=handPull===null && sitting && !holding && (hasRod||reeling);
+    if(rod.visible){
+      tackle.overHole(localTarget,localTarget.x,localTarget.z,response.bend,response.nod,
+        jigLift,castMotion,rodSweep(),reeling,reelProgress,response.wrist);
+    }
     animateLegs(swing);
     for (const arm of arms) {
       const s = arm.side;
@@ -1100,6 +1081,9 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
         aim.set(s * 0.136, torso.position.y + 0.24, 0.37);
       } else if (gear) {
         aim.set(s * 0.25, 0.95 - gearAmount * 0.48, 0.12 + gearAmount * 0.40);
+      } else if (rod.visible && s>0) {
+        aim.copy(rod.position);
+        aim.y-=.026;
       } else if (sitting) {
         aim.set(s * (reeling ? 0.18 : 0.226)+(s>0?response.sway:0),
           0.846 + (reeling ? 0.145 : 0) + (s > 0 ? castMotion * 0.20 + .085 * jigLift + response.wrist : 0),
@@ -1128,22 +1112,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       heldFish.rotation.z = -0.09 + Math.sin(time * 3.6) * 0.026;
     }
 
-    const rodVisible = handPull===null && sitting && !holding && (hasRod||pose==='reeling');
-    rod.visible = rodVisible;
-    if (!rodVisible) return;
-    rod.position.copy(arms[1].hand);
-    rod.position.y += 0.026;
-    aim.copy(localTarget);
-    aim.y += (reeling ? 0.72 + reelProgress * 0.32 : 0.06) + castMotion * 1.12 + jigLift * .21;
-    aim.sub(rod.position).normalize();
-    rod.quaternion.setFromUnitVectors(ROD_AXIS, aim);
-    tackle.flex(response.bend, rodPull, response.nod);
-    if (!reeling) {
-      aim.copy(localTarget);
-      aim.y += 0.06;
-      aim.sub(rod.position).normalize();
-      rod.quaternion.setFromUnitVectors(ROD_AXIS, aim);
-    }
+    if(!rod.visible)return;
     crankSpeed = THREE.MathUtils.damp(crankSpeed, reeling && spoolSpeed>.04 ? -spoolSpeed*24 : reeling && reelHeld ? 6.8 : 0, 13, dt);
     tackle.turnHandle(dt,crankSpeed);
   }
@@ -1210,12 +1179,14 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       const monitor=mechanics.activeHole?.instrument==='camera'&&camera.aspect<1;
       const showMonitor=monitor&&!framedMonitor;
       framedMonitor=monitor;
-      if(isSitting()&&hasTarget&&(entering||casting||showMonitor)){
+      const distance=firstPersonTackle.seatDistance();
+      const changedLength=Math.abs(lastReach-distance)>.02;
+      lastReach=distance;
+      if(isSitting()&&hasTarget&&(entering||((casting||showMonitor||changedLength)&&viewZoom===1))){
         standingPitch??=view.pitch;
         const dx=target.x-position.x,dz=target.z-position.z;
-        const distance=Math.min(.8,Math.hypot(dx,dz));
-        if(distance>.01)view.yaw=Math.atan2(dx,dz)+Math.PI;
-        const tilt=monitor ? -.15 : (camera.aspect<.85 ? .075 : -.025);
+        if(Math.hypot(dx,dz)>.01)view.yaw=Math.atan2(dx,dz)+Math.PI;
+        const tilt=monitor ? -.17 : -.085;
         view.pitch=THREE.MathUtils.clamp(Math.atan2(position.y+1.08-target.y,distance)+tilt,.4,1.34);
       }else if(!isSitting()&&standingPitch!==null){
         view.pitch=standingPitch;
@@ -1243,6 +1214,18 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       return out.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
     },
     setTackle(rod, nod, reel) { rodFlex=rod.flex; firstPersonTackle.configure(rod,nod,reel); tackle.configure(rod,nod,reel); },
+    setViewZoom(value, point) {
+      viewZoom=THREE.MathUtils.clamp(value,1,3);
+      if(point){
+        const dx=point.x-camera.position.x,dz=point.z-camera.position.z;
+        view.yaw=Math.atan2(-dx,-dz);
+        view.pitch=THREE.MathUtils.clamp(Math.atan2(camera.position.y-point.y,Math.hypot(dx,dz)),-.55,1.35);
+      }else if(viewZoom===1 && isSitting() && hasTarget){
+        const dx=target.x-position.x,dz=target.z-position.z;
+        view.yaw=Math.atan2(-dx,-dz);
+        view.pitch=THREE.MathUtils.clamp(Math.atan2(camera.position.y-target.y,Math.hypot(dx,dz))-(framedMonitor ? .17 : .085),.4,1.34);
+      }
+    },
     getRodTip(out = new THREE.Vector3()) {
       if(handPull!==null) return camera.localToWorld(out.copy(handGuide));
       return firstPersonTackle.tip.getWorldPosition(out);
@@ -1488,6 +1471,14 @@ export function createRemotePlayers(scene) {
           leg.boot.position.copy(leg.ankle);
           leg.boot.rotation.x = seated ? 0 : -step * .145;
         }
+        const rodTarget=a.rod.visible && a.action?.target;
+        if(rodTarget){
+          a.root.worldToLocal(delta.set(rodTarget.x,rodTarget.y,rodTarget.z));
+          const fighting=a.phase==='reeling';
+          a.nod=THREE.MathUtils.damp(a.nod??0,a.action.jigNod??0,24,animDt);
+          const bend=fighting ? .43+(a.action.tension??0) : .11;
+          a.tackle.overHole(delta,delta.x,delta.z,bend,a.nod,a.action.jigLift??0,0,0,fighting,0,0);
+        }
         for (const arm of a.arms) {
           const side = arm.side;
           arm.shoulder.set(side * .291, .493, 0).applyMatrix4(a.torso.matrix);
@@ -1495,6 +1486,9 @@ export function createRemotePlayers(scene) {
           if (a.snowmobileRider && a.riderGrips) {
             arm.hand.fromArray(a.riderGrips[side < 0 ? 0 : 1]);
             arm.elbow.set(side * .42, .78, .23);
+          } else if(rodTarget && side>0){
+            arm.hand.copy(a.rod.position);
+            arm.hand.y-=.026;
           } else if (byHand) {
             const lift=side>0 ? .5-.5*Math.cos(a.action.handPull*Math.PI*2) : 0;
             arm.hand.set(side*.115,.77+.26*lift,.44-.15*lift);
@@ -1534,18 +1528,13 @@ export function createRemotePlayers(scene) {
         }
         a.line.visible = fishing && Boolean(a.action?.target) && a.phase !== 'seated';
         if (fishing) {
-          a.rod.position.copy(a.arms[1].hand);
-          a.rod.position.y += .03;
-          const target = a.action?.target;
-          if (target) {
-            a.root.updateMatrixWorld(true);
-            delta.set(target.x, target.y + (a.phase === 'reeling' ? .72 : .30) + (a.action?.jigLift ?? 0) * .24, target.z);
-            a.root.worldToLocal(delta);
-            delta.sub(a.rod.position).normalize();
-            a.rod.quaternion.setFromUnitVectors(ROD_AXIS, delta);
-          } else a.rod.rotation.set(a.phase === 'reeling' ? -.49 : -.20, -.15, 0);
-          a.nod = THREE.MathUtils.damp(a.nod ?? 0, a.action?.jigNod ?? 0, 24, animDt);
-          a.tackle.flex(a.phase === 'reeling' ? .43 + (a.action?.tension ?? 0) : .15, pull, a.nod);
+          const target=a.action?.target;
+          if(!target){
+            a.rod.position.copy(a.arms[1].hand);
+            a.rod.position.y+=.03;
+            a.rod.rotation.set(-.20,-.15,0);
+            a.tackle.flex(.11,pull);
+          }
           if (a.phase === 'reeling' && a.action?.reelHeld) a.tackle.turnHandle(animDt,6.8);
           if (a.line.visible) {
             a.root.updateMatrixWorld(true);

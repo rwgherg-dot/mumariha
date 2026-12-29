@@ -1,4 +1,5 @@
 import { mobile, updateParkedModel } from './66-mobile.js';
+import { ITEMS } from './20-tackle.js?v=betaBalance1';
 import { drillStyle } from './48-skins.js?v=gift1';
 import * as THREE from 'three';
 import { createInteractionOutline } from './62-interaction-outline.js';
@@ -329,8 +330,47 @@ function createRope(scene) {
   };
 }
 
+// The rack replaces the closed case when there are assembled rods in the sled.
+// Only rebuild on a loadout change. The small reels and guides share materials.
+function rodRack(root,items){
+  const holder=new THREE.Group(),rack=new THREE.Group(),bag=items.rod;
+  root.add(holder);
+  holder.add(bag,rack);
+  items.rod=holder;
+  let previous;
+  return function syncRods(sets){
+    if(previous===sets)return;
+    previous=sets;
+    rack.traverse(child=>child.geometry?.dispose());
+    rack.clear();
+    const rods=sets.filter(Boolean);
+    bag.visible=!rods.length;
+    if(!rods.length)return;
+    for(const z of [-.375,-.094]){
+      block(rack,.084*rods.length+.022,.027,.039,RIM,-.49+.042*rods.length,.358,z,.008);
+    }
+    rods.forEach(({parts,mm},i)=>{
+      const {length,action}=ITEMS[parts.rod];
+      const heavy=action==='heavy';
+      const x=-.444+.084*i, y=.389, z=-.414;
+      const end=z+length, tip=end+mm/1000;
+      bar(rack,[x,y,z-.087],[x,y,z+.095],heavy?.024:.02,heavy?IRON:CORD);
+      bar(rack,[x,y,z+.095],[x,y,end],heavy?.012:.009,PLASTIC,.004);
+      bar(rack,[x,y,z+.081],[x,y,z+.098],.021,STEEL);
+      const r=ITEMS[parts.reel].category==='light'?.031:.039;
+      bar(rack,[x-.02,y+r,z],[x+.02,y+r,z],r,RIM);
+      bar(rack,[x-.022,y+r,z],[x+.022,y+r,z],r*.76,STEEL);
+      bar(rack,[x+.022,y+r*1.45,z],[x+.032,y+r*1.45,z],.005,IRON);
+      bar(rack,[x,y,end],[x,y,tip],.003,STEEL);
+      bar(rack,[x,y,tip-.025],[x,y,tip],.005,PAINT);
+      bar(rack,[x,y+r*1.85,z],[x,y+.01,end],.0012,CORD);
+    });
+  };
+}
+
 export function createEquipment(scene, world, spawn = [0, 0]) {
   const { root, items, coil } = createRig(scene);
+  const syncRods=rodRack(root,items);
   const rope = createRope(scene);
   const velocity = new THREE.Vector2();
   const ropeFront = new THREE.Vector3();
@@ -586,7 +626,7 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     toggle,
     toggleVehicle,
     detachVehicle() { if (tow === 'vehicle') setTow('none'); },
-    storeFish,tagFish,syncFish,
+    storeFish,tagFish,syncFish,syncRods,
     get tow(){return tow;},
     get carriedItems(){return {...inventory};},
     interact,

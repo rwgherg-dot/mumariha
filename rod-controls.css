@@ -1,0 +1,90 @@
+#game #hud #rod-controls {
+  position:absolute;z-index:6;left:50%;transform:translateX(-50%);
+  top:max(18px,env(safe-area-inset-top));display:flex;align-items:center;
+  gap:3px;padding:4px;box-sizing:border-box;pointer-events:auto;
+  border:1px solid #c9e6f337;background:#06151fee;color:#e9f7fe;border-radius:13px;
+  font:500 13px/1 var(--sans);font-variant-numeric:tabular-nums;
+}
+#game #hud #rod-controls[hidden],#game #hud #rod-controls button[hidden] {display:none}
+#game #hud #rod-controls button {
+  display:grid;place-items:center;min-height:36px;min-width:36px;cursor:pointer;
+  font:inherit;padding:0 9px;color:inherit;background:#203641;border:1px solid #d6f7ff20;
+  touch-action:manipulation;border-radius:8px;
+}
+#game #hud #rod-controls :is([data-view=minus],[data-view=plus]) {font-size:20px}
+#game #hud #rod-controls [data-view=reset] {min-width:48px;color:#a5edde;background:none;border-color:transparent}
+#game #hud #rod-controls [data-view=swap] {color:#ffd69d}
+#game #hud #rod-controls button:disabled {opacity:.45}
+#game #hud #rod-controls button:is(:hover,:focus-visible):enabled {border-color:#b3f5ed}
+#game #overlay #gear-screen .page-body {grid-template-columns:repeat(4,minmax(0,1fr))}
+#game #overlay #market-screen .rig-setup [data-rod-sets] {min-height:36px;padding:6px 12px;font-size:14px}
+#rod-sets {
+  margin:auto;padding:0;box-sizing:border-box;width:min(510px,94vw);max-width:94vw;
+  max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:18px;
+  background:#0b1c26;color:#ecf6fa;border:1px solid #b1dbeb44;
+  box-shadow:0 18px 70px #0006;font:500 14px/1.35 var(--sans,system-ui);
+}
+#rod-sets::backdrop {background:#06142189}
+#rod-sets article {padding:16px}
+#rod-sets header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+#rod-sets h2 {margin:0;font:600 22px/1.15 var(--display,system-ui)}
+#rod-sets button,#rod-sets summary {
+  border:none;cursor:pointer;min-height:36px;touch-action:manipulation;
+  border-radius:8px;background:transparent;color:inherit;font:inherit;
+}
+#rod-sets [data-dismiss] {width:38px;background:#ffffff0c}
+#rod-sets button:enabled:is(:hover,:focus-visible),#rod-sets summary:hover {background:#dbfaff12}
+#rod-sets [data-current],#rod-sets output {display:block;font-size:13px;margin:6px 0 12px;color:#c2d6e0}
+#rod-sets output {color:#ffd69d;margin:12px 0 0}
+#rod-sets section {border:1px solid #ffffff24;background:#142b38;margin-top:8px;border-radius:12px}
+#rod-sets section.selected {border-color:#81e7d4a3}
+#rod-sets .rod-select {
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;
+  text-align:left;padding:12px;width:100%;line-height:1.32;
+}
+#rod-sets .rod-select:disabled {opacity:1;cursor:default}
+#rod-sets .rod-select b {display:grid;place-items:center;background:#061c28;border-radius:50%;width:30px;height:30px;color:#a5edde}
+#rod-sets small {display:block;color:#b9d1db;font-size:12px;margin:3px 0 0}
+#rod-sets em {display:block;font:inherit;font-size:12px;color:#ffc58c}
+#rod-sets .rod-select span:last-child {color:#9beddb;font-weight:600}
+#rod-sets section>div {display:flex;align-items:baseline;gap:6px;font-size:12px;border-top:1px solid #fff1;padding:0 10px}
+#rod-sets details {flex:1}
+#rod-sets details[open] {padding-bottom:10px}
+#rod-sets summary {line-height:36px;color:#c6e1ef}
+#rod-sets section>div button {padding:0 6px;color:#c6e1ef}
+@media (max-width:900px),(max-height:540px),(pointer:coarse){
+  #game #hud #rod-controls {top:calc(max(10px,env(safe-area-inset-top)) + 53px);font-size:12px}
+  #game #hud #rod-controls button {padding:0 7px;min-height:34px}
+  #game #overlay #gear-screen .page-body {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:700px) {
+  #game #hud #rod-controls {
+    transform:none;left:auto;right:max(8px,env(safe-area-inset-right));
+    top:calc(max(10px,env(safe-area-inset-top)) + 93px);
+    display:grid;grid-template-columns:repeat(3,1fr);width:min(162px,calc(100vw - 206px));
+    padding:3px;gap:2px;font-size:11px;
+  }
+  #game #hud #rod-controls button,#game #hud #rod-controls [data-view=reset] {min-width:0;padding:0 2px}
+  #game #hud #rod-controls [data-view=swap] {grid-column:auto/-1}
+  #game #hud #rod-controls [data-view=display][hidden]+[data-view=swap] {grid-column:2/-1}
+  #rod-sets article {padding:12px}
+  #rod-sets .rod-select {gap:7px;padding:10px}
+  #rod-sets .rod-select b {width:25px;height:25px}
+}
+@media (max-width:365px) {
+  #game #hud #rod-controls [data-view=swap] {grid-column:1/-1}
+  #game #hud #rod-controls [data-view=display]:not([hidden]) {grid-column:2/-1}
+  #game #hud #rod-controls [data-view=display][hidden]+[data-view=swap] {grid-column:2/-1}
+}
+@media(max-height:500px){
+  #rod-sets.quick section>div {display:none}
+  #rod-sets {width:min(670px,94vw)}
+  #rod-sets article {padding:8px 12px}
+  #rod-sets .rod-select {padding:6px 10px}
+  #rod-sets [data-current],#rod-sets output {margin:3px 0}
+}
+@media(max-width:700px) and (orientation:portrait){
+  #game #hud:has(.ice-sonar.deployed:not([hidden])) #rod-controls {
+    width:min(155px,calc(100vw - min(59vw,228px) - 30px));
+  }
+}

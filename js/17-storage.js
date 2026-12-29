@@ -1,3 +1,4 @@
+import {defaultLength,extension,setExtension} from './37-nod.js?v=nodphysics1';
 import {readDelivery,kitchenOrder,matchesQuote} from './74-kitchen.js?v=betaBalance1';
 import {recordNotes} from './73-records.js?v=lake28b';
 import {readCareer,createCareerActions,vehicleById} from './68-career.js?v=betaBalance1';
@@ -32,12 +33,32 @@ function readCollection(input) {
 
 export function createFreshProfile() {
   return { collection:readCollection(), settings: { volume: 0.60, sensitivity: 1 }, catches: [], species: {}, fishCount: 0, totalWeight: 0, rewardCredits: 0,
-    market: { career:readCareer(), mapUntil: 0, deepTrophyUntil: 0, cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
+    market: { rodSets:[null,null,null], career:readCareer(), mapUntil: 0, deepTrophyUntil: 0, cash: 0, unsold: [], owned: [], tipupCounts: { 'base-tipup': 1 }, bait: 'bloodworm', equipped: { ...STARTER }, supplies: { ...SUPPLIES } },
   };
 }
 
 function validBait(id) {
   return id === 'jig' || (typeof id === 'string' && Boolean(ITEMS[id]?.hook));
+}
+
+// A ready rod contains only its tackle. Electronics, tip-ups and stock stay shared.
+const rodParts=['rod','reel','line','leader','nod','sinker','hook','lure'];
+function readRodSet(raw,market) {
+  if(!validBait(raw?.bait))return null;
+  const parts={};
+  for(const slot of rodParts){
+    const id=raw.parts?.[slot];
+    const item=typeof id==='string' && ITEMS[id];
+    if(item?.slot!==slot || (item.price&&!market.owned.includes(id)))return null;
+    parts[slot]=id;
+  }
+  const normal=defaultLength(ITEMS[parts.nod]);
+  const mm=Number.isInteger(raw.mm)?clamp(raw.mm,normal-35,normal+15,normal):normal;
+  return {parts,bait:raw.bait,mm};
+}
+
+function readRodSets(source,market){
+  return [0,1,2].map(i=>readRodSet(source?.[i],market));
 }
 
 function clamp(value, min, max, fallback) {
@@ -85,6 +106,7 @@ export function createStorage() {
           const item = ITEMS[oldMarket.equipped?.[slot]];
           if (item?.slot === slot && (!item.price || market.owned.includes(item.id))) market.equipped[slot] = item.id;
         }
+        market.rodSets=readRodSets(oldMarket.rodSets,market);
         for (const id of Object.keys(SUPPLIES)) {
           market.supplies[id] = Math.floor(clamp(oldMarket.supplies?.[id], 0, 9999, SUPPLIES[id]));
         }
@@ -227,6 +249,29 @@ export function createStorage() {
   }
 
   const rig = Object.fromEntries(Object.entries(STARTER).map(([slot, id]) => [slot, ITEMS[id]]));
+  function currentRod(){
+    return readRodSet({parts:market.equipped,bait:market.bait,mm:extension(ITEMS[market.equipped.nod])},market);
+  }
+
+  function storeRod(index,clear=false){
+    if(writesLocked || ![0,1,2].includes(index))return false;
+    const set=clear ? null : currentRod();
+    if(!clear&&!set)return false;
+    market.rodSets=market.rodSets.map((prev,i)=>i===index?set:prev);
+    save();
+    return true;
+  }
+
+  function chooseRod(index){
+    const set=readRodSet(market.rodSets[index],market);
+    if(writesLocked||!set)return false;
+    Object.assign(market.equipped,set.parts);
+    market.bait=set.bait;
+    setExtension(ITEMS[set.parts.nod],set.mm);
+    save();
+    return true;
+  }
+
   function getRig() {
     for (const [slot, id] of Object.entries(market.equipped)) {
       if (slot === 'light' || slot === 'sonar' || slot === 'camera') continue;
@@ -259,6 +304,7 @@ export function createStorage() {
       const id=src.equipped?.[slot],item=Object.hasOwn(ITEMS,id)?ITEMS[id]:null;
       if(item?.slot===slot&&(!item.price||owned.has(id)))next.equipped[slot]=id;
     }
+    next.rodSets=readRodSets(src.rodSets,next);
     if(!validBait(next.bait))next.bait='bloodworm';
     const ids=new Set();
     next.unsold=Array.isArray(src.unsold)?src.unsold.filter(f=>{
@@ -370,7 +416,7 @@ export function createStorage() {
   }
 
   const actions=createCareerActions(state,ITEMS,save,()=>writesLocked,rentalStatus);
-  return { ...actions, state, cafeRequest, deliverFish, sellOthers, payCafe, setRentalServerTime, rentalStatus, tickRental, flushRentalTime, hasRentalTime, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  return { ...actions, state, cafeRequest, deliverFish, sellOthers, payCafe, setRentalServerTime, rentalStatus, tickRental, flushRentalTime, hasRentalTime, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, currentRod, storeRod, chooseRod, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

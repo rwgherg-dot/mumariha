@@ -237,7 +237,7 @@ export function createUI(document) {
       label=keyName(target?.code);
       headline=target?.label || fishing.heldFish?.name;
       hint=target?.help || '';
-      if(!isTouch&&target?.secondary)hint+=' · V — на лёд';
+      if(!isTouch&&target?.secondary)hint+=seated?' · R — встать с рыбой':' · V — на лёд';
       amount = weight(fishing.heldFish?.massKg);
     } else if (context.aimedIceFish) {
       label = 'V';
