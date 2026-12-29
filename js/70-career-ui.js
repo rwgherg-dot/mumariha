@@ -1,5 +1,5 @@
 import {personalRecords,recordLines} from './73-records.js?v=lake28b';
-import {showroom} from './49-holiday.js?v=splash28';
+import {showroom} from './49-holiday.js?v=solo1';
 import {career, fleet, priceFor, vehicleById} from './68-career.js?v=betaBalance1';
 
 const el=id=>document.getElementById(id);
@@ -7,7 +7,11 @@ const rub=n=>n.toLocaleString('ru-RU')+' ₽';
 const kg=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:3})+' кг';
 export function createCareerUI(storage,account,getGame,refreshMoney){
   const state=storage.state;
-  let personal=false;
+  let personal=!account;
+  if (!account) {
+    el('global-records').hidden=true;
+    for (const node of document.querySelectorAll('#records-screen .career-summary details ~ *')) node.hidden=true;
+  }
   function refreshRecords(){
     const a=career(state);
     el('career-rank').textContent='Уровень '+a.level+' · '+a.title;
@@ -16,7 +20,7 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
     el('career-xp').textContent=a.xp+' опыта  ·  '+(a.needed?'До следующего уровня '+(a.needed-a.earned):'Высший уровень');
     el('career-rep').textContent='Репутация '+a.reputation+'  ·  Скидка на снегоходы '+a.discount+'%';
     el('career-summary').textContent='Уловов '+state.fishCount+'   /   '+kg(state.totalWeight)+'   /   Видов '+a.kinds;
-    el('record-claim').hidden=!a.gifts||!account.hasAccount();
+    el('record-claim').hidden=!a.gifts||!account?.hasAccount();
     el('record-claim').textContent='Забрать подарок · '+a.gifts;
     el('record-prize').textContent=state.market.career.lastGift?'Последний подарок — '+state.market.career.lastGift:'';
     el('record-personal').hidden=!personal;
@@ -45,9 +49,9 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
   }
   el('personal-order').onchange=refreshRecords;
   el('my-records').onclick=()=>{personal=true;refreshRecords();};
-  el('global-records').onclick=()=>{personal=false;refreshRecords();account.showRecords();};
+  if(account)el('global-records').onclick=()=>{personal=false;refreshRecords();account.showRecords();};
   el('record-claim').onclick=()=>{
-    if(!account.hasAccount()||!storage.claimRecordGift())return;
+    if(!account?.hasAccount()||!storage.claimRecordGift())return;
     refreshRecords();refreshMoney();
   };
   let preview;
@@ -135,7 +139,7 @@ export function createCareerUI(storage,account,getGame,refreshMoney){
     renderGarage();
   }
   return {openGarage,refreshRecords,openRecords(){
-    personal=!account.hasAccount()&&state.fishCount>0;
+    personal=!account||(!account.hasAccount()&&state.fishCount>0);
     refreshRecords();
     if(!personal)account.showRecords();
   }};

@@ -1,11 +1,11 @@
 import { createRodControls } from './js/97-rod-controls.js?v=1';
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=rods1';
 import {career,fleet,vehicleById} from './js/68-career.js?v=betaBalance1';
-import {createCareerUI} from './js/70-career-ui.js?v=splash28';
+import {createCareerUI} from './js/70-career-ui.js?v=solo1';
 import { createBookReader } from './js/83-table-menu.js?v=book1';
 import { coolDown } from './js/67-cafe.js?v=book1';
 import { lodgeServiceApproach } from './js/63-lodge-layout.js?v=cafeWalk1';
-import { createHoliday } from './js/49-holiday.js?v=splash28';
+import { createHoliday } from './js/49-holiday.js?v=solo1';
 import { createSnowTracks, warmTravelSurfaces } from './js/44-snow-tracks.js?v=travel29';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
 import { createCatchView } from './js/31-catch.js?v=lakeLife1';
@@ -24,7 +24,7 @@ import { installTouchEditor } from './js/89-touch-editor.js';
 import { createNPCs } from './js/09-fishermen.js?v=mobilePerf2';
 import { createSonar } from './js/86-sonar.js?v=monitor1';
 import { createGameAudio } from './js/16-audio.js?v=sonar1';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=rods1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=solo1';
 import { createAccount } from './js/24-account.js?v=lake28b';
 import { createUI, bindTouch, weight } from './js/15-ui.js?v=rods1';
 import { createMarketUI } from './js/23-market-ui.js?v=monitor1';
@@ -36,11 +36,33 @@ import { createGraphics } from './js/33-graphics.js?v=monitor1';
 import { createAdminPanel } from './js/34-admin-panel.js?v=betaBalance1';
 
 const find = (id) => document.getElementById(id);
+// The closed host checks access before importing the game. This only selects gameplay.
+const soloBeta = location.hostname === 'win-mo31rmqk94c.tail850b10.ts.net'
+  || Boolean(find('beta-gate') || document.querySelector('template#game-view'))
+  || (new URL(import.meta.url).searchParams.get('v') || '').startsWith('closed-');
 const canvas = find('viewport');
 const root = find('game');
 const ui = createUI(document);
-const storage = createStorage();
-const account = createAccount(document, storage);
+let saveUnavailable = false;
+function warnSaveUnavailable() {
+  saveUnavailable = true;
+  for (const label of document.querySelectorAll('[data-online-status]')) {
+    label.textContent = 'Прогресс не сохраняется. Разреши хранение данных сайта или освободи место.';
+  }
+  ui.toast('Не удалось сохранить прогресс в этом браузере', 6500);
+}
+const storage = createStorage({soloBeta, onWriteError: soloBeta ? warnSaveUnavailable : undefined});
+const account = soloBeta ? null : createAccount(document, storage);
+if (soloBeta) {
+  for (const button of document.querySelectorAll('[data-account]')) {
+    button.replaceWith(button.querySelector('[data-player-name]'));
+  }
+  for (const label of document.querySelectorAll('[data-online-status]')) {
+    if (!saveUnavailable) label.textContent = 'Одиночная игра · прогресс сохраняется в этом браузере';
+  }
+  for (const button of document.querySelectorAll('[data-rooms], [data-game-action="KeyX"]')) button.remove();
+  find('open-styles').querySelector('span').textContent = 'Скины';
+}
 const cafeReader=createBookReader(storage,updateMenuBalance,()=>changeScreen('playing'));
 const progression=createCareerUI(storage,account,()=>game,updateMenuBalance);
 const marketUI = createMarketUI(document,storage,closeMarket,()=>game?.fishing.tipUpStock());
@@ -49,7 +71,8 @@ const formatMoney = new Intl.NumberFormat('ru-RU', { style: 'currency', currency
 function updateMenuBalance() {
   const level=career(storage.state).level;
   for (const name of document.querySelectorAll('[data-player-name]')) {
-    name.textContent = (account.hasAccount() ? account.playerName() : 'Гость')+' · Ур. '+level;
+    const player = soloBeta ? (saveUnavailable ? 'Без сохранения' : 'Соло') : account.hasAccount() ? account.playerName() : 'Гость';
+    name.textContent = player+' · Ур. '+level;
   }
   const cash = Number(storage.state.market?.cash || 0);
   const label = formatMoney.format(Number.isFinite(cash) ? cash : 0);
@@ -165,6 +188,7 @@ function recordStall(total,simulation,render,gap,terrain,worldMs){
 }
 let actionsReturn='playing';
 function changeScreen(next) {
+  if (soloBeta && ['account', 'rooms', 'admin'].includes(next)) return;
   if(rodControls.dialog.open)rodControls.dialog.close();
   if(next==='actions' && screen!=='actions') actionsReturn=screen==='pause'?'pause':'playing';
   if (next === 'admin' && !game?.admin.allowed) return;
@@ -346,7 +370,7 @@ async function launch() {
         console.warn('Deferred shader compilation',error);
       }
     }
-    if (account.hasAccount()) changeScreen('start');
+    if (soloBeta || account.hasAccount()) changeScreen('start');
     else {
       accountReturn = 'start';
       changeScreen('account');
@@ -410,8 +434,8 @@ function buildGame(preparedRoadHistory=null) {
     audio,
     onEvent(event) {
       if (event.type==='tipup-stock' && screen==='market') marketUI.refreshStock();
-      if (event.type === 'hole') game?.network.shareHole(event.hole);
-      if (event.type === 'hole-cleared') game?.network.shareSnowClear(event.hole);
+      if (event.type === 'hole') game?.network?.shareHole(event.hole);
+      if (event.type === 'hole-cleared') game?.network?.shareSnowClear(event.hole);
       if (event.type === 'landed' && event.fish) {
         catchView.show(event.fish,world.state.time,storage.state.species[event.fish.id]);
         changeScreen('specimen');
@@ -420,7 +444,7 @@ function buildGame(preparedRoadHistory=null) {
         const before=career(storage.state);
         const saved = storage.addCatch(event.fish);
         if(saved){
-          account.record(event.fish);
+          account?.record(event.fish);
           const after=career(storage.state);
           session.catches.push(saved);
           equipment.tagFish(storage.state.fishCount);
@@ -438,13 +462,13 @@ function buildGame(preparedRoadHistory=null) {
     },
   });
 
-  const remotePlayers = createRemotePlayers(scene);
-  const remoteTipUps = createRemoteTipUps(scene);
+  const remotePlayers = soloBeta ? null : createRemotePlayers(scene);
+  const remoteTipUps = soloBeta ? null : createRemoteTipUps(scene);
   const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast,storage,updateMenuBalance);
   const helicopter = createAdminHelicopter(scene, world, player, ui.toast);
   const admin = createAdminControls(storage, player, transport, helicopter, ui.toast, openAdmin);
   const holiday=createHoliday(scene,world,storage,account,audio,ui.toast,closeHoliday,updateMenuBalance);
-  const network = createPublicMultiplayer({
+  const network = soloBeta ? null : createPublicMultiplayer({
     onTree:holiday.receive,
     getToken: () => account.sessionToken(),
     onPermissions(allowed) {
@@ -567,7 +591,7 @@ function newSession(reset) {
   }
   game.equipment.syncFish(storage.state.market.unsold,createRemoteFishModel);
   game.sessionStarted=true;
-  game.network.connect(account.playerName());
+  if (game.network) game.network.connect(account.playerName());
   let seenTutorial = false;
   try { seenTutorial = localStorage.getItem(tutorialKey) === '1'; } catch {}
   if (seenTutorial) changeScreen('playing');
@@ -970,7 +994,7 @@ const actions = {
     else ui.toast('Сначала закончи рыбалку и встань');
   },
   KeyX: () => {
-    if (game.fishing.state.phase === 'idle') game.transport.useSeat(game.network);
+    if (game.network && game.fishing.state.phase === 'idle') game.transport.useSeat(game.network);
     else ui.toast('Сначала закончи рыбалку и встань');
   },
   KeyN: () => {if(!game.fishingMap.switchTarget())ui.toast('Для переключения нужны минимум две карты');},
@@ -1070,35 +1094,36 @@ const resetTouch = bindTouch(document, {
 });
 
 installTouchEditor();
-for (const button of document.querySelectorAll('[data-rooms]')) button.addEventListener('click', () => {
-  roomsReturn = screen === 'start' ? 'start' : 'pause';
-  changeScreen('rooms');
-});
-for (const button of document.querySelectorAll('[data-account]')) button.addEventListener('click', () => {
-  accountReturn = screen === 'start' ? 'start' : 'pause';
-  changeScreen('account');
-  account.show();
-});
-find('account-back').addEventListener('click', () => changeScreen(accountReturn));
+if (!soloBeta) {
+  for (const button of document.querySelectorAll('[data-rooms]')) button.addEventListener('click', () => {
+    roomsReturn = screen === 'start' ? 'start' : 'pause';
+    changeScreen('rooms');
+  });
+  for (const button of document.querySelectorAll('[data-account]')) button.addEventListener('click', () => {
+    accountReturn = screen === 'start' ? 'start' : 'pause';
+    changeScreen('account');
+    account.show();
+  });
+  find('account-back').addEventListener('click', () => changeScreen(accountReturn));
+  find('room-back').addEventListener('click', () => changeScreen(roomsReturn));
+  const connectPublicRoom=()=>game?.network.connect(account.hasAccount()?account.playerName():find('room-name').value);
+  find('room-create').addEventListener('click',connectPublicRoom);
+  find('room-join').addEventListener('click',connectPublicRoom);
+  find('room-leave').addEventListener('click', () => game.network.leave());
+  find('room-copy').addEventListener('click', async () => {
+    const link = roomState.inviteUrl;
+    if (!link) return;
+    try { await navigator.clipboard.writeText(link); find('room-status').textContent = 'Ссылка скопирована. Отправь её другу.'; }
+    catch { roomInvite.value = link; roomInvite.focus(); roomInvite.select(); find('room-status').textContent = 'Выдели и скопируй ссылку из поля выше.'; }
+  });
+}
 for (const button of document.querySelectorAll('[data-records]')) button.addEventListener('click', () => {
   recordsReturn = screen === 'start' ? 'start' : 'pause';
   changeScreen('records');
   progression.openRecords();
-  if(account.hasAccount())void account.refreshProfile();
+  if(account?.hasAccount())void account.refreshProfile();
 });
 find('records-back').addEventListener('click', () => changeScreen(recordsReturn));
-find('room-back').addEventListener('click', () => changeScreen(roomsReturn));
-const connectPublicRoom=()=>game?.network.connect(account.hasAccount()?account.playerName():find('room-name').value);
-find('room-create').addEventListener('click',connectPublicRoom);
-find('room-join').addEventListener('click',connectPublicRoom);
-find('room-leave').addEventListener('click', () => game.network.leave());
-find('room-copy').addEventListener('click', async () => {
-  const link = roomState.inviteUrl;
-  if (!link) return;
-  try { await navigator.clipboard.writeText(link); find('room-status').textContent = 'Ссылка скопирована. Отправь её другу.'; }
-  catch { roomInvite.value = link; roomInvite.focus(); roomInvite.select(); find('room-status').textContent = 'Выдели и скопируй ссылку из поля выше.'; }
-});
-
 for (const button of document.querySelectorAll('[data-launch]')) button.addEventListener('click', launch);
 find('back').addEventListener('click', home);
 find('start').addEventListener('click', () => newSession(false));
@@ -1362,12 +1387,14 @@ function frame(now) {
     }
     if((screen==='rental'||screen==='mapshop')&&now-rentalRefreshAt>=1000){rentalRefreshAt=now;if(screen==='rental')updateRentalScreen();else game.fishingMap.renderShop();}
     if(screen==='fish' && now-forecastUpdatedAt>=1000)refreshForecast(now);
-    const networkPhase = mode === 'driver' ? 'vehicle' : currentFishing.phase === 'bite' ? 'waiting' : ['drilling', 'seated', 'waiting', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
-    game.network.tick(now, () => ({ skins, x: player.position.x, y: player.position.y, z: player.position.z,
-      yaw: Math.atan2(forward.x, forward.z), phase: networkPhase, catchCount: currentFishing.catchCount,
-      action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) }));
-    transport.drawAvatars(dt);
-    remoteTipUps.update(transport.getRenderRoster(), dt);
+    if (game.network) {
+      const networkPhase = mode === 'driver' ? 'vehicle' : currentFishing.phase === 'bite' ? 'waiting' : ['drilling', 'seated', 'waiting', 'reeling', 'holding', 'clearing'].includes(currentFishing.phase) ? currentFishing.phase : 'idle';
+      game.network.tick(now, () => ({ skins, x: player.position.x, y: player.position.y, z: player.position.z,
+        yaw: Math.atan2(forward.x, forward.z), phase: networkPhase, catchCount: currentFishing.catchCount,
+        action: fishing.networkAction(), drillAngle: currentFishing.drillAngle, drillProgress: currentFishing.progress, ...transport.snapshot(), helicopter: game.helicopter.snapshot(), dance: game.admin.dancing, ...(game.helicopter.active ? { vehicle: null } : {}) }));
+      transport.drawAvatars(dt);
+      remoteTipUps.update(transport.getRenderRoster(), dt);
+    }
     if(simulationActive)game.snowTracks.update(dt,weather,{
       position:player.position,walking:playing&&!mode&&!game.helicopter.active&&Boolean(walk?.moving),
       vehicle:{x:transport.vehiclePosition.x,z:transport.vehiclePosition.z,yaw:transport.vehicleYaw,steer:transport.vehicleSteer,edition:transport.vehicleEdition},

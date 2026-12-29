@@ -255,7 +255,7 @@ export function createHoliday(scene,world,storage,account,audio,toast,exit,refre
     balance();
   }
   function choose(value) {
-    tab=value;
+    tab=!account && value==='tree'?'0':value;
     const event=tab==='tree';
     el('tree-body').hidden=!event;
     el('style-body').hidden=event;
@@ -318,12 +318,16 @@ export function createHoliday(scene,world,storage,account,audio,toast,exit,refre
     tree,receive,
     connected(value){ online=value; if(!value)state=null; if(active())meter(); },
     open(atTree) {
-      el('holiday-tabs').firstElementChild.hidden=!atTree;
-      choose(atTree?'tree':'0');
+      const showTree=Boolean(account && atTree);
+      el('holiday-tabs').firstElementChild.hidden=!showTree;
+      choose(showTree?'tree':'0');
       notice='';
     },
-    label() {return 'Общая ёлка';},
-    hint() {return state?'Игрушки  ·  '+count()+' / 25   ·   Скины и подарки':'Скины и подарки';},
+    label() {return account?'Общая ёлка':'Зимняя коллекция';},
+    hint() {
+      if(!account)return 'Сменить скин';
+      return state?'Игрушки  ·  '+count()+' / 25   ·   Скины и подарки':'Скины и подарки';
+    },
     update() {
       const second=Math.floor(now()/1000);
       if(second!==previousSecond) {

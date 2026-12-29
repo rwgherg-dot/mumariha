@@ -8,6 +8,7 @@ import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from 
 import { GAME_HOUR_MS } from './64-world-clock.js';
 
 const KEY = 'mumarikha.journal.v1';
+const SOLO_KEY = 'mumarikha.beta.solo.v1';
 const MAX_HISTORY = 240;
 // Rent and overdue fees use the same game-hour duration as the world.
 export const SNOWMOBILE_RENTAL=Object.freeze({price:180,hours:24,gameHourMs:GAME_HOUR_MS,latePerHour:10});
@@ -66,10 +67,21 @@ function clamp(value, min, max, fallback) {
   return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 }
 
-export function createStorage() {
+export function createStorage({soloBeta = false, onWriteError} = {}) {
   const state = createFreshProfile();
+  const journalKey = soloBeta ? SOLO_KEY : KEY;
+  function persist() {
+    try { localStorage.setItem(journalKey, JSON.stringify(state)); }
+    catch {
+      onWriteError?.();
+      onWriteError = null;
+    }
+  }
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
+    // Seed solo play once from the last local journal. Leave account and sync data alone.
+    const journal = localStorage.getItem(journalKey);
+    const migrate = soloBeta && journal === null;
+    const saved = JSON.parse(migrate ? localStorage.getItem(KEY) : journal);
     if (saved && typeof saved === 'object') {
       state.collection=readCollection(saved.collection);
       state.settings.volume = clamp(saved.settings?.volume, 0, 1, state.settings.volume);
@@ -117,6 +129,7 @@ export function createStorage() {
         if (!validCatch(item)) continue;
         state.species[item.id] = { ...item, count: Math.floor(clamp(item.count, 1, 100000000, 1)) };
       }
+      if (migrate) persist();
     }
   } catch {
     // A fresh diary remains available when storage is disabled or corrupt.
@@ -127,7 +140,7 @@ export function createStorage() {
   function save() {
     if(writesLocked)return;
     rentalDirtyMs=0;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    persist();
     onSave?.(state);
   }
 
@@ -328,7 +341,7 @@ export function createStorage() {
     rentalDirtyMs=0;
     for(const key of Object.keys(state))if(key!=='market')delete state[key];
     Object.assign(state,normalized,{market});
-    try {localStorage.setItem(KEY,JSON.stringify(state));}catch{}
+    persist();
     return true;
   }
 
@@ -390,7 +403,7 @@ export function createStorage() {
   function confirmDonation(fish) {
     market.unsold=market.unsold.filter(f=>f.saleId!==fish.saleId || f.at!==fish.at);
     // The relay already committed this profile change in the tree transaction.
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    persist();
   }
   function equipSkin(slot,id,price) {
     const {owned,equipped}=state.collection;
