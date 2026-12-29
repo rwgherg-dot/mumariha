@@ -158,6 +158,8 @@ for (const item of TACKLE) {
 
 // Each shelf model has its own dimensions, trim and construction details.
 TACKLE.push(
+  {id:'ice-camera',slot:'camera',name:'Подводная камера «Омут 7»',price:4200,
+    description:'Камера с подсветкой и монитором на подставке. На льду видно, как рыба подходит к приманке. Направление и глубину задаёшь вручную. В комплекте кабель и датчик.'},
   {id:'sonar-20',slot:'sonar',name:'Эхолот «Плёс 20»',price:2200,angle:20,hz:5,minutes:25,trim:0x42c7b5,
     description:'Узкий луч 20° для точной работы под лункой. 5 замеров в секунду, 25 минут работы. Видно дно, приманку и проходящую рыбу.'},
   {id:'sonar-40',slot:'sonar',name:'Эхолот «Плёс 40»',price:3600,angle:40,hz:10,minutes:40,trim:0xff9d46,
@@ -198,7 +200,7 @@ export function fishDiet(fishId, dark = false) {
   return rows;
 }
 export const SLOT_NAMES = {
-  rod: 'Удочки', chart:'Карты', sonar:'Эхолоты', light: 'Свет', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',
+  rod: 'Удочки', chart:'Карты', sonar:'Эхолоты', camera:'Подводные камеры', light: 'Свет', lure: 'Мормышки, блёсны и балансиры', nod: 'Кивки', hook: 'Крючки',
   reel: 'Катушки', sinker: 'Грузила', line: 'Леска', leader: 'Поводки', tipup: 'Жерлицы', supply: 'Наживка и прикормка',
 };
 export const STARTER = Object.fromEntries(TACKLE.filter(item => !item.price).map(item => [item.slot, item.id]));

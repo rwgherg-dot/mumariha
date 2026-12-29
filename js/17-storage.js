@@ -81,7 +81,7 @@ export function createStorage() {
           market.tipupCounts[item.id] = Math.floor(clamp(oldMarket.tipupCounts?.[item.id], 0, 999,
             item.id === STARTER.tipup || market.owned.includes(item.id) ? 1 : 0));
         }
-        for (const slot of [...Object.keys(STARTER), 'light','sonar']) {
+        for (const slot of [...Object.keys(STARTER), 'light','sonar','camera']) {
           const item = ITEMS[oldMarket.equipped?.[slot]];
           if (item?.slot === slot && (!item.price || market.owned.includes(item.id))) market.equipped[slot] = item.id;
         }
@@ -195,7 +195,7 @@ export function createStorage() {
       if (market.supplies[id] + item.quantity > 9999) return false;
       market.supplies[id] += item.quantity;
     } else market.owned.push(id);
-    if (item.slot === 'light' || item.slot === 'nod' || item.slot === 'sonar') market.equipped[item.slot] = id;
+    if (item.slot === 'light' || item.slot === 'nod' || item.slot === 'sonar' || item.slot === 'camera') market.equipped[item.slot] = id;
     market.cash -= item.price;
     save();
     return true;
@@ -229,7 +229,7 @@ export function createStorage() {
   const rig = Object.fromEntries(Object.entries(STARTER).map(([slot, id]) => [slot, ITEMS[id]]));
   function getRig() {
     for (const [slot, id] of Object.entries(market.equipped)) {
-      if (slot === 'light' || slot === 'sonar') continue;
+      if (slot === 'light' || slot === 'sonar' || slot === 'camera') continue;
       rig[slot] = ITEMS[id] || ITEMS[STARTER[slot]];
     }
     return rig;
@@ -255,7 +255,7 @@ export function createStorage() {
       Math.floor(clamp(src.tipupCounts?.[i.id],0,999,i.id===STARTER.tipup||next.owned.includes(i.id)?1:0))]));
     const owned=new Set(next.owned);
     next.equipped={...STARTER};
-    for(const slot of [...Object.keys(STARTER),'light','sonar']){
+    for(const slot of [...Object.keys(STARTER),'light','sonar','camera']){
       const id=src.equipped?.[slot],item=Object.hasOwn(ITEMS,id)?ITEMS[id]:null;
       if(item?.slot===slot&&(!item.price||owned.has(id)))next.equipped[slot]=id;
     }

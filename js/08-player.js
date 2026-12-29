@@ -364,10 +364,8 @@ function addControls(canvas) {
   const view = { yaw: 0.32, pitch: 0.19 };
   let sensitivity = 1;
   let lastLook = -Infinity;
-  let alternateLook=null;
   let drag;
   const rotate = (dx, dy) => {
-    if(alternateLook){alternateLook(dx*sensitivity,dy*sensitivity);return;}
     if (dx || dy) lastLook = performance.now();
     view.yaw -= dx * 0.005 * sensitivity;
    view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0045 * sensitivity, -0.55, 1.35);
@@ -417,7 +415,6 @@ function addControls(canvas) {
   return {
     pressed, view,
     look: rotate,
-    setCameraLook(fn){alternateLook=fn;},
     recentlyLooked: () => performance.now() - lastLook < 1300,
     setSensitivity(value) {
       if (Number.isFinite(value)) sensitivity = THREE.MathUtils.clamp(value, 0.2, 2);
@@ -729,6 +726,7 @@ const touchMove = new THREE.Vector2();
   let cameraYaw = view.yaw;
   let cameraPitch = view.pitch;
   let standingPitch = null;
+  let framedMonitor = false;
   let cameraRoll = 0;
   let cameraReady = false;
   let driverView = false;
@@ -1209,12 +1207,16 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       if (nextTarget) target.copy(nextTarget);
       // Aim once when sitting or casting. Subsequent mouse and touch input
       // can freely inspect the lake without a forced camera lock.
-      if(isSitting()&&hasTarget&&(entering||casting)){
+      const monitor=mechanics.activeHole?.instrument==='camera'&&camera.aspect<1;
+      const showMonitor=monitor&&!framedMonitor;
+      framedMonitor=monitor;
+      if(isSitting()&&hasTarget&&(entering||casting||showMonitor)){
         standingPitch??=view.pitch;
         const dx=target.x-position.x,dz=target.z-position.z;
         const distance=Math.min(.8,Math.hypot(dx,dz));
         if(distance>.01)view.yaw=Math.atan2(dx,dz)+Math.PI;
-        view.pitch=THREE.MathUtils.clamp(Math.atan2(position.y+1.08-target.y,distance)+(camera.aspect < .85 ? .075:-.025),.4,1.34);
+        const tilt=monitor ? -.15 : (camera.aspect<.85 ? .075 : -.025);
+        view.pitch=THREE.MathUtils.clamp(Math.atan2(position.y+1.08-target.y,distance)+tilt,.4,1.34);
       }else if(!isSitting()&&standingPitch!==null){
         view.pitch=standingPitch;
         standingPitch=null;
@@ -1261,7 +1263,6 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       view.yaw += deltaYaw;
     },
     look: controls.look,
-    setCameraLook:controls.setCameraLook,
     setSensitivity: controls.setSensitivity,
     resetInput() {
       controls.reset();

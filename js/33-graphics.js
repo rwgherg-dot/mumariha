@@ -379,7 +379,7 @@ export function createGraphics(onChange) {
         camera.visible = visible;
       }
     },
-    shouldRender(now, screen,submerged=false) {
+    shouldRender(now, screen) {
       if (lastScreen !== screen) {
         lastScreen = screen;
         // Opaque menus and their own previews need no background lake pass.
@@ -392,7 +392,7 @@ export function createGraphics(onChange) {
         if (settings.counter && screen === 'playing') counter.textContent = '— FPS';
       }
       if (covered) return false;
-      const menuLimit=screen==='playing'?(mobile&&submerged?30:0):screen==='specimen'||screen==='cafe'?45:mobile?10:20;
+      const menuLimit=screen==='playing'?0:screen==='specimen'||screen==='cafe'?45:mobile?10:20;
       const limit=settings.limit&&menuLimit?Math.min(settings.limit,menuLimit):settings.limit||menuLimit;
       if (limit) {
         const interval = 1000 / limit;

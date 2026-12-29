@@ -12,25 +12,25 @@ import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=mobilePerf2';
 import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=underice1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=monitor1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=winterPlay1';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=underice2';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=monitor1';
 import { createEquipment } from './js/10-equipment.js?v=winterPlay1';
-import { createUnderwater } from './js/90-underwater.js?v=2';
+import { createUnderwater } from './js/90-underwater.js?v=monitor1';
 import { createBirds } from './js/88-birds.js';
 import { installTouchEditor } from './js/89-touch-editor.js';
 import { createNPCs } from './js/09-fishermen.js?v=mobilePerf2';
-import { createSonar } from './js/86-sonar.js?v=mobilePerf2';
+import { createSonar } from './js/86-sonar.js?v=monitor1';
 import { createGameAudio } from './js/16-audio.js?v=sonar1';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=sonar1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=monitor1';
 import { createAccount } from './js/24-account.js?v=lake28b';
 import { createUI, bindTouch, weight } from './js/15-ui.js?v=winterPlay1';
-import { createMarketUI } from './js/23-market-ui.js?v=sonar1';
+import { createMarketUI } from './js/23-market-ui.js?v=monitor1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=underice1';
+import { createGraphics } from './js/33-graphics.js?v=monitor1';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=betaBalance1';
 
@@ -474,7 +474,7 @@ function buildGame(preparedRoadHistory=null) {
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
-    underwater:createUnderwater(world,fishing,ui.toast,player),birds:createBirds(scene),sonar:createSonar(scene,world,storage,fishing,audio,ui.toast,player),fishingMap,snowTracks,holiday,
+    underwater:createUnderwater(scene,world,storage,fishing,ui.toast,player,()=>actions.Digit1()),birds:createBirds(scene),sonar:createSonar(scene,world,storage,fishing,audio,ui.toast,player),fishingMap,snowTracks,holiday,
     traders: [
       {kind:'cafe',model:scene.getObjectByName('cafe-trader')},
       {kind:'tree',model:holiday.tree},
@@ -864,14 +864,15 @@ const actions = {
   Digit5: () => game.underwater.adjust('zoom'),
   Digit6: () => game.underwater.adjust('level'),
   Digit8: () => game.underwater.adjust('center'),
-  Digit7: () => game.underwater.adjust('station'),
+  Digit7: () => game.underwater.adjust('turn'),
   Digit2: () => game.fishing.cycleTechnique(),
   Digit1: () => {
     const phase=game.fishing.frameState.phase;
-    if(!['idle','seated'].includes(phase)){ui.toast('Сначала подними снасть и закончи рыбалку');return;}
+    if(!['idle','seated','waiting'].includes(phase)){ui.toast('Сначала закончи ловлю');return;}
     if(!game.equipment.carriedItems.box&&!game.equipment.canAccess(game.player.position)){
       ui.toast('Возьми ящик из корыта');return;
     }
+    if(phase==='waiting')cast();
     openMarket('rig','playing');
   },
   KeyO: () => game.sonar.toggle(game.player.position),
@@ -1271,7 +1272,7 @@ function frame(now) {
       if(playing){
         const busy=Boolean(mode||game.helicopter.active);
         game.sonar.update(dt,currentFishing,busy);
-        game.underwater.update(dt,currentFishing,weather,busy);
+        game.underwater.update(currentFishing,busy);
       }
       if(screen==='pause' && now-pauseUpdatedAt>=500){
         updateTripSummary(currentFishing,weather,session.warmth);
@@ -1334,11 +1335,10 @@ function frame(now) {
     const drawStart=playing?performance.now():0;
     // Limit GPU work only. Never skip controls, bites or network updates.
     graphics.terrainMs=0;
-    const submerged=playing && game.underwater.active;
-    if (graphics.shouldRender(now, screen,submerged)) {
-      if (!submerged&&graphics.adapt(now, screen)) resize();
-      if(submerged)game.underwater.render(renderer,camera.aspect);
-      else if (screen === 'specimen') game.catchView.draw(renderer, now);
+    if (graphics.shouldRender(now, screen)) {
+      if (graphics.adapt(now, screen)) resize();
+      if(playing)game.underwater.render(renderer,now);
+      if (screen === 'specimen') game.catchView.draw(renderer, now);
       else {
         graphics.render(game,root.classList.contains('clean-view'),screen==='cafe'?cafeReader.camera(now,camera):null);
       }

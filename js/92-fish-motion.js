@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { animateTail, createRemoteFishModel } from './06-fishing.js?v=underice2';
+import { animateTail, createRemoteFishModel } from './06-fishing.js?v=monitor1';
 import { approachPoses, takePose, fightPose } from './93-fish-poses.js?v=1';
 import { createFishDetail } from './94-fish-detail.js?v=1';
 
@@ -85,7 +85,7 @@ function approach(a,s,dt){
   const progress=s.progress;
   const closeAt=at=>1-smoothstep(Math.abs(progress-at),.002,.036);
   const ready=Math.max(closeAt(.73),closeAt(.91),smoothstep(progress,.95,1));
-  const entry=1-smoothstep(progress,.57,.731);
+  const entry=a.fish.arrival?0:1-smoothstep(progress,.57,.731);
   const unit=clamp(a.length,.21,.56);
   const interest=a.traits.prefersMotion?a.motion:1-a.motion;
   const scale=(1-.84*ready)*(1.08-.23*interest);
@@ -163,11 +163,15 @@ function follow(a,s,bait,bed,dt){
     const radial=Math.atan2(-bait.z,bait.x);
     yaw=radial+Math.sign(s.turn)*(a.surging?1.06:1.93)+p.look;
   }
+  const origin=a.fish.arrival;
+  const joining=origin&&!s.taking&&!s.run?(1-smoothstep(s.approachAge,0,1.3))*(1-smoothstep(s.progress,.57,.72)):0;
+  if(joining)yaw+=angleDiff(origin.yaw,yaw)*joining;
   const delta=angleDiff(yaw,a.yaw);
   const rotation=a.initialized?clamp(delta*(1-Math.exp(-rate*dt)),-dt*7.7,dt*7.7):delta;
   a.yaw+=rotation;
   a.bank=damp(a.bank,a.side*p.bank+clamp(delta*.16,-.21,.21),rate,snap);
   a.goal.set(bait.x+a.side*p.gap*cos(p.arc),bait.y+p.rise,bait.z-p.gap*sin(p.arc));
+  if(joining)a.goal.lerp(origin,joining);
   const floor=bed.height(a.goal.x,a.goal.z);
   a.goal.y=clamp(a.goal.y,floor+.008,-.023);
   const lag=a.traits.prefersMotion?10:5.7;
@@ -230,10 +234,14 @@ export function createVisitor(scene,bed){
     active?.group.removeFromParent();active=null;
   }
   function update(s,bait,dt){
+    if(s.landed){reset();return null;}
     if(s.fish&&active?.fish!==s.fish){
       reset();active=swimmer(scene,s.fish,detail);
     }
     if(!active)return null;
+    if(!s.fish&&active.fish===s.neighborhood?.pike?.fish){
+      reset();return null;
+    }
     if(s.fish)follow(active,s,bait,bed,dt);
     else if(active.depart<3.6)leave(active,s,bed,dt);
     else reset();

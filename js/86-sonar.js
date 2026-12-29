@@ -114,6 +114,12 @@ function paint(canvas,samples,profile,zoom,gain) {
       }
       c.globalAlpha=1;
     }
+    for(const mark of s.nearby){
+      if(mark.mass<[.5,.12,0][gain])continue;
+      c.fillStyle=mark.mass>.44?'#ffe9a8':'#f1ae51';
+      const size=clamp(3*Math.sqrt(mark.mass),1.2,6);
+      c.fillRect(x,y(mark.depth)-size,width,size*1.35);
+    }
     if(s.approach!=null && gain>0){
       c.fillStyle='#e3bc67';c.fillRect(x,y(s.approach)-3,width,2);
     }
@@ -186,6 +192,7 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
   }
   function reset(){
     saveBattery();
+    if(hole?.instrument==='sonar')delete hole.instrument;
     unit?.removeFromParent();unit=null;hole=null;history.length=0;
     panel.hidden=true;panel.classList.remove('deployed');
   }
@@ -228,8 +235,9 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
     if(hole){reset();return;}
     const h=target(fishing.frameState);
     if(!h)return toast('Подойди к открытой лунке без жерлицы');
+    if(h.instrument)return toast('Сначала убери камеру из лунки');
     if(charge<.01)return toast('Эхолот заряжается. Подожди несколько секунд');
-    hole=h;
+    hole=h;hole.instrument='sonar';
     if(!units.has(item.id)){
       const model=installation(item);
       const screen=model.userData.display;
@@ -258,7 +266,8 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
     select(equipped());
     if(!item)return;
     seconds+=dt;
-    const nearby=busy?null:target(state);
+    const current=busy?null:target(state);
+    const nearby=current?.instrument==='camera'?null:current;
     if(hole && nearby!==hole)reset();
     if(panel.hidden!==!nearby)panel.hidden=!nearby;
     if(!hole){
@@ -280,7 +289,8 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
     while(history[0].at<seconds-historySeconds)history.shift();
     liveScreen(s);
     const school=s.school && s.school.density>[.44,.24,.08][gain];
-    const echo=school || s.fishDepth!=null || (gain>0&&s.approach!=null);
+    const nearbyFish=s.nearby.find(mark=>mark.mass>=[.5,.12,0][gain]);
+    const echo=nearbyFish || school || s.fishDepth!=null || (gain>0&&s.approach!=null);
     if(echo){
       if(sound && seconds-lastEcho>2 && seconds-lastPing>5){audio.sonarPing();lastPing=seconds;}
       lastEcho=seconds;
@@ -290,7 +300,7 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
     label(depthText,metres(s.bottom)+' м');
     label(batteryText,'Заряд '+Math.ceil(charge*100)+'%');
     label(readout,s.lure==null?'Приманка —':'Прим. '+metres(s.lure)+' м');
-    const depth=s.fishDepth??(gain>0?s.approach:null)??(school?s.school.depth:null);
+    const depth=s.fishDepth??(gain>0?s.approach:null)??nearbyFish?.depth??(school?s.school.depth:null);
     label(echoText,depth==null?'Нет эха':'Эхо '+metres(depth)+' м');
   }
   power.onclick=()=>{power.blur();audio.unlock();toggle(player.position);};

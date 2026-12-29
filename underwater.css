@@ -4,70 +4,35 @@
   font:500 13px/1.1 var(--sans);font-variant-numeric:tabular-nums;color:#edfaff;
 }
 #game #hud .under-ice[hidden],
-#game #hud:not(.submerged) .under-ice :is(nav,.depth-data),
-#game #hud:not(.submerged) .ice-lens,
-#game #hud.submerged :is(.ice-sonar,.quick-keys,.stats){display:none}
+#game #hud .under-ice:not(.deployed) :is(nav,output,[data-cam="observe"]),
+#game #hud .under-ice output[hidden] {display:none}
 #game #hud .under-ice button {
-  display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;
-  background:#10232dec;border:1px solid #e3ffff45;border-radius:10px;min-height:39px;
-  padding:0 12px;color:inherit;font:inherit;white-space:nowrap;touch-action:manipulation;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:#10232dec;border:1px solid #e3ffff45;border-radius:9px;min-height:38px;
+  padding:0 10px;color:inherit;font:inherit;white-space:nowrap;touch-action:manipulation;
 }
 #game #hud .under-ice button:is(:hover,:focus-visible) {border-color:#a9e3ea}
-#game #hud .under-ice .dive svg {color:#81e7d6}
-#game #hud.submerged .under-ice {
-  display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;
-  inset:calc(max(16px,env(safe-area-inset-top)) + 59px) auto auto max(14px,env(safe-area-inset-left));
-  box-sizing:border-box;padding:7px;border-radius:14px;
+#game #hud .under-ice .dive {color:#ffd69d}
+#game #hud .under-ice.deployed {
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;
+  left:max(12px,env(safe-area-inset-left));right:auto;
+  box-sizing:border-box;padding:5px;border-radius:13px;
   background:#051921d9;border:1px solid #afdfe733;
 }
-#game #hud .under-ice nav {display:flex;gap:4px;grid-column:1/-1}
-#game #hud .under-ice nav button {flex:1;padding:0 8px;min-height:36px;font-size:12px}
+#game #hud .under-ice nav {display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:4px;grid-column:1/-1}
+#game #hud .under-ice nav button {padding:0 4px;min-height:34px;font-size:12px}
+#game #hud .under-ice button:disabled {opacity:.48;cursor:default}
 #game #hud .under-ice button[aria-pressed=true] {background:#94e4d7;color:#0c282d}
-#game #hud .under-ice button.depth-data {
-  display:grid;grid-template-columns:18px minmax(0,1fr);gap:3px 4px;min-width:0;
-  justify-self:stretch;text-align:right;padding:3px 5px;background:#cbeefa09;border-color:transparent
-}
-#game #hud .depth-data svg {grid-row:span 2;color:#96bcc4}
-#game #hud .under-ice button.depth-data:is(:hover,:focus-visible,[aria-pressed=true]){
-  color:#e8fffc;border-color:#85e1d799;background:#34767859
-}
-#game #hud .depth-data[aria-pressed=true] svg {color:#8bf4d9}
-#game #hud .under-ice .fish-note {
-  grid-column:1/-1;color:#e3fcf4;font-size:12px;line-height:1.28;
-  text-align:center;border-top:1px solid #97c9c943;padding:6px 3px 2px;
-}
-#game #hud .under-ice .fish-note[hidden] {display:none}
-#game #hud .depth-data strong {font-size:15px;color:#a6f7ea}
-#game #hud .depth-data span {font-size:11px;color:#d4e4e6}
-#game #hud .ice-lens {
-  position:absolute;pointer-events:none;inset:0;
-  background:radial-gradient(ellipse at 50% 50%,transparent 42%,#04192228 70%,#010e16ac 110%);
-}
+#game #hud .under-ice output {grid-column:1/-1;text-align:center;padding:4px;font-size:11px}
 @media (max-width:680px),(max-height:520px) {
-  #game #hud .under-ice {top:calc(max(10px,env(safe-area-inset-top)) + 53px);font-size:12px}
-  #game #hud.submerged .under-ice {
-    top:calc(max(10px,env(safe-area-inset-top)) + 49px);padding:4px;gap:4px;
-    left:max(8px,env(safe-area-inset-left));max-width:calc(100vw - 16px);
-  }
-  #game #hud .under-ice nav button {padding:0 6px;font-size:11px;min-height:34px}
-  #game #hud .depth-data strong {font-size:13px}
-  #game #hud.submerged .under-ice .dive {min-height:34px}
+  #game #hud .under-ice {top:calc(max(10px,env(safe-area-inset-top)) + 53px);font-size:11px}
+  #game #hud .under-ice.deployed {left:max(8px,env(safe-area-inset-left));width:188px}
+  #game #hud .under-ice nav button {padding:0 2px;font-size:10px;min-height:31px}
+  #game #hud .under-ice button {min-height:32px;padding:0 5px}
 }
 @media (orientation:portrait) and (max-width:680px) {
-  #game #hud.submerged .under-ice {left:50%;transform:translateX(-50%);width:min(94vw,336px)}
-  #game #hud.submerged:has(.gear-load-panel:not([hidden])) .under-ice nav {display:none}
-  #game #hud.submerged .gear-load-panel:not([hidden]) {top:calc(max(10px,env(safe-area-inset-top)) + 106px)}
+  #game #hud:has(.gear-load-panel:not([hidden])) .under-ice.deployed :is(nav,output) {display:none}
 }
 @media(orientation:landscape) and (max-height:520px) {
-  #game #hud.submerged .under-ice {top:max(8px,env(safe-area-inset-top))}
-  #game #hud.submerged .under-ice nav {display:grid;grid-template-columns:repeat(2,1fr)}
-  #game #hud.submerged .under-ice {width:208px}
-  #game #hud.submerged .under-ice .dive {padding:0 5px}
-  #game #hud.submerged .under-ice .depth-data {padding:0 2px}
-  #game #hud.submerged .under-ice .depth-data span {grid-column:1/-1;white-space:normal;font-size:10px}
-  #game #hud.submerged .under-ice .depth-data svg {grid-row:1;width:14px}
-  #game #hud.submerged .under-ice .fish-note {font-size:11px}
-  #game #hud.submerged .under-ice .depth-data strong {font-size:11px}
+  #game #hud .under-ice.deployed {top:max(8px,env(safe-area-inset-top))}
 }
-#game #hud .under-ice .recenter {position:absolute;top:calc(100% + 6px);left:0;min-height:36px}
-#game #hud .under-ice .recenter[hidden]{display:none}
