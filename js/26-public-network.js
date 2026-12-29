@@ -21,10 +21,13 @@ function decodePlayer(player) {
   } };
 }
 
-const URL = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
+const PRIMARY = globalThis.location?.origin === 'http://127.0.0.1:8716'
+  ? 'ws://127.0.0.1:8720/public'
+  : 'wss://win-mo31rmqk94c.tail850b10.ts.net/public';
+const BACKUP = 'wss://mumariha-rwgherg-7qfs.onreza.app/public';
 
 export function createPublicMultiplayer({ onTree = () => {}, getToken = () => null, onPermissions = () => {}, onAdmin = () => {}, onFishingRules = () => {}, onState, onRoster, onSnowState = () => {}, onWorldClock = () => {}, onServerTime = () => {}, onRide = () => {}, onRideDenied = () => {}, onHole, onHoleRemoved=()=>{}, onSnowClear = () => {}, onRejectedHole, onLeave }) {
-  let socket;
+  let socket, backup = false;
   let timer, watchdog, attempts=0, lastPacket=0;
   let generation = 0;
   let name = 'Рыбак';
@@ -85,15 +88,16 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
     timer = setTimeout(() => {
       if (current !== generation) return;
       try {
-        const link = new WebSocket(URL);
+        const useBackup = backup;
+        const link = new WebSocket(useBackup ? BACKUP : PRIMARY);
         socket = link;lastPacket=performance.now();
         const check=()=>{
           if(current!==generation||socket!==link)return;
-          if(performance.now()-lastPacket>16000){link.close();return;}
+          if(performance.now()-lastPacket>(ready ? 16000 : 7500)){link.close();return;}
           watchdog=setTimeout(check,4000);watchdog?.unref?.();
         };
         watchdog=setTimeout(check,4000);watchdog?.unref?.();
-        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, token: getToken(), pose: encodePose(snapshotProvider ? snapshotProvider() : snapshot) }); };
+        link.onopen = () => { if (current === generation && socket === link) send({ type: 'hello', name, token: useBackup ? getToken() : undefined, pose: encodePose(snapshotProvider ? snapshotProvider() : snapshot) }); };
         link.onmessage = ({ data }) => {
           if (current !== generation) return;
           let packet;
@@ -159,6 +163,7 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
         };
         link.onclose = event => {
           if (current !== generation) return;
+          if (!ready && event.code !== 4004) backup = !useBackup;
           clearConnection();
           if (event.code === 4004) {
             report('offline', 'Доступ к общему серверу ограничен. Повтор через 30 с.');
@@ -184,6 +189,7 @@ export function createPublicMultiplayer({ onTree = () => {}, getToken = () => nu
       });
     },
     connect(playerName) {
+      backup = false;
       name = String(playerName || 'Рыбак').trim().slice(0, 22) || 'Рыбак';
       generation++;attempts=0;
       clearConnection();
