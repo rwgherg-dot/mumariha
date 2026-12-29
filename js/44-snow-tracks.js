@@ -78,6 +78,7 @@ function boots(scene,world,clock){
   };
   mat.customProgramCacheKey=()=>'snow-boots-relief-v4';
   const mesh=new THREE.Mesh(geo,mat);
+  mesh.userData.travelWarmup=true;
   mesh.name='Следы ботинок';mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;mesh.renderOrder=3;scene.add(mesh);
   let limit=capacity,next=0,oldest=0,count=0,dirty=false,rangeDirty=false;
   const dates=new Float32Array(capacity),materials=[mat,mat];
@@ -159,6 +160,42 @@ function boots(scene,world,clock){
     reset(){buckets.clear();slotKeys.fill(undefined);reproject.clear();next=oldest=count=0;rangeDirty=true;updateRange();dirty=false;},
     get count(){return count;},
   };
+}
+
+// Run only in the startup scissor pass. The first step and the first
+// track must not allocate the full dynamic buffers or link new programs.
+// Also stage resident terrain behind the camera, never unloaded tiles.
+export function warmTravelSurfaces(scene,draw,includeTerrain=true){
+  const saved=[];
+  try{
+    for(const mesh of scene.children){
+      const {geometry:g,userData}=mesh;
+      if(!g?.attributes.position)continue;
+      if(userData.travelWarmup){
+        if(mesh.visible||g.drawRange.count!==0)continue;
+        saved.push([mesh,false,mesh.frustumCulled,0,0]);
+        mesh.visible=true;
+        // The tread overlay uses the same geometry and depth as its parent.
+        for(const layer of mesh.children){
+          if(layer.geometry!==g || layer.visible)continue;
+          saved.push([layer,false,layer.frustumCulled]);
+          layer.visible=true;
+        }
+      }else if(includeTerrain&&userData.snowTerrain&&mesh.visible){
+        saved.push([mesh,true,mesh.frustumCulled,g.drawRange.start,g.drawRange.count]);
+        mesh.frustumCulled=false;
+      }else continue;
+      // Three uploads the index buffer only for a nonempty draw range.
+      g.setDrawRange(0,3);
+    }
+    draw();
+  }finally{
+    for(const [mesh,visible,cull,start,count] of saved){
+      mesh.visible=visible;
+      mesh.frustumCulled=cull;
+      if(count!==undefined)mesh.geometry.setDrawRange(start,count);
+    }
+  }
 }
 
 export function createSnowTracks(scene,world){

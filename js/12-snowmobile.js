@@ -331,6 +331,8 @@ function createTrackSpray(scene, root) {
     color: 0xe7f0fa, map:sprite,size: .092, transparent: true, opacity: .72, depthWrite: false,
   });
   const flakes = new THREE.Points(geometry, material);
+  flakes.userData.travelWarmup=true;
+  geometry.setDrawRange(0,0);
   flakes.visible = false;
   flakes.frustumCulled = false;
   scene?.add(flakes);

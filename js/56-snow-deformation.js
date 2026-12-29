@@ -40,9 +40,12 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     geom.index.addUpdateRange(start,I);geom.index.needsUpdate=true;
   }
   const mesh=new THREE.Mesh(geom,material);
+  mesh.userData.travelWarmup=true;
   mesh.name='Уплотнённый снег — деформируемые участки';mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.visible=false;
   scene.add(mesh);
-  let clock=0,lastRecovery=0,dirty=false;
+  let clock=0,recoveryStep=0,dirty=false;
+  const bounds=new THREE.Box3(),sphere=new THREE.Sphere();
+  const recycled=[];
   const changedTiles=new Set(),vec=new THREE.Vector3();
   const boundsFor=cell=>({minX:gx[cell.i],maxX:gx[cell.i+1],minZ:gz[cell.j],maxZ:gz[cell.j+1]});
   const sample=(array,k,u,v,stride=1,channel=0)=>grid?grid.sampleCell(k,u,v,
@@ -83,7 +86,16 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   }
   function makeCell(k){
     if(!free.length || tileIds[k]<0)return null;
-    const slot=free.pop(),i=k%nx,j=Math.floor(k/nx),cell={k,slot,i,j,depth:new Float32Array(V),born:new Float32Array(V),base:new Float32Array(V),loose:new Float32Array(V),rendered:new Float32Array(V),compressible:new Uint8Array(V),lastTouched:clock};
+    const slot=free.pop(),i=k%nx,j=Math.floor(k/nx);
+    const cell=recycled.pop()??{
+      depth:new Float32Array(V),born:new Float32Array(V),base:new Float32Array(V),
+      loose:new Float32Array(V),rendered:new Float32Array(V),compressible:new Uint8Array(V),
+      restNormals:new Float32Array(3*V),box:new THREE.Box3()
+    };
+    Object.assign(cell,{k,slot,i,j,lastTouched:clock,created:clock});
+    cell.depth.fill(0);cell.compressible.fill(0);cell.born.fill(0);
+    cell.box.min.set(gx[i],Infinity,gz[j]);
+    cell.box.max.set(gx[i+1],-Infinity,gz[j+1]);
     writeDraw(cell,drawCells.length);drawCells.push(cell);slots[slot]=cell;active.set(k,cell);hideCell(k,true);
     const start=slot*V;
     for(let y=0;y<SIDE;y++)for(let x=0;x<SIDE;x++){
@@ -91,6 +103,8 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
       const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v);
       cell.base[n]=sample(heights,k,u,v);cell.loose[n]=sample(depths,k,u,v);
       pos.setXYZ(m,px,cell.base[n],pz);uv.setXY(m,px/27,pz/27);
+      // Terrain normals are immutable. Only the pressure slopes change.
+      for(let c=0;c<3;c++)cell.restNormals[3*n+c]=sample(normals,k,u,v,3,c);
       bank.setX(m,sample(bankWeights,k,u,v));
       packed.setX(m,grid?grid.sampleCell(k,u,v,fields.packed):0);
       if(grid)color.setXYZ(m,grid.sampleCell(k,u,v,fields.r),grid.sampleCell(k,u,v,fields.g),grid.sampleCell(k,u,v,fields.b));
@@ -101,15 +115,22 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   }
   function updateCell(cell){
     const start=cell.slot*V;
-    for(let n=0;n<V;n++){cell.rendered[n]=effective(cell,n);pos.setY(start+n,cell.base[n]-cell.rendered[n]);}
+    let low=Infinity,high=-Infinity;
+    for(let n=0;n<V;n++){
+      cell.rendered[n]=effective(cell,n);
+      const y=Math.fround(cell.base[n]-cell.rendered[n]);
+      pos.setY(start+n,y);
+      low=Math.min(low,y);high=Math.max(high,y);
+    }
+    cell.box.min.y=low;cell.box.max.y=high;
     // Base terrain normals stay continuous; only the indentation adds slope.
     const dx=(gx[cell.i+1]-gx[cell.i])/DIV,dz=(gz[cell.j+1]-gz[cell.j])/DIV;
     for(let j=0;j<SIDE;j++)for(let i=0;i<SIDE;i++){
       const n=j*SIDE+i,l=Math.max(0,i-1),r=Math.min(DIV,i+1),t=Math.max(0,j-1),b=Math.min(DIV,j+1);
       const sx=(cell.rendered[j*SIDE+r]-cell.rendered[j*SIDE+l])/((r-l)*dx);
       const sz=(cell.rendered[b*SIDE+i]-cell.rendered[t*SIDE+i])/((b-t)*dz);
-      const k=cell.k,u=i/DIV,v=j/DIV;
-      vec.set(sample(normals,k,u,v,3,0)+sx,sample(normals,k,u,v,3,1),sample(normals,k,u,v,3,2)+sz).normalize();
+      vec.fromArray(cell.restNormals,3*n);
+      vec.x+=sx;vec.z+=sz;vec.normalize();
       normal.setXYZ(start+n,vec.x,vec.y,vec.z);
     }
     for(const a of [pos,normal]){a.addUpdateRange(start*3,V*3);a.needsUpdate=true;}
@@ -119,6 +140,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     hideCell(cell.k,false);active.delete(cell.k);free.push(cell.slot);slots[cell.slot]=null;
     pos.array.fill(0,cell.slot*V*3,(cell.slot+1)*V*3);
     pos.addUpdateRange(cell.slot*V*3,V*3);pos.needsUpdate=true;
+    recycled.push(cell);
     const last=drawCells.pop();
     if(last!==cell){drawCells[cell.drawIndex]=last;writeDraw(last,cell.drawIndex);}
     dirty=true;
@@ -128,9 +150,14 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     changedTiles.clear();
     if(dirty){
       mesh.visible=active.size>0;geom.setDrawRange(0,drawCells.length*I);
-      // A raycast may have cached bounds before any snow was stamped.
-      // Let Three recompute them lazily for the current vertex positions.
-      geom.boundingBox=null;geom.boundingSphere=null;dirty=false;
+      // Sorting uses the bounding sphere even when frustum culling is off.
+      // Bound the live cells, not the 200,000 vertices in the backing buffer.
+      bounds.makeEmpty();
+      for(const cell of drawCells)bounds.union(cell.box);
+      if(drawCells.length)bounds.expandByScalar(.00025);
+      geom.boundingBox=bounds;
+      geom.boundingSphere=bounds.getBoundingSphere(sphere);
+      dirty=false;
     }
   }
   function stamp(x,z,yaw,steer=0,kind="vehicle",loaded=false,previous=null){
@@ -212,10 +239,15 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   }
   function tick(value){
     clock=value;
-    if(clock-lastRecovery<2)return [];
-    lastRecovery=clock;
+    // Spread the two-second recovery sweep across simulation ticks. After
+    // a clock jump, visit each slot at most once, even in a long session.
+    const stop=Math.floor(clock*CAP/2);
+    if(stop<=recoveryStep)return [];
+    recoveryStep=Math.max(recoveryStep,stop-CAP);
     const changed=[];
-    for(const cell of active.values()){
+    while(recoveryStep<stop){
+      const cell=slots[recoveryStep++%CAP];
+      if(!cell||clock-cell.created<620*.32)continue;
       let alive=false,fading=false;
       for(let n=0;n<V;n++)if(cell.depth[n]>0){
         const age=clock-cell.born[n];
@@ -230,7 +262,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   }
   function reset(){
     for(const cell of active.values())remove(cell);
-    clock=lastRecovery=0;flush();
+    clock=recoveryStep=0;flush();
   }
   return {registerTile,stamp,offsetAt,tick,reset};
 }

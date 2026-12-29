@@ -6,7 +6,7 @@ import { createBookReader } from './js/83-table-menu.js?v=book1';
 import { coolDown } from './js/67-cafe.js?v=book1';
 import { lodgeServiceApproach } from './js/63-lodge-layout.js?v=cafeWalk1';
 import { createHoliday } from './js/49-holiday.js?v=splash28';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=mobilePerf2';
+import { createSnowTracks, warmTravelSurfaces } from './js/44-snow-tracks.js?v=mobilePerf2';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
 import { createCatchView } from './js/31-catch.js?v=lakeLife1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
@@ -308,6 +308,7 @@ async function launch() {
         overview.lookAt(camera.position);
         const scissor=renderer.getScissor(new THREE.Vector4());
         const test=renderer.getScissorTest(),shadows=renderer.shadowMap.autoUpdate;
+        let firstPass=true;
         await world.prepareLighting(async level=>{
           label.textContent=['Озеро','Берег','База'][level]+' · '+(3-level)+' / 3';
           await nextPaint();
@@ -319,7 +320,8 @@ async function launch() {
             renderer.shadowMap.autoUpdate=false;
             renderer.setScissor(0,0,1,1);
             renderer.setScissorTest(true);
-            renderer.render(scene,overview);
+            warmTravelSurfaces(scene,()=>renderer.render(scene,overview),firstPass);
+            firstPass=false;
           }finally{
             for(const lod of lods)if(lod.autoUpdate)lod.update(camera);
             renderer.setScissor(scissor);
