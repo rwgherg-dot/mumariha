@@ -1,15 +1,16 @@
 import {defaultLength,extension,setExtension} from './37-nod.js?v=nodphysics1';
 import {readDelivery,kitchenOrder,matchesQuote,serviceDay} from './74-kitchen.js?v=betaBalance1';
 import {recordNotes} from './73-records.js?v=lake28b';
-import {readCareer,createCareerActions,vehicleById} from './68-career.js?v=betaBalance1';
+import {readCareer,createCareerActions,vehicleById} from './68-career.js?v=swim1';
 import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=betaBalance1';
-import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=betaBalance1';
+import { ITEMS, STARTER, SUPPLIES, fishPrice, canKeepMinnow, migrateSave } from './20-tackle.js?v=swim1';
 
 import { GAME_HOUR_MS } from './64-world-clock.js';
 
 const KEY = 'mumarikha.journal.v1';
 const SOLO_KEY = 'mumarikha.beta.solo.v1';
 const MAX_HISTORY = 240;
+const CAMERA_CATCHES = 5;
 // Rent and overdue fees use the same game-hour duration as the world.
 export const SNOWMOBILE_RENTAL=Object.freeze({price:180,hours:24,gameHourMs:GAME_HOUR_MS,latePerHour:10});
 const RENTAL_DURATION=SNOWMOBILE_RENTAL.hours*SNOWMOBILE_RENTAL.gameHourMs;
@@ -97,6 +98,7 @@ export function createStorage({soloBeta = false, onWriteError} = {}) {
         market.mapUntil = Number.isFinite(oldMarket.mapUntil) && oldMarket.mapUntil>0 ? oldMarket.mapUntil : 0;
         market.deepTrophyUntil=Number.isFinite(oldMarket.deepTrophyUntil)?Math.max(0,oldMarket.deepTrophyUntil):0;
         market.career=readCareer(oldMarket.career);
+        market.sonarStart=Math.floor(clamp(oldMarket.sonarStart,0,state.fishCount,0));
         const delivery=readDelivery(oldMarket.delivery);if(delivery)market.delivery=delivery;
         market.cash = Math.floor(clamp(oldMarket.cash, 0, 1e12, 0));
         const rental=readRental(oldMarket.rental);if(rental)market.rental=rental;
@@ -217,11 +219,20 @@ export function createStorage({soloBeta = false, onWriteError} = {}) {
     }
     return true;
   }
+  const hasSonar=()=>market.owned.some(id=>ITEMS[id]?.slot==='sonar');
+  function cameraRequirement() {
+    if(market.owned.includes('ice-camera'))return '';
+    if(!hasSonar())return 'Сначала купи любой эхолот и сохрани ещё '+CAMERA_CATCHES+' рыб в корыто.';
+    const count=Math.max(0,state.fishCount-(market.sonarStart??0));
+    return count<CAMERA_CATCHES?'После покупки эхолота сохрани улов в корыто · '+count+' из '+CAMERA_CATCHES:'';
+  }
   function buy(id) {
     if(writesLocked)return false;
     if (!Object.hasOwn(ITEMS, id)) return false;
     const item = ITEMS[id];
     if (item.legacy || !item.price || market.cash < item.price || (item.slot !== 'tipup' && market.owned.includes(id))) return false;
+    if(item.slot==='camera'&&cameraRequirement())return false;
+    if(item.slot==='sonar'&&!hasSonar())market.sonarStart=state.fishCount;
     if (item.slot === 'tipup') {
       market.tipupCounts ||= { [STARTER.tipup]: 1 };
       if ((market.tipupCounts[id] || 0) >= MAX_ACTIVE_TIPUPS) return false;
@@ -331,6 +342,7 @@ export function createStorage({soloBeta = false, onWriteError} = {}) {
       if(validCatch(item))species[item.id]={...item,count:Math.floor(clamp(item.count,1,1e8,1))};
     }
     const fishCount=next.unsold.reduce((n,f)=>Math.max(n,f.saleId),Math.floor(clamp(incoming.fishCount,0,1e8,history.length)));
+    next.sonarStart=Math.floor(clamp(src.sonarStart,0,fishCount,0));
     const settings={...defaults.settings,volume:clamp(incoming.settings.volume,0,1,defaults.settings.volume),
       sensitivity:clamp(incoming.settings.sensitivity,.25,2,defaults.settings.sensitivity)};
     const normalized={...defaults,...incoming,settings,collection:readCollection(incoming.collection),catches:history,species,fishCount,
@@ -435,7 +447,7 @@ export function createStorage({soloBeta = false, onWriteError} = {}) {
   }
 
   const actions=createCareerActions(state,ITEMS,save,()=>writesLocked,rentalStatus);
-  return { ...actions, state, cafeRequest, deliverFish, sellOthers, payCafe, setRentalServerTime, rentalStatus, tickRental, flushRentalTime, hasRentalTime, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, currentRod, storeRod, chooseRod, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  return { ...actions, state, cameraRequirement, cafeRequest, deliverFish, sellOthers, payCafe, setRentalServerTime, rentalStatus, tickRental, flushRentalTime, hasRentalTime, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, currentRod, storeRod, chooseRod, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

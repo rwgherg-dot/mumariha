@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { ITEMS } from './20-tackle.js?v=betaBalance1';
+import { ITEMS } from './20-tackle.js?v=swim1';
 import { nodWarning } from './85-rig-load.js';
 
 function setup(set){
@@ -12,7 +12,7 @@ function sameRod(a,b){
   return a && b && a.mm===b.mm && a.bait===b.bait &&
     Object.keys(a.parts).every(key=>a.parts[key]===b.parts[key]);
 }
-const canChange=phase=>phase==='idle'||phase==='seated'||phase==='waiting';
+const canChange=phase=>phase==='idle'||phase==='seated'||phase==='waiting'||phase==='bite';
 
 export function createRodControls(storage,getGame,toast,refresh,stop){
   const panel=document.querySelector('#rod-controls');
@@ -90,7 +90,7 @@ export function createRodControls(storage,getGame,toast,refresh,stop){
   function take(index,quick=live){
     const {fishing,player,equipment}=getGame();
     const state=fishing.frameState;
-    if(!canChange(state.phase))return fail('Сначала закончи вываживание или подсечку');
+    if(!canChange(state.phase))return fail('Сейчас удочку сменить нельзя');
     const set=storage.state.market.rodSets[index];
     const fromSled=(quick||gearMenu)&&!equipment.carriedItems.rod;
     const current=sameRod(set,storage.currentRod());
@@ -100,7 +100,7 @@ export function createRodControls(storage,getGame,toast,refresh,stop){
     }
     const error=unavailable(set);
     if(error)return fail(error);
-    const recast=state.phase==='waiting';
+    const recast=state.phase==='waiting'||state.phase==='bite';
     if(recast&&state.snowBlocked)return fail('Сначала очисти лунку от снега');
     if(fromSled&&!equipment.canAccess(player.position))return fail('Возьми удочки из корыта');
     // A cast owns a snapshot of the old rod. Swap only after validating all
@@ -197,7 +197,7 @@ export function createRodControls(storage,getGame,toast,refresh,stop){
       }
       list.append(row);
     });
-    note.textContent=getGame().fishing.frameState.phase==='waiting'?
+    note.textContent=['waiting','bite'].includes(getGame().fishing.frameState.phase)?
       'При смене снасть опустится снова. На новый заброс уйдёт одна порция наживки.':
       'Собери снасть в ящике и сохрани её здесь. Для быстрой смены возьми удочки из корыта.';
   }

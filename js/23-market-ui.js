@@ -5,7 +5,7 @@ import { MAX_ACTIVE_TIPUPS } from './40-economy-rules.js?v=betaBalance1';
 import { defaultLength, extension, setExtension, nodSetup } from './37-nod.js?v=nodphysics1';
 import { portableModel } from './30-lighting.js?v=camp2';
 import * as THREE from 'three';
-import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights, canKeepMinnow, tackleTiming, rigHookStrength } from './20-tackle.js?v=betaBalance1';
+import { ALL_RODS, ITEMS, TACKLE, SLOT_NAMES, FISH_STOCK, fishPrice, fishWeights, canKeepMinnow, tackleTiming, rigHookStrength } from './20-tackle.js?v=swim1';
 import { createTackleModel, disposeTacklePreview } from './21-tackle-models.js?v=tackle2';
 
 import { fitsMarket, targetScore } from './42-market-filters.js?v=betaBalance1';
@@ -514,7 +514,9 @@ export function createMarketUI(document, storage, close, getTipUpStock=()=>null)
     if(item.slot==='sinker' && market.bait==='jig')node('p','Грузило не влияет на искусственную приманку: у неё собственный вес.',detail);
     if(item.slot==='supply' && item.hook)node('p','Рекомендуемый крючок: '+ITEMS[item.hook].name,detail);
     if (item.slot === 'nod') showNod(item);
+    const requirement=item.slot==='camera'?storage.cameraRequirement():'';
     if(item.slot==='camera'){
+      if(requirement)node('strong',requirement,detail);
       node('p','Нажми 3 или «Камера» у лунки. Монитор встанет на лёд слева. 4 — подсветка, 5 — увеличение, 6 — глубина, 7 — поворот, 8 — исходный ракурс. Повторное нажатие 3 уберёт прибор.',detail);
       node('p','В одной лунке помещается только один прибор. Перед установкой камеры убери эхолот.',detail);
     }
@@ -550,7 +552,7 @@ export function createMarketUI(document, storage, close, getTipUpStock=()=>null)
     if (kind === 'shop' && (item.slot === 'supply' || (item.slot === 'tipup' && item.price > 0) || !owned(item.id))) {
       button(detail, (item.slot === 'tipup' ? 'Купить 1 шт. · ' : item.slot === 'nod' ? 'Купить и установить · ' : 'Купить · ') + price(item.price), () => {
         if (storage.buy(item.id)) announce((item.slot==='nod' ? 'Кивок установлен · ' : 'Куплено · ') + item.name);
-      }, market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999) || (item.slot === 'tipup' && (market.tipupCounts?.[item.id] || 0) >= MAX_ACTIVE_TIPUPS));
+      }, Boolean(requirement) || market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999) || (item.slot === 'tipup' && (market.tipupCounts?.[item.id] || 0) >= MAX_ACTIVE_TIPUPS));
     }
     if (item.slot !== 'supply' && item.slot !== 'chart' && owned(item.id)) {
       const equipped = market.equipped[item.slot] === item.id && (item.slot!=='lure'||market.bait==='jig');

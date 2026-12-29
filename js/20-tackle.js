@@ -151,14 +151,14 @@ for (const item of TACKLE) {
     item.round ??= item.id === 'round-tipup';
     item.category = item.round ? 'disc' : 'bar';
     item.responseTime = 120;
-    item.description = 'До ' + item.limit + ' установленных жерлиц. Ожидание поклёвки — 5 минут. После флажка — 2 минуты на подсечку. Нужен живец.';
+    item.description = 'До ' + item.limit + ' установленных жерлиц. Ожидание поклёвки — 5 минут. Флажок поднят 2 минуты. Нужен живец.';
   }
   if (item.slot === 'supply') item.category = item.id === 'feed' ? 'feed' : 'bait';
 }
 
 // Each shelf model has its own dimensions, trim and construction details.
 TACKLE.push(
-  {id:'ice-camera',slot:'camera',name:'Подводная камера «Омут 7»',price:4200,
+  {id:'ice-camera',slot:'camera',name:'Подводная камера «Омут 7»',price:7800,
     description:'Камера с подсветкой и монитором на подставке. На льду видно, как рыба подходит к приманке. Направление и глубину задаёшь вручную. В комплекте кабель и датчик.'},
   {id:'sonar-20',slot:'sonar',name:'Эхолот «Плёс 20»',price:2200,angle:20,hz:5,minutes:25,trim:0x42c7b5,
     description:'Узкий луч 20° для точной работы под лункой. 5 замеров в секунду, 25 минут работы. Видно дно, приманку и проходящую рыбу.'},
@@ -182,7 +182,7 @@ for (const item of TACKLE.filter(item => item.slot === 'tipup')) {
   Object.assign(item, tipUpFeatures[item.id]);
   item.strength=({'base-tipup':5,'tipup-fold':7,'round-tipup':9,'tipup-insulated':12,'tipup-bright':15})[item.id];
   item.limit = MAX_ACTIVE_TIPUPS;
-  item.description = 'Общий лимит — ' + MAX_ACTIVE_TIPUPS + ' жерлицы всех моделей. Базовый шанс за проверку 40%. Текущий шанс зависит от погоды. На подсечку после флажка — 2 минуты. Живец расходуется при поклёвке. '
+  item.description = 'Общий лимит — ' + MAX_ACTIVE_TIPUPS + ' жерлицы всех моделей. Базовый шанс за проверку 40%. Текущий шанс зависит от погоды. Флажок поднят 2 минуты. Живец расходуется при поклёвке. '
     + 'Цена за штуку. Одна купленная жерлица — одна установка. Сигнал поклёвки в радиусе ' + item.noticeRange + ' м. Нагрузка '+item.strength+' кгс. '
     + (item.price ? 'Запас по натяжению +' + Math.round(item.fightCushion * 100)
       + ' п.п.; допустимая слабина дольше на ' + item.slackBonus.toFixed(2) + ' с.'

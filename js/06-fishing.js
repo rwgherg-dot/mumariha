@@ -1,4 +1,4 @@
-import { createHoleFish } from './96-hole-fish.js?v=1';
+import { createHoleFish, pikeActivity, pikeTakeFactor } from './96-hole-fish.js?v=swim1';
 import { createJigPatterns } from './87-jig-patterns.js';
 import { passingSchool, fishTemperament, approachRate, describeCatch } from './84-lake-life.js';
 import { nodWarning } from './85-rig-load.js';
@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { createInteractionOutline } from './62-interaction-outline.js';
 import { createTipUpModel } from './21-tackle-models.js?v=tackle2';
 import { createGameAudio } from './16-audio.js?v=lakeLife1';
-import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, rigHookStrength, fishForce, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=betaBalance1';
+import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, rigHookStrength, fishForce, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=swim1';
 import { createDrillMinigame } from './07-drilling.js?v=lake28a';
 import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=ice28c';
 
@@ -585,7 +585,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let jigLift = 0;
   let spring = null, springModel = null;
   let drop = null, hooked = null, gust = 0;
-  let approaching=null, approachStart=0;
+  let approaching=null, approachStart=0, lastSwallow=null;
   let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
   let liftVelocity=0, liftAcceleration=0, nodTension=0;
  let biteAccum = 0;
@@ -619,7 +619,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
 
   function cycleTechnique(){
-    if(phase!=='waiting')return;
+    if(phase!=='waiting'&&phase!=='bite')return;
     const name=technique.cycle();
     jigHeld=false;liftStarted=-1;rhythm=0;pauseStarted=-999;
     announce('notice',name+(technique.manual?' · удерживай для подъёма, отпусти для сброса':' · одно нажатие или удерживай для повтора'));
@@ -627,7 +627,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
   function setJigging(held) {
     if(!technique.manual){
-      if(phase==='waiting')technique.press(Boolean(held));
+      if(phase==='waiting'||phase==='bite')technique.press(Boolean(held));
       return;
     }
     const next = Boolean(held);
@@ -685,7 +685,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       jigLift=THREE.MathUtils.damp(jigLift,jigHeld ? .67 : 0,jigHeld?6:9,dt);
     }else{
       const paused=technique.pause;
-      const goal=phase==='waiting'?technique.step(dt,drop.ready):0;
+      const goal=technique.step(dt,drop.ready);
       jigLift=THREE.MathUtils.damp(jigLift,goal,22,dt);
       if(!paused&&technique.pause){
         pauseStarted=sessionTime;
@@ -724,6 +724,16 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
   function schoolTiming(school, weights) {
     return school && weights[school.id]>0 ? 1-.44*school.density : 1;
+  }
+
+  function takeForecast(shares,conditions) {
+    // Estimate actual takes with mean activity, without exposing whether
+    // the individual visible through the camera has decided to attack.
+    const factor=pikeTakeFactor(pikeActivity(null,conditions));
+    const conversion=1-(shares.pike||0)*(1-factor);
+    const weights={...shares};
+    for(const id of Object.keys(weights))weights[id]*=(id==='pike'?factor:1)/conversion;
+    return {weights,conversion};
   }
 
   function flagPool(location,hasWater,conditions) {
@@ -832,11 +842,12 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       const hasWater=Boolean(hole||canDrill(location.x,location.z));
       const conditions=fishingWeather(weather),lure=ITEMS.minnow;
       const pool=flagPool(location,hasWater,conditions);
-      const {weights,hotspot,deepTrophy}=pool;
-      return {...pool,grades:weightedHotspotGrades(rules.grades,weights,hotspot,deepTrophy),tipUp:true,
+      const {hotspot,deepTrophy}=pool;
+      const {weights,conversion}=takeForecast(pool.weights,conditions);
+      return {...pool,weights,grades:weightedHotspotGrades(rules.grades,weights,hotspot,deepTrophy),tipUp:true,
         rod:(loadout?.getRig().tipup??ITEMS[STARTER.tipup]).name,bait:lure.name,
         empty:amount(BAIT.findIndex(b=>b.id==='minnow'))<=0,hasWater,hotspot,deepTrophy,
-        weatherFactor:conditions.factor,realChance:TIPUP_BITE_CHANCE/conditions.factor,interval:[rules.tip,rules.tip]};
+        weatherFactor:conditions.factor,realChance:TIPUP_BITE_CHANCE*conversion/conditions.factor,interval:[rules.tip,rules.tip]};
     }
     const previewItem=ITEMS[preview];
     const hypothetical=Boolean(previewItem&&(previewItem.slot==='lure'||previewItem.hook&&previewItem.slot==='supply'));
@@ -865,7 +876,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const raw=contextualCatchShares(lure,conditions.dark,rules,water,hotspot,deepZone,school,deepTrophy,conditions,remaining);
     const fallback=!Object.values(raw).some(n=>n>0);
     const now=performance.now();
-    const baseWeights=forecastShares(raw),weights=fedShares(hole,now,baseWeights);
+    const baseWeights=forecastShares(raw),shares=fedShares(hole,now,baseWeights);
+    const {weights,conversion}=takeForecast(shares,conditions);
     const feedStatus=hole?.fedUntil>now ? {
       pending:now<hole.fedFrom,
       seconds:Math.ceil(((now<hole.fedFrom?hole.fedFrom:hole.fedUntil)-now)/1000),
@@ -873,11 +885,11 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const grades=weightedHotspotGrades(rules.grades,weights,hotspot,deepTrophy);
     const colorMatch=bait.id==='jig' && lure.condition===(conditions.dark?'dark':conditions.flurry>.4?'cloud':'clear');
     const feeding=feedMultiplier(hole,now,baseWeights);
-    const timing=conditions.factor*tackleTiming(gear,bait.id)*zoneTiming(weights,hotspot,deepTrophy)*feeding*schoolTiming(school,raw)*(colorMatch?1/1.12:1);
+    const timing=conditions.factor*tackleTiming(gear,bait.id)*zoneTiming(shares,hotspot,deepTrophy)*feeding*schoolTiming(school,raw)*(colorMatch?1/1.12:1);
     const interval=BITE_INTERVAL.map(n=>Math.max(1,n*timing)/(rules.speed/100));
     return {weights:blocked?{}:weights,blocked,grades, fallback, bait:lure.name, rod:rod.name, empty, current, hypothetical, hasWater, bottom,height, lureCategory: bait.id!=='jig'?'Наживка':lure.category==='balance'?'Балансир':lure.category==='spoon'?'Блесна':'Мормышка',
       hotspot,deepZone,deepTrophy,remaining,feeding:feeding<1,feedStatus,school, colorMatch, dark:conditions.dark,
-      weatherFactor:conditions.factor, realChance:blocked?0:rules.real?rules.real/100:getRealBiteChance(rod), interval};
+      weatherFactor:conditions.factor, realChance:blocked?0:conversion*(rules.real?rules.real/100:getRealBiteChance(rod)), interval};
   }
 
   function setFishingRules(next) {
@@ -1255,6 +1267,13 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       if (transition === 'retry') {
         tipUp.mark = sessionTime + rules.tip;
       } else if (transition === 'bite') {
+        const pool=flagPool(hole.position,true,climate);
+        const candidate=rollFish(pool.weights,rules,pool.hotspot,pool.deepTrophy);
+        if(candidate.id==='pike'&&Math.random()>=pikeTakeFactor(pikeActivity(candidate.temperament,climate))){
+          // A fly-by cannot consume live bait or raise the flag.
+          tipUp.mark=sessionTime+rules.tip;
+          continue;
+        }
         const minnow = BAIT.findIndex(({ id }) => id === 'minnow');
         const consumed = loadout ? loadout.consumeSupply('minnow') : rawAmount(minnow) > 0;
         if (!consumed) {
@@ -1264,12 +1283,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         }
         if (!loadout) baitStock[minnow]--;
         tipUp.ready = true;
-        const pool=flagPool(hole.position,true,climate);
-        tipUp.fish=rollFish(pool.weights,rules,pool.hotspot,pool.deepTrophy);
+        tipUp.fish=candidate;
         tipUp.mark = sessionTime + TIPUP_RESPONSE_SECONDS;
         onEvent({type:'tipup-stock'});
         if (hole.position.distanceToSquared(position) < (tipUp.gear.noticeRange || 25) ** 2) {
-          sound.play('bite', 0.67);
           announce('tipup-bite', 'На жерлице поднялся флажок');
         }
       } else if (transition === 'expired') {
@@ -1292,15 +1309,13 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (phase === 'waiting') {
       if(approaching||neighborhood.missProbe(activeHole)){
         abandon();
-        sound.play('miss');
-        announce('miss','Слишком рано. Рыба ушла от приманки');
-      }else announce('notice','Пока нет поклёвки. Снасть остаётся в воде.');
+      }
       return;
     }
     if (phase !== 'bite') return;
     const timing=elapsed/biteWindow;
     if(timing<(biteStyle===0 ? .085 : .04)||timing>.94){
-      missedTake();return;
+      missedTake(timing>.94);return;
     }
     neighborhood.release(activeHole,hooked);
     const clean=timing>=(biteStyle===0 ? .19 : .09) && timing<=.68;
@@ -1753,7 +1768,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       stocks.at(activeHole.position,sessionTime));
     const weights=forecastShares(raw);
     const lake=neighborhood.update(activeHole,dt,drop.bottom,{
-      weights:raw,depth:drop.depth,natural:usedBait.id!=='jig',tap:registerTap,
+      weights:raw,depth:drop.depth,natural:usedBait.id!=='jig',tap:registerTap,climate,
     },occupied,rules.weights.pike>0);
     if(approaching&&(!weights[approaching.id]||Math.abs(approaching.approachHeight-drop.clearance)>.5)){
       abandon();
@@ -1778,7 +1793,14 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         abandon();
         return;
       }
-      const resident=neighborhood.claim(lake,rolled,drop);
+      const resident=neighborhood.claim(lake,rolled,drop,climate);
+      if(rolled.id==='pike'&&!resident.willing){
+        // Keep this fish in ambush without creating an approach or a fake
+        // tap. Its decision survives changing rods, lure or monitor.
+        abandon();
+        nextBiteInterval=getBiteInterval()*tackleTiming(rig,usedBait.id);
+        return;
+      }
       approaching=resident?.fish??rolled;
       approaching.approachHeight=drop.clearance;
       if(resident){
@@ -1816,9 +1838,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     approaching=null;visitor=null;
     hooked.hookDepth=drop.depth;
     hooked.rigHeight=drop.clearance;
-    technique.reset();jigHeld=false;
     changePhase('bite');
-    sound.play('bite',.85);
     const rise=['bream','silver-bream','roach','crucian'].includes(hooked.id) ? .78 : .12;
     if(drop.load>.4&&Math.random()<rise)biteStyle=0;
     else biteStyle=hooked.massKg>.55||Math.random()<.12+.5*hooked.temperament.aggression?1:2;
@@ -1831,7 +1851,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     approaching=null;hooked=null;visitor=null;biteAccum=0;tapUntil=0;
   }
 
-  function missedTake(){
+  function missedTake(swallowed=false){
+    if(swallowed)lastSwallow={hole:activeHole,fish:hooked,at:sessionTime};
     abandon();
     if(usedBait.id==='jig'){
       biteAccum=.21;
@@ -1840,8 +1861,6 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       resetJigging();
       changePhase('seated');
     }
-    sound.play('miss');
-    announce('miss','Рыба выплюнула приманку и ушла');
   }
 
 
@@ -1861,7 +1880,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const breakthrough = phase === 'drilling' && drillState.done;
     if (breakthrough) finishHole();
     updateVisitors(dt);
-    if(phase==='bite'&&elapsed>=biteWindow)missedTake();
+    if(phase==='bite'&&elapsed>=biteWindow)missedTake(true);
+    if(lastSwallow&&sessionTime-lastSwallow.at>1)lastSwallow=null;
     if (phase === 'reeling') updateFight(dt, position, steer, view);
     if (heldCatch) {
       const twitch = Math.sin(elapsed * 12) * Math.exp(-elapsed / 2.3);
@@ -1948,8 +1968,6 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         lineStage: drop?.stage,
         lineDepth: drop?.depth ?? 0,
         lineBottom: drop?.bottom ?? 0,
-        biteRemaining: phase==='bite'?Math.max(0,biteWindow-elapsed):0,
-        biteDuration: biteWindow,
         nearHole,
         activeHole,
         nearIceFish: nearIceFish ? nearIceFish.species : null,
@@ -1995,6 +2013,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         // A short tap can fall between two rendered frames on phones.
         tapAge:fishing && tapUntil>0 ? sessionTime-tapUntil+.12 : Infinity,
         taking:here&&phase==='bite',style:biteStyle,phaseTime:elapsed,
+        swallow:here&&phase==='bite'?THREE.MathUtils.smoothstep(elapsed/biteWindow,.89,1):0,
+        swallowed:lastSwallow?.hole===hole?lastSwallow?.fish:null,
         landed:here&&(phase==='holding'||Boolean(fight?.landingFrom)),
         run:hookedFight?.model.position,
         pull:hookedFight?.pull??0,turn:hookedFight?.turn??0,

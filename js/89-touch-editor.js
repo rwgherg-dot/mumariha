@@ -5,7 +5,7 @@ const modes={
   ride:['use','more','secondary','hitch','headlight']
 };
 const text={use:'Действие',more:'Ещё',secondary:'Жерлица',feed:'Прикормить',stand:'Встать',
-  box:'Ящик',strike:'Подсечь',depth:'Выше','depth-down':'Ниже',technique:'↻ Проводка',hitch:'Корыто',headlight:'Фары',joystick:'Ход'};
+  box:'Ящик',strike:'Взмах',depth:'Выше','depth-down':'Ниже',technique:'↻ Проводка',hitch:'Корыто',headlight:'Фары',joystick:'Ход'};
 const target=id=>document.getElementById(id==='joystick'?id:'touch-'+id);
 const orientation=()=>innerWidth>innerHeight?'wide':'tall';
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));

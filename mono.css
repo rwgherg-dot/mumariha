@@ -201,10 +201,6 @@
 #game #hud .interaction .action-meter,#game #hud .jig-track {background:#ffffff38;border-radius:0}
 #game #hud #action-fill,#game #hud #jig-fill {background:white}
 #game #hud .interaction[data-strain=high] #action-fill {background:repeating-linear-gradient(120deg,#fff 0 7px,#555 7px 10px)}
-#game #hud .interaction[data-phase=bite] {background:#fff;color:#111;border-color:#111}
-#game #hud .interaction[data-phase=bite] :is(#action-title,#action-value,#action-detail) {color:#101010}
-#game #hud .interaction[data-phase=bite] :is(#action-key,#action-fill) {background:#111;color:white}
-#game #hud .interaction[data-phase=bite] .action-meter {background:#bbb}
 #game #hud :is(.gear-load-panel,.jig-panel,.gear-load-panel b,.jig-title,#jig-status,#jig-hint,.jig-labels>*) {color:white}
 #game #hud .gear-load-panel progress {appearance:none;border:0;height:5px;background:#555;accent-color:white}
 #game #hud .gear-load-panel progress::-webkit-progress-bar {background:#555}

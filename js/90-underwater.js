@@ -1,11 +1,12 @@
 import { cameraId, installMonitor } from './95-camera-unit.js?v=1';
 import * as T from 'three';
-import { createRemoteFishModel, animateTail } from './06-fishing.js?v=monitor1';
+import { createRemoteFishModel, animateTail } from './06-fishing.js?v=swim1';
 import { detailedLure } from './80-tackle-detail.js?v=tackle2';
 import { mobile } from './66-mobile.js';
 import { createRiverbed } from './91-riverbed.js?v=2';
-import { createVisitor } from './92-fish-motion.js?v=2';
-import { movementNote } from './93-fish-poses.js?v=1';
+import { createVisitor, createPatrol } from './92-fish-motion.js?v=swim1';
+import { createFishDetail } from './94-fish-detail.js?v=swim1';
+import { movementNote } from './93-fish-poses.js?v=swim1';
 
 const {clamp,smoothstep}=T.MathUtils;
 const metres=n=>n.toFixed(1).replace('.',',')+' м';
@@ -28,6 +29,7 @@ function naturalBait(bait){
     }
   }else if(bait.id==='minnow'){
     const fry=createRemoteFishModel({id:'roach',scale : .27});
+    root.userData.fry=fry;
     root.add(fry);
   }else{
     const bead=new T.Mesh(new T.SphereGeometry(.006,10,7),new T.MeshStandardMaterial({
@@ -53,10 +55,11 @@ function createView(world){
   const filament=new T.BufferGeometry();
   const linePoints=new T.BufferAttribute(new Float32Array(9*3),3);
   filament.setAttribute('position',linePoints);
-  const line=new T.Line(filament,new T.LineBasicMaterial({color:0xcaeeea,transparent:true,opacity : .61}));
+  const line=new T.Line(filament,new T.LineBasicMaterial({color:0x9ebabe,transparent:true,opacity:.105,depthWrite:false}));
   line.frustumCulled=false;scene.add(line);
   const shoal=[],cache=new Map();
-  const visitor=createVisitor(scene,bed);
+  const detail=createFishDetail();
+  const visitor=createVisitor(scene,bed,detail);
   const hook=new T.Vector3(),tie=new T.Vector3(),lastBait=new T.Vector3();
   let shoalId=null,bait=null,lastTime=0,station=null,settled=false;
   let previousLift=0,swing=0,swingAge=0;
@@ -71,14 +74,10 @@ function createView(world){
       const fish=f.fish;
       let entry=locals.get(fish);
       if(!entry){
-        const model=createRemoteFishModel(fish);
-        scene.add(model);
-        entry={model,tail:model.getObjectByName('tail'),phase:f.seed};
+        entry=createPatrol(scene,detail,fish,f.seed);
         locals.set(fish,entry);
       }
       entry.seen=true;
-      const {model,tail}=entry;
-      const turn=f.bolting?1:Math.min(1,f.speed);
       const length=fish.lengthCm*.01;
       const atHook=f.taste>0&&line.visible;
       const dx=atHook?hook.x*f.taste:0,dz=atHook?hook.z*f.taste:0;
@@ -86,24 +85,20 @@ function createView(world){
       const limit=Math.max(.022,length*.14);
       const y=atHook?T.MathUtils.lerp(f.y,hook.y,f.taste):f.y;
       const pitch=atHook?Math.min(f.pitch,Math.asin(clamp((y-floor-limit)/(.5*length),-.56,.56))):f.pitch;
-      model.position.set(f.x+dx,clamp(y,floor+limit,-limit),f.z+dz);
-      entry.phase+=dt*(6.1+10.7*turn)*clamp(.27/length,.64,1.35);
-      const wave=Math.sin(entry.phase);
-      model.rotation.set(.078*wave,f.yaw-.046*wave,pitch,'YZX');
-      animateTail(tail,(.14+.49*turn)*wave);
+      entry.move(dt,f.x+dx,clamp(y,floor+limit,-limit),f.z+dz,f.yaw,pitch,f.bolting?1:0,f.taste);
     }
     if(lake){
       for(const f of lake.fish)drawMember(f);
       drawMember(lake.pike);
     }
     for(const [fish,entry] of locals)if(!entry.seen){
-      entry.model.removeFromParent();locals.delete(fish);
+      entry.remove();locals.delete(fish);
     }
   }
   function showSchool(reading,t,dt){
     const school=reading.school;
     if(school?.seed!==shoalId){
-      for(const member of shoal)scene.remove(member.model);
+      for(const member of shoal)member.remove();
       shoal.length=0;shoalId=school?.seed;
     }
     if(!school)return;
@@ -112,9 +107,9 @@ function createView(world){
     const count=Math.ceil(school.density*(mobile?3:6));
     while(shoal.length<count){
       const seed=school.seed+shoal.length;
-      const model=createRemoteFishModel({id:school.id,scale : .48+.13*(seed%4)});
-      scene.add(model);
-      shoal.push({model,tail:model.getObjectByName('tail'),phase:seed%6,style:seed%3});
+      const member=createPatrol(scene,detail,{id:school.id,scale:.48+.13*(seed%4)},seed%6);
+      member.style=seed%3;
+      shoal.push(member);
     }
     // A continuous patrol with a common heading and staggered turns. Three
     // gaits: short bursts and coasting, rising over the group, or weaving.
@@ -122,7 +117,8 @@ function createView(world){
     const pace=bottomHugger ? .16:school.id==='bleak' ? .32 : .235;
     const lead=t*pace+school.seed%17;
     for(let i=0;i<shoal.length;i++){
-      const member=shoal[i],{model,tail,style}=member;
+      const member=shoal[i],{model,style}=member;
+      const entering=!model.visible||!member.placed;
       model.visible=i<count;
       if(!model.visible)continue;
       const beat=t*(1.71+.1*style)+i*2.7;
@@ -136,12 +132,9 @@ function createView(world){
       const floor=bed.height(x,z);
       const rise=(style===1 ? .18 : .057)*Math.sin(beat*.65)+.084*(i%4)-.11;
       const y=bottomHugger?floor+reading.bottom-school.depth:-school.depth;
-      model.position.set(x,clamp(y+rise,floor+.074,-.105),z);
-      model.rotation.set(.16*weave+.084*Math.sin(beat),
-        Math.atan2(-dz,dx)+weave*1.52,(style===1 ? .19 : .058)*Math.cos(beat*.65),'YZX');
-      member.phase+=dt*(6.6+7.3*burst+style*.9);
-      const stroke=style===0 ? .12+.47*burst:style===1 ? .28 : .34;
-      animateTail(tail,stroke*Math.sin(member.phase)+direction*.086*Math.sin(a));
+      member.move(entering?0:dt,x,clamp(y+rise,floor+.074,-.105),z,
+        entering?Math.atan2(-dz,dx):null,null,burst);
+      member.placed=true;
     }
   }
   function showBait(s,hole,t,dt){
@@ -160,7 +153,10 @@ function createView(world){
       const bounds=new T.Box3().setFromObject(model,true);
       model.userData.tip=Math.max(.004,-bounds.min.y);
       model.userData.tie=item.slot==='lure'?bounds.max.y : .015;
-      if(item.id==='minnow')model.userData.tail=model.getObjectByName('tail');
+      if(item.id==='minnow'){
+        model.userData.tail=model.getObjectByName('tail');
+        model.userData.rig=detail(model.userData.fry,'roach');
+      }
       if(item.slot==='lure'){
         model.userData.cameraLure=true;
         if(cache.size>=14)for(const [id,old] of cache){
@@ -186,7 +182,10 @@ function createView(world){
     const pull=s.style===0?-.048:s.style===1 ? .036 : .008+.021*Math.sin(s.phaseTime*13)**2;
     const dip=attack*pull+tap*.012;
     const tailBeat=Math.sin(t*12.7)*(.41+.25*Math.sin(t*2.6));
-    if(tail)animateTail(tail,tailBeat);
+    if(tail){
+      animateTail(tail,tailBeat);
+      bait.userData.rig.breathe(t*4.8,0,.42+.23*Math.sin(t*2.6),0,0,t*12.7);
+    }
     const drift=live ? .023*Math.sin(t*3.4):move*Math.sin(phase);
     baitPoint.set(drift,-s.lineDepth-dip,move*.51*Math.sin(2*phase));
     if(s.run){
@@ -205,6 +204,8 @@ function createView(world){
       roll+.11*attack*Math.sin(t*7)+ground*.35+(live ? .13*tailBeat:0));
     hook.set(0,live?0:-tip*.82,0).applyQuaternion(bait.quaternion).add(baitPoint);
     tie.set(0,bait.userData.tie,0).applyQuaternion(bait.quaternion).add(baitPoint);
+    // Soft bait vanishes into the mouth. A metal lure stays tied to the line.
+    if(s.swallow>.68&&item.slot!=='lure')bait.visible=false;
     const slack=s.run?clamp(1-s.tension*1.8,0,1):s.slack;
     const bow=Math.min(s.lineDepth*.11,.024+.09*slack)*(s.run ? .27 : .65);
     for(let i=0;i<9;i++){
@@ -261,7 +262,7 @@ function createView(world){
     if(settings.observe&&actor){
       projection.copy(actor.group.position).project(eye);
       if(Math.abs(projection.x)<1&&Math.abs(projection.y)<1&&Math.abs(projection.z)<1){
-        frame.note=movementNote(actor,s);
+        frame.note=movementNote(actor);
       }
     }
     return frame;
@@ -314,7 +315,7 @@ export function createUnderwater(scene,world,storage,fishing,toast,player,openRi
   }
   function toggle(){
     if(hole){close();return;}
-    if(!owned())return toast('Камера продаётся в магазине в разделе «Подводные камеры»');
+    if(!owned())return toast(storage.cameraRequirement()||'Камера продаётся в магазине в разделе «Подводные камеры»');
     const h=nearby(fishing.frameState);
     if(!h)return toast('Подойди к открытой лунке без жерлицы');
     if(h.instrument)return toast('Сначала убери эхолот из лунки');
@@ -356,7 +357,7 @@ export function createUnderwater(scene,world,storage,fishing,toast,player,openRi
     const current=owned()?nearby(state):null;
     if(hole&&current!==hole)close();
     if(hole){
-      const disabled=!['seated','idle','waiting'].includes(state.phase);
+      const disabled=!['seated','idle','waiting','bite'].includes(state.phase);
       if(btn('box').disabled!==disabled)btn('box').disabled=disabled;
     }
     const hidden=!current||current.instrument==='sonar';

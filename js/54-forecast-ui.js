@@ -1,11 +1,16 @@
-import { FISH_STOCK, TACKLE } from './20-tackle.js?v=betaBalance1';
+import { FISH_STOCK, TACKLE } from './20-tackle.js?v=swim1';
 import { fishingWeather } from './35-fishing-rules.js?v=lakeLife1';
+import { pikeActivity } from './96-hole-fish.js?v=swim1';
 
 function activity(w){
   const c=fishingWeather(w);
   const notes=[c.abrupt?'Резкая смена погоды. Рыба берёт реже.':
     c.stable?'Давление стабильное. Рыба кормится активнее.':'Давление меняется плавно.'];
-  if(c.dawn)notes.push('Рассвет. Окунь, щука и судак выходят на охоту.');
+  if(c.dawn)notes.push('Рассвет. Окунь и судак выходят на охоту.');
+  const drive=pikeActivity(null,c);
+  notes.push(drive>=.5?'Щука чаще охотится. Активная хищница охотнее атакует приманку.':
+    drive<.32?'Щука малоподвижна. Может долго стоять рядом с приманкой и уйти без хватки.':
+    'Щука чаще стоит в засаде. Чем активнее она двигается, тем вероятнее атака.');
   if(c.dark)notes.push('Ночью активнее налим. Попробуй живца у дна.');
   if(c.frost)notes.push('Сильный мороз. Окунь, плотва и лещ смещаются в глубину, ближе ко дну.');
   if(c.storm>.55)notes.push('Метель замедляет клёв.');

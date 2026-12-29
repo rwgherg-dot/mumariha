@@ -1,4 +1,4 @@
-import { createOddsEditor } from './36-admin-odds.js?v=betaBalance1';
+import { createOddsEditor } from './36-admin-odds.js?v=swim1';
 import { waterOutline } from './18-shoreline.js';
 
 const phases = {idle:'На водоёме', drilling:'Бурит лунку', seated:'У лунки', waiting:'Ждёт поклёвку',

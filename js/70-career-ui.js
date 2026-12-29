@@ -1,6 +1,6 @@
 import {personalRecords,recordLines} from './73-records.js?v=lake28b';
-import {showroom} from './49-holiday.js?v=solo1';
-import {career, fleet, priceFor, vehicleById} from './68-career.js?v=betaBalance1';
+import {showroom} from './49-holiday.js?v=swim1';
+import {career, fleet, priceFor, vehicleById} from './68-career.js?v=swim1';
 
 const el=id=>document.getElementById(id);
 const rub=n=>n.toLocaleString('ru-RU')+' ₽';

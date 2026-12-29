@@ -178,12 +178,13 @@ const notes={
   surge:['Рывок в глубину','Трясёт головой','Резкий разворот'],
   tired:['Устала · кренится на бок','Устала · редкие толчки','Устала · идёт головой вверх'],
   escape:['Уходит по дуге','Ныряет и уходит','Уходит зигзагом'],
-  touch:['Короткий тычок','Приподнимает наживку','Тянет вбок'],
-  take:['Взяла на подъём','Потянула вниз','Взяла с подёргиванием'],
 };
-export function movementNote(a,s){
+export function movementNote(a){
   if(!a)return '';
-  if(a.state==='take')return notes.take[s.style];
-  if(a.state!=='escape'&&!s.run&&s.tapAge<.55)return notes.touch[(a.seed+a.traits.taps)%3];
-  return notes[a.state]?.[a.variant]??'';
+  // Keep the last observation through contact. Neither a tap nor a firm
+  // take changes the text or gives away a timing window.
+  if(a.state==='take')return a.lastObservation??'';
+  const stalking=a.fish.id==='pike' && a.fish.drive<.58 && a.state in approachPoses;
+  a.lastObservation=stalking?'Щука · в засаде':notes[a.state]?.[a.variant]??'';
+  return a.lastObservation;
 }

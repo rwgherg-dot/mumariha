@@ -1,8 +1,8 @@
 import {createJournal} from './82-journal.js?v=lake28b';
-import {touchMode} from './89-touch-editor.js';
-import {keyName,steeringAdvice} from './71-guidance.js?v=winterPlay1';
-import { createForecastUI } from './54-forecast-ui.js?v=lakeLife1';
-import { FISH_STOCK, fishDiet } from './20-tackle.js?v=betaBalance1';
+import {touchMode} from './89-touch-editor.js?v=swim1';
+import {keyName,steeringAdvice} from './71-guidance.js?v=swim1';
+import { createForecastUI } from './54-forecast-ui.js?v=swim1';
+import { FISH_STOCK, fishDiet, ITEMS } from './20-tackle.js?v=swim1';
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 export const weight = (mass) => formatWeight.format(mass || 0) + ' кг';
 
@@ -10,7 +10,28 @@ function text(element, value) {
   if (element.textContent !== value) element.textContent = value;
 }
 
+// The closed host can serve a separately cached copy of the help page.
+// Refresh those paragraphs without touching its activation form.
+function updateFishingHelp(document){
+  for(const node of document.querySelectorAll('#tutorial-open ~ details p, .bindings dt, #admin-screen p')){
+    const value=node.textContent;
+    if(value.startsWith('Подводная камера «Омут 7»')){
+      const cost=ITEMS['ice-camera'].price.toLocaleString('ru-RU');
+      node.textContent='Подводная камера «Омут 7» стоит '+cost+' ₽. Сначала купи любой эхолот и сохрани ещё 5 рыб в корыто. У лунки нажми 3 или «Камера». Монитор встанет слева. Камеру и эхолот можно использовать по очереди.';
+    }else if(value.startsWith('Часть рыб пробует')){
+      node.textContent='Часть рыб пробует наживку и отходит. Если мелочь разбежалась, рядом может быть щука. Попробуй подходящий балансир или живца. Щука может просто постоять в засаде и уйти.';
+    }else if(value.startsWith('При касании дна')){
+      node.textContent=value.split(' Если кончик')[0];
+    }else if(value.startsWith('Бурить,')){
+      node.textContent='Бурение, взмах, подмотка';
+    }else if(value.startsWith('Без ручной настройки шанс')){
+      node.textContent='Без ручной настройки шанс настоящей поклёвки зависит от удочки. Флажок поднят 2 минуты.';
+    }
+  }
+}
+
 export function createUI(document) {
+  updateFishingHelp(document);
   const find = (id) => document.getElementById(id);
   const forecastUI=createForecastUI(document);
   const site = find('site');
@@ -102,6 +123,7 @@ export function createUI(document) {
   let lastTravel = null;
 
   const touchStrike = find('touch-strike');
+  touchStrike.textContent = 'Взмах';
   const touchDepth = find('touch-depth');
   const touchDepthDown = find('touch-depth-down');
 
@@ -144,7 +166,9 @@ export function createUI(document) {
   }
 
   function draw(fishing, warmth, weather, context) {
-    const { phase, nearHole, tension = 0 } = fishing;
+    const { nearHole, tension = 0 } = fishing;
+    // The rod and the fish are the only cues. Keep the HUD identical through a take.
+    const phase = fishing.phase === 'bite' ? 'waiting' : fishing.phase;
     touchMode(phase,context.travelMode);
     hide(gearLoad,phase!=='reeling'||!fishing.gearLoads);
     if(!gearLoad.hidden) {
@@ -215,10 +239,6 @@ export function createUI(document) {
       hint = 'Убираем снег и шугу';
       progress = fishing.progress;
       amount = Math.round(progress * 100) + '%';
-    } else if (phase === 'bite') {
-      label='Пробел';headline='Клюёт!';hint=isTouch?'Нажми «Подсечь»':'Нажми Пробел для подсечки';
-      amount=fishing.biteRemaining.toFixed(1).replace('.',',')+' с';
-      progress=fishing.biteRemaining/Math.max(.01,fishing.biteDuration);
     } else if (phase === 'waiting') {
       headline=fishing.lineReady ? 'Ожидаем поклёвку'
         : fishing.lineStage==='bottom' ? 'Приманка коснулась дна'
@@ -274,8 +294,7 @@ export function createUI(document) {
     } else if (fishing.nearTipUp?.ready || fishing.nearTipUp?.biting) {
       label = 'T';
       headline = 'Поднялся флажок';
-      hint = 'Подсеки рыбу на жерлице';
-      amount = Math.ceil(fishing.nearTipUp.remaining)+' с';
+      hint = 'Жерлица';
     } else if (fishing.nearTipUp) {
       label = 'T';
       headline = 'Жерлица установлена';
@@ -297,8 +316,7 @@ export function createUI(document) {
       if(target?.code==='KeyE'&&!isTouch){headline=target.help;hint='';}
     }
 
-    // Show an explicit bite cue as well as the animated nod.
-    const lineDown = phase === 'waiting' || phase === 'bite';
+    const lineDown = phase === 'waiting';
     if(isTouch&&passive&&!context.travelMode&&target?.code){
       // The primary touch button already names the action.
       if(target.code==='KeyE'&&!context.trader&&!fishing.snowBlocked)headline='Удерживай «Бурить», чтобы сделать лунку';
@@ -393,7 +411,7 @@ export function createUI(document) {
     text(clock, time);
     text(weatherLabel, weather?.label || 'Морозное утро');
     if(pauseWeather)text(pauseWeather, weatherText);
-    if (!notice.hidden && (performance.now() >= noticeUntil || phase==='bite' || (phase==='reeling' && notice.dataset.kind==='tipup-bite' && fishing.handPull!=null))) notice.hidden = true;
+    if (!notice.hidden && (performance.now() >= noticeUntil || (phase==='reeling' && notice.dataset.kind==='tipup-bite' && fishing.handPull!=null))) notice.hidden = true;
   }
 
   function updateGear(equipment, near, busy) {

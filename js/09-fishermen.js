@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addUshanka, makeUshankaFur } from './08-player.js?v=splash28';
+import { addUshanka, makeUshankaFur } from './08-player.js?v=swim1';
 
 const people = [
   {
@@ -14,7 +14,7 @@ const people = [
   {
     name: 'Тётя Лида', offset: [7.2, -10.8], coat: 0x775245, hat: 0x553a37, fur: 0xc1ad95, belly: .95, yaw: -0.46,
     remarks: [
-      'Бойко кивает? Подсекай, пока рыба не передумала.',
+      'Я с утра окуня на паузах брала. Сейчас он глубже стоит.',
       'Бери запасные рукавицы. Рыба подождёт, пальцы — нет.',
       'Будет улов — позовём всех на уху. А пока — тишина.',
     ],

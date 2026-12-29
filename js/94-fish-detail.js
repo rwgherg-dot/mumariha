@@ -11,8 +11,12 @@ const anatomy={
   bream:[-.055,.22,.07], crucian:[-.027,.22,.068],
 };
 
-// Only the close-up visitor gets these extra vertex motions. Use one material
-// per source in this view and leave all shared geometry and textures untouched.
+// Older meshes use individual UV layouts. Select the lower outside lobes
+// in local body lengths instead. Longitudinal limits, flank and belly.
+const legacyFins={
+  perch:[.235,.413,.073,.165], pike:[.261,.405,.062,.088],
+  bream:[.135,.338,.064,.113], crucian:[.187,.505,.071,.156],
+};
 const vertexMotion=`
   float along=.5-position.x*anatomy.w;
   float jaw=1.-smoothstep(0.,anatomy.z,along);
@@ -20,79 +24,103 @@ const vertexMotion=`
   transformed.y+=jaw*action.x*(.004-.033*lower);
   transformed.x+=jaw*action.x*anatomy.w*.006;
   float cover=1.-smoothstep(.008,.066,abs(along-anatomy.y+.018));
-  transformed.z*=1.+.1*cover*action.y;
-  // The travelling bend in the trunk leads the tail. End it smoothly
-  // before the caudal fan where the existing morph targets take over.
-  float trunk=smoothstep(.22,.62,along)*(1.-smoothstep(.62,1.,along));
-  float lag=(along-.57)*4.6;
-  transformed.z+=trunk*(bodyWave.x*cos(lag)-bodyWave.y*sin(lag))*anatomy.w;
-  // Paired fins are slots 4 and 5 of the atlas in build-lake-fish.mjs.
+  transformed.z*=1.+.115*cover*action.y;
+
+  // A wave travels backwards into the caudal morph, with a sustained
+  // curve through the trunk while steering. The lips stay on the hook.
+  float trunk=smoothstep(.15,.64,along)*(1.-smoothstep(.65,1.,along));
+  float lag=(along-.57)*5.3;
+  float flex=bodyWave.x*cos(lag)-bodyWave.y*sin(lag);
+  transformed.z+=trunk*(flex-.042*bodyWave.z)*anatomy.w;
+
+  float fan=0.;
   #ifdef LAKE_FINS
+    // Atlas patches 4 and 5, from the pinned root to the free edge.
     if(uv.y>.795 && uv.x<.5){
-      float fan=smoothstep(.799,.99,uv.y)*(uv.x<.25?1. : .44);
-      float side=sign(position.z);
-      float stroke=fan*(action.z+side*action.w);
-      transformed.z+=side*.034*stroke;
-      transformed.y+=.018*stroke;
-      transformed.x+=.016*stroke*anatomy.w;
+      fan=smoothstep(.799,.99,uv.y)*(uv.x<.25?1. : .53);
     }
+  #else
+    float span=smoothstep(finBase.x,finBase.x+.05,along)*(1.-smoothstep(finBase.y-.04,finBase.y,along));
+    float low=smoothstep(finBase.w,finBase.w+.058,-position.y);
+    float outer=smoothstep(finBase.z,finBase.z+.022,abs(position.z));
+    fan=span*max(outer,low*.66)*smoothstep(.015,.05,abs(position.z))*smoothstep(.0,.055,-position.y);
   #endif
+  float side=sign(position.z)*anatomy.w;
+  float stroke=fan*(action.z+side*action.w);
+  transformed.z+=sign(position.z)*.044*stroke;
+  transformed.y+=.019*stroke+fan*.011*bodyWave.w;
+  transformed.x+=.021*stroke*anatomy.w;
 `;
 
+// Each visible animal needs independent uniforms. Recycle material instances
+// when a school leaves, keeping textures, geometry and shader programs shared.
 export function createFishDetail(){
-  const materials=new WeakMap(),action=new T.Vector4(),shape=new T.Vector4();
-  const bodyWave=new T.Vector2();
-  function forVisitor(source,atlas){
-    if(materials.has(source))return materials.get(source);
-    const mat=source.clone();
-    if(atlas)mat.defines={...mat.defines,LAKE_FINS:1};
-    mat.customProgramCacheKey=()=>atlas?'lake-fins-v1':'lake-gills-v1';
-    mat.onBeforeCompile=shader=>{
+  const pool=new WeakMap();
+  function acquire(source,id){
+    let available=pool.get(source);
+    if(!available){available=[];pool.set(source,available);}
+    if(available.length)return available.pop();
+    const material=source.clone();
+    const atlas=!legacyFins[id];
+    const action=new T.Vector4(),bodyWave=new T.Vector4();
+    const shape=new T.Vector4(...anatomy[id],id==='crucian'?1:-1);
+    const finBase=new T.Vector4(...(legacyFins[id]??[0,0,0,0]));
+    if(atlas)material.defines={...material.defines,LAKE_FINS:1};
+    material.customProgramCacheKey=()=>atlas?'lake-fins-v2':'lake-fins-legacy-v2';
+    material.onBeforeCompile=shader=>{
       shader.uniforms.action={value:action};
       shader.uniforms.anatomy={value:shape};
+      shader.uniforms.finBase={value:finBase};
       shader.uniforms.bodyWave={value:bodyWave};
-      shader.vertexShader='uniform vec4 action, anatomy; uniform vec2 bodyWave;\n'+shader.vertexShader
+      shader.vertexShader='uniform vec4 action, anatomy, finBase, bodyWave;\n'+shader.vertexShader
         .replace('#include <begin_vertex>','#include <begin_vertex>\n'+vertexMotion);
     };
-    materials.set(source,mat);
-    return mat;
+    return {material,action,bodyWave,available};
   }
-  function bind(model,id){
+  return function bind(model,id){
     const scale=model.scale.x,base=model.children[0];
-    const [y,head,jaw]=anatomy[id];
+    const [y]=anatomy[id];
     let nose,lip;
-    const fins=[];
+    const fins=[],layers=[];
     if(model.userData.preparedFish){
-      const sign=id==='crucian'?1:-1;
-      shape.set(y,head,jaw,sign);
       nose=(base.position.x+.5*base.scale.x)*scale;
       lip=(base.position.y+y*base.scale.y)*scale;
       for(const mesh of model.getObjectByName('tail')?.swimMeshes??[]){
-        const mat=mesh.material;
-        if(mat?.isMeshStandardMaterial){
-          mesh.material=forVisitor(mat,!!mesh.geometry.attributes.uv&&mat.name==='Wet scales');
-        }
+        if(!mesh.material?.isMeshStandardMaterial)continue;
+        const layer=acquire(mesh.material,id);
+        layers.push(layer);
+        mesh.material=layer.material;
       }
     }else{
-      // Fallback models have a separate tail and two hinged pectoral fins.
       const pos=base.geometry.attributes.position;
       nose=pos.getX(pos.count-1)*scale;lip=pos.getY(pos.count-1)*scale;
       for(const child of model.children){
-        if(child.isGroup&&child.rotation.y)fins.push([child,child.rotation.y]);
+        if(child.isGroup&&child.rotation.y)fins.push([child,child.rotation.y,child.rotation.x]);
       }
     }
-    const flex=id==='burbot' ? .057:id==='pike' ? .026 : .014;
+    const flex=id==='burbot' ? .068 : id==='pike' ? .038 : .026;
     function breathe(t,mouth,effort,turn,exhaustion,phase){
-      const bend=flex*(.19+.81*effort);
-      bodyWave.set(bend*Math.sin(phase+1.6),bend*Math.cos(phase+1.6));
+      const bend=flex*(.085+.915*effort);
       const breath=.5+.5*Math.sin(t);
-      const fan=(.54+.43*Math.cos(t*1.52))*(1-.73*effort);
-      action.set(Math.max(mouth,(.11+.18*exhaustion)*breath),
-        (.52+.48*Math.sin(t-1.08))*(.56+.44*exhaustion)+mouth*.52,
-        fan,.29*turn);
-      for(const [fin,rest] of fins)fin.rotation.y=rest*(.69+fan)+.14*turn;
+      // Scull with the paired fins while hovering, tuck them in on a sprint.
+      // The outside fin brakes harder when the fish turns.
+      const sweep=t*1.72+.21*Math.sin(phase),spread=1-.82*effort;
+      const fan=(.54+.43*Math.cos(sweep))*spread;
+      const steer=.37*turn+.13*Math.sin(sweep*.53)*spread;
+      for(const {bodyWave,action} of layers){
+        bodyWave.set(bend*Math.sin(phase+1.6),bend*Math.cos(phase+1.6),turn,Math.sin(sweep)*spread);
+        action.set(Math.max(mouth,(.11+.18*exhaustion)*breath),
+          (.52+.48*Math.sin(t-1.08))*(.56+.44*exhaustion)+mouth*.52,fan,steer);
+      }
+      for(const [fin,yaw,roll] of fins){
+        fin.rotation.y=yaw*(.48+1.21*fan)+.36*steer;
+        fin.rotation.x=roll*(.82+.53*spread*Math.sin(sweep));
+      }
     }
-    return {nose,lip,breathe};
-  }
-  return bind;
+    function release(){
+      for(const layer of layers)layer.available.push(layer);
+      layers.length=0;
+    }
+    return {nose,lip,breathe,release};
+  };
 }

@@ -9,6 +9,16 @@ const angleTo=(from,to)=>Math.atan2(sin(to-from),cos(to-from));
 const nearBed=new Set(['ruff','silver-bream']);
 const nearSurface=new Set(['rudd','bleak','dace']);
 
+// One disposition per visitor. Changing tackle or turning on a camera never
+// gives a motionless hunter a fresh roll. At forecast time use mean traits.
+export function pikeActivity(p,c={}) {
+  const weather=(c.dawn ? .14 : 0)+(c.stable ? .065 : 0)-(c.abrupt ? .14 : 0)
+    -(c.frost ? .06 : 0)-(c.storm||0)*.09;
+  const individual=p?.hunger!=null ? .42*p.hunger+.38*p.aggression+.12*p.curiosity-.24*p.caution : .34;
+  return clamp(.055+individual+weather,.04,1);
+}
+export const pikeTakeFactor=drive=>.36+.64*drive;
+
 function body(fish,i,bottom,entering){
   const direction=i%2?1:-1;
   const height=nearBed.has(fish.id)?random(.11,.23):random(.22,.56);
@@ -17,16 +27,27 @@ function body(fish,i,bottom,entering){
     pitch:0,speed:0,taste:0,bolting:0,readyAt:0,claimed:false};
 }
 
-function move(f,x,y,z,rate,dt,look){
+function move(f,x,y,z,rate,dt,look,limit=1.6){
   const dx=x-f.x,dz=z-f.z;
-  const speed=Math.hypot(dx,dz)*rate;
-  const want=look??(speed>.025?Math.atan2(-dz,dx):f.yaw);
-  f.yaw+=clamp(angleTo(f.yaw,want)*8,-7,7)*dt;
-  f.pitch=damp(f.pitch,clamp((y-f.y)*2,-.44,.44),7,dt);
-  f.speed=damp(f.speed,Math.min(1.7,speed),6,dt);
-  const step=Math.min(1-Math.exp(-rate*dt),dt*1.6/Math.max(.001,Math.hypot(dx,dz)));
-  f.x+=dx*step;f.z+=dz*step;
-  f.y+=clamp(damp(f.y,y,rate,dt)-f.y,-dt*.86,dt*.86);
+  const distance=Math.hypot(dx,dz);
+  const course=distance>.008?Math.atan2(-dz,dx):f.yaw;
+  // Brake into a turn before accelerating. Only the last few cm at a
+  // stationary target can be covered by sculling backwards or sideways.
+  const hover=look==null?0:1-smoothstep(distance,.045,.18);
+  const desired=course+hover*angleTo(course,look??course);
+  const yawRate=f.bolting||f.taste>.12?11:f.fish.id==='pike'?4.8:7.8;
+  const turn=clamp(angleTo(f.yaw,desired)*(1-Math.exp(-12*dt)),-yawRate*dt,yawRate*dt);
+  f.yaw+=turn;
+  const aligned=Math.max(0,cos(course-f.yaw));
+  const step=Math.min(distance*(1-Math.exp(-rate*dt)),dt*limit);
+  const forward=step*aligned*(1-hover),trim=step*hover/Math.max(.001,distance);
+  f.x+=cos(f.yaw)*forward+dx*trim;
+  f.z+=-sin(f.yaw)*forward+dz*trim;
+  const dy=clamp(damp(f.y,y,rate,dt)-f.y,-dt*.86,dt*.86);
+  f.y+=dy;
+  const travel=forward+step*hover;
+  f.speed=damp(f.speed,Math.hypot(travel,dy)/Math.max(.001,dt),8,dt);
+  f.pitch=damp(f.pitch,clamp(Math.atan2(dy,travel+dt*.19),-.52,.52),8,dt);
 }
 
 export function createHoleFish(smallFish,pikeFish){
@@ -46,10 +67,13 @@ export function createHoleFish(smallFish,pikeFish){
     holes.set(hole,lake);
     return lake;
   }
-  function chase(lake,fish,bottom,depth){
+  function chase(lake,fish,bottom,depth,climate){
     lake.probe=null;
     const pike=body(fish,Math.random()<.5?0:1,bottom,true);
     pike.visit=time;
+    fish.drive=pikeActivity(fish.temperament,climate);
+    pike.drive=fish.drive;
+    pike.willing=Math.random()<pikeTakeFactor(fish.drive);
     pike.height=clamp(bottom-depth+.2,.33,bottom-.34);
     pike.y=-bottom+pike.height;
     pike.until=time+random(36,52);
@@ -78,8 +102,8 @@ export function createHoleFish(smallFish,pikeFish){
   }
   // Promote an actual fish already swimming past the lens if its species
   // and grade match the catch roll. It keeps its size and temperament.
-  function claim(lake,rolled,drop){
-    if(rolled.id==='pike')return lake.pike??chase(lake,rolled,drop.bottom,drop.depth);
+  function claim(lake,rolled,drop,climate){
+    if(rolled.id==='pike')return lake.pike??chase(lake,rolled,drop.bottom,drop.depth,climate);
     if(lake.pike)lake.pike.until=Math.min(lake.pike.until,time);
     const same=lake.fish.filter(f=>!f.readyAt&&!f.bolting&&f.fish.id===rolled.id&&
       f.fish.grade===rolled.grade&&Math.abs(f.y+drop.depth)<1.1);
@@ -105,17 +129,28 @@ export function createHoleFish(smallFish,pikeFish){
     lake.last=time;
     if(!lake.pike&&food&&allowPike){
       lake.huntIn-=dt;
-      if(lake.huntIn<=0&&!occupied)chase(lake,pikeFish(),bottom,food.depth);
+      if(lake.huntIn<=0&&!occupied)chase(lake,pikeFish(),bottom,food.depth,food.climate);
     }
     const pike=lake.pike;
     if(pike&&pike.fish!==occupied){
       const t=time-pike.visit,dir=pike.direction;
-      pike.chasing=t<6;
+      const drive=pike.drive;
+      pike.chasing=t<4.8-2.2*drive;
       pike.leaving=time>pike.until;
-      const y=-bottom+clamp(pike.height+.11*sin(t*.71),.15,bottom-.15);
-      const x=pike.leaving?dir*3.6:dir*.76*cos(t*.57);
-      move(pike,x,y,-.28-.31*sin(t*.57),1.85,dt);
-      if(time>pike.until+2.6)lake.pike=null;
+      // Wait in cover. A brief change of station is followed by a long
+      // still interval. Only strongly motivated pike patrol the whole area.
+      const period=19-12*drive, cycle=t/period, n=Math.floor(cycle);
+      const shift=smoothstep(cycle-n,.02,.02+1.55/period);
+      const station=sin(n*2.7+pike.seed)*(1-shift)+sin((n+1)*2.7+pike.seed)*shift;
+      const hunt=smoothstep(drive,.58,.84),orbit=t*(.32+.31*drive);
+      const range=.005*pike.fish.lengthCm+.12+.23*(1-drive)+.1*station;
+      const x=dir*(range*(1-hunt)+.79*cos(orbit)*hunt);
+      const z=-.12-.13*station-.29*hunt*sin(orbit);
+      const y=-bottom+clamp(pike.height+.014*sin(t*.86)+.085*station,.15,bottom-.15);
+      if(pike.leaving)move(pike,dir*4.8,y,-1.7,2.1,dt,null,1.52);
+      else move(pike,x,y,z,1.9,dt,hunt>.4?null:Math.atan2(pike.z,-pike.x),
+        pike.chasing ? .64+.46*drive : .18+.61*drive);
+      if(time>pike.until+4.4)lake.pike=null;
     }
     lake.scatter=damp(lake.scatter,(lake.pike||occupied?.id==='pike')?1:0,lake.pike?2.3:.43,dt);
     if(!food||occupied||lake.pike||lake.scatter>.15)lake.probe=null;
@@ -180,7 +215,7 @@ export function createHoleFish(smallFish,pikeFish){
         x+=(f.direction*forward-x)*inRange;
         y+=(-food.depth-y)*inRange;
         z*=1-inRange;
-        look=f.direction>0?PI:0;
+        if(inRange>.52)look=f.direction>0?PI:0;
         f.taste=inRange*(probe.bites?1:.22);
       }
       move(f,x,y,z,probe?.member===f?9:escape>.1?4:3,dt,look);

@@ -80,7 +80,6 @@
 #game #hud .touch-actions:has(#touch-strike:not([hidden])) :is(#touch-use,.touch-more) {background:#191919e6;color:white}
 #game #hud .touch-actions:has(#touch-strike:not([hidden])) #touch-use {grid-area:jig}
 #game #hud .touch-actions:has(#touch-strike:not([hidden])) .touch-more {grid-area:extra}
-#game #hud:has([data-phase=bite]) #touch-strike {background:white;color:black;box-shadow:0 0 0 2px black}
 #game #hud:has([data-phase=reeling]) #touch-use {grid-column:2;grid-row:1}
 #game #hud:has([data-phase=reeling]) .touch-more {grid-column:1;grid-row:1}
 #game #hud.is-touch .game-bottom {margin-bottom:0}

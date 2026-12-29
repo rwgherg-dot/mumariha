@@ -1,39 +1,39 @@
-import { createRodControls } from './js/97-rod-controls.js?v=1';
-import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=rods1';
-import {career,fleet,vehicleById} from './js/68-career.js?v=betaBalance1';
-import {createCareerUI} from './js/70-career-ui.js?v=solo1';
+import { createRodControls } from './js/97-rod-controls.js?v=swim1';
+import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=swim1';
+import {career,fleet,vehicleById} from './js/68-career.js?v=swim1';
+import {createCareerUI} from './js/70-career-ui.js?v=swim1';
 import { createBookReader } from './js/83-table-menu.js?v=book1';
 import { coolDown } from './js/67-cafe.js?v=book1';
 import { lodgeServiceApproach } from './js/63-lodge-layout.js?v=cafeWalk1';
-import { createHoliday } from './js/49-holiday.js?v=solo1';
+import { createHoliday } from './js/49-holiday.js?v=swim1';
 import { createSnowTracks, warmTravelSurfaces } from './js/44-snow-tracks.js?v=travel29';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
-import { createCatchView } from './js/31-catch.js?v=lakeLife1';
+import { createCatchView } from './js/31-catch.js?v=swim1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=travel29';
 import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
-import { createPlayer, createRemotePlayers } from './js/08-player.js?v=rods1';
+import { createPlayer, createRemotePlayers } from './js/08-player.js?v=swim1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=home-1e2c81e';
 import { createTransport } from './js/11-transport.js?v=winterPlay1';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=rods1';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=swim1';
 import { createEquipment } from './js/10-equipment.js?v=rods1';
-import { createUnderwater } from './js/90-underwater.js?v=rods1';
+import { createUnderwater } from './js/90-underwater.js?v=swim1';
 import { createBirds } from './js/88-birds.js';
-import { installTouchEditor } from './js/89-touch-editor.js';
-import { createNPCs } from './js/09-fishermen.js?v=mobilePerf2';
+import { installTouchEditor } from './js/89-touch-editor.js?v=swim1';
+import { createNPCs } from './js/09-fishermen.js?v=swim1';
 import { createSonar } from './js/86-sonar.js?v=monitor1';
 import { createGameAudio } from './js/16-audio.js?v=sonar1';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=solo1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=swim1';
 import { createAccount } from './js/24-account.js?v=lake28b';
-import { createUI, bindTouch, weight } from './js/15-ui.js?v=rods1';
-import { createMarketUI } from './js/23-market-ui.js?v=monitor1';
+import { createUI, bindTouch, weight } from './js/15-ui.js?v=swim1';
+import { createMarketUI } from './js/23-market-ui.js?v=swim1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
 import { createGraphics } from './js/33-graphics.js?v=monitor1';
 
-import { createAdminPanel } from './js/34-admin-panel.js?v=betaBalance1';
+import { createAdminPanel } from './js/34-admin-panel.js?v=swim1';
 
 const find = (id) => document.getElementById(id);
 // The closed host checks access before importing the game. This only selects gameplay.
@@ -640,7 +640,7 @@ function updateGear() {
   const phase=game.fishing.frameState.phase;
   ui.updateGear(game.equipment.state,game.equipment.canAccess(game.player.position),phase!=='idle');
   const sets=find('gear-screen').querySelector('[data-rod-sets]');
-  sets.disabled=!['idle','seated','waiting'].includes(phase);
+  sets.disabled=!['idle','seated','waiting','bite'].includes(phase);
   sets.textContent='Собранные удочки · '+storage.state.market.rodSets.filter(Boolean).length+'/3';
   find('rig-open').disabled=phase!=='idle'&&!(phase==='seated'&&game.equipment.carriedItems.box);
 }
@@ -926,11 +926,11 @@ const actions = {
   Digit2: () => game.fishing.cycleTechnique(),
   Digit1: () => {
     const phase=game.fishing.frameState.phase;
-    if(!['idle','seated','waiting'].includes(phase)){ui.toast('Сначала закончи ловлю');return;}
+    if(!['idle','seated','waiting','bite'].includes(phase)){ui.toast('Сначала закончи ловлю');return;}
     if(!game.equipment.carriedItems.box&&!game.equipment.canAccess(game.player.position)){
       ui.toast('Возьми ящик из корыта');return;
     }
-    if(phase==='waiting')cast();
+    if(phase==='waiting'||phase==='bite')cast();
     openMarket('rig','playing');
   },
   KeyO: () => game.sonar.toggle(game.player.position),

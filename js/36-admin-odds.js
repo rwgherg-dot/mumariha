@@ -1,4 +1,4 @@
-import { FISH_STOCK, TACKLE, ITEMS, CATCH_LABELS } from './20-tackle.js?v=betaBalance1';
+import { FISH_STOCK, TACKLE, ITEMS, CATCH_LABELS } from './20-tackle.js?v=swim1';
 import { standardRules, catchShares } from './35-fishing-rules.js?v=betaBalance1';
 
 const copy = rule => ({...rule, grades:[...rule.grades], weights:{...rule.weights}});
@@ -76,7 +76,7 @@ export function createOddsEditor(ask,run,status) {
   for(const [key,name,min,max,step,display] of [
     ['speed','Частота на удочку',25,500,5,factor],
     ['real','Настоящая поклёвка',0,100,1,n=>n?percent(n):'По удочке'],
-    ['reaction','Время на подсечку',50,200,5,factor],
+    ['reaction','Длительность хватки',50,200,5,factor],
     ['tip','Интервал проверки жерлицы',30,900,15,n=>Math.floor(n/60)+' мин '+String(n%60).padStart(2,'0')+' с'],
   ])slider('pace',name,min,max,step,()=>draft[key],n=>draft[key]=n,display);
 
