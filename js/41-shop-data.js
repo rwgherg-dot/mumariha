@@ -25,7 +25,7 @@ export const EXTRA_BAITS=[
  ['maggot','Опарыш',65,10,'hook-16',{roach:30,bleak:25,dace:20,rudd:15,'silver-bream':10}],
  ['dough','Тесто',45,10,'hook-14',{crucian:35,bream:25,roach:25,'silver-bream':15}],
  ['larva','Личинка ручейника',95,8,'hook-14',{whitefish:24,dace:28,chub:20,ide:18,perch:10}],
- ['fish-cut','Рыбная нарезка',90,6,'hook-8',{burbot:45,zander:35,berch:20}],
+ ['fish-cut','Рыбная нарезка',90,6,'hook-8',{burbot:34,zander:20,berch:26,perch:20}],
  ['shrimp','Креветка',125,6,'hook-12',{whitefish:35,ide:25,bream:20,perch:20}],
  ['corn','Кукуруза',65,10,'hook-12',{crucian:40,ide:30,bream:20,rudd:10}]
 ].map(([id,name,price,quantity,hook,targets])=>({id,name,slot:'supply',price,quantity,hook,targets,color:0xbb9470,description:quantity+' порций. Расходуется при забросе; подбери крючок '+hook.replace('hook-','№')+'.'}));
@@ -37,12 +37,12 @@ export const EXTRA_LURES=[
  ['ball','Дробинка',.15,'drop',260,{bleak:60,roach:25,ruff:15}],
  ['cone','Конус',1.8,'devil',760,{bream:45,ide:30,crucian:25}],
  ['spoon-nail','Гвоздик',3.5,'spoon',920,{perch:60,berch:30,chub:10}],
- ['spoon-tri','Трёхгранка',8,'spoon',1600,{zander:60,berch:35,pike:5}],
+ ['spoon-tri','Трёхгранка',8,'spoon',1600,{zander:41,berch:36,pike:5,perch:18}],
  ['spoon-cast','Кастмастер',5,'spoon',1150,{whitefish:50,chub:30,perch:20}],
- ['spoon-deep','Пилькер',16,'spoon',2600,{zander:55,berch:30,pike:15}],
+ ['spoon-deep','Пилькер',16,'spoon',2600,{zander:40,berch:32,pike:10,perch:18}],
  ['balance-small','Балансир 25 мм',2.5,'balance',850,{perch:75,berch:25}],
- ['balance-wide','Балансир 50 мм',10,'balance',2200,{pike:50,zander:30,perch:20}],
- ['balance-long','Балансир 75 мм',22,'balance',3400,{pike:65,zander:35}],
+ ['balance-wide','Балансир 50 мм',10,'balance',2200,{pike:34,zander:25,perch:29,berch:12}],
+ ['balance-long','Балансир 75 мм',22,'balance',3400,{pike:46,zander:24,berch:17,perch:13}],
  ['balance-slim','Балансир 40 мм',5,'balance',1500,{berch:45,perch:40,zander:15}]
 ].map(([id,name,weight,shape,price,targets])=>({id,name,weight,shape,price,targets,slot:'lure',profile:weight<3?'light':weight<9?'medium':'heavy',color:0x999d9f}));
 export const COLORS=[['silver','Серебро',0xc3cbd1,'clear'],['gold','Золото',0xd1ad47,'cloud'],['copper','Медь',0xb87948,'cloud'],['black','Чёрный',0x25282b,'clear'],['chartreuse','Салатовый',0xa8c83c,'cloud'],['red','Красный',0xb84439,'cloud'],['glow','Светонакопительный',0xdbe8da,'dark']];

@@ -1,5 +1,5 @@
 import {defaultLength,extension,setExtension} from './37-nod.js?v=nodphysics1';
-import {readDelivery,kitchenOrder,matchesQuote} from './74-kitchen.js?v=betaBalance1';
+import {readDelivery,kitchenOrder,matchesQuote,serviceDay} from './74-kitchen.js?v=betaBalance1';
 import {recordNotes} from './73-records.js?v=lake28b';
 import {readCareer,createCareerActions,vehicleById} from './68-career.js?v=betaBalance1';
 import { MAX_ACTIVE_TIPUPS, mapQuote } from './40-economy-rules.js?v=betaBalance1';
@@ -28,7 +28,8 @@ function readCollection(input) {
     const id=input?.equipped?.[slot];
     return valid(id) && owned.includes(slot+':'+id) ? id : 0;
   });
-  return { owned,equipped,lastGift:Number.isSafeInteger(input?.lastGift)?input.lastGift:0 };
+  return { owned,equipped,lastGift:Number.isSafeInteger(input?.lastGift)?input.lastGift:0,
+    lastTreePayout:Number.isSafeInteger(input?.lastTreePayout)?input.lastTreePayout:0 };
 }
 
 export function createFreshProfile() {
@@ -142,7 +143,7 @@ export function createStorage() {
     if (state.catches.length > MAX_HISTORY) state.catches.pop();
     state.fishCount++;
     state.totalWeight += fish.massKg;
-    state.market.unsold.push({ ...fish, saleId: state.fishCount });
+    state.market.unsold.push({ ...fish, saleId: state.fishCount, priceVersion: 2 });
     save();
     return fish;
   }
@@ -405,14 +406,19 @@ export function createStorage() {
   }
   function treeGift(round,catalog) {
     const collection=state.collection;
-    if(!Number.isSafeInteger(round) || round<=collection.lastGift) return null;
+    if(writesLocked || !Number.isSafeInteger(round) || round<=collection.lastGift)return null;
     const choices=catalog.filter(item=>item.id && !collection.owned.includes(item.slot+':'+item.id));
     const gift=choices[Math.floor(Math.random()*choices.length)];
+    const day=serviceDay(rentalClock());
+    const payout=!gift && day>collection.lastTreePayout;
     collection.lastGift=round;
-    if(gift) collection.owned.push(gift.slot+':'+gift.id);
-    else market.cash+=5000;
+    if(gift)collection.owned.push(gift.slot+':'+gift.id);
+    if(payout){
+      collection.lastTreePayout=day;
+      market.cash+=750;
+    }
     save();
-    return gift || {name:'5 000 ₽'};
+    return gift || (payout ? {name:'750 ₽'} : null);
   }
 
   const actions=createCareerActions(state,ITEMS,save,()=>writesLocked,rentalStatus);

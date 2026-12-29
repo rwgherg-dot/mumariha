@@ -94,7 +94,14 @@ export function createForecastUI(document){
       (f.hypothetical?'Сравнение приманки':f.current?'Текущая снасть':'Расчёт для следующего заброса')+' · глубина '+number.format(f.bottom)+' м · над дном '+number.format(Math.max(0,f.height))+' м · '+(f.deepTrophy?'трофейная зона глубин':f.hotspot?'трофейная зона'+(f.deepZone?' и глубинная зона':''):f.deepZone?'глубинная зона':'обычная зона')
       :'На суше: базовый расчёт без глубины и зон.');
     text(find('forecast-conditions'),clock(w.time)+' · '+weatherName(w)+feedLabel(f)+(f.colorMatch?' · цвет приманки подходит погоде':''));
-    const note=f.blocked?'Заброс недоступен. '+f.blocked:[f.empty?(f.tipUp?'Нет свободного живца для новой жерлицы.':'Выбранная наживка закончилась: при забросе используется искусственная приманка.'):'',f.fallback?'Нет совместимых видов по заданным весам; игра использует резервный вид (окунь).':''].filter(Boolean).join(' ');
+    const recovering=Object.keys(f.remaining??{}).filter(id=>f.weights[id]>0&&f.remaining[id]<.99)
+      .map(id=>FISH_STOCK[id].name.toLowerCase());
+    const note=f.blocked?'Заброс недоступен. '+f.blocked:[
+      f.empty?(f.tipUp?'Нет свободного живца для новой жерлицы.':'Выбранная наживка закончилась. При забросе используется искусственная приманка.'):'',
+      f.fallback?'Нет совместимых видов по заданным весам. Игра использует резервный вид (окунь).':'',
+      recovering.length?'После улова здесь временно слабее клёв ('+recovering.join(', ')+').':'',
+      f.height>.9 && (f.weights.pike || f.weights.zander)?'Щука и судак лучше берут ближе ко дну.':''
+    ].filter(Boolean).join(' ');
     find('forecast-note').hidden=!note;text(find('forecast-note'),note);
     text(find('forecast-real'),percent(f.realChance));
     text(find('forecast-cycle-label'),f.tipUp?'Интервал проверки жерлицы':'Базовый цикл новой снасти');

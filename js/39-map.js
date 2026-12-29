@@ -1,4 +1,4 @@
-import { mapQuote, formatMapTime, TROPHY_RADIUS, TROPHY_SPOTS, DEEP_SPOT, DEEP_RADIUS, DEEP_TROPHY_SPOTS, DEEP_TROPHY_RADIUS } from './40-economy-rules.js?v=betaBalance1';
+import { mapQuote, formatMapTime, TROPHY_RADIUS, TROPHY_SPOTS, DEEP_SPOT, DEEP_RADIUS, DEEP_TROPHY_SPOTS, DEEP_TROPHY_RADIUS, NORMAL_GRADES, HOTSPOT_GRADES } from './40-economy-rules.js?v=betaBalance1';
 import * as THREE from 'three';
 import { waterOutline } from './18-shoreline.js';
 
@@ -44,6 +44,9 @@ export function createFishingMap(scene,world,storage,toast) {
   function actionLabel(){return 'Карты клёва';}
   function actionHint(){return 'Глубины · обычные трофеи · трофеи глубин';}
   function renderShop(){
+    const odds=grades=>((grades[2]+grades[3])/10).toLocaleString('ru-RU')+'%';
+    document.getElementById('maps-grades').textContent='Базовый шанс трофея, включая редкий, в зоне растёт с '+
+      odds(NORMAL_GRADES)+' до '+odds(HOTSPOT_GRADES)+'.';
     const now=clock(),q=mapQuote(now);
     document.getElementById('maps-money').textContent=market.cash.toLocaleString('ru-RU')+' ₽';
     for(const k of Object.keys(names)){

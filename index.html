@@ -33,24 +33,35 @@
  {
     "imports": {
       "./js/12-snowmobile.js?v=lamp12": "./js/12-snowmobile.js?v=travel29",
-      "./js/06-fishing.js?v=lakeScales29": "./js/06-fishing.js?v=rods1",
+      "./js/06-fishing.js?v=lakeScales29": "./js/06-fishing.js?v=catchBalance2",
       "./js/08-player.js?v=lakeScales29": "./js/08-player.js?v=rods1",
       "./js/08-player.js?v=lakeLife1": "./js/08-player.js?v=rods1",
-      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=rods1",
+      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=catchBalance2",
       "./js/08-player.js?v=splash28": "./js/08-player.js?v=rods1",
-      "./js/20-tackle.js?v=sonar1": "./js/20-tackle.js?v=monitor1",
-      "./js/17-storage.js?v=sonar1": "./js/17-storage.js?v=rods1",
-      "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=monitor1",
-      "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=rods1",
+      "./js/20-tackle.js?v=sonar1": "./js/20-tackle.js?v=catchBalance2",
+      "./js/17-storage.js?v=sonar1": "./js/17-storage.js?v=catchBalance2",
+      "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=catchBalance2",
+      "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=catchBalance2",
       "./js/84-lake-life.js": "./js/84-lake-life.js?v=sonar1",
       "./js/86-sonar.js?v=sonar1": "./js/86-sonar.js?v=monitor1",
       "./js/10-equipment.js?v=base27r": "./js/10-equipment.js?v=rods1",
-      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=rods1",
-      "./js/06-fishing.js?v=monitor1": "./js/06-fishing.js?v=rods1",
+      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=catchBalance2",
+      "./js/06-fishing.js?v=monitor1": "./js/06-fishing.js?v=catchBalance2",
       "./js/10-equipment.js?v=winterPlay1": "./js/10-equipment.js?v=rods1",
       "./js/37-nod.js?v=nodphysics1": "./js/37-nod.js?v=rods1",
       "./js/71-guidance.js?v=winterPlay1": "./js/71-guidance.js?v=rods1",
       "./js/95-camera-unit.js?v=1": "./js/95-camera-unit.js?v=rods1",
+      "./js/06-fishing.js?v=rods1": "./js/06-fishing.js?v=catchBalance2",
+      "./js/17-storage.js?v=rods1": "./js/17-storage.js?v=catchBalance2",
+      "./js/20-tackle.js?v=monitor1": "./js/20-tackle.js?v=catchBalance2",
+      "./js/35-fishing-rules.js?v=lakeLife1": "./js/35-fishing-rules.js?v=catchBalance2",
+      "./js/35-fishing-rules.js?v=betaBalance1": "./js/35-fishing-rules.js?v=catchBalance2",
+      "./js/40-economy-rules.js?v=lakeLife1": "./js/40-economy-rules.js?v=catchBalance2",
+      "./js/40-economy-rules.js?v=betaBalance1": "./js/40-economy-rules.js?v=catchBalance2",
+      "./js/41-shop-data.js?v=betaBalance1": "./js/41-shop-data.js?v=catchBalance2",
+      "./js/39-map.js?v=betaBalance1": "./js/39-map.js?v=catchBalance2",
+      "./js/54-forecast-ui.js?v=lakeLife1": "./js/54-forecast-ui.js?v=catchBalance2",
+      "./js/96-hole-fish.js?v=1": "./js/96-hole-fish.js?v=catchBalance2",
       "three": "./assets/vendor/three.module.min.js",
      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
     }
@@ -66,7 +77,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" src="./03-game.js?v=home-1e2c81e"></script>
+  <script id="game-module" type="module" src="./03-game.js?v=home-1e2c81e-balance2"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -763,7 +774,7 @@
         <header class="page-heading"><h2 id="maps-title">Карты клёва</h2><strong id="maps-money"></strong><button type="button" class="button page-return" id="maps-close">Назад</button></header>
         <div class="page-body">
           <div class="mapshop-grid">
-            <article><h3>Трофейная карта</h3><p>Зоны окуня, щуки и других видов вне глубоководной группы. Для подходящих видов: 14% трофей, 2% редкий трофей вместо 9% и 1%.</p><button class="career-cta" data-map-buy="trophy" type="button"></button></article>
+            <article><h3>Трофейная карта</h3><p>Зоны окуня, щуки и других видов вне глубоководной группы. <span id="maps-grades"></span></p><button class="career-cta" data-map-buy="trophy" type="button"></button></article>
             <article><h3>Карта глубин</h3><p>Постоянная отметка глубинного участка с повышенной долей донных рыб. 200 ₽ один раз.</p><button class="career-cta" data-map-buy="deep" type="button"></button></article>
             <article><h3>Трофеи глубин</h3><p>Отдельные глубоководные места: судак, берш, налим, лещ, густера, ёрш, сиг, карась. Такой же бонус к трофейности.</p><button class="career-cta" data-map-buy="deep-trophy" type="button"></button></article>
           </div>
@@ -832,7 +843,7 @@
         <div id="tree-body">
           <div class="tree-row"><strong id="tree-total"></strong><span id="tree-clock"></span></div>
           <progress id="tree-meter" max="25" value="0"></progress>
-          <p>Одна рыба добавляет одну игрушку. Когда ёлка украшена, над парковкой взлетает салют. Все в игре получают новый скин или 5 000 ₽ за полную коллекцию.</p>
+          <p>Одна рыба добавляет одну игрушку. Когда ёлка украшена, над парковкой взлетает салют. Все в игре получают новый скин. За полную коллекцию ёлка даёт 750 ₽ один раз в сутки по московскому времени.</p>
           <label for="tree-fish">Рыба из непроданного улова</label>
           <select id="tree-fish"></select>
           <button type="button" id="tree-submit">Отдать рыбу</button>

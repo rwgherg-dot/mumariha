@@ -30,8 +30,33 @@ export function catchGrade(grades) {
 }
 
 
+// A landed predator leaves fewer of its own species nearby. Use the lake clock
+// and coordinates so a new cast, a rod change or a neighbouring hole won't reset it.
+export function createLocalStocks() {
+  const taken=[];
+  const recovery=180, radius=22;
+  function land(id,point,now) {
+    if(!['pike','zander','burbot'].includes(id))return;
+    taken.push({id,x:point.x,z:point.z,at:now});
+    if(taken.length>12)taken.shift();
+  }
+  function at(point,now) {
+    while(taken.length && now-taken[0].at>=recovery)taken.shift();
+    let remaining=null;
+    for (const f of taken) {
+      const distance=Math.hypot(f.x-point.x,f.z-point.z);
+      if(distance>=radius)continue;
+      const loss=.75*(1-distance/radius)*(1-(now-f.at)/recovery);
+      remaining??={};
+      remaining[f.id]=Math.min(remaining[f.id]??1,1-loss);
+    }
+    return remaining;
+  }
+  return {land,at,reset(){taken.length=0;}};
+}
+
 // The same conditional species distribution drives the real catch and the guide.
-export function contextualCatchShares(tackle,dark,rules,water=null,hotspot=false,deepZone=false,school=null,deepTrophy=false,climate=null) {
+export function contextualCatchShares(tackle,dark,rules,water=null,hotspot=false,deepZone=false,school=null,deepTrophy=false,climate=null,stocks=null) {
   const weights = {...catchShares(tackle, dark, rules)};
   if (hotspot||deepTrophy) {
     let total = 0;
@@ -40,14 +65,19 @@ export function contextualCatchShares(tackle,dark,rules,water=null,hotspot=false
   }
   if(deepZone){let total=0;for(const id of Object.keys(weights))total+=weights[id]*=['zander','berch','burbot','bream','silver-bream','ruff'].includes(id)?1.35:1; if(total>0)for(const id of Object.keys(weights))weights[id]/=total;}
   if (water) {
-    const height = water.bottom-water.depth;
+    const height = Math.max(0,water.bottom-water.depth);
+    // Suspending a bait above the bottom also takes it out of the predators'
+    // feeding layer. Pike range further up the water column than zander.
+    const cover=.35+.65*Math.max(0,Math.min(1,(water.depth-.45)/.85));
     let total = 0;
     for (const id of Object.keys(weights)) {
       const bottomFish = ['bream','silver-bream','burbot','ruff','crucian','berch'].includes(id);
       const highFish = ['bleak','rudd','dace'].includes(id);
-      const factor = bottomFish ? .025+.975*Math.exp(-height/.68)
+      const factor = id==='pike' ? cover*(.25+.75*Math.exp(-Math.max(0,height-.45)/1.04))
+        : id==='zander' ? cover*(.08+.92*Math.exp(-Math.max(0,height-.20)/.71))
+        : bottomFish ? .025+.975*Math.exp(-height/.68)
         : highFish ? .45+1.5*Math.min(1,height/1.6) : 1;
-      total += weights[id] *= factor;
+      total += weights[id] *= factor*(stocks?.[id]??1);
     }
     if (total>0) for (const id of Object.keys(weights)) weights[id] /= total;
   }

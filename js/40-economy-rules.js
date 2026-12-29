@@ -7,8 +7,9 @@ export const MAP_FULL_PRICE = 720;
 export const MAP_PERIOD_MS = 12 * 60 * 60 * 1000;
 const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
 export const HOTSPOT_RATE = 1.12;
-export const NORMAL_GRADES = [645, 255, 90, 10];
-export const HOTSPOT_GRADES = [605, 235, 140, 20];
+// Per thousand takes. Move the difference from trophy classes to common sizes.
+export const NORMAL_GRADES = [695, 255, 45, 5];
+export const HOTSPOT_GRADES = [665, 255, 70, 10];
 
 export function ownedTipUpLimit(counts) {
   return Math.min(MAX_ACTIVE_TIPUPS, Object.values(counts || {}).reduce((sum, n) =>

@@ -210,10 +210,10 @@ export const SUPPLIES = { bloodworm: 14, worm: 9, minnow: 6, feed: 4, ...Object.
 export const FISH_STOCK = {
   'perch': {"name":"Окунь","weight":21,"limits":[0.07,0.35,1,1.8,2.6],"rate":350,"cm":39,"food":"perch"},
   'bream': {"name":"Лещ","weight":11,"limits":[0.25,1.2,3,5,7],"rate":165,"cm":58,"food":"bream"},
-  'pike': {"name":"Щука","weight":7,"limits":[0.45,2.5,7,12,18],"rate":160,"cm":102,"food":"pike"},
-  'burbot': {"name":"Налим","weight":6,"limits":[0.35,1.6,4,7,11],"rate":205,"cm":74,"food":"burbot"},
+  'pike': {"name":"Щука","weight":7,"limits":[0.45,2.5,7,12,18],"rate":105,"cm":102,"food":"pike"},
+  'burbot': {"name":"Налим","weight":6,"limits":[0.35,1.6,4,7,11],"rate":155,"cm":74,"food":"burbot"},
   'roach': {"name":"Плотва","weight":17,"limits":[0.06,0.25,0.65,1.1,1.65],"rate":130,"cm":36,"food":"bream"},
-  'zander': {"name":"Судак","weight":6,"limits":[0.35,1.8,5,9,13],"rate":225,"cm":81,"food":"pike"},
+  'zander': {"name":"Судак","weight":6,"limits":[0.35,1.8,5,9,13],"rate":150,"cm":81,"food":"pike"},
   'ruff': {"name":"Ёрш","weight":8,"limits":[0.02,0.08,0.19,0.3,0.43],"rate":125,"cm":21,"food":"perch"},
   'silver-bream': {"name":"Густера","weight":8,"limits":[0.07,0.29,0.7,1.2,1.7],"rate":165,"cm":34,"food":"bream"},
   'ide': {"name":"Язь","weight":3,"limits":[0.22,1,2.4,4,5.8],"rate":235,"cm":53,"food":"bream"},
@@ -223,7 +223,7 @@ export const FISH_STOCK = {
   'bleak': {"name":"Уклейка","weight":6,"limits":[0.01,0.05,0.1,0.16,0.23],"rate":170,"cm":22,"food":"bream"},
   'crucian': {"name":"Карась","weight":2,"limits":[0.13,0.6,1.5,2.5,3.8],"rate":205,"cm":42,"food":"bream"},
   'chub': {"name":"Голавль","weight":2,"limits":[0.19,0.85,2.1,3.6,5.5],"rate":250,"cm":54,"food":"perch"},
-  'whitefish': {"name":"Сиг","weight":1,"limits":[0.19,0.9,2.2,3.7,5.4],"rate":365,"cm":55,"food":"perch"},
+  'whitefish': {"name":"Сиг","weight":1,"limits":[0.19,0.9,2.2,3.7,5.4],"rate":300,"cm":55,"food":"perch"},
 };
 
 export const CATCH_LABELS = ['Обычная', 'Обычная', 'Трофейная', 'Редкий трофей'];
@@ -289,12 +289,14 @@ const LURE_TARGETS = {
     "ide": 15
   },
   "spoon-heavy": {
-    "zander": 72,
-    "berch": 28
+    "zander": 46,
+    "berch": 34,
+    "perch": 20
   },
   "rapala": {
-    "pike": 62,
-    "perch": 23,
+    "pike": 41,
+    "perch": 34,
+    "berch": 10,
     "zander": 15
   },
   "balance-perch": {
@@ -307,12 +309,16 @@ const LURE_TARGETS = {
     "pike": 12
   },
   "mebaru": {
-    "pike": 83,
-    "zander": 17
+    "pike": 54,
+    "zander": 19,
+    "berch": 12,
+    "perch": 15
   },
   "balance-heavy": {
-    "zander": 65,
-    "pike": 35
+    "zander": 44,
+    "pike": 24,
+    "berch": 20,
+    "perch": 12
   },
   "bloodworm": {
     "roach": 25,
@@ -334,10 +340,11 @@ const LURE_TARGETS = {
     "rudd": 3
   },
   "minnow": {
-    "pike": 46,
-    "zander": 28,
-    "berch": 14,
-    "burbot": 12
+    "pike": 23,
+    "zander": 16,
+    "berch": 20,
+    "perch": 25,
+    "burbot": 16
   }
 };
 // Combine each model's specialty with a shared diet for similar shapes/weights.
@@ -347,15 +354,15 @@ const families = {
  uralka:{roach:17,bream:18,'silver-bream':15,ide:12,chub:10,dace:10,rudd:10,crucian:8},
  devil:{bream:26,'silver-bream':21,ide:14,crucian:17,roach:10,rudd:8,ruff:4},
  spoonLight:{perch:33,berch:15,zander:9,pike:7,whitefish:19,chub:11,dace:6},
- spoonHeavy:{zander:32,berch:24,pike:20,burbot:12,perch:8,whitefish:4},
+ spoonHeavy:{zander:25,berch:28,pike:12,burbot:12,perch:19,whitefish:4},
  balanceLight:{perch:42,berch:24,zander:15,pike:10,whitefish:7,burbot:2},
- balanceHeavy:{pike:36,zander:31,berch:18,burbot:12,perch:3}
+ balanceHeavy:{pike:24,zander:22,berch:22,burbot:12,perch:20}
 };
 const naturalFamilies={
  'hook-16':{roach:24,bleak:15,dace:15,rudd:12,ruff:12,'silver-bream':12,perch:10},
  'hook-14':{roach:15,dace:20,rudd:12,'silver-bream':12,crucian:15,ide:8,whitefish:12,chub:6},
  'hook-12':{bream:19,crucian:20,ide:17,chub:12,whitefish:10,perch:9,burbot:8,rudd:5},
- 'hook-8':{pike:30,zander:27,berch:19,burbot:20,perch:4}
+ 'hook-8':{pike:20,zander:21,berch:22,burbot:18,perch:19}
 };
 function blendTargets(primary, family, share=.45){
  const sum=obj=>Object.values(obj).reduce((a,b)=>a+b,0);
@@ -378,8 +385,12 @@ export function fishWeights(tackle, dark = false) {
   return Object.fromEntries(entries.map(([id,weight])=>[id,total ? weight/total : 0]));
 }
 
+// Honor the original price for fish already in the sled before this update.
+const previousRates = {pike:160, zander:225, burbot:205, whitefish:365};
 export function fishPrice(fish) {
-  return Math.max(1, Math.round(fish.massKg * (FISH_STOCK[fish.id]?.rate || 150)));
+  const legacy=fish.saleId && fish.priceVersion==null && Object.hasOwn(previousRates,fish.id);
+  const rate=legacy ? previousRates[fish.id] : FISH_STOCK[fish.id]?.rate ?? 150;
+  return Math.max(1, Math.round(fish.massKg * rate));
 }
 
 function matchingNod(nod, lure) {
@@ -421,7 +432,8 @@ export function tackleTiming(rig,bait) {
   const sens=rodSensitivityFactor(rod,finesse);
   if(natural){
     const matchingHook=Math.abs(hook.size-(ITEMS[ITEMS[bait]?.hook]?.size??0))<=.15;
-    const naturalSpeed=['bloodworm','maggot','dough','larva','shrimp','corn'].includes(bait)?.74:1;
+    const naturalSpeed=bait==='minnow' ? 1.18 : bait==='fish-cut' ? 1.14 :
+      ['bloodworm','maggot','dough','larva','shrimp','corn'].includes(bait) ? .74 : 1;
     return (matchingHook?.94:1.18)*lineDrag*leaderDrag*sens*naturalSpeed*(1+Math.max(0,(rig.sinker?.weight||.2)-1)*.075*finesse);
   }
   return ROD_LURE_TIMING[rod.action][lure.profile]*(matchingNod(nod,lure)?.91:1.10)*sens*lineDrag*leaderDrag*(lure.profile==='heavy'?1.32:lure.profile==='medium'?1.12:1);

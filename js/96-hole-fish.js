@@ -37,7 +37,7 @@ export function createHoleFish(smallFish,pikeFish){
     if(lake&&time-lake.last<85)return lake;
     lake={last:time,fish:[],pike:null,probe:null,scatter:0,
       nextProbe:time+random(1.2,3.8),lastProbe:-1,
-      huntIn:Math.random()<.42?random(7,19):random(28,78)};
+      huntIn:random(25,75)};
     const count=Math.floor(random(4,8));
     for(let i=0;i<count;i++){
       const fish=smallFish();
@@ -55,7 +55,7 @@ export function createHoleFish(smallFish,pikeFish){
     pike.until=time+random(36,52);
     pike.interest=Math.random();
     lake.pike=pike;
-    lake.huntIn=random(55,105);
+    lake.huntIn=random(90,160);
     return pike;
   }
   function resumePatrol(hole,fish){
@@ -80,6 +80,7 @@ export function createHoleFish(smallFish,pikeFish){
   // and grade match the catch roll. It keeps its size and temperament.
   function claim(lake,rolled,drop){
     if(rolled.id==='pike')return lake.pike??chase(lake,rolled,drop.bottom,drop.depth);
+    if(lake.pike)lake.pike.until=Math.min(lake.pike.until,time);
     const same=lake.fish.filter(f=>!f.readyAt&&!f.bolting&&f.fish.id===rolled.id&&
       f.fish.grade===rolled.grade&&Math.abs(f.y+drop.depth)<1.1);
     const previous=same.find(f=>f.i===lake.lastProbe);
@@ -109,6 +110,7 @@ export function createHoleFish(smallFish,pikeFish){
     const pike=lake.pike;
     if(pike&&pike.fish!==occupied){
       const t=time-pike.visit,dir=pike.direction;
+      pike.chasing=t<6;
       pike.leaving=time>pike.until;
       const y=-bottom+clamp(pike.height+.11*sin(t*.71),.15,bottom-.15);
       const x=pike.leaving?dir*3.6:dir*.76*cos(t*.57);
