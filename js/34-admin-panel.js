@@ -43,7 +43,7 @@ function drawMap(canvas, self, selected, players) {
   if(selected!==self)dot(selected,14,'#bd2938');
 }
 
-export function createAdminPanel(getGame, close, resume) {
+export function createAdminPanel(getGame, close, resume, local=false) {
   const byId=id=>document.getElementById('ad-'+id);
   const notice=document.getElementById('admin-notice');
   const search=byId('search'), reason=byId('reason'), message=byId('message');
@@ -58,7 +58,12 @@ export function createAdminPanel(getGame, close, resume) {
   let page='players', visible=false, roster=[], chosen=null, server=null, previous=null;
   let timer, noticeTimer, confirmAction, busy=false, revision=0, logKey='';
   const status=value=>{byId('status').textContent=value;};
-  const idleText=()=>server?'Общий сервер · действия администраторов записываются':'Серверные команды недоступны до обновления сервера.';
+  if(local){
+    page='world';
+    for(const tab of tabs)tab.hidden=tab.dataset.page!=='world';
+    byId('clock').parentElement.firstChild.textContent='Местное время ';
+  }
+  const idleText=()=>local?'Личные настройки водоёма':server?'Общий сервер · действия администраторов записываются':'Серверные команды недоступны до обновления сервера.';
   function receive(packet) {
     if(packet.type==='admin-notice') {
       const title={fishing:'Клёв',announce:'Объявление',warn:'Предупреждение',remove:'Отключение',time:'Время на водоёме',weather:'Погода'};
@@ -149,7 +154,7 @@ export function createAdminPanel(getGame, close, resume) {
   function render() {
     const g=getGame();
     if(!visible || !g?.admin.allowed)return;
-    byId('online').textContent='В сети '+(roster.length+1)+(server?' / '+server.capacity:'');
+    byId('online').textContent=local?'Офлайн':'В сети '+(roster.length+1)+(server?' / '+server.capacity:'');
     if(page==='players')renderPlayers(g);
     if(page==='log')renderLog();
     if(page==='fishing') {
@@ -162,7 +167,7 @@ export function createAdminPanel(getGame, close, resume) {
       byId('weather').textContent=weather.label;
       if(!timeEdited){timeRange.value=weather.time;byId('time-value').textContent=clock(weather.time);}
       const shared=Boolean(server?.weatherOverride);
-      byId('weather-mode').textContent=shared
+      byId('weather-mode').textContent=local?'Погода изменится только в этой игре.':shared
         ? 'Общая погода · изменения действуют до сброса или перезапуска сервера.'
         : 'Локальная настройка · общая погода доступна после обновления сервера.';
       for(const field of weatherFields){
@@ -177,6 +182,7 @@ export function createAdminPanel(getGame, close, resume) {
       byId('travel-hint').textContent=travelError(g)||'Перемещает только твоего персонажа.';
     }
     for(const button of [...hours,byId('time-apply'),byId('warn'),byId('remove'),byId('send')])button.disabled=!server||busy;
+    if(local)for(const button of [...hours,byId('time-apply')])button.disabled=false;
   }
   function changePage(next) {
     page=next;
@@ -262,7 +268,7 @@ export function createAdminPanel(getGame, close, resume) {
       if(!visible||!g?.admin.allowed||busy)return;
       if(!server?.weatherOverride){
         g.world.setWeatherPreview(key,next);field.edited=false;render();
-        status('Погода изменена локально. Для общей погоды обнови сервер.');
+        status(local?'Погода изменена.':'Погода изменена локально. Для общей погоды обнови сервер.');
         return;
       }
       const what=key==='snow'?'Снег':'Ветер';
@@ -279,6 +285,17 @@ export function createAdminPanel(getGame, close, resume) {
     const minute=btn.dataset.hour==='reset'?null:Number(btn.dataset.hour);
     ask(btn.textContent+'?', 'Время изменится у всех игроков. Суточный цикл продолжится.',async()=>{if(await run('time',{minute}))timeEdited=false;});
   };
+  if(local){
+    const setTime=minute=>{
+      if(!visible||!getGame()?.admin.allowed)return;
+      getGame().world.setLocalMinute(minute);
+      timeEdited=false;
+      render();
+      status(minute===null?'Вернули обычное время.':'Время изменено.');
+    };
+    byId('time-apply').onclick=()=>setTime(Number(timeRange.value));
+    for(const btn of hours)btn.onclick=()=>setTime(btn.dataset.hour==='reset'?null:Number(btn.dataset.hour));
+  }
   byId('send').onclick=()=>{
     const text=message.value.trim();
     if(!text)return status('Напиши объявление.');

@@ -68,9 +68,9 @@ function clamp(value, min, max, fallback) {
   return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 }
 
-export function createStorage({soloBeta = false, onWriteError} = {}) {
+export function createStorage({soloBeta = false, offlineRole = null, onWriteError} = {}) {
   const state = createFreshProfile();
-  const journalKey = soloBeta ? SOLO_KEY : KEY;
+  const journalKey = offlineRole ? 'mumariha.offline.'+offlineRole+'.v1' : soloBeta ? SOLO_KEY : KEY;
   function persist() {
     try { localStorage.setItem(journalKey, JSON.stringify(state)); }
     catch {
@@ -81,7 +81,7 @@ export function createStorage({soloBeta = false, onWriteError} = {}) {
   try {
     // Seed solo play once from the last local journal. Leave account and sync data alone.
     const journal = localStorage.getItem(journalKey);
-    const migrate = soloBeta && journal === null;
+    const migrate = soloBeta && !offlineRole && journal === null;
     const saved = JSON.parse(migrate ? localStorage.getItem(KEY) : journal);
     if (saved && typeof saved === 'object') {
       state.collection=readCollection(saved.collection);

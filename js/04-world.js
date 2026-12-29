@@ -1261,6 +1261,11 @@ export function createWorld(scene,preparedRoadHistory=null) {
       return {...future,...lakeClimate(elapsed+offset,future,sampleWeather(Math.max(0,elapsed+offset-45),override)),time:Math.floor(futureTime),night,visibility,label:weatherLabel({...future,night,visibility})};
     },
     get weatherOverride(){return {...override};},
+    setLocalMinute(minute){
+      if(networkClock)return;
+      clockShift=minute===null?0:minute-fishingTime(elapsed,0);
+      time=fishingTime(elapsed,clockShift);
+    },
     // Legacy relay: the admin can still preview weather locally until deploy.
     setWeatherPreview(key,value){
       if(key==='snow'||key==='wind')override=normalizeWeatherOverride({...override,[key]:value});

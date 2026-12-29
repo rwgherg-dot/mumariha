@@ -36,8 +36,17 @@ import { createGraphics } from './js/33-graphics.js?v=monitor1';
 import { createAdminPanel } from './js/34-admin-panel.js?v=swim1';
 
 const find = (id) => document.getElementById(id);
-// The closed host checks access before importing the game. This only selects gameplay.
-const soloBeta = location.hostname === 'win-mo31rmqk94c.tail850b10.ts.net'
+// The installed edition is served from a version-pinned service worker.
+// The external beta keeps its own activation and never inherits local admin.
+const installed=/\/offline\/play\/[a-f0-9]{40}\/03-game\.js$/.test(new URL(import.meta.url).pathname);
+let offlineRole=null;
+if(installed){
+  const access=await fetch(new URL('./access.json',import.meta.url),{cache:'no-store'});
+  if(access.ok)offlineRole=(await access.json()).role;
+  if(!['player','admin'].includes(offlineRole))throw new Error('Требуется активация офлайн-версии');
+}
+const localAdmin=offlineRole==='admin';
+const soloBeta = installed || location.hostname === 'win-mo31rmqk94c.tail850b10.ts.net'
   || Boolean(find('beta-gate') || document.querySelector('template#game-view'))
   || (new URL(import.meta.url).searchParams.get('v') || '').startsWith('closed-');
 const canvas = find('viewport');
@@ -51,11 +60,19 @@ function warnSaveUnavailable() {
   }
   ui.toast('Не удалось сохранить прогресс в этом браузере', 6500);
 }
-const storage = createStorage({soloBeta, onWriteError: soloBeta ? warnSaveUnavailable : undefined});
+const storage = createStorage({soloBeta, offlineRole, onWriteError: soloBeta ? warnSaveUnavailable : undefined});
 const account = soloBeta ? null : createAccount(document, storage);
 if (soloBeta) {
   for (const button of document.querySelectorAll('[data-account]')) {
-    button.replaceWith(button.querySelector('[data-player-name]'));
+    if(installed&&window.parent!==window){
+      button.removeAttribute('data-account');
+      button.title='К обновлениям';
+      button.onclick=()=>{
+        if(screen==='pause'&&!confirm('Завершить текущую рыбалку и перейти к обновлениям?'))return;
+        storage.flushRentalTime();
+        window.parent.postMessage('mumariha-menu',location.origin);
+      };
+    }else button.replaceWith(button.querySelector('[data-player-name]'));
   }
   for (const label of document.querySelectorAll('[data-online-status]')) {
     if (!saveUnavailable) label.textContent = 'Одиночная игра · прогресс сохраняется в этом браузере';
@@ -71,7 +88,7 @@ const formatMoney = new Intl.NumberFormat('ru-RU', { style: 'currency', currency
 function updateMenuBalance() {
   const level=career(storage.state).level;
   for (const name of document.querySelectorAll('[data-player-name]')) {
-    const player = soloBeta ? (saveUnavailable ? 'Без сохранения' : 'Соло') : account.hasAccount() ? account.playerName() : 'Гость';
+    const player = soloBeta ? (saveUnavailable ? 'Без сохранения' : localAdmin ? 'Админ' : 'Соло') : account.hasAccount() ? account.playerName() : 'Гость';
     name.textContent = player+' · Ур. '+level;
   }
   const cash = Number(storage.state.market?.cash || 0);
@@ -112,7 +129,7 @@ const rodControls=createRodControls(storage,()=>game,ui.toast,()=>{
   if(screen==='gear')updateGear();
 },stopControls);
 let adminReturn = 'playing';
-const desk = createAdminPanel(() => game, () => changeScreen(adminReturn), () => changeScreen('playing'));
+const desk = createAdminPanel(() => game, () => changeScreen(adminReturn), () => changeScreen('playing'), localAdmin);
 function openAdmin() {
   if (!game?.admin.allowed || !['playing','pause'].includes(screen)) return;
   adminReturn = screen;
@@ -188,7 +205,7 @@ function recordStall(total,simulation,render,gap,terrain,worldMs){
 }
 let actionsReturn='playing';
 function changeScreen(next) {
-  if (soloBeta && ['account', 'rooms', 'admin'].includes(next)) return;
+  if (soloBeta && ['account', 'rooms'].includes(next)) return;
   if(rodControls.dialog.open)rodControls.dialog.close();
   if(next==='actions' && screen!=='actions') actionsReturn=screen==='pause'?'pause':'playing';
   if (next === 'admin' && !game?.admin.allowed) return;
@@ -467,6 +484,7 @@ function buildGame(preparedRoadHistory=null) {
   const transport = createTransport(scene, world, spawn, player, equipment, remotePlayers, ui.toast,storage,updateMenuBalance);
   const helicopter = createAdminHelicopter(scene, world, player, ui.toast);
   const admin = createAdminControls(storage, player, transport, helicopter, ui.toast, openAdmin);
+  if(localAdmin)admin.setAllowed(true);
   const holiday=createHoliday(scene,world,storage,account,audio,ui.toast,closeHoliday,updateMenuBalance);
   const network = soloBeta ? null : createPublicMultiplayer({
     onTree:holiday.receive,
