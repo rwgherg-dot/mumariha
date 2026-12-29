@@ -1821,6 +1821,18 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     tipUpStock,
     get state(){return snapshot(true);},
     get frameState(){return snapshot(false);},
+    sonarReading(hole,angle){
+      const bottom=bottomAt(hole);
+      const school=passingSchool(hole.position,{bottom},climate,angle);
+      const here=activeHole===hole;
+      const lure=here && drop && (phase==='waiting'||phase==='bite') ? drop.depth : null;
+      const onLine=here && phase==='reeling' && !fight.landingFrom ? fight : null;
+      const bite=here && phase==='bite' ? hooked : null;
+      const approach=lure!=null && phase==='waiting' && visitor && biteAccum>.7
+        ? Math.min(bottom,lure+.55*(1-biteAccum)/.3) : null;
+      return {bottom,school,lure,approach,time:climate.seconds,
+        fishDepth:onLine?.depth??(bite?lure:null),mass:onLine?.species.massKg??bite?.massKg};
+    },
     drill, drillSite,
     drillTurn,
     cancelDrill,

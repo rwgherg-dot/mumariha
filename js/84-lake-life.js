@@ -19,7 +19,7 @@ export function lakeClimate(t, now, earlier) {
 
 // A lattice of moving shoal centres. Only the nine closest routes can intersect
 // the hole. Vertical position follows local bottom relief, even across a slope.
-export function passingSchool(position, water, climate) {
+export function passingSchool(position, water, climate, angle=0) {
   if (!water || !position) return null;
   const t=climate.seconds, cell=32;
   const x=position.x-.17*t, z=position.z-.09*t;
@@ -30,15 +30,17 @@ export function passingSchool(position, water, climate) {
     const dx=x-(i+.5)*cell-7*Math.sin(seed+t*.012);
     const dz=z-(j+.5)*cell-8*Math.cos(seed+t*.016);
     const distance=Math.hypot(dx,dz);
-    if(distance>=13) continue;
+    if(distance>=13+(angle?water.bottom*Math.tan(angle*Math.PI/360):0)) continue;
     const id=shoals[seed%shoals.length];
     const high=['bleak','rudd','dace'].includes(id);
     const bottom=['bream','silver-bream','ruff'].includes(id);
     const lift=high ? 1.5+.65*Math.sin(seed+t*.03) : bottom ? .18 : .58+.44*Math.sin(seed+t*.032);
     const depth=Math.max(.4,water.bottom-lift*(climate.frost&&wintering.has(id)?.35:1));
-    const density=clamp01((13-distance)/7)*clamp01(1-Math.abs(water.depth-depth)/1.1);
+    // A transducer scans the full water column. A lure attracts only nearby fish.
+    const radius=depth*Math.tan(angle*Math.PI/360);
+    const density=clamp01((13+radius-distance)/7)*(angle?1:clamp01(1-Math.abs(water.depth-depth)/1.1));
     if(density>best) {
-      nearest={id,depth,density};
+      nearest={id,depth,density,seed};
       best=density;
     }
   }

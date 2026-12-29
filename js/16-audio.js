@@ -389,6 +389,17 @@ export function createGameAudio() {
 
   return {
     dragClick,
+    sonarPing(){
+      if(!context||muted||context.state!=='running')return;
+      const osc=context.createOscillator(),gain=context.createGain(),t=context.currentTime;
+      osc.frequency.setValueAtTime(1160,t);
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(.13,t+.006);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+.14);
+      osc.connect(gain).connect(master);
+      osc.onended=()=>{osc.disconnect();gain.disconnect();};
+      osc.start(t);osc.stop(t+.15);
+    },
     firework() { if(context && !muted) fireworkSound(context,master); },
     unlock() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;

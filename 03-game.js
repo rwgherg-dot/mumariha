@@ -15,14 +15,15 @@ import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lakeLife1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
-import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=lakeLife1';
+import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=sonar1';
 import { createEquipment } from './js/10-equipment.js?v=base27r';
 import { createNPCs } from './js/09-fishermen.js?v=splash28';
-import { createGameAudio } from './js/16-audio.js?v=lakeLife1';
-import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=lake28b';
+import { createSonar } from './js/86-sonar.js?v=sonar1';
+import { createGameAudio } from './js/16-audio.js?v=sonar1';
+import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=sonar1';
 import { createAccount } from './js/24-account.js?v=lake28b';
 import { createUI, bindTouch, weight } from './js/15-ui.js?v=lakeLife1';
-import { createMarketUI } from './js/23-market-ui.js?v=lakeLife1';
+import { createMarketUI } from './js/23-market-ui.js?v=sonar1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
@@ -466,7 +467,7 @@ function buildGame(preparedRoadHistory=null) {
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
-    fishingMap,snowTracks,holiday,
+    sonar:createSonar(scene,world,storage,fishing,audio,ui.toast,player),fishingMap,snowTracks,holiday,
     traders: [
       {kind:'cafe',model:scene.getObjectByName('cafe-trader')},
       {kind:'tree',model:holiday.tree},
@@ -518,6 +519,7 @@ function newSession(reset) {
   if (!game) return;
   game.audio.unlock();
   if (reset) {
+    game.sonar.reset();
     game.campLights.reset();
     game.helicopter.reset();
     game.transport.reset();
@@ -847,6 +849,10 @@ function cycleBait(){
 }
 
 const actions = {
+  KeyO: () => game.sonar.toggle(game.player.position),
+  KeyI: () => game.sonar.adjust('gain'),
+  KeyK: () => game.sonar.adjust('zoom'),
+  Digit0: () => game.sonar.adjust('sound'),
   KeyY: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,false)),
   KeyU: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,true)),
   KeyE: interact,
@@ -1228,6 +1234,7 @@ function frame(now) {
       const steerRod=playing && state.phase==='reeling' ? player.travelInput().steer : 0;
       fishing.update(dt, player.position, rodTip, world.surfaceHeight, steerRod, camera.matrixWorld.elements, playing);
       currentFishing = fishing.frameState;
+      if(playing)game.sonar.update(dt,currentFishing,Boolean(mode||game.helicopter.active));
       if(screen==='pause' && now-pauseUpdatedAt>=500){
         updateTripSummary(currentFishing,weather,session.warmth);
         pauseUpdatedAt=now;

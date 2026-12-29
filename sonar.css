@@ -1,0 +1,75 @@
+/* Clear of the rod sight line, fight meter and mobile action buttons. */
+#game #hud .ice-sonar {
+  --beam:#5ee3d6;
+  position:absolute;z-index:4;
+  top:calc(max(18px,env(safe-area-inset-top)) + 68px);
+  left:max(var(--pad),env(safe-area-inset-left),12px);
+  color:#edf9ff;font:500 13px/1.2 var(--sans);font-variant-numeric:tabular-nums;
+  background:linear-gradient(130deg,#203743fa,#0a151ff7);border:1px solid #a1cce646;
+  border-radius:14px;box-shadow:0 6px 20px #02132240;pointer-events:auto;
+  overflow:hidden;box-sizing:border-box;user-select:none;
+}
+#game #hud .ice-sonar[hidden],#game #hud .ice-sonar:not(.deployed) .sonar-body {display:none}
+#game #hud .ice-sonar.deployed {width:clamp(245px,21vw,310px)}
+#game #hud .ice-sonar button {
+  appearance:none;border:0;background:transparent;color:inherit;
+  font:inherit;font-weight:600;cursor:pointer;min-height:36px;
+  padding:0 10px;display:flex;align-items:center;justify-content:center;gap:12px;
+  touch-action:manipulation;white-space:nowrap;letter-spacing:normal;text-transform:none;
+}
+#game #hud .ice-sonar button:hover {background:#bbecff16}
+#game #hud .ice-sonar button:focus-visible {outline:2px solid var(--beam);outline-offset:-3px}
+#game #hud .ice-sonar button:active {background:#bbecff33}
+#game #hud .ice-sonar .sonar-power {
+  width:100%;justify-content:space-between;font-size:12px;min-height:38px;
+}
+#game #hud .ice-sonar .sonar-power span {color:var(--beam);letter-spacing:.06em}
+#game #hud .ice-sonar .sonar-power b {font-weight:500;opacity:.85}
+#game #hud .ice-sonar:not(.deployed) .sonar-power b {
+  border-radius:4px;padding:2px 6px;border:1px solid #93bec96b;
+}
+#game #hud.is-touch .ice-sonar:not(.deployed) .sonar-power b {display:none}
+#game #hud .ice-sonar header,#game #hud .sonar-readout {
+  display:flex;align-items:center;justify-content:space-between;padding:0 11px 8px;
+}
+#game #hud .ice-sonar header strong {font:600 26px/1 var(--display)}
+#game #hud .ice-sonar header span {font-size:12px;color:#c0d5df}
+#game #hud .ice-sonar canvas {
+  display:block;position:static;width:100%;height:auto;aspect-ratio:300/194;
+  background:#061723;pointer-events:none;
+}
+#game #hud .sonar-readout {padding:7px 9px;color:#7feef7;font-size:12px}
+#game #hud .sonar-readout b {color:#ffdc87;font-weight:600}
+#game #hud .ice-sonar nav {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #ffffff20;
+}
+#game #hud .ice-sonar nav button {font-size:12px;padding:0 2px}
+#game #hud .ice-sonar nav button+button {border-left:1px solid #ffffff20}
+#game #hud .ice-sonar [aria-pressed=true] {color:var(--beam)}
+@media(max-width:850px),(max-height:590px) {
+  #game #hud .ice-sonar {
+    left:max(10px,env(safe-area-inset-left));
+    top:calc(max(10px,env(safe-area-inset-top)) + 52px);
+  }
+  #game #hud .ice-sonar.deployed {width:clamp(186px,29vw,228px)}
+  #game #hud .ice-sonar .sonar-power {min-height:32px;font-size:11px}
+  #game #hud .ice-sonar header {padding:0 8px 4px}
+  #game #hud .ice-sonar header strong {font-size:19px}
+  #game #hud .ice-sonar header span,#game #hud .sonar-readout {font-size:11px}
+  #game #hud .sonar-readout {padding:5px 7px}
+  #game #hud .ice-sonar nav button {font-size:10px}
+}
+@media(max-width:680px) and (orientation:portrait) {
+  #game #hud .ice-sonar.deployed {width:min(59vw,228px)}
+  #game #hud:has(.gear-load-panel:not([hidden])) .ice-sonar {top:calc(max(10px,env(safe-area-inset-top)) + 202px)}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  #game #hud .ice-sonar.deployed {width:182px}
+  #game #hud .ice-sonar header {display:inline-flex;position:absolute;top:8px;left:8px;padding:0}
+  #game #hud .ice-sonar header strong {font-size:16px}
+  #game #hud .ice-sonar header span {margin-left:7px;font-size:10px}
+  #game #hud .ice-sonar.deployed .sonar-power span {visibility:hidden}
+  #game #hud .ice-sonar.deployed .sonar-power {padding:0 6px}
+  #game #hud .ice-sonar canvas {height:clamp(70px,26vh,114px)}
+  #game #hud .ice-sonar nav button {min-height:30px}
+}
