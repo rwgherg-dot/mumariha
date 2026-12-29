@@ -1,10 +1,10 @@
-import { createMappedForest } from './58-mapped-forest.js?v=base27r';
-import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=ice28c';
+import { createMappedForest } from './58-mapped-forest.js?v=mobilePerf2';
+import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=mobilePerf2';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=book1';
 import { snowSink, supportPressure, compressionVariation } from './60-snowmobile-contact.js?v=book1';
 import { createSnowImprints } from './61-snow-imprints.js?v=book1';
-import { createSnowfall } from './52-snowfall.js?v=cafeWalk1';
+import { createSnowfall } from './52-snowfall.js?v=mobilePerf2';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { lakeClimate } from './84-lake-life.js';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
@@ -12,9 +12,9 @@ import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDept
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=terrain1';
 
 import { waterOutline } from './18-shoreline.js';
-import { createTerrainStream } from './76-terrain-stream.js?v=ruts1';
+import { createTerrainStream } from './76-terrain-stream.js?v=mobilePerf2';
 import { createSnowGrid, SNOW_FIELDS as F, ploughClumps, snowShoulderHeight,appendDistantSnowIndices } from './78-snow-terrain.js?v=ruts1';
-import { createVillage, createTerrainClearance } from './19-village.js?v=book1';
+import { createVillage, createTerrainClearance } from './19-village.js?v=mobilePerf2';
 import { createRoadHistory,roadHistoryProfile,roadHistoryGLSL } from './79-road-history.js?v=book1';
 import { lodgeOrigin,lodgePoint,lodgePlan,lodgeParkingPoint,lodgeParkingPose,lodgeParkingCount,lodgeSledCount,lodgeSledPose,lodgeOuterDistance,lodgeEdgeBankWeight,lodgeCafeContains } from './63-lodge-layout.js?v=cafeWalk1';
 
@@ -1075,9 +1075,25 @@ export function createWorld(scene,preparedRoadHistory=null) {
     reflectionsEnabled=Boolean(reflections);
     if (reflectionsEnabled) enableEnvironment();
     scene.environment = reflectionsEnabled ? (usingNight&&nightEnvironment?nightEnvironment:environment) : null;
-    setSnowAmount(snow, options.snowQuality);
+    setSnowAmount(snow, options.snowQuality,options);
     materialDetail=Boolean(detail);
-    requestMaterials(materialDetail);
+    if(options.textures!==0)requestMaterials(materialDetail);
+    else if(requestedDetail!=='fallback'){
+      // Invalidate outstanding PBR requests before going back to local maps.
+      requestedDetail='fallback';materialVersion++;
+      for(const [mat,state] of materialState){
+        state.maps=null;
+        mat.map=state.fallback;mat.roughnessMap=null;
+        mat.roughness=mat===ground ? .98 : .67;
+        mat.needsUpdate=true;
+      }
+      for(const name of ['fresh','packed','bank']){
+        snowLayers[name+'Color'].value=snowTexture;
+        snowLayers[name+'Rough'].value=snowTexture;
+        snowLayers[name+'Normal'].value=null;
+      }
+      layers.snow.value=snowTexture;layers.pbr.value=0;
+    }
     materialFiltering=filtering;
     refreshMaterialSettings();
   }

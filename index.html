@@ -34,6 +34,7 @@
       "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=sonar1",
       "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=sonar1",
       "./js/84-lake-life.js": "./js/84-lake-life.js?v=sonar1",
+      "./js/86-sonar.js?v=sonar1": "./js/86-sonar.js?v=mobilePerf2",
       "three": "./assets/vendor/three.module.min.js",
      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
     }
@@ -49,7 +50,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" src="./03-game.js?v=sonar1"></script>
+  <script id="game-module" type="module" src="./03-game.js?v=mobilePerf2"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -532,6 +533,7 @@
         <div class="graphics-scroll">
           <label class="graphics-row" for="graphics-preset">Качество
             <select id="graphics-preset">
+              <option value="phone">Телефон · экономный</option>
               <option value="fast">Плавность</option>
               <option value="medium">Баланс</option>
               <option value="high">Высокое</option>
@@ -543,6 +545,10 @@
           </label>
           <details class="graphics-row"><summary>Диагностика FPS</summary>
             <p id="frame-report" style="white-space:pre-line"></p>
+          </details>
+          <details class="graphics-row"><summary>Если игра замирает</summary>
+            <p>Начни с режима «Телефон · экономный». Если рывки видны при поворотах, поставь 1–2 дальних участка за кадр. Берег вдали будет появляться постепенно. Для экономии памяти выбери лёгкие текстуры до начала рыбалки и перезагрузи игру.</p>
+            <p>При низком FPS уменьши лимит пикселей и дальность леса. При скачках разрешения отключи авторазрешение. Частота анимации рыбаков не влияет на поклёвки и управление.</p>
           </details>
           <div id="graphics-controls"></div>
           <details class="graphics-row"><summary>Авторы моделей деревьев</summary><p><a href="https://sketchfab.com/3d-models/low-poly-winter-tree-pack-824b124215fe4e459b895c9a5ff6f5a5" target="_blank" rel="noopener">Winter Tree Pack — 99.Miles</a> · CC BY 4.0</p><p><a href="https://sketchfab.com/3d-models/realistic-hd-norway-spruce-1743-652321a0e80c4bb3a36dbe6c9542e3cb" target="_blank" rel="noopener">Norway Spruce — PlantCatalog</a> · CC BY 4.0</p></details>

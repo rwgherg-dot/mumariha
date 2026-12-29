@@ -161,6 +161,7 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
   const depthText=find('header strong'),batteryText=find('header span');
   function label(el,value){if(el.textContent!==value)el.textContent=value;}
   let hole=null,unit=null,item=null,seconds=0,nextScan=0,lastEcho=-10,lastPing=-10;
+  let mirror=true;
   let gain=1,zoom=false,sound=true,charge=1,savedAt=0;
   const batteryKey=()=> 'mumariha.sonar.'+item.id;
   function saveBattery(){
@@ -211,14 +212,14 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
   const equipped=()=>ITEMS[storage.state.market.equipped.sonar];
   function liveScreen(s){
     paint(canvas,history,profile,zoom,gain);
-    unit.userData.display.material.map.needsUpdate=true;
+    if(mirror)unit.userData.display.material.map.needsUpdate=true;
     const depth=s.fishDepth??s.lure;
     if(zoom && depth!=null && depth<s.bottom-2){
       const ctx=canvas.getContext('2d');
       ctx.fillStyle='#061521';ctx.fillRect(4,4,126,17);
       ctx.fillStyle='#96faff';ctx.textAlign='left';ctx.font='bold 11px sans-serif';
       ctx.fillText('↑ Выше экрана',10,16);
-      unit.userData.display.material.map.needsUpdate=true;
+      if(mirror)unit.userData.display.material.map.needsUpdate=true;
     }
   }
   function toggle(position){
@@ -238,6 +239,7 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
       units.set(item.id,model);
     }
     unit=units.get(item.id);
+    unit.userData.display.visible=mirror;
     unit.position.copy(h.position);
     unit.rotation.y=Math.atan2(position.x-h.position.x,position.z-h.position.z);
     scene.add(unit);
@@ -296,5 +298,8 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
     button.onclick=()=>{button.blur();adjust(button.dataset.option);};
   }
   window.addEventListener('pagehide',saveBattery);
-  return {toggle,update,adjust,reset};
+  return {toggle,update,adjust,reset,setMirror(enabled){
+    mirror=Boolean(enabled);
+    if(unit)unit.userData.display.visible=mirror;
+  }};
 }

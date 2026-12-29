@@ -1359,7 +1359,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     vertexColors:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   root.add(new T.Points(haloG,haloMat));
 
+  let lightingLevel=2;
   function applyGraphics(options){
+    lightingLevel=options.villageLights??2;
     const anisotropy=options.filtering||1,detail=!!options.detail;
     for(const entry of m.scans){
       const {mat,maps}=entry;entry.detail=detail;entry.anisotropy=anisotropy;
@@ -1388,7 +1390,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
     for(const fixture of lightFixtures){
       const {light,intensity,dayFloor}=fixture;
-      light.visible=localLightsActive&&(closeLightsActive||wideLight(fixture));
+      light.visible=lightingLevel>0&&localLightsActive&&((lightingLevel===2&&closeLightsActive)||wideLight(fixture));
       light.intensity=intensity*(dayFloor+(1-dayFloor)*darkness);
     }
     m.bulb.emissiveIntensity=.48+.72*darkness;
@@ -1402,7 +1404,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   async function prepareLighting(compile){
     const saved=lightFixtures.map(({light})=>light.visible);
     try{
-      for(const level of [2,1,0]){
+      for(const level of [2,1,0].filter(n=>n<=lightingLevel)){
         for(const fixture of lightFixtures)fixture.light.visible=level===2||level===1&&wideLight(fixture);
         await compile(level);
       }

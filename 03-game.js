@@ -5,20 +5,20 @@ import { createBookReader } from './js/83-table-menu.js?v=book1';
 import { coolDown } from './js/67-cafe.js?v=book1';
 import { lodgeServiceApproach } from './js/63-lodge-layout.js?v=cafeWalk1';
 import { createHoliday } from './js/49-holiday.js?v=splash28';
-import { createSnowTracks } from './js/44-snow-tracks.js?v=book1';
+import { createSnowTracks } from './js/44-snow-tracks.js?v=mobilePerf2';
 import { createFishingMap } from './js/39-map.js?v=betaBalance1';
 import { createCatchView } from './js/31-catch.js?v=lakeLife1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
-import { createWorld } from './js/04-world.js?v=lakeLife1';
+import { createWorld } from './js/04-world.js?v=mobilePerf2';
 import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=lakeLife1';
 import { createPublicMultiplayer } from './js/26-public-network.js?v=compact1';
 import { createTransport } from './js/11-transport.js?v=lake28a';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=sonar1';
 import { createEquipment } from './js/10-equipment.js?v=base27r';
-import { createNPCs } from './js/09-fishermen.js?v=splash28';
-import { createSonar } from './js/86-sonar.js?v=sonar1';
+import { createNPCs } from './js/09-fishermen.js?v=mobilePerf2';
+import { createSonar } from './js/86-sonar.js?v=mobilePerf2';
 import { createGameAudio } from './js/16-audio.js?v=sonar1';
 import { createStorage, SNOWMOBILE_RENTAL } from './js/17-storage.js?v=sonar1';
 import { createAccount } from './js/24-account.js?v=lake28b';
@@ -27,7 +27,7 @@ import { createMarketUI } from './js/23-market-ui.js?v=sonar1';
 import { createAdminControls } from './js/28-admin.js?v=winter2';
 import { createAdminHelicopter } from './js/27-helicopter.js?v=winter2';
 
-import { createGraphics } from './js/33-graphics.js?v=book1';
+import { createGraphics } from './js/33-graphics.js?v=mobilePerf2';
 
 import { createAdminPanel } from './js/34-admin-panel.js?v=betaBalance1';
 
@@ -145,11 +145,15 @@ function stopControls() {
 }
 
 // CPU wall times only. Never force a synchronous GPU readback.
-let frameEnd=0,slowest=0,stalls=0,lastStall='';
-function recordStall(total,simulation,render,gap){
+let frameEnd=0,slowest=0,stalls=0,lastStall='',peakStall='';
+function recordStall(total,simulation,render,gap,terrain,worldMs){
   stalls++;
-  slowest=Math.max(slowest,total);
-  lastStall='Последний кадр · '+Math.round(total)+' мс\nИгра · '+Math.round(simulation)+' мс\nВызов отрисовки · '+Math.round(render)+' мс\nМежду кадрами · '+Math.round(gap)+' мс';
+  const breakdown='Мир и лес · '+Math.round(worldMs)+' мс\nПодготовка рельефа · '+Math.round(terrain)+' мс';
+  if(total>=slowest){
+    slowest=total;
+    peakStall=breakdown+'\nИгра целиком · '+Math.round(simulation)+' мс · отрисовка · '+Math.round(render)+' мс · пауза между кадрами · '+Math.round(gap)+' мс';
+  }
+  lastStall='Последняя задержка · '+Math.round(total)+' мс\nИгра · '+Math.round(simulation)+' мс\nВызов отрисовки · '+Math.round(render)+' мс\nМежду кадрами · '+Math.round(gap)+' мс';
 }
 let actionsReturn='playing';
 function changeScreen(next) {
@@ -180,7 +184,7 @@ function changeScreen(next) {
   root.classList.toggle('menu-background', menuBackground);
   frameEnd=0;
   if(next==='graphics')find('frame-report').textContent=stalls
-    ? 'За сеанс · '+stalls+' задержек от 100 мс. Максимум · '+Math.round(slowest)+' мс\n'+lastStall
+    ? 'За сеанс · '+stalls+' задержек от 100 мс. Максимум · '+Math.round(slowest)+' мс\n'+peakStall+'\n\n'+lastStall
     : 'За сеанс не было задержек от 100 мс во время игры.';
   const readingChanged=(screen==='cafe')!==(next==='cafe');
   screen = next;
@@ -1109,6 +1113,7 @@ applySettings();
 window.addEventListener('account-profile-updated', () => applySettings(game?.player, game?.audio));
 window.addEventListener('resize', resize);
 window.addEventListener('blur', stopControls);
+document.addEventListener('visibilitychange',()=>{frameEnd=0;if(game)game.previousTime=null;});
 let mouseCaptured = false;
 document.addEventListener('pointerlockchange', () => {
   const wasCaptured = mouseCaptured;
@@ -1171,6 +1176,7 @@ function frame(now) {
     const playing = screen === 'playing';
     storage.tickRental(elapsed,game.sessionStarted&&!document.hidden&&!["start","loading","site"].includes(screen)&&elapsed<5000);
     const started=playing?performance.now():0;
+    let worldMs=0;
     const menuActive = screen === 'admin' || screen === 'pause' || screen === 'settings' || screen === 'graphics'
       || (screen === 'records' && recordsReturn === 'pause')
       || (screen === 'account' && accountReturn === 'pause')
@@ -1213,7 +1219,9 @@ function frame(now) {
     player.getForward(forward);
     player.getRodTip(rodTip);
     if (simulationActive) {
+      const worldStart=performance.now();
       world.update(dt, camera,transport.getRenderRoster());
+      worldMs=performance.now()-worldStart;
       weather = world.state;
       transport.updateSled(dt, forward);
       gear=equipment.state;
@@ -1295,6 +1303,7 @@ function frame(now) {
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
     const drawStart=playing?performance.now():0;
     // Limit GPU work only. Never skip controls, bites or network updates.
+    graphics.terrainMs=0;
     if (graphics.shouldRender(now, screen)) {
       if (graphics.adapt(now, screen)) resize();
       if (screen === 'specimen') game.catchView.draw(renderer, now);
@@ -1306,7 +1315,7 @@ function frame(now) {
       const end=performance.now();
       const gap=frameEnd?Math.max(0,started-frameEnd):0;
       const total=gap+end-started;
-      if(total>=100)recordStall(total,drawStart-started,end-drawStart,gap);
+      if(total>=100)recordStall(total,drawStart-started,end-drawStart,gap,graphics.terrainMs,worldMs);
       frameEnd=end;
     }
   }

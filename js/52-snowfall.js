@@ -213,6 +213,7 @@ export function createSnowfall(scene,shelter=null) {
     return { mesh, geometry, uniforms, layer };
   });
   let quality=0, amount=100, visualSnow=0, visualWind=0, initialized=false;
+  let farFlakes=true,litSnow=true;
   let scanAt=-Infinity, candidates=[];
   const position=new THREE.Vector3(), target=new THREE.Vector3();
   function sampleLights(time,camera){
@@ -245,7 +246,13 @@ export function createSnowfall(scene,shelter=null) {
       common.windTravel.value.set(0,0);common.fallTime.value=0;
       common.weatherTime.value=0;initialized=false;scanAt=-Infinity;candidates=[];
     },
-    setSnowAmount(percent,level=0){
+    setSnowAmount(percent,level=0,options={}){
+      farFlakes=options.distantFlakes!==0;
+      litSnow=options.litSnow!==0;
+      if(!litSnow){
+        candidates=[];scanAt=-Infinity;
+        for(const lamp of common.lampPosition.value)lamp.w=0;
+      }
       amount=THREE.MathUtils.clamp(Number.isFinite(percent)?percent:100,0,100);
       quality=THREE.MathUtils.clamp(Math.round(level)||0,0,3);
       common.quality.value=quality;
@@ -276,14 +283,14 @@ export function createSnowfall(scene,shelter=null) {
       common.light.value=light;
       for(let i=0;i<volumes.length;i++){
         const {mesh,geometry,uniforms,layer}=volumes[i];
-        const count=snowDrawCount(i,quality,visualSnow,amount);
+        const count=i===2&&!farFlakes?0:snowDrawCount(i,quality,visualSnow,amount);
         // Fade the last few percent of the draw range to avoid popping when
         // density changes. Use a fractional cutoff in the shader.
         uniforms.countFade.value=count/layer.max;
         geometry.setDrawRange(0,count);
         mesh.visible=count>0;
       }
-      if(visualSnow>.006 && amount>0)sampleLights(common.weatherTime.value,camera);
+      if(litSnow && visualSnow>.006 && amount>0)sampleLights(common.weatherTime.value,camera);
     }
   };
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {cameraRadius} from './76-terrain-stream.js?v=stream7';
+import {cameraRadius} from './76-terrain-stream.js?v=mobilePerf2';
 import { GLTFLoader } from '../assets/vendor/three-addons/loaders/GLTFLoader.js';
 
 // 128 × 128 mask traced from the player's marked-up gameplay map.
@@ -101,7 +101,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     if(nearby){nearby.count=0;nearby.visible=false;}
   }
   function limit(){
-    if(!options.detail||options.trees<75)return 0;
+    if(options.nearTrees===0||!options.detail||options.trees<75)return 0;
     return mobile?(options.trees>=90?4:0):(options.trees>=90?16:8);
   }
   function loadNear(){
@@ -166,16 +166,30 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     if(!lowLoaded||(!camera&&!options.extreme&&!options.cinematic))return;
     const {x,z}=camera?.position??{x:0,z:0};
     // The farthest visible point is a corner of the far plane.
-    const radius=options.extreme||options.cinematic?Infinity:
-      cameraRadius(camera);
+    const radius=options.woods||((options.extreme||options.cinematic)?Infinity:cameraRadius(camera));
     if(!force&&Math.abs(x-lastX)<12&&Math.abs(z-lastZ)<12&&radius===lastRadius)return;
     lastX=x;lastZ=z;lastRadius=radius;
+    const queued=[];
     for(const cell of cells){
       const dx=Math.max(0,cell.minX-x,x-cell.maxX),dz=Math.max(0,cell.minZ-z,z-cell.maxZ);
-      const range=radius+(cell.mesh?120:56);
-      const wanted=(cell.lodgeLandscape||options.trees>0)&&dx*dx+dz*dz<=range*range;
-      if(wanted&&!cell.mesh)attach(cell);
+      const range=radius+(options.woods?(cell.mesh?20:5):(cell.mesh?120:56));
+      const d2=dx*dx+dz*dz;
+      const wanted=(cell.lodgeLandscape||options.trees>0)&&d2<=range*range;
+      if(wanted&&!cell.mesh){
+        if(!options.stream||d2<90*90)attach(cell);
+        else {cell.priority=d2;queued.push(cell);}
+      }
       if(!wanted&&cell.mesh)detach(cell);
+    }
+    if(queued.length){
+      queued.sort((a,b)=>a.priority-b.priority);
+      const deadline=performance.now()+1.5;
+      let i=0;
+      while(i<queued.length && i<options.stream){
+        attach(queued[i++]);
+        if(performance.now()>deadline)break;
+      }
+      if(i<queued.length)lastRadius=-1;
     }
   }
   function apply(next){

@@ -231,7 +231,7 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
       return;
     }
     if(now<next)return;
-    next=now+(width>=1024?32:width>=640?48:85);
+    next=now+(options.mirrorHz?1000/options.mirrorHz:width>=1024?32:width>=640?48:85);
     renderer.getDrawingBufferSize(size);
     const w=Math.min(width,size.x),h=Math.max(1,Math.round(w/camera.aspect));
     if(!w)return;

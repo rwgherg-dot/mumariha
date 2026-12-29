@@ -229,7 +229,7 @@ export function createNPCs(scene, world, spawn = [0, 0]) {
   const origin = Array.isArray(spawn) ? spawn : [spawn.x, spawn.z];
   const group = [];
   const tip = new THREE.Vector3();
-  let clock = 0;
+  let clock = 0,range=0,interval=0,animationTime=0;
 
   function nearest(position, limit) {
     let npc = null;
@@ -256,6 +256,11 @@ export function createNPCs(scene, world, spawn = [0, 0]) {
   }
 
   return {
+    applyGraphics(options){
+      range=options.npcRange||0;
+      interval=options.npcHz?1/options.npcHz:0;
+      animationTime=interval;
+    },
     isOccupied(x, z, spacing = 3) {
       return group.some(({ hole }) => Math.hypot(hole.x - x, hole.z - z) < spacing);
     },
@@ -282,8 +287,13 @@ export function createNPCs(scene, world, spawn = [0, 0]) {
       clock += dt;
       const talkative = nearest(position, 8);
       if (talkative && clock > talkative.npc.remarkAt) say(talkative.npc, 'talk');
+      animationTime+=dt;
+      if(animationTime+.0001<interval)return;
+      dt=animationTime;animationTime=0;
       for (const [index, npc] of group.entries()) {
         npc.elapsed += dt;
+        npc.root.visible=!range||npc.root.position.distanceToSquared(position)<range*range;
+        if(!npc.root.visible)continue;
         const t = npc.elapsed + index * 2.04;
         const activity = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 0.17 + index));
         const occasionalPull = Math.pow(Math.max(0, Math.sin(t * 0.39 + Math.sin(t * 0.11))), 18);

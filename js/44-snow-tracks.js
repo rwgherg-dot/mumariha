@@ -79,7 +79,7 @@ function boots(scene,world,clock){
   mat.customProgramCacheKey=()=>'snow-boots-relief-v4';
   const mesh=new THREE.Mesh(geo,mat);
   mesh.name='Следы ботинок';mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;mesh.renderOrder=3;scene.add(mesh);
-  let next=0,oldest=0,count=0,dirty=false,rangeDirty=false;
+  let limit=capacity,next=0,oldest=0,count=0,dirty=false,rangeDirty=false;
   const dates=new Float32Array(capacity),materials=[mat,mat];
   const buckets=new Map(),slotKeys=new Array(capacity),centers=new Float32Array(capacity*2),reproject=new Set(),BUCKET=4;
   const key=(x,z)=>Math.floor(x/BUCKET)+':'+Math.floor(z/BUCKET);
@@ -125,6 +125,7 @@ function boots(scene,world,clock){
     rangeDirty=false;
   }
   function stamp(x,z,yaw,side=0){
+    if(!limit)return;
     if(world.isIce(x,z)||world.canImprint?.(x,z)===false)return;
     const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
     const cx=x+rx*side,cz=z+rz*side;if(world.isIce(cx,cz)||world.canImprint?.(cx,cz)===false)return;
@@ -140,10 +141,15 @@ function boots(scene,world,clock){
     project(next);
     for(const name of ['trailBirth','trailOpacity'])geo.attributes[name].addUpdateRange(start,V);
     dates[next]=clock.value;
-    if(count===capacity)oldest=(oldest+1)%capacity;else count++;
+    if(count===limit){if(limit<capacity)forget(oldest);oldest=(oldest+1)%capacity;}else count++;
     next=(next+1)%capacity;dirty=rangeDirty=true;
   }
   return {stamp,changed,
+    setLimit(value){
+      limit=value??capacity;
+      while(count>limit){forget(oldest);oldest=(oldest+1)%capacity;count--;}
+      updateRange();
+    },
     flush(){
       while(count&&Math.fround(clock.value)-dates[oldest]>=life+.01){forget(oldest);oldest=(oldest+1)%capacity;count--;rangeDirty=true;}
       for(const slot of reproject)project(slot);reproject.clear();
@@ -225,6 +231,7 @@ export function createSnowTracks(scene,world){
   }
   const sledActive=s=>Boolean(s&&(s.speed>.045||s.tow==='vehicle'||s.tow==='hand'));
   return {
+    setFootLimit:foot.setLimit,
     update(dt,weather,local,roster=[]){
       if(!(dt>0))return;
       clock.value+=dt*(.72+3.1*(weather?.snowfall||0)**2+5.3*(weather?.storm||0));

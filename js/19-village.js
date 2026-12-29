@@ -1,4 +1,4 @@
-import { createShoreLodge } from './63-shore-lodge.js?v=book1';
+import { createShoreLodge } from './63-shore-lodge.js?v=mobilePerf2';
 import { lodgePoint,lodgePlan,lodgePackingWeight,lodgeEdgeBankWeight } from './63-lodge-layout.js?v=cafeWalk1';
 import * as THREE from 'three';
 
