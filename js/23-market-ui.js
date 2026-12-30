@@ -554,8 +554,7 @@ export function createMarketUI(document, storage, close, getTipUpStock=()=>null)
         if (storage.buy(item.id)) announce((item.slot==='nod' ? 'Кивок установлен · ' : 'Куплено · ') + item.name);
       }, Boolean(requirement) || market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999) || (item.slot === 'tipup' && (market.tipupCounts?.[item.id] || 0) >= MAX_ACTIVE_TIPUPS));
       if(requirement){
-        const progress=requirement.split(' · ')[1];
-        buyButton.textContent=progress?'Улов после эхолота · '+progress:'Сначала купи эхолот';
+        buyButton.textContent=requirement;
         buyButton.title=requirement;
       }
     }
