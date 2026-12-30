@@ -160,9 +160,9 @@ for (const item of TACKLE) {
 TACKLE.push(
   {id:'ice-camera',slot:'camera',name:'Подводная камера «Омут 7»',price:6900,
     description:'Камера с подсветкой и монитором на подставке. На льду видно, как рыба подходит к приманке. Направление и глубину задаёшь вручную. В комплекте кабель и датчик.'},
-  {id:'sonar-20',slot:'sonar',name:'Эхолот «Плёс 20»',price:1950,angle:20,hz:5,minutes:25,trim:0x42c7b5,
+  {id:'sonar-20',slot:'sonar',name:'Эхолот «Плёс 20»',price:1800,angle:20,hz:5,minutes:25,trim:0x42c7b5,
     description:'Узкий луч 20° для точной работы под лункой. 5 замеров в секунду, 25 минут работы. Видно дно, приманку и проходящую рыбу.'},
-  {id:'sonar-40',slot:'sonar',name:'Эхолот «Плёс 40»',price:3200,angle:40,hz:10,minutes:40,trim:0xff9d46,
+  {id:'sonar-40',slot:'sonar',name:'Эхолот «Плёс 40»',price:3000,angle:40,hz:10,minutes:40,trim:0xff9d46,
     description:'Широкий луч 40° замечает стаю раньше. 10 замеров в секунду, 40 минут работы. Удобно следить за быстрой проводкой.'}
 );
 const shelfIndex = {};

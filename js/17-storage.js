@@ -220,8 +220,12 @@ export function createStorage({soloBeta = false, offlineRole = null, onWriteErro
     return true;
   }
   const hasSonar=()=>market.owned.some(id=>ITEMS[id]?.slot==='sonar');
+  // The account may receive or lose developer permissions after startup.
+  // Never infer privileges from cash or persist them in a save.
+  let sessionAdmin=false;
+  function setSessionAdmin(allowed){sessionAdmin=allowed===true;}
   function cameraRequirement() {
-    if(offlineRole==='admin'||market.owned.includes('ice-camera'))return '';
+    if(offlineRole==='admin'||sessionAdmin||market.owned.includes('ice-camera'))return '';
     if(!hasSonar())return 'Сначала купи любой эхолот и сохрани ещё '+CAMERA_CATCHES+' рыб в корыто.';
     const count=Math.max(0,state.fishCount-(market.sonarStart??0));
     return count<CAMERA_CATCHES?'После покупки эхолота сохрани улов в корыто · '+count+' из '+CAMERA_CATCHES:'';
@@ -447,7 +451,7 @@ export function createStorage({soloBeta = false, offlineRole = null, onWriteErro
   }
 
   const actions=createCareerActions(state,ITEMS,save,()=>writesLocked,rentalStatus);
-  return { ...actions, state, cameraRequirement, cafeRequest, deliverFish, sellOthers, payCafe, setRentalServerTime, rentalStatus, tickRental, flushRentalTime, hasRentalTime, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, currentRod, storeRod, chooseRod, getRig, applyRemote, onSave(callback) { onSave = callback; } };
+  return { ...actions, state, setSessionAdmin, cameraRequirement, cafeRequest, deliverFish, sellOthers, payCafe, setRentalServerTime, rentalStatus, tickRental, flushRentalTime, hasRentalTime, rentSnowmobile, returnSnowmobile, payRentalDebt, lockWrites(){writesLocked=true;}, confirmDonation, equipSkin, treeGift, buyMap, keepMinnow, grantAdminBalance() { if (market.cash < 1000000000) {market.cash = 1000000000; save();} }, addCatch, setSetting, sell, buy, equip, setBait, consumeSupply, currentRod, storeRod, chooseRod, getRig, applyRemote, onSave(callback) { onSave = callback; } };
 }
 
 function validCatch(fish) {

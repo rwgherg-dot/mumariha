@@ -23,6 +23,7 @@ export function createAdminControls(storage,player,transport,helicopter,toast,op
     setWheelie(value){transport.setWheelie(allowed&&mode==='driver'&&value);},
     setAllowed(value) {
       allowed=value===true;
+      storage.setSessionAdmin(allowed);
       document.getElementById('admin-menu').hidden=!allowed;
       helicopter.setAllowed(allowed);transport.setAdmin(allowed);player.setAdmin(allowed);
       if(allowed)storage.grantAdminBalance();else {dancing=false;transport.setWheelie(false);}

@@ -507,6 +507,7 @@ function buildGame(preparedRoadHistory=null) {
     getToken: () => account.sessionToken(),
     onPermissions(allowed) {
       admin.setAllowed(allowed);
+      if(screen==='market')marketUI.refreshStock();
       if (!allowed) {
         if (screen === 'admin') changeScreen(adminReturn);
         desk.reset();

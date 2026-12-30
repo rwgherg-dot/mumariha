@@ -550,9 +550,14 @@ export function createMarketUI(document, storage, close, getTipUpStock=()=>null)
     if (item.id==='minnow' && deployed?.reserved) node('p','Свободно '+deployed.free+' · на жерлицах '+deployed.reserved+'. Если снять жерлицу до поклёвки, живец вернётся в запас.',detail);
     else if (item.slot === 'supply') node('p', 'В запасе ' + market.supplies[item.id] + ' шт.', detail);
     if (kind === 'shop' && (item.slot === 'supply' || (item.slot === 'tipup' && item.price > 0) || !owned(item.id))) {
-      button(detail, (item.slot === 'tipup' ? 'Купить 1 шт. · ' : item.slot === 'nod' ? 'Купить и установить · ' : 'Купить · ') + price(item.price), () => {
+      const buyButton=button(detail, (item.slot === 'tipup' ? 'Купить 1 шт. · ' : item.slot === 'nod' ? 'Купить и установить · ' : 'Купить · ') + price(item.price), () => {
         if (storage.buy(item.id)) announce((item.slot==='nod' ? 'Кивок установлен · ' : 'Куплено · ') + item.name);
       }, Boolean(requirement) || market.cash < item.price || (item.slot === 'supply' && market.supplies[item.id] + item.quantity > 9999) || (item.slot === 'tipup' && (market.tipupCounts?.[item.id] || 0) >= MAX_ACTIVE_TIPUPS));
+      if(requirement){
+        const progress=requirement.split(' · ')[1];
+        buyButton.textContent=progress?'Улов после эхолота · '+progress:'Сначала купи эхолот';
+        buyButton.title=requirement;
+      }
     }
     if (item.slot !== 'supply' && item.slot !== 'chart' && owned(item.id)) {
       const equipped = market.equipped[item.slot] === item.id && (item.slot!=='lure'||market.bait==='jig');
