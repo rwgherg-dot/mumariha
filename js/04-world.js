@@ -563,9 +563,7 @@ function makeSnowTexture() {
       const v = y / size;
       const drift = noise(u * 17 + v * 5, v * 52) * 0.6 + noise(u * 41 - v * 8, v * 90) * 0.4;
       const grain = (rng() - 0.5) * 9;
-      // Asymmetric wind-packed lips with a narrow bright edge.
-      const crest = Math.sin(6.283185*(v*29+u*4+drift*1.8));
-      const shade = 216 + drift*31 + grain + 13*crest**8 - 7*crest;
+      const shade = 220 + drift * 28 + grain;
       const i = (y * size + x) * 4;
       image.data[i] = shade;
       image.data[i + 1] = shade + 2;
