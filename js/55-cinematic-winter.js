@@ -224,9 +224,9 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
     scene.fog.density*=1+.33*options.haze/100*warm*light;
     scene.environmentIntensity*=.95+.12*light;
   }
-  function capture(renderer,camera,now,minDelay=0) {
+  function capture(renderer,camera,now,minDelay=0,suspended=false) {
     if(!width)return;
-    if(camera.position.y<.035) {
+    if(suspended||camera.position.y<.035) {
       uniforms.mirrorReady.value=0;
       next=0;
       return;

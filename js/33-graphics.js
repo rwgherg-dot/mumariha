@@ -68,7 +68,7 @@ const groups = [
     ['pixels','Лимит пикселей 3D',[[0,'Без лимита'],[400,'0,4 Мп'],[600,'0,6 Мп'],[900,'0,9 Мп'],[1200,'1,2 Мп'],[2000,'2 Мп']]],
     ['stream','Дальние участки за кадр',[[1,'1'],[2,'2'],[3,'3'],[6,'6'],[0,'Без лимита']]],
     ['relief','Детальный рельеф',[[45,'45 м'],[65,'65 м'],[95,'95 м'],[125,'125 м']]],
-    ['textures','Текстуры снега и льда',[[0,'Лёгкие'],[1,'Полные 1K']]],
+    ['textures',mobile?'Текстуры льда':'Текстуры снега и льда',[[0,'Лёгкие'],[1,'Полные 1K']]],
     ['liveSonar','Экран эхолота на льду',[[0,'Только панель'],[1,'Дублировать в 3D']]],
   ]],
   ['Окружение', [
@@ -111,7 +111,7 @@ const groups = [
     ['focus', 'Фокус по центру', [[0,'Выкл.'],[1,'Мягкий'],[2,'Портретный']]],
   ]],
   ['Качество изображения', [
-    ['shadows', 'Тени', [[0, 'Выкл.'], [512, 'Низкие'], [1024, 'Средние'], [2048, 'Высокие']]],
+    ['shadows', 'Тени', [[0, 'Выкл.'], [512, 'Низкие'], [1024, 'Средние'], [2048, mobile?'Высокие · до 1024':'Высокие']]],
     ['aa', 'Сглаживание MSAA', toggle],
     ['filtering', 'Фильтрация текстур', [[1, 'Обычная'], [2, '2×'], [4, '4×'], [8, '8×']]],
   ]],
@@ -239,12 +239,20 @@ export function createGraphics(onChange) {
   if (!settings.extreme) settings.cinematic = 0;
   const initialAA = settings.aa;
   const budget=createFrameBudget();
+  document.addEventListener('visibilitychange',()=>{
+    budget.restart();
+    slowFrames=drawGap=lastDraw=worst=frames=0;
+    sampleStart=performance.now();
+  });
   const previousView=new Quaternion();
   const shadowView={padding:0,shadowRadius:96},mirrorView={padding:64,mirror:true,shadowRadius:0};
   // This layer never gets serialized or fed back into a preset.
   const runtime=Object.create(settings);
   let nextShadow=0,viewAt=0,motionUntil=0,appliedLevel=-1,appliedMotion=false;
-  let lastFps=0,lastWorst=0,worst=0,lastDraw=0;
+  // Emergency fallback also covers saved manual profiles. It never writes
+  // to storage, recompiles materials or changes the simulation time step.
+  let rescue=false,slowFrames=0,stableMs=0,rescues=0;
+  let drawGap=0,lastFps=0,lastWorst=0,worst=0,lastDraw=0;
   let manual=saved?.beforeAuto;
   // Accept only persisted values supported by the current controls.
   if(!manual || !groups.every(([,rows])=>rows.every(([key,,spec])=>{
@@ -257,7 +265,7 @@ export function createGraphics(onChange) {
     for(const key of Object.keys(presets.auto))settings[key]=source[key];
   }
   function adjustWork(game,view,now) {
-    const level=budget.level;
+    const level=rescue?5:budget.level;
     const dt=(now-viewAt)*.001;
     if(dt>0 && dt<.25 && Math.abs(view.quaternion.dot(previousView))<Math.cos(.6*dt))
       motionUntil=now+320;
@@ -271,8 +279,8 @@ export function createGraphics(onChange) {
     const wasLevel=appliedLevel;
     appliedLevel=level;
     appliedMotion=moving;
-    runtime.stream=level>=2||moving ? 1 : settings.stream;
-    runtime.relief=Math.min(settings.relief,level>=4?45:level>=2?65:125);
+    runtime.stream=level>=2||moving ? 1 : mobile?Math.min(settings.stream||2,2):settings.stream;
+    runtime.relief=Math.min(settings.relief,level>=4?22:mobile?45:level>=2?65:125);
     runtime.flakeBudget=[1,.88,.68,.5,.32,.18][level]*(moving?.54:1);
     game.world.setSnowAmount(settings.snow,settings.snowQuality,runtime);
     if(wasLevel!==level){
@@ -309,6 +317,7 @@ export function createGraphics(onChange) {
     catch { persistent = false; }
     if(counterOnly){refresh();return;}
     budget.reset();
+    rescue=false;stableMs=slowFrames=0;
     appliedLevel=-1;
     nextShadow=nextDraw=motionUntil=viewAt=0;
     refresh();
@@ -334,16 +343,34 @@ export function createGraphics(onChange) {
     get portrait() { return Boolean(settings.cinematic && settings.portrait); },
     report(canvas) {
       const reading=lastFps?lastFps+' FPS · самый долгий кадр за интервал '+lastWorst+' мс\n':'';
-      return reading+(settings.adaptive?'Цель '+budget.target(settings)+' FPS · снижение нагрузки '+budget.level+'/5':'Автонастройка выключена')+
+      const fallback=rescues?'Защита от зависаний · '+rescues+(rescue?' (активна)':'')+'\n':'';
+      return reading+fallback+(settings.adaptive?'Цель '+budget.target(settings)+' FPS · снижение нагрузки '+budget.level+'/5':'Автонастройка выключена')+
         ' · 3D '+canvas.width+' × '+canvas.height;
     },
     adapt(now, screen) {
-      return !!settings.adaptive && screen==='playing' && budget.step(now,settings);
+      if(screen!=='playing'||document.hidden)return false;
+      if(mobile && drawGap>0){
+        slowFrames=drawGap>120?slowFrames+1:0;
+        if(!rescue && (slowFrames>=2 || drawGap>=700)){
+          rescue=true;rescues++;stableMs=0;appliedLevel=-1;
+          budget.restart();
+          return true;
+        }
+        if(rescue){
+          stableMs=drawGap<55?stableMs+drawGap:0;
+          if(stableMs<15000)return false;
+          rescue=false;slowFrames=0;appliedLevel=-1;
+          budget.restart();
+          return true;
+        }
+      }
+      return !!settings.adaptive && budget.step(now,settings);
     },
     pixelRatio(width, height) {
       const native = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
       const cap=settings.pixels?Math.sqrt(settings.pixels*1000/(width*height)):Infinity;
       const requested = Math.min(cap,native * settings.scale / 100);
+      if(rescue)return Math.min(requested,Math.sqrt(300000/(width*height)),native*.42);
       if (!settings.adaptive) return requested;
       const pixelBudget = mobile ? 1200000 : 3700000;
       const peak = Math.min(requested, Math.sqrt(pixelBudget / (width * height)));
@@ -384,7 +411,7 @@ export function createGraphics(onChange) {
       // Keep the overscan resident, but only submit off-screen casters and
       // reflected scenery on frames that actually refresh the secondary view.
       const refreshShadows=settings.shadows && (shadows.autoUpdate||shadows.needsUpdate);
-      mirrorView.mirror=now>=world.mirrorAt && view.position.y>=.035;
+      mirrorView.mirror=!rescue && now>=world.mirrorAt && view.position.y>=.035;
       mirrorView.shadowRadius=refreshShadows?96:0;
       const terrainStart=performance.now();
       world.updateTerrain(view,mirror?mirrorView:refreshShadows?shadowView:false,runtime);
@@ -397,10 +424,10 @@ export function createGraphics(onChange) {
       renderer.toneMappingExposure=settings.brightness/100*adapt;
       try {
         if (view !== camera) camera.visible = false;
-        if (mirror) world.captureLake(renderer, view, now, runtime.mirrorDelay);
+        if (mirror) world.captureLake(renderer, view, now, runtime.mirrorDelay,rescue);
         // Keep small type clear of film grading, glare and depth of field.
         if (post && !inspection) {
-          if (post.render(scene, view, world.postLight, filming ? settings.focus : 0, budget.level)) return;
+          if (post.render(scene, view, world.postLight, filming ? settings.focus : 0, rescue?5:budget.level)) return;
           post.dispose();
           post = null;
           refresh();
@@ -428,7 +455,7 @@ export function createGraphics(onChange) {
         covered = (['site','loading','start','account','admin','holiday','market'].includes(screen)
           || document.getElementById(screen + '-screen')?.classList.contains('lake-page'));
         budget.restart();
-        lastDraw=worst=viewAt=motionUntil=0;
+        slowFrames=drawGap=lastDraw=worst=viewAt=motionUntil=0;
         nextDraw = frames = 0;
         sampleStart = now;
         if (settings.counter && screen === 'playing') counter.textContent = '— FPS';
@@ -442,7 +469,8 @@ export function createGraphics(onChange) {
         nextDraw = nextDraw && now - nextDraw < interval ? nextDraw + interval : now + interval;
       }
       if (screen === 'playing') {
-        if(lastDraw)worst=Math.max(worst,now-lastDraw);
+        drawGap=lastDraw?now-lastDraw:0;
+        worst=Math.max(worst,drawGap);
         lastDraw=now;
         if (now > sampleStart) frames++;
         if (now - sampleStart >= 750) {

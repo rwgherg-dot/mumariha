@@ -56,7 +56,7 @@ export function createTerrainStream(tiles){
         // several nearby road sectors at once outside the frame budget.
         if(building===tile && d2>ahead2){tile.discard?.();building=null;}
         if(d2<=load2 && (inView||d2<=warm2||streamed&&d2<=turn2)||building===tile){
-          if(!budget||d2<=warm2&&(first||inView)){
+          if(!budget || first&&d2<=warm2 || inView&&d2<=24*24){
             tile.fill();filled++;
             if(building===tile)building=null;
           }else{

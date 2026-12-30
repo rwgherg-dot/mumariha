@@ -148,6 +148,8 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     new T.SphereGeometry(.044,5,4).scale(1,1.14,1).translate(0,-.104,0),
     new T.CylinderGeometry(.019,.024,.062,5,1,true).translate(0,-.031,0)
   ] : festoonParts();
+  const distanceBatches=[];
+  let detailBand=0;
   const closeDetails=[],deckProfiles=[],deckVehicleBounds=[],landscape=[],signRequests=[];
   const ground=(x,z)=>surfaceHeight(...lodgePoint(x,z))+.035;
   const solid=(x,z,w,d,yaw=0)=>collisions.add(...lodgePoint(x,z),w/2,d/2,yaw);
@@ -1336,12 +1338,32 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   for(const [mat,parts] of batches){
     const nonIndexed=parts.some(g=>!g.index);
     const sources=nonIndexed?parts.map(g=>g.index?g.toNonIndexed():g):parts;
+    // Keep the silhouette first in each opaque batch. LOD then only changes
+    // a draw range, never geometry, textures or materials on a camera turn.
+    let nearCount=0,midCount=0,fullCount=0;
+    if(mobile && !mat.transparent && !mat.userData.worldSign && parts.length>1){
+      const size=new T.Vector3(),groups=[[],[],[]];
+      for(const part of sources){
+        if(!part.boundingBox)part.computeBoundingBox();
+        part.boundingBox.getSize(size);
+        const extent=Math.max(size.x,size.y,size.z);
+        const tier=extent<.14?2:extent<.42?1:0;
+        const count=part.index?.count??part.attributes.position.count;
+        if(tier===0)midCount+=count;
+        if(tier<2)nearCount+=count;
+        fullCount+=count;
+        groups[tier].push(part);
+      }
+      let i=0;
+      for(const group of groups)for(const part of group)sources[i++]=part;
+    }
     const merged=mergeGeometries(sources,false);
     if(merged){
       merged.computeBoundingSphere();
       const mesh=new T.Mesh(merged,mat);
       mesh.castShadow=mat!==m.bulb&&mat!==m.festiveGlass&&mat!==m.lens&&mat!==m.mark&&!mat.userData.worldSign&&mat!==m.glass&&mat!==m.cafeGlass;
       mesh.receiveShadow=mat!==m.bulb&&mat!==m.festiveGlass&&mat!==m.lens&&mat!==m.cafeGlass&&!mat.userData.worldSign;
+      if(fullCount>midCount)distanceBatches.push({merged,counts:[fullCount,nearCount,midCount]});
       mesh.name='Base — '+(mat===m.siding?'stained timber':mat===m.stone?'stone':mat===m.roofing?'metal roof':mat===m.roofSnow?'scanned roof snow':mat===m.snow?'snow caps':mat.userData.worldSign?'service signs':'detail');
       root.add(mesh);
       if(mobile&&(mat===m.festiveGlass||mat===m.festiveSocket))closeDetails.push(mesh);
@@ -1360,8 +1382,11 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   root.add(new T.Points(haloG,haloMat));
 
   let lightingLevel=2;
+  const mobileLamp=intensity=>lightingLevel>0 && (intensity>=190 || lightingLevel===2 && intensity>=80);
   function applyGraphics(options){
     lightingLevel=options.villageLights??2;
+    if(mobile)for(const {light,intensity} of lightFixtures)
+      light.visible=mobileLamp(intensity);
     const anisotropy=options.filtering||1,detail=!!options.detail;
     for(const entry of m.scans){
       const {mat,maps}=entry;entry.detail=detail;entry.anisotropy=anisotropy;
@@ -1375,15 +1400,20 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     if(m.logEnd.map.anisotropy!==anisotropy){m.logEnd.map.anisotropy=anisotropy;m.logEnd.map.needsUpdate=true;}
     setWorldSignFiltering(anisotropy);
   }
-  // Keep the garage exit and both porch floods on phones. Extra bulbs
-  // would add a per-fragment light loop even outside their effective reach.
-  const wideLight=({intensity,light})=>mobile?intensity>=80:intensity>=45||light.distance>=12;
+  const wideLight=({intensity,light})=>intensity>=45||light.distance>=12;
   let localLightsActive=true,closeLightsActive=true;
   function updateLighting(day,camera,dt=1/60,visitors=[]){
     updateCafeDoor(camera,dt,visitors);
     const darkness=1-day;
     if(camera){
       const far=Math.hypot(camera.position.x-lodgeOrigin.x,camera.position.z-lodgeOrigin.z);
+      if(mobile){
+        const band=far>(detailBand===2?78:90)?2:far>(detailBand>0?38:45)?1:0;
+        if(band!==detailBand){
+          detailBand=band;
+          for(const batch of distanceBatches)batch.merged.setDrawRange(0,batch.counts[band]);
+        }
+      }
       for(const mesh of closeDetails) mesh.visible=far < (mesh.visible ? 48 : 42);
       if(closeLightsActive&&far>(mobile?43:58))closeLightsActive=false;
       else if(!closeLightsActive&&far<(mobile?36:48))closeLightsActive=true;
@@ -1392,6 +1422,13 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     }
     for(const fixture of lightFixtures){
       const {light,intensity,dayFloor}=fixture;
+      if(mobile){
+        // Keep the light count invariant across the shoreline. Switching it
+        // changes program keys on every lit material, including the snow.
+        light.visible=mobileLamp(intensity);
+        light.intensity=localLightsActive?intensity*(dayFloor+(1-dayFloor)*darkness):0;
+        continue;
+      }
       light.visible=lightingLevel>0&&localLightsActive&&((lightingLevel===2&&closeLightsActive)||wideLight(fixture));
       light.intensity=intensity*(dayFloor+(1-dayFloor)*darkness);
     }
@@ -1404,6 +1441,7 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   // Three.js specializes the shaders for each number of point and spot lights.
   // Prepare the same combinations used by the distance switches above.
   async function prepareLighting(compile){
+    if(mobile)return compile(lightingLevel);
     const saved=lightFixtures.map(({light})=>light.visible);
     try{
       for(const level of [2,1,0].filter(n=>n<=lightingLevel)){

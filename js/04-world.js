@@ -247,7 +247,6 @@ const snowAlbedoGLSL = `
 // scales and warped coordinates break repeating motifs without giant textures.
 function makeMatteSnow(material,layers,winter) {
   material.metalness=0;material.roughness=.98;
-  if(mobile)material.defines.MOBILE_SNOW=1;
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,winter,layers);
     shader.vertexShader='attribute float snowBank; attribute float snowPacked; varying vec2 snowWorld; varying vec2 snowMasks;\n'+shader.vertexShader;
@@ -305,21 +304,14 @@ function makeMatteSnow(material,layers,winter) {
           step(vec2(.5),fract(oc*vec2(7.13,11.73)))*2.-1.,w);
       }
       vec4 snowTex(sampler2D tex,vec2 uv,vec2 dx,vec2 dy,SnowPatches p,float detail){
-        #ifdef MOBILE_SNOW
-          return textureGrad(tex,uv,dx,dy);
-        #else
         if(detail<.005)return textureGrad(tex,uv,dx,dy);
         vec4 value=textureGrad(tex,uv*p.fa+p.a,dx*p.fa,dy*p.fa)*p.w.x+
           textureGrad(tex,uv*p.fb+p.b,dx*p.fb,dy*p.fb)*p.w.y+
           textureGrad(tex,uv*p.fc+p.c,dx*p.fc,dy*p.fc)*p.w.z;
         if(detail>.995)return value;
         return mix(textureGrad(tex,uv,dx,dy),value,detail);
-        #endif
       }
       vec3 snowNormal(sampler2D tex,vec2 uv,vec2 dx,vec2 dy,SnowPatches p){
-        #ifdef MOBILE_SNOW
-          return textureGrad(tex,uv,dx,dy).xyz*2.-1.;
-        #else
         vec3 a=textureGrad(tex,uv*p.fa+p.a,dx*p.fa,dy*p.fa).xyz*2.-1.;
         vec3 b=textureGrad(tex,uv*p.fb+p.b,dx*p.fb,dy*p.fb).xyz*2.-1.;
         vec3 c=textureGrad(tex,uv*p.fc+p.c,dx*p.fc,dy*p.fc).xyz*2.-1.;
@@ -327,7 +319,6 @@ function makeMatteSnow(material,layers,winter) {
         // otherwise the same clump would switch lighting across patches.
         a.xy*=p.fa;b.xy*=p.fb;c.xy*=p.fc;
         return normalize(a*p.w.x+b*p.w.y+c*p.w.z);
-        #endif
       }
       float snowLum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
       vec3 snowyColor(vec3 source,float lo,float hi,float lowLum,float highLum){
@@ -347,29 +338,18 @@ function makeMatteSnow(material,layers,winter) {
         SnowPatches patches=SnowPatches(vec2(0.),vec2(0.),vec2(0.),vec2(1.),vec2(1.),vec2(1.),vec3(1.,0.,0.));
         float coarse=snowNoise(sw*.073+vec2(12.,-8.));
         float fine=snowNoise(sw*.66+vec2(8.,11.));
-        #ifdef MOBILE_SNOW
-          // Keep the three surfaces distinct using the same two noise fields
-          // as the packing masks. No three-way stochastic taps on tile GPUs.
-          vec2 warp=vec2(coarse-.5,(fine-.5)*.24);
-        #else
         if(textureDetail>.005||normalDetail>.005)patches=snowPatches(sw*.58);
         vec2 warp=vec2(snowNoise(sw*.117+vec2(8.,4.)),snowNoise(sw*.129+vec2(-9.,13.)))-.5;
-        #endif
         vec2 uvSnow=sw*.72+warp*.65;
         vec2 uvPacked=mat2(.94,.342,-.342,.94)*sw*.77+warp*.49;
         vec2 uvBank=sw*.59+warp*.38;
         vec2 dxSnow=dFdx(uvSnow),dySnow=dFdy(uvSnow);
         vec2 dxPacked=dFdx(uvPacked),dyPacked=dFdy(uvPacked);
         vec2 dxBank=dFdx(uvBank),dyBank=dFdy(uvBank);
-        #ifdef MOBILE_SNOW
-          float grit=mix(fine,.5,smoothstep(.04,.20,footprint));
-          float micro=.5;
-        #else
         float grit=mix(snowNoise(mat2(.83,.56,-.56,.83)*sw*3.7+warp*1.13),.5,smoothstep(.04,.20,footprint));
         float micro=.5;
         #ifdef USE_NORMALMAP_TANGENTSPACE
           micro=mix(snowNoise(sw*9.1+warp*2.7),.5,smoothstep(.015,.09,footprint));
-        #endif
         #endif
         // Material selection follows physical packing, not a second mesh.
         // Narrow irregular feathering gives windblown edges, never a hard line.
@@ -447,11 +427,7 @@ function makeMatteSnow(material,layers,winter) {
           // Both high and low presets get microrelief lighting. The actual
           // broad ruts and snow berms are already in the mesh; the fine
           // scanned lugs cast their own normal response, not grey stripes.
-          #ifdef MOBILE_SNOW
-          float grainHeight=(grit-.5)*.0042*
-          #else
           float grainHeight=(rNoise(sw*13.8+vec2(4.,8.))-.5)*.0042*
-          #endif
             oldWear.z*(1.-smoothstep(.028,.12,footprint));
           float treadHeight=-.007*oldWear.x+grainHeight;
           vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
@@ -611,7 +587,12 @@ function addTerrain(scene, texture, clearance, snowLayers, winter, roadSurface) 
   const gz=terrainAxis(area.north,area.south,-125,145);
   const nx=gx.length,nz=gz.length;
   const packedSnow=new THREE.Color(0xf0f0ef),freshSnow=new THREE.Color(0xffffff),tint=new THREE.Color();
-  const material=makeMatteSnow(new THREE.MeshStandardMaterial({
+  // On phones the height field and vertex tints already contain the old
+  // traffic relief. Use one stable diffuse program for road, banks and
+  // replacement cells. Live ski / tread impressions remain a separate layer.
+  const material=mobile ? new THREE.MeshLambertMaterial({
+    vertexColors:true,map:texture
+  }) : makeMatteSnow(new THREE.MeshStandardMaterial({
     vertexColors:true,map:texture,roughness:.98,bumpMap:texture,bumpScale:.004,
   }),snowLayers,winter);
   const exit=lodgePoint(...lodgePlan.lane[lodgePlan.lane.length-1]);
@@ -1030,7 +1011,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
   let environment = scene.environment;
   const clearance=createTerrainClearance();
   const imprints=createSnowImprints(area);
-  const roadHistory=createRoadHistory(clearance,{prepared:preparedRoadHistory});
+  const roadHistory=createRoadHistory(clearance,{prepared:preparedRoadHistory,loadScans:!mobile});
   const snowLayers={...roadHistory.uniforms,freshColor:{value:snowTexture},packedColor:{value:snowTexture},bankColor:{value:snowTexture},
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null},
     freshRough:{value:snowTexture},packedRough:{value:snowTexture},bankRough:{value:snowTexture}};
@@ -1048,6 +1029,8 @@ export function createWorld(scene,preparedRoadHistory=null) {
     [ice,{fallback:frostTexture,maps:null,scale:.42}],
     [ground,{fallback:snowTexture,maps:null,scale:.26}]
   ]);
+  // Exclude the diffuse surface from PBR and cinema shader changes.
+  if(mobile)materialState.delete(ground);
   let materialDetail=true, materialFiltering=8, reflectionsEnabled=true;
   function refreshMaterialSettings(){
     for(const ref of Object.values(snowLayers)){
@@ -1082,7 +1065,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
     if(requestedDetail===detail)return;
     requestedDetail=detail;
     const version=++materialVersion;
-    Promise.allSettled(['fresh','scraped','plough'].map(kind=>loadWinterMaterial(kind,detail))).then(results=>{
+    if(!mobile)Promise.allSettled(['fresh','scraped','plough'].map(kind=>loadWinterMaterial(kind,detail))).then(results=>{
       if(version!==materialVersion)return;
       const maps=results.map(result=>result.status==='fulfilled'?result.value:null);
       const fresh=maps[0]||maps[1]||maps[2],packed=maps[1]||fresh,bank=maps[2]||fresh;
@@ -1107,14 +1090,14 @@ export function createWorld(scene,preparedRoadHistory=null) {
   // Don't fetch and decode the 22 MB environment on presets without reflections.
   let hdrRequested = false,nightRequested=false,nightEnvironment=null,usingNight=false;
   function enableNightEnvironment(){
-    if(nightRequested)return;
+    if(mobile||nightRequested)return;
     nightRequested=true;
     loadNightEnvironment().then(texture=>{nightEnvironment=texture;}).catch(error=>{
       console.warn('Night HDR unavailable; retaining winter reflections',error);
     });
   }
   function enableEnvironment() {
-    if (hdrRequested) return;
+    if (mobile || hdrRequested) return;
     hdrRequested = true;
     loadWinterEnvironment().then(texture => {
       const fallback = environment;
@@ -1152,11 +1135,12 @@ export function createWorld(scene,preparedRoadHistory=null) {
     cinema.apply(options,materialState.keys());
     daylight.castShadow = shadows > 0;
     const shadow = daylight.shadow;
-    if (shadow.map && (!shadows || shadow.mapSize.x !== shadows)) {
+    const shadowSize=mobile?Math.min(1024,shadows):shadows;
+    if (shadow.map && (!shadows || shadow.mapSize.x !== shadowSize)) {
       shadow.map.dispose();
       shadow.map = null;
     }
-    if (shadows) shadow.mapSize.set(shadows, shadows);
+    if (shadows) shadow.mapSize.set(shadowSize, shadowSize);
     sky.scale.setScalar(distance / 2000);
     minFog = distance < 2000 ? 2.1 / distance : 0;
     reflectionsEnabled=Boolean(reflections);
@@ -1181,7 +1165,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
       }
       layers.snow.value=snowTexture;layers.pbr.value=0;
     }
-    materialFiltering=filtering;
+    materialFiltering=mobile?Math.min(2,filtering):filtering;
     refreshMaterialSettings();
   }
   let networkClock = null;
