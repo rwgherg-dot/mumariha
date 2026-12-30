@@ -285,6 +285,9 @@ function createRig(scene) {
 function createRope(scene) {
   const rings = 15;
   const sides = 5;
+  const bends=Float32Array.from({length:rings},(_,i)=>Math.sin(i/(rings-1)*Math.PI));
+  const across=Float32Array.from({length:sides},(_,i)=>Math.cos(i/sides*Math.PI*2)*.012);
+  const up=Float32Array.from({length:sides},(_,i)=>Math.sin(i/sides*Math.PI*2)*.012);
   const points = new Float32Array(rings * sides * 3);
   const indices = [];
   for (let i = 0; i < rings - 1; i++) {
@@ -311,17 +314,15 @@ function createRope(scene) {
       const bow = Math.min(0.87, slack * 0.52);
       for (let i = 0; i < rings; i++) {
         const t = i / (rings - 1);
-        const curve = Math.sin(t * Math.PI);
+        const curve = bends[i];
         const x = THREE.MathUtils.lerp(a.x, b.x, t) + dz * curve * bow;
         const z = THREE.MathUtils.lerp(a.z, b.z, t) - dx * curve * bow;
         const y = Math.max(height(x, z) + 0.018, THREE.MathUtils.lerp(a.y, b.y, t) - curve * sag);
         for (let side = 0; side < sides; side++) {
-          const angle = side / sides * Math.PI * 2;
           const index = (i * sides + side) * 3;
-          const across = Math.cos(angle) * 0.012;
-          points[index] = x + dz * across;
-          points[index + 1] = y + Math.sin(angle) * 0.012;
-          points[index + 2] = z - dx * across;
+          points[index] = x + dz * across[side];
+          points[index + 1] = y + up[side];
+          points[index + 2] = z - dx * across[side];
         }
       }
       geo.attributes.position.needsUpdate = true;
@@ -401,7 +402,9 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     const left = support(sx - sideX, sz - sideZ);
     root.position.set(sx, Math.max(support(sx, sz), (front + rear) / 2, (right + left) / 2) + 0.009 + Math.abs(lean) * 0.20, sz);
     root.rotation.set(-Math.atan2(front - rear, 1.68), yaw, Math.atan2(right - left, 0.86) + lean);
-    root.updateMatrixWorld();
+    // Physics needs only the hull matrix for the tow eye and passenger.
+    // The renderer updates all fish, rods and other children once per draw.
+    root.updateWorldMatrix(true,false);
   }
 
   function placeBox(dt,state,position){
@@ -582,14 +585,14 @@ export function createEquipment(scene, world, spawn = [0, 0]) {
     // Sweep each axis separately so the hull can slide alongside a fence.
     const dx = velocity.x * dt;
     const dz = velocity.y * dt;
-    const xTravel = world.advanceFootprint(sx, sz, sx + dx, sz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw);
+    const xTravel = dx ? world.advanceFootprint(sx, sz, sx + dx, sz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw) : 1;
     sx += dx * xTravel;
     if (xTravel < 1) velocity.x = 0;
-    const zTravel = world.advanceFootprint(sx, sz, sx, sz + dz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw);
+    const zTravel = dz ? world.advanceFootprint(sx, sz, sx, sz + dz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw) : 1;
     sz += dz * zTravel;
     if (zTravel < 1) velocity.y = 0;
     const turn = angularSpeed * dt;
-    const turnTravel = world.advanceFootprint(sx, sz, sx, sz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw, turn);
+    const turnTravel = turn ? world.advanceFootprint(sx, sz, sx, sz, SLED_HALF_WIDTH, SLED_HALF_DEPTH, yaw, turn) : 1;
     yaw += turn * turnTravel;
     if (turnTravel < 1) angularSpeed = 0;
     yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -720,7 +723,7 @@ export function createRemoteSled(scene, world) {
         THREE.MathUtils.lerp(root.rotation.z, pose.roll ?? 0, t),
       );
       root.visible = true;
-      root.updateMatrixWorld();
+      root.updateWorldMatrix(true,false);
       const mode = pose.tow ?? 'none';
       coil.visible = mode === 'none';
       for (const { id } of EQUIPMENT) items[id].visible = pose.inventory ? !(id==='box'?(pose.inventory.box??pose.inventory.bucket):pose.inventory[id]) : false;

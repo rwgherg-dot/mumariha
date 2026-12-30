@@ -1,3 +1,4 @@
+import { mobile } from './66-mobile.js';
 import * as THREE from 'three';
 
 // All passes share the same fullscreen triangle. Only the first render visits
@@ -77,6 +78,7 @@ const compose = common + `
   uniform vec4 atmosphereGrade;
   uniform float eyeAdapt;
   uniform float focusStrength;
+  uniform float contactRange;
   float distanceAt(vec2 uv) {
     float z=texture2D(frameDepth,uv).r;
     return clipRange.x / (1.-z*(1.-clipRange.x/clipRange.y));
@@ -95,13 +97,17 @@ const compose = common + `
       return max(0.,dot(tangent,fade)-.08);
     }
     float contacts(float z) {
-      if(z>48. || z<.18) return 1.;
+      if(z>contactRange || z<.18) return 1.;
       float r=clamp(.19*focalPixels/z,2.,23.);
       float span=z*r/focalPixels;
       vec2 d=pixel*r;
       float occ=horizon(vec2(d.x,0.),z,span)+horizon(vec2(0.,d.y),z,span);
-      occ+=horizon(d*.27,z,span*.382)+horizon(vec2(d.x,-d.y)*.27,z,span*.382);
-      return 1.-min(.42,.129*occ)*(1.-smoothstep(24.,48.,z));
+      #ifdef MOBILE_CONTACTS
+        occ*=1.8;
+      #else
+        occ+=horizon(d*.27,z,span*.382)+horizon(vec2(d.x,-d.y)*.27,z,span*.382);
+      #endif
+      return 1.-min(.42,.129*occ)*(1.-smoothstep(contactRange*.5,contactRange,z));
     }
   #endif
   void main() {
@@ -196,7 +202,7 @@ export function createWinterPost(renderer, quality, antialias) {
     pixel:{value:new THREE.Vector2()}, tile:{value:new THREE.Vector2()},
     direction:{value:new THREE.Vector2()}, clipRange:{value:new THREE.Vector2()},
     cinema:{value:new THREE.Vector4(0,1,1,0)}, atmosphereGrade:{value:new THREE.Vector4()},
-    eyeAdapt:{value:1},focusStrength:{value:0},
+    eyeAdapt:{value:1},focusStrength:{value:0},contactRange:{value:48},
     day:{value:1}, focalPixels:{value:1}, sun:{value:new THREE.Vector2()},
     sunPower:{value:0}, sunlight:{value:new THREE.Vector3()},
   };
@@ -205,9 +211,9 @@ export function createWinterPost(renderer, quality, antialias) {
       toneMapped,depthTest:false,depthWrite:false,blending:THREE.NoBlending});
   }
   const extract=pass(highlights);
-  const horizontal=pass(scatter,{SUN_SHAFTS:1,STEPS:high?24:12});
+  const horizontal=pass(scatter,{SUN_SHAFTS:1,STEPS:high&&!mobile?24:12});
   const vertical=pass(scatter);
-  const finish=pass(compose,high?{CONTACTS:1}:{},true);
+  const finish=pass(compose,high?(mobile?{CONTACTS:1,MOBILE_CONTACTS:1}:{CONTACTS:1}):{},true);
   const triangle=new THREE.BufferGeometry();
   triangle.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const mesh=new THREE.Mesh(triangle,extract);
@@ -219,12 +225,13 @@ export function createWinterPost(renderer, quality, antialias) {
     renderer.render(mesh,flat);
   }
   let lastDraw=0;
-  function render(scene,camera,sky,focus=0) {
+  function render(scene,camera,sky,focus=0,pressure=0) {
     renderer.getDrawingBufferSize(size);
     const w=size.x,h=size.y;
     if(w<1 || h<1) return true;
     const resized = frame.width!==w || frame.height!==h;
-    const stride=high?4:6;
+    const stride=high&&!mobile?4:6;
+    uniforms.contactRange.value=pressure>=4?3:pressure>=2?12:mobile?28:48;
     const x=Math.ceil(w/stride),y=Math.ceil(h/stride);
     frame.setSize(w,h);
     a.setSize(x,y);

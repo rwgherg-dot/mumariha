@@ -1,3 +1,4 @@
+import { mobile } from './66-mobile.js';
 import * as T from 'three';
 
 // Shared time, cloud cover and illumination come from the world clock.
@@ -223,7 +224,7 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
     scene.fog.density*=1+.33*options.haze/100*warm*light;
     scene.environmentIntensity*=.95+.12*light;
   }
-  function capture(renderer,camera,now) {
+  function capture(renderer,camera,now,minDelay=0) {
     if(!width)return;
     if(camera.position.y<.035) {
       uniforms.mirrorReady.value=0;
@@ -231,9 +232,10 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
       return;
     }
     if(now<next)return;
-    next=now+(options.mirrorHz?1000/options.mirrorHz:width>=1024?32:width>=640?48:85);
+    next=now+Math.max(minDelay,options.mirrorHz?1000/options.mirrorHz:width>=1024?32:width>=640?48:85);
     renderer.getDrawingBufferSize(size);
-    const w=Math.min(width,size.x),h=Math.max(1,Math.round(w/camera.aspect));
+    const cap=mobile?Math.floor(Math.min(width,768)*Math.min(1,camera.aspect)):width;
+    const w=Math.min(cap,size.x),h=Math.max(1,Math.round(w/camera.aspect));
     if(!w)return;
     if(!target) {
       target=new T.WebGLRenderTarget(w,h,{
@@ -252,6 +254,7 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
     mirror.updateProjectionMatrix();mirror.updateMatrixWorld(true);
     uniforms.mirrorClip.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     const prev=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
+    const pendingShadow=renderer.shadowMap.needsUpdate;
     const visible=camera.visible,lakeVisible=lake.visible;
     skyCenter.copy(sky.position);
     try {
@@ -260,6 +263,7 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
       lake.visible=camera.visible=false;
       sky.position.copy(mirror.position);
       renderer.shadowMap.autoUpdate=false;
+      renderer.shadowMap.needsUpdate=false;
       renderer.setRenderTarget(target);
       renderer.render(scene,mirror);
       uniforms.lakeMirror.value=target.texture;
@@ -267,12 +271,13 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
     } finally {
       renderer.setRenderTarget(prev);
       renderer.shadowMap.autoUpdate=shadows;
+      renderer.shadowMap.needsUpdate=pendingShadow;
       camera.visible=visible;lake.visible=lakeVisible;
       sky.position.copy(skyCenter);
     }
   }
   scene.addEventListener('dispose',()=>target?.dispose());
-  return {apply,update,uniforms,capture,post,waterFX};
+  return {apply,update,uniforms,capture,post,waterFX,get mirrorAt(){return next;}};
 }
 
 // Hole clones share one material. The line's world-space impact restricts

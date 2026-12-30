@@ -29,6 +29,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
   const batches=new Map();
   const nearby=[], active=new Map();
   let options={trees:100,detail:1,shadows:0}, loadingNear=false, nearFailed=false, lastScan=-Infinity;
+  let scanX=Infinity,scanZ=Infinity;
   let lowLoaded=false, readyCallback=null;
 
   // One independently jittered position per cell. Dense woodland, slightly
@@ -97,6 +98,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     active.get(p).visible=false;
     active.delete(p);
     p.mesh.setMatrixAt(p.index,poseAt(p));
+    p.mesh.instanceMatrix.addUpdateRange(p.index*16,16);
     p.mesh.instanceMatrix.needsUpdate=true;
   }
   function restore(){
@@ -105,6 +107,16 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
   function limit(){
     if(options.nearTrees===0||!options.detail||options.trees<75)return 0;
     return mobile?(options.trees>=90?4:0):(options.trees>=90?16:8);
+  }
+  // Adaptive quality can shed the high-poly trees without rebuilding the
+  // forest, reattaching all instances or reloading the shared atlas.
+  function setNearTrees(value){
+    const enabled=value?1:0;
+    if(options.nearTrees===enabled)return;
+    options.nearTrees=enabled;
+    if(!enabled)restore();
+    else loadNear();
+    lastScan=-Infinity;
   }
   function loadNear(){
     if(!limit()||loadingNear||nearby.length||nearFailed)return;
@@ -153,7 +165,8 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
       mesh.setColorAt(i,color.setRGB(p.tone,p.tone,p.tone));
       p.mesh=mesh;p.index=i;
     }
-    mesh.computeBoundingSphere();
+    mesh.computeBoundingBox();
+    mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new THREE.Sphere());
     mesh.matrixAutoUpdate=false;
     mesh.receiveShadow=true;
     configure(mesh);
@@ -175,8 +188,8 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
   }
   function loadQueued(){
     if(cursor>=queued.length)return;
-    const deadline=performance.now()+1.5;
-    const end=Math.min(queued.length,cursor+options.stream);
+    const deadline=performance.now()+(options.targetFPS>=90 ? .65 : 1.5);
+    const end=Math.min(queued.length,cursor+(options.stream||queued.length));
     while(cursor<end){
       attach(queued[cursor++]);
       if(performance.now()>=deadline)break;
@@ -185,8 +198,9 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
   function stream(camera,force=false){
     if(!lowLoaded||(!camera&&!options.extreme&&!options.cinematic))return;
     const {x,z}=camera?.position??{x:0,z:0};
-    // The farthest visible point is a corner of the far plane.
-    const radius=options.woods||((options.extreme||options.cinematic)?Infinity:cameraRadius(camera));
+    // Keep batches through temporary zooms. Neither static environment maps
+    // nor the overscanned planar reflection need an infinite forest radius.
+    const radius=options.woods||(camera?cameraRadius(camera,Math.min(1,camera.zoom))*(options.cinematic?1.16:1):Infinity);
     if(!force&&Math.abs(x-lastX)<12&&Math.abs(z-lastZ)<12&&radius===lastRadius)return loadQueued();
     lastX=x;lastZ=z;lastRadius=radius;
     // Continue this queue across frames instead of rescanning the whole map
@@ -206,6 +220,30 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     if(queued.length){
       queued.sort((a,b)=>a.priority-b.priority);
       loadQueued();
+    }
+  }
+  const frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
+  function cull(camera,secondary,settings){
+    // Reuse resident batches as the budget changes. Only future uploads
+    // follow the new cadence, so steering never reloads a tree model.
+    if(settings){
+      options.targetFPS=settings.targetFPS;
+      options.stream=settings.stream;
+    }
+    // The built-in sphere test admits whole 300 m batches at the sides of
+    // the screen. A tight box is particularly useful when looking down.
+    const shadow2=(secondary?.shadowRadius||0)**2;
+    const mirror=secondary?.mirror??(secondary&&!shadow2);
+    if(!mirror){
+      // The terrain stream already refreshed the camera world transform.
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    }
+    const {x,z}=camera.position;
+    for(const mesh of meshes){
+      if(!mesh.count)continue;
+      const box=mesh.boundingBox;
+      const dx=Math.max(0,box.min.x-x,x-box.max.x),dz=Math.max(0,box.min.z-z,z-box.max.z);
+      mesh.visible=mirror||(shadow2>0&&dx*dx+dz*dz<=shadow2)||frustum.intersectsBox(box);
     }
   }
   function apply(next){
@@ -240,16 +278,20 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
   function update(camera){
     view=camera;stream(camera);
     if(!lowLoaded||!nearby.length||!limit())return;
-    const now=performance.now();if(now-lastScan<280)return;lastScan=now;
+    const now=performance.now();
+    if(now-lastScan<280)return;
+    if(lastScan!==-Infinity&&Math.abs(scanX-camera.position.x)<.45&&Math.abs(scanZ-camera.position.z)<.45)return;
+    lastScan=now;scanX=camera.position.x;scanZ=camera.position.z;
     const maxDist=mobile?26:44,max2=maxDist*maxDist;
     const candidates=[];
     for(const {mesh,trees} of spruceBatches){
-      if(!mesh.visible)continue;
+      // An in-place camera turn must not reassign the expensive LOD slots.
+      if(!mesh.count)continue;
       const s=mesh.boundingSphere,dx=s.center.x-camera.position.x,dz=s.center.z-camera.position.z;
       if(dx*dx+dz*dz>(s.radius+maxDist)**2)continue;
       for(let i=0;i<mesh.count;i++){
         const p=trees[i],dx=p.x-camera.position.x,dz=p.z-camera.position.z,dist=dx*dx+dz*dz;
-        if(dist<max2)candidates.push({p,dist});
+        if(dist<max2)candidates.push({p,dist:active.has(p)?dist*.9:dist});
       }
     }
     candidates.sort((a,b)=>a.dist-b.dist);
@@ -268,8 +310,9 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
       tree.visible=true;
       active.set(p,tree);
       p.mesh.setMatrixAt(p.index,hidden);
+      p.mesh.instanceMatrix.addUpdateRange(p.index*16,16);
       p.mesh.instanceMatrix.needsUpdate=true;
     }
   }
-  return {meshes,load,apply,update,restore,points};
+  return {meshes,load,apply,update,restore,points,cull,setNearTrees};
 }

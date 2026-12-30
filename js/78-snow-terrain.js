@@ -177,10 +177,28 @@ export function createSnowGrid(gx,gz,field,shouldRefine){
       a[base+6]*=1-.55*cavity-.43*rutCavity-skyShade*.46;
     }
   }
+  // Suspension queries height, depth and packing at the same ski/track
+  // position. Locate its triangle once while keeping per-channel precision.
+  let lastX=NaN,lastZ=NaN,data,start,row,u,v;
   function sample(x,z,c=0){
     x=clamp(x,gx[0],gx[nx-1]);z=clamp(z,gz[0],gz[nz-1]);
-    const i=axisInterval(gx,x),j=axisInterval(gz,z);
-    return sampleCell(j*nx+i,(x-gx[i])/(gx[i+1]-gx[i]),(z-gz[j])/(gz[j+1]-gz[j]),c);
+    if(x!==lastX||z!==lastZ){
+      lastX=x;lastZ=z;
+      const i=axisInterval(gx,x),j=axisInterval(gz,z),k=j*nx+i;
+      u=(x-gx[i])/(gx[i+1]-gx[i]);v=(z-gz[j])/(gz[j+1]-gz[j]);
+      const patch=fine.get(k);
+      if(patch){
+        const d=patch.div;
+        u*=d;v*=d;
+        const col=Math.min(d-1,Math.floor(u)),line=Math.min(d-1,Math.floor(v));
+        data=patch;row=patch.side*STRIDE;start=line*row+col*STRIDE;
+        u-=col;v-=line;
+      }else{
+        data=coarse;row=nx*STRIDE;start=k*STRIDE;
+      }
+    }
+    const a=start+c,b=a+row;
+    return triangle(data[a],data[a+STRIDE],data[b],data[b+STRIDE],u,v);
   }
   const column=c=>Float32Array.from({length:nx*nz},(_,k)=>coarse[k*STRIDE+c]);
   return {coast,fine,coarse,sample,sampleCell,column,stride:STRIDE,div:DIV};

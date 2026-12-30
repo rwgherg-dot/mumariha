@@ -227,8 +227,6 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
       else delete mat.defines.EXTREME_WINTER;
       mat.needsUpdate=true;
     }
-    // Draw the expensive sky only where opaque geometry left depth unfilled.
-    sky.renderOrder=active?1:-10;
   }
 
   function refreshForest(){

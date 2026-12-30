@@ -221,6 +221,61 @@ export function utilityRunner(kit,K){
   }
 }
 
+// Bake the LCD once. Switching digits and bar levels only touches one tiny
+// UV buffer; there is no canvas readback/upload during acceleration.
+function speedDisplay(ctx,geo){
+  const {width,height}=ctx.canvas;
+  ctx.fillStyle='#0d1b23';ctx.fillRect(0,0,width,height);
+  ctx.fillStyle='#ffc35a';ctx.font='bold 31px sans-serif';
+  for(let i=0;i<3;i++)ctx.fillText('NDR'[i],27+i*49,34);
+  ctx.fillStyle='#d3f1ff';ctx.font='bold 85px sans-serif';
+  for(let i=0;i<10;i++)ctx.fillText(String(i),281+i%5*50,61+Math.floor(i/5)*96,49);
+  ctx.fillStyle='#8fbecc';ctx.font='bold 21px sans-serif';ctx.fillText('км/ч',331,223);
+  for(let level=0;level<=9;level++)for(let i=0;i<9;i++){
+    ctx.fillStyle=i<level?'#b4e2fa':'#405663';
+    ctx.fillRect(level*22+2,231-i*10,18,6);
+  }
+  // Split the original 256x128 dial into adjacent, non-overlapping quads.
+  const points=[],indices=[];
+  function region(x,y,w,h){
+    const n=points.length/3;
+    const l=(x/256-.5)*.263,r=((x+w)/256-.5)*.263;
+    const t=(.5-y/128)*.125,b=(.5-(y+h)/128)*.125;
+    points.push(l,t,0,l,b,0,r,b,0,r,t,0);
+    indices.push(n,n+1,n+2,n,n+2,n+3);
+    return (u,v)=>{
+      const uv=geo.attributes.uv;
+      const x0=u/width,x1=(u+w)/width,y0=1-v/height,y1=1-(v+h)/height;
+      uv.setXY(n,x0,y0);uv.setXY(n+1,x0,y1);
+      uv.setXY(n+2,x1,y1);uv.setXY(n+3,x1,y0);
+    };
+  }
+  const gear=region(0,0,49,128),units=region(49,96,150,32);
+  // Half-glyph strips centre both odd and even numbers of digits.
+  const strips=Array.from({length:6},(_,i)=>region(49+i*25,0,25,96));
+  const left=region(199,0,22,128),bars=region(221,0,22,128),right=region(243,0,13,128);
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(points.length/3*2),2).setUsage(T.DynamicDrawUsage));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  units(256,212);left(158,0);right(158,0);
+  let last=-1;
+  return speed=>{
+    const kmh=Math.round(Math.abs(speed)*3.6),key=kmh+(speed<-.15?1000:0);
+    if(last===key)return;
+    last=key;
+    const digits=String(kmh);
+    for(let i=0;i<6;i++){
+      const half=i-(3-digits.length);
+      if(half<0||half>=digits.length*2){strips[i](158,0);continue;}
+      const digit=Number(digits[half>>1]);
+      strips[i](256+digit%5*50+(half%2)*25,Math.floor(digit/5)*96);
+    }
+    gear(speed<-.15?98:kmh?49:0,0);
+    bars(Math.min(9,Math.ceil(kmh/16))*22,128);
+    geo.attributes.uv.needsUpdate=true;
+  };
+}
+
 // Actual speed comes from the simulated drivetrain. Static scale markings
 // share one small texture, the pointer can move without uploading a canvas.
 export function instruments(kit,chassis,single,enabled){
@@ -242,16 +297,16 @@ export function instruments(kit,chassis,single,enabled){
   }
   if(!enabled||typeof document==='undefined')return {update(){}};
   const canvas=document.createElement('canvas');
-  canvas.width=256;canvas.height=single?256:128;
+  canvas.width=single?256:512;canvas.height=256;
   const ctx=canvas.getContext('2d');
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
-  const geo=single?new T.CircleGeometry(.095,32):new T.PlaneGeometry(.263,.125);
+  const geo=single?new T.CircleGeometry(.095,32):new T.BufferGeometry();
   const panel=new T.Mesh(geo,new T.MeshBasicMaterial({map}));
   panel.rotation.set(angle,PI,0);panel.position.copy(face);panel.translateZ(.004);panel.name='speedometer';
   chassis.add(panel);
   ctx.textAlign='center';ctx.textBaseline='middle';
-  let pointer,last=-1000;
+  let update;
   const needleAngle=speed=>PI*(.72-speed*1.44/60);
   if(single){
     ctx.fillStyle='#12171b';ctx.fillRect(0,0,256,256);
@@ -268,30 +323,15 @@ export function instruments(kit,chassis,single,enabled){
       if(i%5===0){ctx.fillStyle='#f9f3e1';ctx.fillText(String(i*2),x*71,y*71);}
     }
     ctx.fillStyle='#d0d8cb';ctx.font='bold 18px sans-serif';ctx.fillText('км/ч',0,53);
-    pointer=new T.Mesh(new T.PlaneGeometry(.0058,.098).translate(0,.032,.002),new T.MeshBasicMaterial({color:0xfa501d}));
+    const pointer=new T.Mesh(new T.PlaneGeometry(.0058,.098).translate(0,.032,.002),new T.MeshBasicMaterial({color:0xfa501d}));
     panel.add(pointer);
     const hub=new T.Mesh(new T.CircleGeometry(.012,12),new T.MeshBasicMaterial({color:0xb5b7b7}));
     hub.position.z=.003;panel.add(hub);
+    update=speed=>{pointer.rotation.z=needleAngle(Math.min(60,Math.abs(speed)*3.6));};
   }else{
     map.generateMipmaps=false;map.minFilter=T.LinearFilter;
+    update=speedDisplay(ctx,geo);
   }
-  const update=speed=>{
-    if(single){
-      pointer.rotation.z=needleAngle(Math.min(60,Math.abs(speed)*3.6));return;
-    }
-    const kmh=Math.round(Math.abs(speed)*3.6),key=kmh+(speed<-.15?1000:0);
-    if(last===key)return;
-    last=key;
-    ctx.fillStyle='#0d1b23';ctx.fillRect(0,0,256,128);
-    ctx.fillStyle='#d3f1ff';ctx.font='bold 85px sans-serif';ctx.fillText(String(kmh),124,61);
-    ctx.fillStyle='#8fbecc';ctx.font='bold 21px sans-serif';ctx.fillText('км/ч',124,107);
-    ctx.fillStyle='#ffc35a';ctx.font='bold 31px sans-serif';ctx.fillText(speed<-.15?'R':kmh?'D':'N',27,34);
-    for(let k=0;k<9;k++){
-      ctx.fillStyle=k*16<kmh?'#b4e2fa':'#405663';
-      ctx.fillRect(223,103-k*10,18,6);
-    }
-    map.needsUpdate=true;
-  };
   update(0);
   return {map,update};
 }

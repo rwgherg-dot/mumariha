@@ -322,6 +322,7 @@ function glowTexture(){
 function createTrackSpray(scene, root) {
   const capacity = 112;
   const age=new Float32Array(capacity);
+  const floor=new Float32Array(capacity);
   const sprite=glowTexture();
   const xyz = new Float32Array(capacity * 3);
   const velocity = new Float32Array(xyz.length);
@@ -335,7 +336,9 @@ function createTrackSpray(scene, root) {
   flakes.userData.travelWarmup=true;
   geometry.setDrawRange(0,0);
   flakes.visible = false;
-  flakes.frustumCulled = false;
+  // Uploaded positions are world coordinates. Ignore unused slots (and the
+  // map origin) when culling the cloud behind a forward-facing rider.
+  const bounds=geometry.boundingSphere=new THREE.Sphere();
   scene?.add(flakes);
   let count = 0, pending = 0;
   const previous = new THREE.Vector3();
@@ -352,11 +355,12 @@ function createTrackSpray(scene, root) {
       velocity[k+1] -= 9.81 * dt;
       for (let j = k; j < k + 3; j++) xyz[j] += velocity[j] * dt;
       age[i]-=dt;
-      if (age[i]<=0 || xyz[k+1] < (ground?.(xyz[k],xyz[k+2])??(p.y-.45))) {
+      if (age[i]<=0 || (velocity[k+1]<0 && xyz[k+1]<floor[i])) {
         const last = --count * 3;
         xyz.copyWithin(k, last, last + 3);
         velocity.copyWithin(k, last, last + 3);
         age[i]=age[count];
+        floor[i]=floor[count];
       }
     }
     const power = THREE.MathUtils.clamp((Math.abs(speed) - .8) / 16, 0, 1);
@@ -377,11 +381,24 @@ function createTrackSpray(scene, root) {
       velocity[k] = sz * spread - sx * kick*sign;
       velocity[k+1] = .45 + Math.random() * (1 + power * 1.55);
       velocity[k+2] = -sx * spread - sz * kick*sign;
+      // Sample the projected landing point once per cosmetic particle.
+      // Ski and track contact still use full terrain sampling every step.
+      const vy=velocity[k+1], flight=(vy+Math.sqrt(vy*vy+2*9.81*.14))/9.81;
+      floor[count-1]=ground?.(xyz[k]+velocity[k]*flight,xyz[k+2]+velocity[k+2]*flight)??(p.y-.45);
     }
     previous.copy(p);
     flakes.visible = count > 0;
     geometry.setDrawRange(0, count);
-    if (count) positions.needsUpdate = true;
+    if (count) {
+      bounds.center.fromArray(xyz);
+      let radiusSq=0;
+      for(let k=3;k<count*3;k+=3){
+        const x=xyz[k]-xyz[0],y=xyz[k+1]-xyz[1],z=xyz[k+2]-xyz[2];
+        radiusSq=Math.max(radiusSq,x*x+y*y+z*z);
+      }
+      bounds.radius=Math.sqrt(radiusSq)+.1;
+      positions.needsUpdate=true;
+    }
   }
   return { update, clear, dispose() {
     flakes.removeFromParent();
@@ -478,7 +495,7 @@ export function createSnowmobileModel(scene, options = {}) {
   }
   const lugs = new THREE.InstancedMesh(lugBuilder.build(), matLug, lugCount);
   lugs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  lugs.frustumCulled = false;
+  lugs.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.3,-.4),1.35);
   trackFrame.add(lugs);
 
   const dummy = new THREE.Object3D();
@@ -486,15 +503,18 @@ export function createSnowmobileModel(scene, options = {}) {
   let trackOffset = 0;
 
   function updateLugs() {
-    // Link instances also use this transform. Their length must not scale the tread.
-    dummy.scale.setScalar(1);
+    // The sample's unit normal already is (cos, sin) of the rotation
+    // about X. Only six entries of each identity instance matrix change.
+    const m=lugs.instanceMatrix.array;
     const spacing = track.length / lugCount;
     for (let i = 0; i < lugCount; i++) {
       track.sample(i * spacing - trackOffset, tmp);
-      dummy.position.set(0, tmp.y + tmp.ny * 0.0175, tmp.z + tmp.nz * 0.0175);
-      dummy.rotation.set(Math.atan2(tmp.nz, tmp.ny), 0, 0);
-      dummy.updateMatrix();
-      lugs.setMatrixAt(i, dummy.matrix);
+      const j=i*16;
+      m[j+5]=m[j+10]=tmp.ny;
+      m[j+6]=tmp.nz;
+      m[j+9]=-tmp.nz;
+      m[j+13]=tmp.y+tmp.ny*.0175;
+      m[j+14]=tmp.z+tmp.nz*.0175;
     }
     lugs.instanceMatrix.needsUpdate = true;
   }
@@ -750,14 +770,15 @@ export function createSnowmobileModel(scene, options = {}) {
 
   const proArms=fitArms(riderArms);
   const originals=riderArms.children.slice();
+  const grips=arms.map(a=>({s:a.side,start:a.shoulder,point:a.wrist,grip:1,axis:new THREE.Vector3()}));
   let specialSuit=false;
   const dress=sledStyle(chassis,bodyMesh,skiGeo,bars,coat,primary,secondary,accent,[paintMesh,shockGeo,railsMesh].filter(Boolean));
   function updateRiderArms() {
     for (const arm of arms) {
       const { side, shoulder, bend, wrist, direction } = arm;
       wrist.set(side * .325, .1825, -.075);
-      bars.localToWorld(wrist);
-      chassis.worldToLocal(wrist);
+      wrist.applyQuaternion(bars.quaternion).add(bars.position)
+        .applyQuaternion(steerPivot.quaternion).add(steerPivot.position);
       bend.set(side * 0.42 + (wrist.x - side * 0.315) * 0.25, 1.29, -0.28);
       fitSleeve(arm.upper, shoulder, bend, 0.089, direction);
       fitSleeve(arm.forearm, bend, wrist, 0.073, direction);
@@ -768,10 +789,11 @@ export function createSnowmobileModel(scene, options = {}) {
       arm.mitten.position.copy(wrist);
       arm.mitten.quaternion.copy(bars.quaternion);
     }
-    if (riderArms.visible) proArms(arms.map(a=>({
-      s:a.side,start:a.shoulder,point:a.wrist,grip:1,
-      axis:new THREE.Vector3(-a.side*.05,-.025,.09).applyQuaternion(bars.quaternion).applyQuaternion(steerPivot.quaternion)
-    })),originals,!specialSuit);
+    if (riderArms.visible) {
+      for(const grip of grips)grip.axis.set(-grip.s*.05,-.025,.09)
+        .applyQuaternion(bars.quaternion).applyQuaternion(steerPivot.quaternion);
+      proArms(grips,originals,!specialSuit);
+    }
   }
   updateRiderArms();
 

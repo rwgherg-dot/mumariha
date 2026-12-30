@@ -214,6 +214,7 @@ export function createSnowfall(scene,shelter=null) {
   });
   let quality=0, amount=100, visualSnow=0, visualWind=0, initialized=false;
   let farFlakes=true,litSnow=true;
+  let flakeBudget=1,visualBudget=1;
   let scanAt=-Infinity, candidates=[];
   // Pick up a warming headlight without waiting for the next periodic scan.
   scene.addEventListener('headlight-on',()=>{scanAt=-Infinity;});
@@ -252,6 +253,7 @@ export function createSnowfall(scene,shelter=null) {
     },
     setSnowAmount(percent,level=0,options={}){
       farFlakes=options.distantFlakes!==0;
+      flakeBudget=options.flakeBudget??1;
       litSnow=options.litSnow!==0;
       if(!litSnow){
         candidates=[];scanAt=-Infinity;
@@ -270,6 +272,7 @@ export function createSnowfall(scene,shelter=null) {
     setViewportHeight(height){common.pixelScale.value=Math.max(1,height)*.5;},
     updateSnow(dt,camera,weather,time,light){
       const blend=initialized ? 1-Math.exp(-Math.max(0,dt)*2.5) : 1;
+      visualBudget=THREE.MathUtils.lerp(visualBudget,flakeBudget,Math.min(1,blend*2));
       initialized=true;
       visualSnow=THREE.MathUtils.lerp(visualSnow,weather.snowfall,blend);
       visualWind=THREE.MathUtils.lerp(visualWind,weather.gustWind,blend);
@@ -287,7 +290,10 @@ export function createSnowfall(scene,shelter=null) {
       common.light.value=light;
       for(let i=0;i<volumes.length;i++){
         const {mesh,geometry,uniforms,layer}=volumes[i];
-        const count=i===2&&!farFlakes?0:snowDrawCount(i,quality,visualSnow,amount);
+        // Preserve the near flakes and their lighting around a fishing rod.
+        // Fade only the outer volumes on a turn, without moving any points.
+        const fraction=i===0?1:i===1?.4+.6*visualBudget:farFlakes?visualBudget:0;
+        const count=snowDrawCount(i,quality,visualSnow,amount*fraction);
         // Fade the last few percent of the draw range to avoid popping when
         // density changes. Use a fractional cutoff in the shader.
         uniforms.countFade.value=count/layer.max;

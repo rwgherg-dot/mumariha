@@ -209,14 +209,15 @@ function stopControls() {
 
 // CPU wall times only. Never force a synchronous GPU readback.
 let frameEnd=0,slowest=0,stalls=0,lastStall='',peakStall='';
-function recordStall(total,simulation,render,gap,terrain,worldMs){
+function recordStall(total,simulation,render,gap,terrain,worldMs,rideMs,trackMs,driving){
   stalls++;
-  const breakdown='Мир и лес · '+Math.round(worldMs)+' мс\nПодготовка рельефа · '+Math.round(terrain)+' мс';
+  const breakdown=(driving?'На снегоходе\n':'')+'Мир и лес · '+Math.round(worldMs)+' мс\nПодготовка рельефа · '+Math.round(terrain)+' мс'+
+    '\nТранспорт · '+Math.round(rideMs)+' мс · следы · '+Math.round(trackMs)+' мс';
   if(total>=slowest){
     slowest=total;
     peakStall=breakdown+'\nИгра целиком · '+Math.round(simulation)+' мс · отрисовка · '+Math.round(render)+' мс · пауза между кадрами · '+Math.round(gap)+' мс';
   }
-  lastStall='Последняя задержка · '+Math.round(total)+' мс\nИгра · '+Math.round(simulation)+' мс\nВызов отрисовки · '+Math.round(render)+' мс\nМежду кадрами · '+Math.round(gap)+' мс';
+  lastStall='Последняя задержка · '+Math.round(total)+' мс\n'+breakdown+'\nИгра · '+Math.round(simulation)+' мс\nВызов отрисовки · '+Math.round(render)+' мс\nМежду кадрами · '+Math.round(gap)+' мс';
 }
 let actionsReturn='playing';
 function changeScreen(next) {
@@ -248,9 +249,9 @@ function changeScreen(next) {
     || (next === 'market' && marketReturn === 'pause');
   root.classList.toggle('menu-background', menuBackground);
   frameEnd=0;
-  if(next==='graphics')find('frame-report').textContent=stalls
+  if(next==='graphics')find('frame-report').textContent=graphics.report(canvas)+'\n\n'+(stalls
     ? 'За сеанс · '+stalls+' задержек от 100 мс. Максимум · '+Math.round(slowest)+' мс\n'+peakStall+'\n\n'+lastStall
-    : 'За сеанс не было задержек от 100 мс во время игры.';
+    : 'За сеанс не было задержек от 100 мс во время игры.');
   const readingChanged=(screen==='cafe')!==(next==='cafe');
   screen = next;
   if(readingChanged)resize();
@@ -1325,7 +1326,9 @@ function frame(now) {
     const phase = game.admin.dancing ? 'dance' : (state.phase === 'waiting' || state.phase === 'bite') ? 'fishing' : state.phase;
     let weather = world.state;
     const helicopterRide = game.helicopter.update(step, playing, !transport.mode() && state.phase === 'idle');
+    const rideStart=playing?performance.now():0;
     const transportRide=transport.update(dt,playing&&!game.helicopter.active,lease);
+    let rideMs=playing?performance.now()-rideStart:0;
     const ride=helicopterRide||transportRide;
     const mode = transport.mode();
     const driving=playing&&mode==='driver';
@@ -1350,9 +1353,11 @@ function frame(now) {
     if (simulationActive) {
       const worldStart=performance.now();
       world.update(dt, camera,transport.getRenderRoster());
-      worldMs=performance.now()-worldStart;
+      const worldEnd=performance.now();
+      worldMs=worldEnd-worldStart;
       weather = world.state;
       transport.updateSled(dt, forward);
+      if(playing)rideMs+=performance.now()-worldEnd;
       gear=equipment.state;
       audio.setSled(gear.speed);
       npc.update(dt, player.position);
@@ -1432,12 +1437,14 @@ function frame(now) {
       transport.drawAvatars(dt);
       remoteTipUps.update(transport.getRenderRoster(), dt);
     }
+    const tracksStart=playing?performance.now():0;
     if(simulationActive)game.snowTracks.update(dt,weather,{
       position:player.position,walking:playing&&!mode&&!game.helicopter.active&&Boolean(walk?.moving),
       vehicle:{x:transport.vehiclePosition.x,z:transport.vehiclePosition.z,yaw:transport.vehicleYaw,steer:transport.vehicleSteer,edition:transport.vehicleEdition},
       sled:{...gear,loaded:transport.sledOccupied},
       driving:mode==='driver'&&!game.helicopter.active,
     },transport.getRenderRoster());
+    const trackMs=playing?performance.now()-tracksStart:0;
     game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
     const drawStart=playing?performance.now():0;
     // Limit GPU work only. Never skip controls, bites or network updates.
@@ -1454,7 +1461,7 @@ function frame(now) {
       const end=performance.now();
       const gap=frameEnd?Math.max(0,started-frameEnd):0;
       const total=gap+end-started;
-      if(total>=100)recordStall(total,drawStart-started,end-drawStart,gap,graphics.terrainMs,worldMs);
+      if(total>=100)recordStall(total,drawStart-started,end-drawStart,gap,graphics.terrainMs,worldMs,rideMs,trackMs,driving);
       frameEnd=end;
     }
   }

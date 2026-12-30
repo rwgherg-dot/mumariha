@@ -80,7 +80,7 @@ function boots(scene,world,clock){
   const mesh=new THREE.Mesh(geo,mat);
   mesh.userData.travelWarmup=true;
   mesh.name='Следы ботинок';mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;mesh.renderOrder=3;scene.add(mesh);
-  let limit=capacity,next=0,oldest=0,count=0,dirty=false,rangeDirty=false;
+  let limit=capacity,next=0,oldest=0,count=0,dirty=false,newPrint=false,rangeDirty=false;
   const dates=new Float32Array(capacity),materials=[mat,mat];
   const buckets=new Map(),slotKeys=new Array(capacity),centers=new Float32Array(capacity*2),reproject=new Set(),BUCKET=4;
   const key=(x,z)=>Math.floor(x/BUCKET)+':'+Math.floor(z/BUCKET);
@@ -143,7 +143,7 @@ function boots(scene,world,clock){
     for(const name of ['trailBirth','trailOpacity'])geo.attributes[name].addUpdateRange(start,V);
     dates[next]=clock.value;
     if(count===limit){if(limit<capacity)forget(oldest);oldest=(oldest+1)%capacity;}else count++;
-    next=(next+1)%capacity;dirty=rangeDirty=true;
+    next=(next+1)%capacity;dirty=newPrint=rangeDirty=true;
   }
   return {stamp,changed,
     setLimit(value){
@@ -154,10 +154,16 @@ function boots(scene,world,clock){
     flush(){
       while(count&&Math.fround(clock.value)-dates[oldest]>=life+.01){forget(oldest);oldest=(oldest+1)%capacity;count--;rangeDirty=true;}
       for(const slot of reproject)project(slot);reproject.clear();
-      if(dirty){for(const name of ['position','trailBirth','trailOpacity'])geo.attributes[name].needsUpdate=true;dirty=false;}
+      // Reprojection under a passing sled changes only vertex positions.
+      // Setting needsUpdate with no ranges re-uploads the entire buffer.
+      if(dirty){geo.attributes.position.needsUpdate=true;dirty=false;}
+      if(newPrint){
+        geo.attributes.trailBirth.needsUpdate=geo.attributes.trailOpacity.needsUpdate=true;
+        newPrint=false;
+      }
       if(rangeDirty)updateRange();
     },
-    reset(){buckets.clear();slotKeys.fill(undefined);reproject.clear();next=oldest=count=0;rangeDirty=true;updateRange();dirty=false;},
+    reset(){buckets.clear();slotKeys.fill(undefined);reproject.clear();next=oldest=count=0;rangeDirty=true;updateRange();dirty=newPrint=false;},
     get count(){return count;},
   };
 }
@@ -174,16 +180,18 @@ export function warmTravelSurfaces(scene,draw,includeTerrain=true){
       if(userData.travelWarmup){
         if(mesh.visible||g.drawRange.count!==0)continue;
         saved.push([mesh,false,mesh.frustumCulled,0,0]);
-        mesh.visible=true;
+        mesh.visible=true;mesh.frustumCulled=false;
         // The tread overlay uses the same geometry and depth as its parent.
         for(const layer of mesh.children){
-          if(layer.geometry!==g || layer.visible)continue;
-          saved.push([layer,false,layer.frustumCulled]);
-          layer.visible=true;
+          if(layer.geometry!==g)continue;
+          saved.push([layer,layer.visible,layer.frustumCulled]);
+          layer.visible=true;layer.frustumCulled=false;
         }
-      }else if(includeTerrain&&userData.snowTerrain&&mesh.visible){
-        saved.push([mesh,true,mesh.frustumCulled,g.drawRange.start,g.drawRange.count]);
-        mesh.frustumCulled=false;
+      }else if(includeTerrain&&userData.snowTerrain){
+        // Include resident terrain behind the initial view. A first pan
+        // should not be the moment its vertex and index buffers reach GL.
+        saved.push([mesh,mesh.visible,mesh.frustumCulled,g.drawRange.start,g.drawRange.count]);
+        mesh.visible=true;mesh.frustumCulled=false;
       }else continue;
       // Three uploads the index buffer only for a nonempty draw range.
       g.setDrawRange(0,3);
@@ -238,11 +246,15 @@ export function createSnowTracks(scene,world){
         let from=previous.physicalMark;
         const origin=from&&Number.isFinite(from.yaw)?from:{x:previous.x,z:previous.z,yaw:a,steer:previous.steer};
         const deltaYaw=Math.atan2(Math.sin(b-origin.yaw),Math.cos(b-origin.yaw));
-        const count=Math.max(1,Math.ceil(Math.hypot(x-origin.x,z-origin.z)/.62),Math.ceil(Math.abs(deltaYaw)/.24));
+        const path=Math.hypot(x-origin.x,z-origin.z);
+        const count=Math.max(1,Math.ceil(path/.62),Math.ceil(Math.abs(deltaYaw)/.24));
         for(let i=1;i<=count;i++){
           const t=i/count,px=origin.x+(x-origin.x)*t,pz=origin.z+(z-origin.z)*t;
           const yaw=origin.yaw+deltaYaw*t,steer=(Number(origin.steer)||0)+((Number(pose.steer)||0)-(Number(origin.steer)||0))*t;
           if(world.canImprint?.(px,pz)??!world.isIce(px,pz)){
+            // Mobile treads use the same path coordinate as the pressure
+            // samples, instead of a second series of GPU contact records.
+            if(from&&imprints.contactOnly)from.endDistance=previous.distance+direction*(dist-path*(1-t));
             foot.changed(world.deformSnow?.(px,pz,yaw,steer,kind,Boolean(pose.loaded),from));
             from={x:px,z:pz,yaw,steer};
           }else from=null;
@@ -251,7 +263,7 @@ export function createSnowTracks(scene,world){
       }
     }
     let progress=step-previous.carry;
-    while(progress<=dist){
+    while(progress<=dist&&(kind==='foot'||!imprints.contactOnly)){
       const t=progress/dist,px=previous.x+dx*t,pz=previous.z+dz*t;
       if(kind==='foot'){foot.stamp(px,pz,heading+previous.side*.065,previous.side*.105);previous.side*=-1;}
       else if(world.canImprint?.(px,pz)??!world.isIce(px,pz)){

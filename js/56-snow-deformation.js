@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { mobile } from './66-mobile.js';
 import { makeContactPressure, contactBounds, snowSink, compressionVariation } from './60-snowmobile-contact.js?v=book1';
 
 // Only replace coarse ground cells that have actually been driven over.
 // The rest of the terrain keeps its original geometry and draw calls.
 // Finer vertices are needed to distinguish narrow skis from the central track.
-const DIV=24, SIDE=DIV+1, V=SIDE*SIDE, I=DIV*DIV*6, CAP=320;
+// Keep the full contact resolution. Phones retain a shorter trail of fine
+// patches, below the 16-bit vertex limit, instead of a 200k-vertex batch.
+const DIV=24, SIDE=DIV+1, V=SIDE*SIDE, I=DIV*DIV*6, CAP=mobile?80:320;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 function interval(axis,x){
@@ -22,7 +25,8 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   const geom=new THREE.BufferGeometry();
   const attr=(name,size)=>{const a=new THREE.BufferAttribute(new Float32Array(CAP*V*size),size).setUsage(THREE.DynamicDrawUsage);geom.setAttribute(name,a);return a;};
   const pos=attr('position',3),normal=attr('normal',3),uv=attr('uv',2),color=attr('color',3),bank=attr('snowBank',1),packed=attr('snowPacked',1);
-  const indices=new Uint32Array(CAP*I),pattern=new Uint16Array(I),drawCells=[];
+  const tread=mobile?attr('snowContact',4):null;
+  const indices=mobile?new Uint16Array(CAP*I):new Uint32Array(CAP*I),pattern=new Uint16Array(I),drawCells=[];
   for(let slot=0;slot<CAP;slot++)free.push(CAP-1-slot);
   let at=0;
   for(let j=0;j<DIV;j++)for(let i=0;i<DIV;i++){
@@ -33,18 +37,35 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   // Keep the draw list dense independently of persistent vertex slots.
   // Recovery/reclaim of an old low slot no longer renders thousands of
   // degenerate triangles until the final high slot has recovered.
+  // The driver can be looking away from the track for minutes. Three
+  // clears update ranges only after submission, so keep the queue bounded
+  // and coalesce repeated writes to an unseen vertex slot.
+  function markRange(attribute,start,count){
+    const ranges=attribute.updateRanges;
+    if(ranges.length){
+      const last=ranges[ranges.length-1];
+      if(start>=last.start && start+count<=last.start+last.count)return;
+      if(ranges.length>=CAP*2){
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0,attribute.array.length);
+        return;
+      }
+    }
+    attribute.addUpdateRange(start,count);
+  }
   function writeDraw(cell,drawIndex){
     cell.drawIndex=drawIndex;
     const base=cell.slot*V,start=drawIndex*I;
     for(let i=0;i<I;i++)indices[start+i]=base+pattern[i];
-    geom.index.addUpdateRange(start,I);geom.index.needsUpdate=true;
+    markRange(geom.index,start,I);geom.index.needsUpdate=true;
   }
   const mesh=new THREE.Mesh(geom,material);
   mesh.userData.travelWarmup=true;
-  mesh.name='Уплотнённый снег — деформируемые участки';mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.visible=false;
+  mesh.name='Уплотнённый снег — деформируемые участки';mesh.receiveShadow=true;mesh.visible=false;
   scene.add(mesh);
   let clock=0,recoveryStep=0,dirty=false;
   const bounds=new THREE.Box3(),sphere=new THREE.Sphere();
+  geom.boundingBox=bounds;geom.boundingSphere=sphere;
   const recycled=[];
   const changedTiles=new Set(),vec=new THREE.Vector3();
   const boundsFor=cell=>({minX:gx[cell.i],maxX:gx[cell.i+1],minZ:gz[cell.j],maxZ:gz[cell.j+1]});
@@ -52,6 +73,25 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     array===heights?fields.height:array===depths?fields.depth:array===bankWeights?fields.bank:
     array===colors&&colors!==null?fields.r+channel:fields.nx+channel):tri(array[k*stride+channel],array[(k+1)*stride+channel],array[(k+nx)*stride+channel],array[(k+nx+1)*stride+channel],u,v);
   const effective=(cell,n)=>cell.depth[n]*(1-smooth(620*.32,620,clock-cell.born[n]));
+  // All ten fields use the same terrain triangle. Resolve its three corner
+  // addresses and weights once per vertex instead of a map lookup and a
+  // triangle search for each of depth, colour, normal, packing, etc.
+  const rest=grid?new Float64Array(grid.stride):null;
+  function sampleRest(k,fine,u,v){
+    const data=fine||grid.coarse,stride=grid.stride;
+    const row=fine?fine.side:nx;
+    let a=k;
+    if(fine){
+      const x=u*fine.div,y=v*fine.div;
+      const col=Math.min(fine.div-1,Math.floor(x)),j=Math.min(fine.div-1,Math.floor(y));
+      a=j*row+col;u=x-col;v=y-j;
+    }
+    const b=(a+1)*stride,c=(a+row)*stride;
+    if(u+v>1){a+=row+1;const t=u;u=1-v;v=1-t;}
+    a*=stride;
+    const w=1-u-v;
+    for(let i=0;i<stride;i++)rest[i]=data[a+i]*w+data[b+i]*u+data[c+i]*v;
+  }
   function registerTile(geometry,col,row,endX,endZ,coast,ranges){
     const id=tiles.length,columns=endX-col+1;
     tiles.push({geometry,col,row,columns,original:ranges?geometry.index.array.slice(0,geometry.userData.snowLOD?.fullCount??geometry.index.array.length):null});
@@ -82,7 +122,7 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
       if(hide)index.array.fill(t.original[offset],offset,offset+count);
       else index.array.set(t.original.subarray(offset,offset+count),offset);
     }else index.array.set(hide?[a,a,a,a,a,a]:[a,c,b,b,c,d],offset);
-    index.addUpdateRange(offset,count);changedTiles.add(index);
+    markRange(index,offset,count);changedTiles.add(index);
   }
   function makeCell(k){
     if(!free.length || tileIds[k]<0)return null;
@@ -97,20 +137,27 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     cell.box.min.set(gx[i],Infinity,gz[j]);
     cell.box.max.set(gx[i+1],-Infinity,gz[j+1]);
     writeDraw(cell,drawCells.length);drawCells.push(cell);slots[slot]=cell;active.set(k,cell);hideCell(k,true);
-    const start=slot*V;
+    const start=slot*V,fine=grid?.fine.get(k);
+    if(tread)tread.array.fill(0,start*4,(start+V)*4);
     for(let y=0;y<SIDE;y++)for(let x=0;x<SIDE;x++){
       const u=x/DIV,v=y/DIV,n=y*SIDE+x,m=start+n;
       const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v);
-      cell.base[n]=sample(heights,k,u,v);cell.loose[n]=sample(depths,k,u,v);
-      pos.setXYZ(m,px,cell.base[n],pz);uv.setXY(m,px/27,pz/27);
       // Terrain normals are immutable. Only the pressure slopes change.
-      for(let c=0;c<3;c++)cell.restNormals[3*n+c]=sample(normals,k,u,v,3,c);
-      bank.setX(m,sample(bankWeights,k,u,v));
-      packed.setX(m,grid?grid.sampleCell(k,u,v,fields.packed):0);
-      if(grid)color.setXYZ(m,grid.sampleCell(k,u,v,fields.r),grid.sampleCell(k,u,v,fields.g),grid.sampleCell(k,u,v,fields.b));
-      else color.setXYZ(m,sample(colors,k,u,v,3,0),sample(colors,k,u,v,3,1),sample(colors,k,u,v,3,2));
+      if(grid){
+        sampleRest(k,fine,u,v);
+        cell.base[n]=rest[fields.height];cell.loose[n]=rest[fields.depth];
+        for(let c=0;c<3;c++)cell.restNormals[3*n+c]=rest[fields.nx+c];
+        bank.setX(m,rest[fields.bank]);packed.setX(m,rest[fields.packed]);
+        color.setXYZ(m,rest[fields.r],rest[fields.g],rest[fields.b]);
+      }else{
+        cell.base[n]=sample(heights,k,u,v);cell.loose[n]=sample(depths,k,u,v);
+        for(let c=0;c<3;c++)cell.restNormals[3*n+c]=sample(normals,k,u,v,3,c);
+        bank.setX(m,sample(bankWeights,k,u,v));packed.setX(m,0);
+        color.setXYZ(m,sample(colors,k,u,v,3,0),sample(colors,k,u,v,3,1),sample(colors,k,u,v,3,2));
+      }
+      pos.setXYZ(m,px,cell.base[n],pz);uv.setXY(m,px/27,pz/27);
     }
-    for(const a of [uv,bank,packed,color]){a.addUpdateRange(start*a.itemSize,V*a.itemSize);a.needsUpdate=true;}
+    for(const a of [uv,bank,packed,color]){markRange(a,start*a.itemSize,V*a.itemSize);a.needsUpdate=true;}
     return cell;
   }
   function updateCell(cell){
@@ -133,13 +180,13 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
       vec.x+=sx;vec.z+=sz;vec.normalize();
       normal.setXYZ(start+n,vec.x,vec.y,vec.z);
     }
-    for(const a of [pos,normal]){a.addUpdateRange(start*3,V*3);a.needsUpdate=true;}
+    for(const a of [pos,normal]){markRange(a,start*3,V*3);a.needsUpdate=true;}
     dirty=true;
   }
   function remove(cell){
     hideCell(cell.k,false);active.delete(cell.k);free.push(cell.slot);slots[cell.slot]=null;
     pos.array.fill(0,cell.slot*V*3,(cell.slot+1)*V*3);
-    pos.addUpdateRange(cell.slot*V*3,V*3);pos.needsUpdate=true;
+    markRange(pos,cell.slot*V*3,V*3);pos.needsUpdate=true;
     recycled.push(cell);
     const last=drawCells.pop();
     if(last!==cell){drawCells[cell.drawIndex]=last;writeDraw(last,cell.drawIndex);}
@@ -150,7 +197,8 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     changedTiles.clear();
     if(dirty){
       mesh.visible=active.size>0;geom.setDrawRange(0,drawCells.length*I);
-      // Sorting uses the bounding sphere even when frustum culling is off.
+      // Cull the entire patch batch when the trail is behind the camera.
+      mesh.userData.snowCells=active.size;
       // Bound the live cells, not the 200,000 vertices in the backing buffer.
       bounds.makeEmpty();
       for(const cell of drawCells)bounds.union(cell.box);
@@ -163,6 +211,8 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
   function stamp(x,z,yaw,steer=0,kind="vehicle",loaded=false,previous=null){
     const pressureAt=makeContactPressure(x,z,yaw,steer,kind,loaded,previous);
     const {minX,maxX,minZ,maxZ}=contactBounds(x,z,yaw,kind,previous);
+    const twin=kind==='utility',hull=kind==='sled';
+    const fx=Math.sin(yaw),fz=Math.cos(yaw),travel=previous?.endDistance??0;
     const changed=[];
     if(maxX<gx[0]||minX>gx[nx-1]||maxZ<gz[0]||minZ>gz[nz-1])return changed;
     const il=interval(gx,minX),ir=interval(gx,maxX),jl=interval(gz,minZ),jr=interval(gz,maxZ);
@@ -183,9 +233,16 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
           const minU=dx<0?DIV:0,maxU=dx>0?0:DIV,minV=dz<0?DIV:0,maxV=dz>0?0:DIV;
           let modified=false;
           for(let v=minV;v<=maxV;v++)for(let u=minU;u<=maxU;u++){
-            const n=v*SIDE+u;if(neighbor.depth[n]>0){neighbor.depth[n]=0;modified=true;}
+            const n=v*SIDE+u;if(neighbor.depth[n]>0){
+              neighbor.depth[n]=0;
+              if(tread)tread.setZ(neighbor.slot*V+n,0);
+              modified=true;
+            }
           }
-          if(modified){updateCell(neighbor);changed.push(boundsFor(neighbor));}
+          if(modified){
+            if(tread){markRange(tread,neighbor.slot*V*4,V*4);tread.needsUpdate=true;}
+            updateCell(neighbor);changed.push(boundsFor(neighbor));
+          }
         }
         changed.push(boundsFor(oldest));remove(oldest);
       }
@@ -197,12 +254,17 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
         (!grid||Math.max(grid.coarse[k*grid.stride+fields.packed],grid.coarse[(k+1)*grid.stride+fields.packed],
           grid.coarse[(k+nx)*grid.stride+fields.packed],grid.coarse[(k+nx+1)*grid.stride+fields.packed])<.025))continue;
       let cell=active.get(k),modified=false;
-      for(let v=0;v<SIDE;v++)for(let u=0;u<SIDE;u++){
+      // Clip the sampling window to the swept footprint, including its
+      // shared boundary vertices. A corner hit need not sample 625 points.
+      const du=DIV/(gx[i+1]-gx[i]),dv=DIV/(gz[j+1]-gz[j]);
+      const u0=Math.max(0,Math.floor((minX-gx[i])*du)),u1=Math.min(DIV,Math.ceil((maxX-gx[i])*du));
+      const v0=Math.max(0,Math.floor((minZ-gz[j])*dv)),v1=Math.min(DIV,Math.ceil((maxZ-gz[j])*dv));
+      for(let v=v0;v<=v1;v++)for(let u=u0;u<=u1;u++){
         const px=THREE.MathUtils.lerp(gx[i],gx[i+1],u/DIV),pz=THREE.MathUtils.lerp(gz[j],gz[j+1],v/DIV);
         const pressure=pressureAt(px,pz);
         if(pressure<.002)continue;
         const n=v*SIDE+u;
-        const pack=grid?grid.sampleCell(k,u/DIV,v/DIV,fields.packed):0;
+        const pack=cell?packed.getX(cell.slot*V+n):grid?grid.sampleCell(k,u/DIV,v/DIV,fields.packed):0;
         const loose=cell?cell.loose[n]:sample(depths,k,u/DIV,v/DIV);
         const base=cell?cell.base[n]:sample(heights,k,u/DIV,v/DIV);
         // Keep a little packed-road compression, but never push the
@@ -219,10 +281,23 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
         // subsequent passes instead of repeating a polygon/road search.
         if(!cell.compressible[n])cell.compressible[n]=canCompress(px,pz)?2:1;
         if(cell.compressible[n]!==2)continue;
-        cell.depth[n]=Math.max(effective(cell,n),amount);
+        const prior=effective(cell,n);
+        if(tread && amount>=prior-.0001){
+          // Positive weight = scanned track, negative = smooth ski/hull.
+          // Write this once per contact, not once per pixel per frame.
+          const side=(px-x)*fz-(pz-z)*fx,along=(px-x)*fx+(pz-z)*fz;
+          const lateral=twin?(Math.abs(side)-.222)*1.237:side;
+          const belt=!hull&&along<.49&&Math.abs(lateral)<.33;
+          const weight=belt?Math.min(1,pressure/.93):-Math.min(1,pressure/(hull?.45:.57));
+          tread.setXYZW(cell.slot*V+n,.54+lateral*.52,travel+along,weight,clock);
+        }else if(tread)tread.setW(cell.slot*V+n,clock);
+        cell.depth[n]=Math.max(prior,amount);
         cell.born[n]=clock;modified=true;
       }
-      if(modified){cell.lastTouched=clock;updateCell(cell);changed.push(boundsFor(cell));}
+      if(modified){
+        if(tread){markRange(tread,cell.slot*V*4,V*4);tread.needsUpdate=true;}
+        cell.lastTouched=clock;updateCell(cell);changed.push(boundsFor(cell));
+      }
     }
     flush();
     return changed;
@@ -260,9 +335,23 @@ export function createSnowDeformation(scene,material,gx,gz,heights,depths,bankWe
     flush();
     return changed;
   }
+  const frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
+  function cull(view,secondary){
+    // Replacement cells share a single draw and an index buffer with
+    // their tread layer. Trim its ends, keeping stable slots and physics.
+    if(!mobile||!drawCells.length)return;
+    let first=0,end=drawCells.length;
+    if(!(secondary?.mirror??(secondary&&!secondary.shadowRadius))){
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
+      while(first<end&&!frustum.intersectsBox(drawCells[first].box))first++;
+      while(end>first&&!frustum.intersectsBox(drawCells[end-1].box))end--;
+    }
+    mesh.visible=first<end;
+    geom.setDrawRange(first*I,(end-first)*I);
+  }
   function reset(){
     for(const cell of active.values())remove(cell);
     clock=recoveryStep=0;flush();
   }
-  return {registerTile,stamp,offsetAt,tick,reset};
+  return {registerTile,stamp,offsetAt,tick,cull,reset};
 }

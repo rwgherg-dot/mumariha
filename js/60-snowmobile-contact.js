@@ -28,6 +28,7 @@ export function supportPressure(contact){
   return contact==='ski'?.57:contact==='sled'?.31:.93;
 }
 function contact(x,z,halfWidth,back,front,edge,endEdge=edge){
+  if(Math.abs(x)>=halfWidth+edge||z<=back-endEdge||z>=front+endEdge)return 0;
   return (1-smooth(halfWidth-edge*.85,halfWidth+edge,Math.abs(x)))*
     smooth(back-endEdge,back+endEdge,z)*(1-smooth(front-endEdge,front+endEdge,z));
 }
@@ -47,7 +48,18 @@ export function strokeDistance(px,pz,a,b){
   return Math.hypot(px-a[0]-t*dx,pz-a[1]-t*dz);
 }
 function contactStroke(a,b,halfWidth,edge){
-  return (px,pz)=>1-smooth(halfWidth-edge*.85,halfWidth+edge,strokeDistance(px,pz,a,b));
+  // The same stroke is queried for every fine vertex in a contact patch.
+  const x=a[0],z=a[1],dx=b[0]-x,dz=b[1]-z;
+  const scale=1/Math.max(dx*dx+dz*dz,1e-8);
+  const inner=halfWidth-edge*.85,outer=halfWidth+edge;
+  const minX=Math.min(x,b[0])-outer,maxX=Math.max(x,b[0])+outer;
+  const minZ=Math.min(z,b[1])-outer,maxZ=Math.max(z,b[1])+outer;
+  return (px,pz)=>{
+    if(px<minX||px>maxX||pz<minZ||pz>maxZ)return 0;
+    const ox=px-x,oz=pz-z,t=clamp((ox*dx+oz*dz)*scale,0,1);
+    const sx=ox-t*dx,sz=oz-t*dz;
+    return 1-smooth(inner,outer,Math.sqrt(sx*sx+sz*sz));
+  };
 }
 export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false,previous=null){
   const fx=Math.sin(yaw),fz=Math.cos(yaw);
@@ -68,8 +80,8 @@ export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false,
     const dx=px-x,dz=pz-z;
     // A centimetre-scale waviness is fixed to the snow, not the sample
     // number, so it remains continuous across stamps and cell seams.
-    const crumbs=.008*Math.sin(px*5.7+pz*3.1)+.005*Math.sin(px*14.1-pz*9.2);
-    const side=dx*fz-dz*fx+(twin?0:crumbs),along=dx*fx+dz*fz;
+    const crumbs=twin?0:.008*Math.sin(px*5.7+pz*3.1)+.005*Math.sin(px*14.1-pz*9.2);
+    const side=dx*fz-dz*fx+crumbs,along=dx*fx+dz*fz;
     if(sled){
       const base=(loaded?.38:.27)*Math.max(hullSweep?hullSweep(px,pz):0,contact(side,along,.42,-.75,.58,.085,.13));
       const runner=(loaded?.54:.41)*Math.max(hullSweep?Math.max(runnerSweeps[0](px,pz),runnerSweeps[1](px,pz)):0,
@@ -79,7 +91,12 @@ export function makeContactPressure(x,z,yaw,steer=0,kind='vehicle',loaded=false,
     let pressure=twin
       ?.93*contact(Math.abs(side)-UTILITY.belt,along,UTILITY.halfWidth,-.893,.292,.031,.08)
       :.93*contact(side,along,TRACK_WIDTH/2,-1.13,.37,.100,.16);
-    for(const belt of beltSweeps)if(belt)pressure=Math.max(pressure,.93*belt(px,pz));
+    if(pressure>=.93)return pressure;
+    for(let i=0;i<beltSweeps.length;i++){
+      const belt=beltSweeps[i];
+      if(belt)pressure=Math.max(pressure,.93*belt(px,pz));
+    }
+    if(pressure>=.57)return pressure; // neither ski can apply more than this
     for(let i=0;i<skis.length;i++){
       const ski=skis[i];
       if(skiSweeps[i])pressure=Math.max(pressure,.57*skiSweeps[i](px,pz));

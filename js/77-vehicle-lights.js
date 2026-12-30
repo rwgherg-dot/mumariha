@@ -1,3 +1,4 @@
+import { mobile } from './66-mobile.js';
 import {PointLight, SpotLight} from 'three';
 
 // Three.js specializes shaders by light and shadow counts. Keep the same
@@ -8,7 +9,8 @@ export function createVehicleLights(scene){
   const rear=new PointLight(0xff2108,0,2.7,2);
   const standardColor=main.color.clone();
   main.castShadow=true;
-  main.shadow.mapSize.set(1024,1024);
+  const shadowSize=mobile?512:1024;
+  main.shadow.mapSize.set(shadowSize,shadowSize);
   main.shadow.camera.near=.15;
   main.shadow.camera.far=95;
   main.shadow.bias=-.00015;
@@ -52,13 +54,15 @@ export function createVehicleLights(scene){
     if(driver)beam(main,driver,880,95,.24,39,.12);
     else beam(main,primary,660,66,.31,28,.12);
     if(primary?.bulb&&primary!==lastSource)scene.dispatchEvent({type:'headlight-on'});
-    // Moving beams track every frame. A parked beam still refreshes
-    // passing characters, but avoids a second shadow pass at monitor Hz.
+    // The light and engine pulse still track every frame. Only the depth
+    // map is rate limited. Refresh immediately after a teleport/source swap.
     if(primary){
       const now=performance.now();
-      if(primary!==lastSource||now-lastUpdate>=100||
-         main.position.distanceToSquared(lastPosition)>1e-6||
-         main.target.position.distanceToSquared(lastTarget)>1e-6){
+      const moved=main.position.distanceToSquared(lastPosition);
+      const turned=main.target.position.distanceToSquared(lastTarget);
+      const elapsed=now-lastUpdate;
+      if(primary!==lastSource || moved>9 || elapsed>=100 ||
+          (!mobile||elapsed>=40) && (moved>1e-6||turned>1e-6)){
         main.shadow.needsUpdate=true;
         lastPosition.copy(main.position);
         lastTarget.copy(main.target.position);

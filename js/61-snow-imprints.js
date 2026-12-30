@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mobile } from './66-mobile.js';
 import { contactBounds, previousContact, skiYaw } from './60-snowmobile-contact.js?v=book1';
 
 // World-space imprint lookup. Each occupied 8m tile has 64 one-metre cells,
@@ -25,19 +26,11 @@ function neutral(rgba){
   t.wrapT=THREE.RepeatWrapping;return t;
 }
 
-export function createSnowImprints(area,{loadScans=true}={}){
-  const ox=Math.floor(area.west/TILE)*TILE,oz=Math.floor(area.north/TILE)*TILE;
-  const w=Math.ceil((area.east-ox)/TILE)+1,h=Math.ceil((area.south-oz)/TILE)+1;
-  const lookupData=new Uint8Array(w*h*4),indexData=new Float32Array(INDEX_WIDTH*TILE_LIMIT*4);
-  const recordData=new Float32Array(RECORD_WIDTH*RECORD_ROWS*4);
-  const lookup=dataTexture(lookupData,w,h,THREE.UnsignedByteType);
-  const indices=dataTexture(indexData,INDEX_WIDTH,TILE_LIMIT,THREE.FloatType);
-  const records=dataTexture(recordData,RECORD_WIDTH,RECORD_ROWS,THREE.FloatType);
+function trackScans(loadScans){
   const scanColor=neutral([244,244,244,255]),scanBump=neutral([128,128,128,255]);
   scanColor.colorSpace=THREE.SRGBColorSpace;
   const uniforms={
-    imprintLookup:{value:lookup},imprintIndices:{value:indices},imprintRecords:{value:records},
-    imprintGrid:{value:new THREE.Vector4(ox,oz,w,h)},imprintClock:{value:0},
+    imprintClock:{value:0},
     imprintColor:{value:scanColor},imprintBump:{value:scanBump},
     imprintReady:{value:0},
   };
@@ -46,14 +39,89 @@ export function createSnowImprints(area,{loadScans=true}={}){
     const load=(file,onLoad)=>loader.load(new URL('../assets/graphics/snowmobile/'+file+'?v=scanrestore1',import.meta.url).href,onLoad,undefined,
       error=>console.warn('Не загрузился оригинальный скан следа:',file,error));
     load('track-color.webp',tex=>{
-      tex.colorSpace=THREE.SRGBColorSpace;tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;
+      tex.colorSpace=THREE.SRGBColorSpace;tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=mobile?1:4;tex.needsUpdate=true;
       uniforms.imprintColor.value=tex;uniforms.imprintReady.value=1;scanColor.dispose();
     });
-    load('track-bump.webp',tex=>{
+    if(!mobile)load('track-bump.webp',tex=>{
       tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;
       uniforms.imprintBump.value=tex;scanBump.dispose();
     });
   }
+  return uniforms;
+}
+
+// The phone already has the exact contact mesh. Draw only these small
+// patches, not a second copy of every 32x32 terrain sector the sled crossed.
+// One filtered colour scan replaces the eight-record spatial search.
+function contactOverlay(uniforms){
+  let mesh=null;
+  function bindSurface(source){
+    if(!source.geometry.getAttribute('snowContact'))return null;
+    mesh=source;
+    const material=new THREE.ShaderMaterial({
+      uniforms,transparent:true,depthWrite:false,depthTest:true,depthFunc:THREE.EqualDepth,
+      blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,
+      blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,
+      blendEquationAlpha:THREE.AddEquation,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
+      toneMapped:false,
+      vertexShader:`
+        uniform float imprintClock;
+        attribute vec4 snowContact;
+        varying vec4 mark;
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
+        void main(){
+          #include <begin_vertex>
+          #include <project_vertex>
+          #include <logdepthbuf_vertex>
+          float age=max(0.,imprintClock-snowContact.w);
+          float strength=(1.-smoothstep(198.4,620.,age))*(1.-smoothstep(16.,40.,-mvPosition.z));
+          // Premultiply UVs so untouched neighbours do not distort tread phase.
+          float belt=max(0.,snowContact.z)*strength;
+          mark=vec4(snowContact.xy*belt,belt,max(0.,-snowContact.z)*strength);
+        }`,
+      fragmentShader:`
+        uniform sampler2D imprintColor;
+        uniform float imprintReady;
+        varying vec4 mark;
+        #include <logdepthbuf_pars_fragment>
+        void main(){
+          #include <logdepthbuf_fragment>
+          vec2 uv=mark.xy/max(mark.z,.0001);
+          vec4 pixel=texture2D(imprintColor,vec2(uv.x,uv.y/${SCAN_REPEAT.toFixed(5)}));
+          float grooves=pixel.a*smoothstep(.018,.185,.91-dot(pixel.rgb,vec3(.2126,.7152,.0722)));
+          float shade=mark.z*(.027+grooves*.26*imprintReady)+mark.w*.063;
+          gl_FragColor=vec4(vec3(1.)-shade*vec3(1.,.88,.71),1.);
+        }`
+    });
+    const overlay=new THREE.Mesh(source.geometry,material);
+    overlay.name='Следы на примятом снегу';overlay.renderOrder=-5;
+    source.add(overlay);
+    return overlay;
+  }
+  return {
+    uniforms,bindSurface,contactOnly:true,
+    advance(time){uniforms.imprintClock.value=time;},
+    reset(){uniforms.imprintClock.value=0;},
+    flush(){},
+    get count(){return mesh?.userData.snowCells??0;},
+  };
+}
+
+export function createSnowImprints(area,{loadScans=true}={}){
+  const uniforms=trackScans(loadScans);
+  if(mobile&&loadScans)return contactOverlay(uniforms);
+  const ox=Math.floor(area.west/TILE)*TILE,oz=Math.floor(area.north/TILE)*TILE;
+  const w=Math.ceil((area.east-ox)/TILE)+1,h=Math.ceil((area.south-oz)/TILE)+1;
+  const lookupData=new Uint8Array(w*h*4),indexData=new Float32Array(INDEX_WIDTH*TILE_LIMIT*4);
+  const recordData=new Float32Array(RECORD_WIDTH*RECORD_ROWS*4);
+  const lookup=dataTexture(lookupData,w,h,THREE.UnsignedByteType);
+  const indices=dataTexture(indexData,INDEX_WIDTH,TILE_LIMIT,THREE.FloatType);
+  const records=dataTexture(recordData,RECORD_WIDTH,RECORD_ROWS,THREE.FloatType);
+  Object.assign(uniforms,{
+    imprintLookup:{value:lookup},imprintIndices:{value:indices},imprintRecords:{value:records},
+    imprintGrid:{value:new THREE.Vector4(ox,oz,w,h)}
+  });
   const tiles=new Map(),free=[],liveRecords=new Array(RECORD_LIMIT);
   for(let i=0;i<TILE_LIMIT;i++)free.push(TILE_LIMIT-1-i);
   const dirtyLookup=new Set(),dirtyIndices=new Set(),dirtyRecords=new Set();
@@ -193,7 +261,7 @@ export function createSnowImprints(area,{loadScans=true}={}){
       mat.uniforms.imprintFogDensity.value=scene.fog?.density??0;
     };
     let bounds=null;
-    if(source.frustumCulled){
+    if(source.frustumCulled&&!source.userData.travelWarmup){
       if(!source.geometry.boundingBox)source.geometry.computeBoundingBox();
       bounds=source.geometry.boundingBox;
     }

@@ -1375,7 +1375,9 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
     if(m.logEnd.map.anisotropy!==anisotropy){m.logEnd.map.anisotropy=anisotropy;m.logEnd.map.needsUpdate=true;}
     setWorldSignFiltering(anisotropy);
   }
-  const wideLight=({intensity,light})=>intensity>=45||light.distance>=12;
+  // Keep the garage exit and both porch floods on phones. Extra bulbs
+  // would add a per-fragment light loop even outside their effective reach.
+  const wideLight=({intensity,light})=>mobile?intensity>=80:intensity>=45||light.distance>=12;
   let localLightsActive=true,closeLightsActive=true;
   function updateLighting(day,camera,dt=1/60,visitors=[]){
     updateCafeDoor(camera,dt,visitors);
