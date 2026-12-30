@@ -66,7 +66,7 @@ const [{createAccount}, {createPublicMultiplayer}] = soloBeta ? [{}, {}] : await
 ]);
 const canvas = find('viewport');
 const root = find('game');
-const ui = createUI(document);
+const ui = createUI(document,step=>screen==='playing' && game?.fishing.adjustDrag(step));
 let saveUnavailable = false;
 function warnSaveUnavailable() {
   saveUnavailable = true;
@@ -1251,6 +1251,10 @@ find('hide-hud').addEventListener('click',()=>{changeScreen('playing');setCleanV
 find('restore-hud').addEventListener('click',()=>setCleanView(false));
 window.addEventListener('keydown', (event) => {
   if(find('layout-editor').open)return;
+  if(screen==='playing'&&!rodControls.dialog.open&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
+    const step={Minus:-1,NumpadSubtract:-1,Equal:1,NumpadAdd:1}[event.code];
+    if(step&&game.fishing.adjustDrag(step)){event.preventDefault();return;}
+  }
   if(rodControls.dialog.open){
     if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&/^Digit[123]$/.test(event.code)){
       event.preventDefault();
@@ -1287,6 +1291,11 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keyup', (event) => release(event.code));
 let wheelTime = -Infinity;
 canvas.addEventListener('wheel', event => {
+  if(screen==='playing'&&event.deltaY&&!event.ctrlKey&&!event.metaKey&&game?.fishing.frameState.phase==='reeling'){
+    event.preventDefault();
+    if(event.timeStamp-wheelTime>=75 && game.fishing.adjustDrag(-Math.sign(event.deltaY)))wheelTime=event.timeStamp;
+    return;
+  }
   if (screen !== 'playing' || !game || !['waiting','bite'].includes(game.fishing.state.phase) || !event.deltaY || event.ctrlKey) return;
   event.preventDefault();
   if (event.timeStamp-wheelTime<120) return;

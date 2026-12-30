@@ -1,6 +1,7 @@
 import { engineRevs } from './59-snowmobile-dynamics.js?v=buran1';
 import { fireworkSound } from './50-radio.js?v=hook1';
 const SOUND_FILES = {
+  drag: 'drag-hardy.wav',
   'lake-ice-long-1': 'lake-ice-long-1.wav', 'lake-ice-long-2': 'lake-ice-long-2.wav', 'lake-ice-long-3': 'lake-ice-long-3.wav',
   'lake-ice-1': 'lake-ice-1.wav', 'lake-ice-2': 'lake-ice-2.wav',
   'lake-ice-3': 'lake-ice-3.wav', 'lake-ice-4': 'lake-ice-4.wav',
@@ -69,28 +70,27 @@ export function createGameAudio() {
   let moveToken = 0;
 
   let muted = false;
-  // One pawl strike per tooth. Reuse the short mechanical transient.
-  let ratchet;
-  function dragClick(speed) {
-    if(!context || muted || context.state!=='running')return;
-    if(!ratchet){
-      const rate=context.sampleRate;
-      ratchet=context.createBuffer(1,Math.ceil(rate*.036),rate);
-      const samples=ratchet.getChannelData(0);
-      for(let i=0;i<samples.length;i++){
-        const t=i/rate;
-        const impact=(Math.random()-.5)*Math.exp(-t*950);
-        const ring=(.38*Math.sin(2*Math.PI*2180*t)+.21*Math.sin(2*Math.PI*3720*t))*Math.exp(-t*215);
-        samples[i]=impact+ring+.19*Math.sin(2*Math.PI*780*t)*Math.exp(-t*145);
-      }
+  // Eight filtered transients from paulprit, Fly Fishing Reel Running_5
+  // https://freesound.org/people/paulprit/sounds/507099/ (CC0 1.0).
+  let ratchet, toothIndex=0, nextTooth=0;
+  function dragClick(speed,count=1,dt=.016) {
+    if(!ratchet || muted || context.state!=='running' || speed<=0)return;
+    const now=context.currentTime;
+    // Space teeth on the audio clock even if one frame spans several.
+    // Avoid a backlog of clicks after a stalled frame.
+    const spacing=Math.min(dt/Math.max(1,count),.018/speed);
+    nextTooth=Math.max(now,Math.min(now+.012,nextTooth));
+    for(let i=0;i<Math.min(5,count)&&nextTooth<now+.085;i++){
+      const source=context.createBufferSource(), gain=context.createGain();
+      source.buffer=ratchet;
+      const duration=ratchet.duration/8;
+      toothIndex=(toothIndex+1+Math.floor(Math.random()*3))%8;
+      gain.gain.value=.32+.32*Math.min(1,speed);
+      source.connect(gain).connect(master);
+      source.onended=()=>{source.disconnect();gain.disconnect();};
+      source.start(nextTooth,duration*toothIndex,duration);
+      nextTooth+=spacing;
     }
-    const source=context.createBufferSource(), gain=context.createGain();
-    source.buffer=ratchet;
-    source.playbackRate.value=.93+.09*Math.random()+speed*.07;
-    gain.gain.value=.29+.18*Math.min(1,speed);
-    source.connect(gain).connect(master);
-    source.onended=()=>{source.disconnect();gain.disconnect();};
-    source.start();
   }
 
   let volume = 0.85;
@@ -436,6 +436,7 @@ export function createGameAudio() {
         windGain.gain.value = windStrength * 0.58;
         windGain.connect(master);
         for (const name of files.keys()) load(name);
+        load("drag").then(buffer=>{ratchet=buffer;});
       }
       startEngine().catch((error) => console.warn('[audio] Не удалось запустить двигатель:', error));
       startSled().catch((error) => console.warn('[audio] Не удалось запустить звук корыта:', error));

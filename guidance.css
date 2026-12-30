@@ -343,3 +343,19 @@
 #game #overlay #fish-forecast #forecast-note {font-weight:650}
 #specimen-screen .fish-observation {color:var(--medal);font-size:clamp(12px,1.3vw,16px);margin:5px auto;line-height:1.35}
 @media(max-height:500px) {#specimen-screen footer {max-height:94dvh;overflow-y:auto}}
+
+#game #hud .drag-dial {
+  grid-column:1/-1;display:grid;grid-template-columns:40px 1fr 40px;
+  align-items:center;text-align:center;margin-top:5px;user-select:none;
+  font:700 14px/1 var(--sans);color:var(--signal);font-variant-numeric:tabular-nums;
+}
+#game #hud .drag-dial button {
+  pointer-events:auto;touch-action:none;-webkit-touch-callout:none;
+  width:40px;height:40px;padding:0;border-radius:10px;border:1px solid #ffffff42;
+  background:#284153;color:white;font:600 23px/1 var(--sans);cursor:pointer;
+}
+#game #hud .drag-dial button:active {background:#80edd6;color:#102433}
+@media (orientation:landscape) and (max-height:420px) {
+  #game #hud .gear-load-panel div {grid-template-columns:1fr 32px;margin:2px 0}
+  #game #hud .gear-load-panel:not([hidden]) {top:max(36px,env(safe-area-inset-top));width:156px}
+}

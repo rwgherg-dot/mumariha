@@ -578,6 +578,12 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let totalMassKg = 0;
   let heldCatch = null;
   let fight = null;
+  let dragPercent=60;
+  function adjustDrag(direction){
+    if(phase!=='reeling'||!fight?.rig||fight.tipUp||fight.landingFrom)return false;
+    dragPercent=THREE.MathUtils.clamp(dragPercent+Math.sign(direction)*5,5,100);
+    return true;
+  }
   let reelHeld = false;
 
  const technique=createJigPatterns();
@@ -1591,7 +1597,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const relief=fight.control*(.04+.14*pressure);
     const tension=reelHeld ? targetTension-relief+.06*Math.max(0,-counter)*pressure : targetTension;
     fight.energy=energy;
-    const excessPull=Math.max(0,tension-fight.clutch);
+    // 60% preserves the former working load. A tighter clutch transfers
+    // the surge to the weakest component instead of paying out line.
+    const threshold=fight.clutch*(dragPercent/60);
+    const excessPull=Math.max(0,tension-threshold);
     const demand=Math.min(1.15,excessPull*1.9)*Math.min(1,pull*1.7);
     fight.slip=THREE.MathUtils.damp(fight.slip,demand,demand>fight.slip?14:7,dt);
     const relieved=tension-.72*excessPull;
@@ -1623,10 +1632,13 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const nextDepth=Math.min(fight.lakeDepth-.04,retrieved+dt*fight.slip);
     const paid=Math.max(0,nextDepth-retrieved);
     fight.payout+=paid;
+    fight.paidSpeed=dt>0?paid/dt:0;
+    const tooth=.018;
     fight.clickDistance+=paid;
-    if(fight.clickDistance>=.026){
-      fight.clickDistance%=.026;
-      sound.dragClick?.(fight.slip);
+    const clicks=Math.floor(fight.clickDistance/tooth);
+    if(clicks && fight.rig && !fight.tipUp){
+      fight.clickDistance-=clicks*tooth;
+      sound.dragClick?.(fight.paidSpeed,clicks,dt);
     }
     if (fight.tipUp) fight.handPull+=Math.max(0,fight.depth-nextDepth)/.38;
     fight.depth=nextDepth;
@@ -1946,7 +1958,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         rodSide: fight && !fight.landingFrom ? fight.steering : 0,
         fishSide: fight && !fight.landingFrom ? fight.side : 0,
         tension: fight ? Math.min(1, fight.tension) : 0,
-        dragSpeed:fight?.slip??0,
+        dragSpeed:fight?.paidSpeed??0,
+        dragPercent,
         gearLoads: fight?.rig && !fight.landingFrom ? fight.loads : null,
         strainPart: fight?.warning ?? null,
         tipUpLoad: fight?.tipUp ? fight.loads.line : null,
@@ -2048,7 +2061,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     get aimedIceFish(){return aimedIceFish?.species??null;},
     get fishAimDistance(){return fishAimDistance;},
     depositCatch,
-    setReeling,
+    adjustDrag,setReeling,
     setJigging,cycleTechnique,
     setBait,
     cycleBait,

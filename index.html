@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="./mono.css?v=swim1">
   <link rel="stylesheet" href="./cafe.css?v=book1">
   <link rel="stylesheet" href="./career.css?v=betaBalance1">
-  <link rel="stylesheet" href="./guidance.css?v=swim1">
+  <link rel="stylesheet" href="./guidance.css?v=drag1">
   <link rel="stylesheet" href="./sonar.css?v=sonar1">
   <link rel="stylesheet" href="./winter-play.css?v=1">
   <link rel="stylesheet" href="./underwater.css?v=3">
@@ -34,31 +34,35 @@
   <script type="importmap">
   {
     "imports": {
+      "./js/16-audio.js?v=buran1": "./js/16-audio.js?v=drag1",
+      "./js/15-ui.js?v=buran1": "./js/15-ui.js?v=drag1",
+      "./js/06-fishing.js?v=swim1": "./js/06-fishing.js?v=drag1",
+      "./js/20-tackle.js?v=swim1": "./js/20-tackle.js?v=drag1",
       "./js/12-snowmobile.js?v=lamp12": "./js/12-snowmobile.js?v=fpsride1",
-      "./js/16-audio.js?v=lakeLife1": "./js/16-audio.js?v=buran1",
+      "./js/16-audio.js?v=lakeLife1": "./js/16-audio.js?v=drag1",
       "./js/52-snowfall.js?v=mobilePerf2": "./js/52-snowfall.js?v=fpsride1",
       "./js/59-snowmobile-dynamics.js?v=drive2": "./js/59-snowmobile-dynamics.js?v=buran1",
-      "./js/06-fishing.js?v=lakeScales29": "./js/06-fishing.js?v=swim1",
+      "./js/06-fishing.js?v=lakeScales29": "./js/06-fishing.js?v=drag1",
       "./js/08-player.js?v=lakeScales29": "./js/08-player.js?v=swim1",
       "./js/08-player.js?v=lakeLife1": "./js/08-player.js?v=swim1",
-      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=swim1",
+      "./js/06-fishing.js?v=splash28": "./js/06-fishing.js?v=drag1",
       "./js/08-player.js?v=splash28": "./js/08-player.js?v=swim1",
-      "./js/20-tackle.js?v=sonar1": "./js/20-tackle.js?v=swim1",
+      "./js/20-tackle.js?v=sonar1": "./js/20-tackle.js?v=drag1",
       "./js/17-storage.js?v=sonar1": "./js/17-storage.js?v=localdev1",
-      "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=swim1",
+      "./js/20-tackle.js?v=betaBalance1": "./js/20-tackle.js?v=drag1",
       "./js/17-storage.js?v=lake28b": "./js/17-storage.js?v=localdev1",
       "./js/84-lake-life.js": "./js/84-lake-life.js?v=sonar1",
       "./js/86-sonar.js?v=sonar1": "./js/86-sonar.js?v=monitor1",
       "./js/10-equipment.js?v=base27r": "./js/10-equipment.js?v=fpsride1",
-      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=swim1",
-      "./js/06-fishing.js?v=monitor1": "./js/06-fishing.js?v=swim1",
+      "./js/06-fishing.js?v=sonar1": "./js/06-fishing.js?v=drag1",
+      "./js/06-fishing.js?v=monitor1": "./js/06-fishing.js?v=drag1",
       "./js/10-equipment.js?v=winterPlay1": "./js/10-equipment.js?v=fpsride1",
       "./js/37-nod.js?v=nodphysics1": "./js/37-nod.js?v=rods1",
       "./js/71-guidance.js?v=winterPlay1": "./js/71-guidance.js?v=swim1",
       "./js/95-camera-unit.js?v=1": "./js/95-camera-unit.js?v=rods1",
-      "./js/06-fishing.js?v=rods1": "./js/06-fishing.js?v=swim1",
+      "./js/06-fishing.js?v=rods1": "./js/06-fishing.js?v=drag1",
       "./js/17-storage.js?v=rods1": "./js/17-storage.js?v=localdev1",
-      "./js/20-tackle.js?v=monitor1": "./js/20-tackle.js?v=swim1",
+      "./js/20-tackle.js?v=monitor1": "./js/20-tackle.js?v=drag1",
       "./js/35-fishing-rules.js?v=lakeLife1": "./js/35-fishing-rules.js?v=catchBalance2",
       "./js/35-fishing-rules.js?v=betaBalance1": "./js/35-fishing-rules.js?v=catchBalance2",
       "./js/40-economy-rules.js?v=lakeLife1": "./js/40-economy-rules.js?v=catchBalance2",
@@ -102,7 +106,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" data-solo src="./03-game.js?v=solo-shore2"></script>
+  <script id="game-module" type="module" data-solo src="./03-game.js?v=solo-drag1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -550,7 +554,7 @@
               <p>В корыте выбери «Ящик» или «Взять всё». Нажми 1 или «Ящик», чтобы сменить оснастку. Если удочка в воде, снасть поднимется автоматически. После замены забрось снова.</p>
               <p>В ящике выбери оснастку и открой «Собранные удочки». Сохрани до трёх сборок, например мормышку и балансир со стальным поводком. Возьми «Удочки» из корыта. Нажми «Удочки» или 9 и выбери номер. Если снасть уже в воде, новая опустится сама. Быстрая смена с клавиатуры — Shift и номер от 1 до 3.</p>
               <p>У лунки нажми «Кивок» или «Экран», чтобы рассмотреть их поближе. Меняй увеличение кнопками − и +. Нажми на число между ними, чтобы вернуть общий вид. После поимки нажми «На лёд сбоку» или V, чтобы остаться на стуле.</p>
-              <p>Подводная камера «Омут 7» продаётся в магазине в разделе «Подводные камеры» за 7 800 ₽. Сначала купи любой эхолот и сохрани ещё 5 рыб. У открытой лунки нажми 3 или «Камера». Монитор встанет слева. Камеру и эхолот можно использовать только по очереди. Нажми кнопку прибора ещё раз, чтобы убрать его.</p>
+              <p>Подводная камера «Омут 7» продаётся в магазине в разделе «Подводные камеры» за 6 900 ₽. Сначала купи любой эхолот и сохрани ещё 5 рыб. У открытой лунки нажми 3 или «Камера». Монитор встанет слева. Камеру и эхолот можно использовать только по очереди. Нажми кнопку прибора ещё раз, чтобы убрать его.</p>
               <p>Камера остаётся на выбранной глубине. Рыба может уйти из кадра при вываживании. Клавиша 4 переключает свет, 5 меняет увеличение, 6 — глубину, 7 поворачивает объектив, 8 возвращает исходный ракурс у дна. Коснись глубины на панели для подсказок о поведении рыбы.</p>
               <p>Часть рыб пробует наживку и отходит. Если мелочь разбежалась, рядом может быть щука. Она приходит даже к мормышке. Можно открыть ящик, поставить подходящий балансир с кивком или выбрать живца и снова опустить снасть. Щука может пройти мимо.</p>
               <p>Эхолот продаётся в разделе «Эхолоты». Нажми O рядом с лункой. На телефоне коснись кнопки «Эхолот». Справа на экране прибора новые сигналы, слева история. Голубая линия — приманка, жёлтые отметки — рыба, оранжевая полоса — дно. Внизу показан профиль дна поперёк луча. Размер отметки приблизительный.</p>
@@ -559,7 +563,7 @@
               <p>При касании дна кивок распрямится. Снасть сама приподнимет приманку на 10 см или вернётся к выбранной высоте для этой лунки. Меняй высоту колёсиком, стрелками ↑ ↓ или по кругу кнопкой «Глубина» (Z). Следи за кивком. Плавно приподними приманку, выдержи паузу около секунды и коротко качни её.</p>
               <p>После заброса нажми 2 или кнопку ↻ для смены проводки. Нажми C или «Играть» для одного цикла с паузой. Удерживай для повторения. На мормышке попробуй дрожь, на блесне сброс, на балансире взмах. Смена глубины прерывает цикл.</p>
               <p>В ручном режиме на мормышке делай паузы 1–3 секунды, на блесне и балансире — 2–5 секунд. На мотыля можно ловить неподвижно. Одиночный тычок ещё не означает, что рыба взяла наживку.</p>
-              <p>Если леска ушла вправо, веди удочку влево клавишей A. Если влево — жми D. На телефоне двигай джойстик в противоположную сторону. Когда леска вернётся в центр, отпусти управление. При сильном рывке отпусти подмотку. Как только удочка начнёт разгибаться, снова тяни. Треск фрикциона означает, что катушка отдаёт леску. На панели справа следи за нагрузкой на каждую часть снасти.</p>
+              <p>Если леска ушла вправо, веди удочку влево клавишей A. Если влево — жми D. На телефоне двигай джойстик в противоположную сторону. Когда леска вернётся в центр, отпусти управление. При сильном рывке отпусти подмотку. Как только удочка начнёт разгибаться, снова тяни. Кнопками − и + на панели или клавиатуре ослабляй и затягивай фрикцион. Можно крутить колесо мыши. Начальная настройка 60%. Ослабляй при рывках и подтягивай, если рыба легко забирает леску. Треск фрикциона означает, что катушка отдаёт леску. На панели справа следи за нагрузкой на каждую часть снасти.</p>
               <p>Стаи перемещаются между лунками. В разделе «Прогноз клёва» смотри, какая рыба проходит рядом с приманкой и как на клёв влияет погода.</p>
             </details>
           </section>

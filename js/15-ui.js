@@ -30,7 +30,7 @@ function updateFishingHelp(document){
   }
 }
 
-export function createUI(document) {
+export function createUI(document,adjustDrag=()=>{}) {
   updateFishingHelp(document);
   const find = (id) => document.getElementById(id);
   const forecastUI=createForecastUI(document);
@@ -43,7 +43,37 @@ export function createUI(document) {
   const tensionValue=document.createElement('output'),clutch=document.createElement('small');
   loadTitle.textContent='Натяжение';
   loadHeader.append(loadTitle,tensionValue);
-  gearLoad.append(loadHeader,clutch);
+  const dial=document.createElement('section'),setting=document.createElement('span');
+  dial.className='drag-dial';
+  dial.setAttribute('aria-label','Фрикцион');
+  function dragButton(step,label){
+    const button=document.createElement('button');
+    button.type='button';
+    button.title=label;
+    button.setAttribute('aria-label',label);
+    button.textContent=step>0?'+':'−';
+    let timer;
+    function stop(){clearTimeout(timer);}
+    function repeat(){
+      if(gearLoad.hidden||!adjustDrag(step))return;
+      timer=setTimeout(repeat,130);
+    }
+    button.addEventListener('pointerdown',event=>{
+      if(event.button!==0)return;
+      event.preventDefault();
+      event.stopPropagation();
+      button.setPointerCapture(event.pointerId);
+      stop();
+      if(adjustDrag(step))timer=setTimeout(repeat,350);
+    });
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,stop);
+    window.addEventListener('blur',stop);
+    button.addEventListener('click',event=>{if(!event.detail)adjustDrag(step);});
+    button.addEventListener('contextmenu',event=>event.preventDefault());
+    return button;
+  }
+  dial.append(dragButton(-1,'Ослабить фрикцион'),setting,dragButton(1,'Затянуть фрикцион'));
+  gearLoad.append(loadHeader,clutch,dial);
   const gearLoadRows=Object.entries({rod:'Удилище',reel:'Катушка',line:'Леска',hook:'Крючок'}).map(([id,label])=>{
     const row=document.createElement('div'), head=document.createElement('span'), value=document.createElement('b'), meter=document.createElement('progress');
     head.textContent=label;meter.max=100;meter.value=0;meter.setAttribute('aria-label',label);
@@ -173,6 +203,7 @@ export function createUI(document) {
     hide(gearLoad,phase!=='reeling'||!fishing.gearLoads);
     if(!gearLoad.hidden) {
       text(tensionValue,Math.round(tension*100)+'%');
+      text(setting,fishing.dragPercent+'%');
       const slipping=fishing.dragSpeed>.04;
       const mode=slipping?'slip':fishing.strainPart?'over':tension<fishing.tensionLimits.low?'slack':'normal';
       if(gearLoad.dataset.mode!==mode)gearLoad.dataset.mode=mode;
