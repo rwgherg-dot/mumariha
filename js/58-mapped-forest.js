@@ -82,6 +82,15 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     m.roughness=1;
     m.metalness=0;
     m.envMapIntensity=.15;
+    // Rime settles on upward-facing twigs. Keep dark bark visible.
+    m.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+        #include <normal_fragment_maps>
+        float upward=inverseTransformDirection(normal,viewMatrix).y;
+        float deposit=smoothstep(.04,.77,upward)*smoothstep(.016,.23,diffuseColor.g);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.91,.98),.69*deposit);
+      `);
+    };
     if(m.map)m.map.anisotropy=Math.min(4,options.filtering||1);
     m.needsUpdate=true;
     return m;

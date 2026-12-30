@@ -82,15 +82,18 @@ function fractureMap(random) {
 }
 
 export const atmosphere = polarUniforms + `
+  uniform vec3 winterSun;
+  uniform float winterWarm;
+  uniform float winterClear;
   uniform float skyOvercast;
   uniform vec3 overcastTint;
   #ifdef EXTREME_WINTER
     uniform sampler2D winterField;
-    uniform vec3 winterSun;
+
     uniform vec2 winterWind;
     uniform float winterDay;
-    uniform float winterClear;
-    uniform float winterWarm;
+
+
   #endif
 `;
 
@@ -99,7 +102,7 @@ export const skyLight = `
   float glow = clamp(dot(ray,winterSun),0.,1.);
   float lowSun = winterWarm * pow(glow,3.);
   vec3 sunlight = mix(vec3(1.,.91,.73),vec3(1.,.42,.15),winterWarm);
-  vec3 blue = mix(vec3(.59,.76,.98),vec3(.034,.12,.32),pow(elevation,.39));
+  vec3 blue = mix(vec3(.39,.66,.92),vec3(.003,.018,.076),pow(elevation,.48));
   blue = mix(blue,vec3(.98,.39,.17),lowSun*exp(-elevation*4.));
   sky = mix(sky,blue,winterDay);
   float transmission = 1.;
@@ -201,10 +204,6 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
     winterDay:{value:1}, winterWarm:{value:0}, winterClear:{value:1},
   };
   Object.assign(sky.material.uniforms,uniforms);
-  const cold = new THREE.Color(0xb9d7ff);
-  const gold = new THREE.Color(0xffa05a);
-  const skyBlue = new THREE.Color(0x608dc2);
-  const haze = new THREE.Color(0xffcbab);
   const moon = new THREE.Vector3(-46,26,-36).normalize();
   const dir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const postLight = { sun:new THREE.Vector3(-.63,.39,-.62).normalize(), day:1, clear:1, warm:0 };
@@ -234,18 +233,15 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   }
   function update(time,elapsed,light,storm,camera,dawn,nightfall) {
     postLight.day=light;
-    postLight.clear=1-storm;
-    if(!active) {
-      postLight.sun.set(-.63,.39,-.62).normalize();
-      postLight.warm=0;
-      return;
-    }
+    const upFactor=THREE.MathUtils.smoothstep(time,dawn-8,dawn+2)
+      *(1-THREE.MathUtils.smoothstep(time,nightfall-2,nightfall+8));
+    postLight.clear=(1-storm)*upFactor;
     const phase=THREE.MathUtils.clamp((time-dawn)/(nightfall-dawn),0,1)*Math.PI;
     const height=Math.sin(phase);
     const sun=uniforms.winterSun.value;
-    sun.set(Math.cos(phase),.055+.51*height,.34+.66*height).normalize();
-    const warm=1-THREE.MathUtils.smoothstep(height,.02,.71);
-    const clear=1-storm;
+    sun.set(Math.cos(phase),.012+.43*height,.34+.66*height).normalize();
+    const warm=(1-THREE.MathUtils.smoothstep(height,.025,.5))*THREE.MathUtils.smoothstep(light,.16,.50);
+    const clear=postLight.clear;
     postLight.sun.copy(sun);
     postLight.warm=warm;
     uniforms.winterWarm.value=warm;
@@ -254,18 +250,12 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
     // The projected layers repeat together only at a common multiple.
     const windTime=elapsed%500000;
     uniforms.winterWind.value.set(windTime*.0018,windTime*.0004);
-    const power=light*clear;
-    scene.fog.color.lerp(haze,warm*.46*power);
-    sky.material.uniforms.horizon.value.lerp(haze,warm*.67*power);
-    sky.material.uniforms.zenith.value.lerp(skyBlue,.6*power);
-    daylight.color.lerp(gold,warm*.83*power);
-    daylight.intensity+=power*(1.31+warm*.43);
+    const power=light*clear*(1-sky.material.uniforms.skyOvercast.value);
+    daylight.intensity+=power*(1.34+warm*1.6);
     daylight.shadow.intensity+=power*.22;
-    ambient.color.lerp(cold,.83*power);
-    ambient.intensity*=1-.28*power;
     scene.environmentIntensity*=1+.32*power;
     // Snap the shadow centre in the light's own plane, independent of camera yaw.
-    dir.copy(moon).lerp(sun,light).normalize();
+    dir.copy(moon).lerp(sun,upFactor).normalize();
     right.set(dir.z,0,-dir.x).normalize();
     up.crossVectors(dir,right);
     const step=70/daylight.shadow.mapSize.x;
