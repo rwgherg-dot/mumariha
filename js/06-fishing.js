@@ -1,3 +1,4 @@
+import {createIceMotion,createIcePicker,TOSS_SECONDS} from './109-ice-catch.js';
 import {struggle} from './107-weather-effects.js';
 import {localShares,liveBait,vigor,rareMark,identify,makeGaff} from './105-lake.js';
 import { createHoleFish, pikeActivity, pikeTakeFactor } from './96-hole-fish.js?v=swim1';
@@ -31,8 +32,6 @@ const REACH = 2.15;
 const DRILL_REACH = 0.8;
 const CLEAR_SECONDS = 1.5; // Fully buried hole, proportional to snow coverage.
 
-const ICE_FLOP_SECONDS = 60;
-const TOSS_SECONDS = 0.38;
 const BAIT = [
   { id: 'bloodworm', name: 'Мотыль', stock: 14, delay: 0.91 },
   { id: 'worm', name: 'Червь', stock: 9, delay: 0.99 },
@@ -594,7 +593,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let nearHole = null, nearbyFlag = null;
   let activeHole = null;
   let nearIceFish = null, aimedIceFish=null, fishAimDistance=Infinity;
-  const fishRay=new THREE.Raycaster(),fishOutlines=new WeakMap();
+  const pickIce=createIcePicker(),fishOutlines=new WeakMap();
+  const updateIceFish=createIceMotion(animateTail,prints,sound);
   let lastCatch = null;
   let totalMassKg = 0;
   let heldCatch = null;
@@ -623,9 +623,6 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   const castPoint = new THREE.Vector3();
   const handPoint = new THREE.Vector3();
   const handRotation = new THREE.Quaternion();
-  const localUp = new THREE.Vector3();
-  const iceRotation = new THREE.Euler(0, 0, 0, 'YXZ');
-  const iceQuaternion = new THREE.Quaternion();
 
   function announce(type, message, fish) {
     onEvent({ type, message, fish });
@@ -1482,18 +1479,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     aimedIceFish=null;fishAimDistance=Infinity;
   }
   function aimIceFish(camera,position,enabled=true){
-    let target=null;fishAimDistance=Infinity;
-    if(enabled&&iceFish.length&&['idle','seated'].includes(phase)){
-      const candidates=iceFish.filter(item=>Math.hypot(item.model.position.x-position.x,item.model.position.z-position.z)<2.35);
-      fishRay.setFromCamera({x:0,y:0},camera);fishRay.far=3.25;
-      const models=candidates.map(item=>item.model);
-      for(const hit of fishRay.intersectObjects(models,true)){
-        let obj=hit.object,visible=true;
-        while(obj&&!models.includes(obj)){visible=visible&&obj.visible;obj=obj.parent;}
-        if(!obj||!visible||!obj.visible)continue;
-        target=candidates.find(item=>item.model===obj);fishAimDistance=hit.distance;break;
-      }
-    }
+    const target=enabled&&(phase==='idle'||phase==='seated')?pickIce(iceFish,camera,position):null;
+    fishAimDistance=target?pickIce.distance:Infinity;
     if(aimedIceFish!==target){
       if(aimedIceFish)fishOutlines.get(aimedIceFish.model)?.(false);
       aimedIceFish=target;
@@ -1549,7 +1536,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       : new THREE.Vector3(position.x, position.y + .85, position.z);
     const tossRotation = item.model.getWorldQuaternion(new THREE.Quaternion());
     Object.assign(item, {
-      baseX: dropX, baseZ: dropZ, flopTime: -TOSS_SECONDS,
+      baseX: dropX, baseZ: dropZ, flopTime: -TOSS_SECONDS, restOffset:null,
       tossStart, tossRotation, yaw: Math.atan2(-dirZ, dirX) + 0.35,
       rollSide: Math.random() < 0.5 ? 1 : -1,
     });
@@ -1580,54 +1567,6 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     sound.play('catch');
     announce('catch', `В корыте: ${lastCatch.name.toLowerCase()}`, lastCatch);
     return true;
-  }
-
-  function iceHeight(bounds, rotation) {
-    // The support point of the mesh bounds in the direction of the ground.
-    localUp.set(0, 1, 0).applyQuaternion(handRotation.copy(rotation).invert());
-    return -(localUp.x * (localUp.x > 0 ? bounds.min.x : bounds.max.x)
-      + localUp.y * (localUp.y > 0 ? bounds.min.y : bounds.max.y)
-      + localUp.z * (localUp.z > 0 ? bounds.min.z : bounds.max.z)) + .004;
-  }
-
-  function updateIceFish(dt, surfaceHeight) {
-    prints.tick(dt,flurry);spill.tick(dt,frostLevel,flurry);
-    for (const item of iceFish) {
-      const previous = item.flopTime;
-      item.flopTime += dt;
-      const age = Math.max(0, item.flopTime);
-      const cycle = Math.min(ICE_FLOP_SECONDS / 1.3, age / 1.3);
-      const jump = Math.floor(cycle);
-      const step = THREE.MathUtils.clamp((cycle - jump) / .52, 0, 1);
-      const hop = Math.sin(Math.PI * step) ** 2;
-      const eased = THREE.MathUtils.smoothstep(step, 0, 1);
-      const energy = Math.max(0, 1 - age / ICE_FLOP_SECONDS) ** 2;
-      const rollSide = jump === 1 ? -item.rollSide : item.rollSide;
-      const roll = jump < 2 ? rollSide * Math.PI * (.5 - eased)
-        : rollSide * (Math.PI / 2 + .72 * hop * energy);
-      const yaw = item.yaw + .32 * Math.min(2, cycle) + Math.sin(cycle * 2.7) * .14 * hop * energy;
-      iceRotation.set(roll, yaw, Math.sin(step * Math.PI * 2) * hop * energy * .37);
-      iceQuaternion.setFromEuler(iceRotation);
-      const shift = .28 * (1 - Math.exp(-jump / 3)) + .28 * (Math.exp(-jump / 3) - Math.exp(-(jump + 1) / 3)) * eased;
-      const x = item.baseX + Math.cos(item.yaw) * shift;
-      const z = item.baseZ - Math.sin(item.yaw) * shift;
-      const ground = surfaceHeight?.(x, z) ?? 0;
-      const y = ground + iceHeight(item.bounds, iceQuaternion) + .135 * hop * energy;
-      if (item.flopTime < 0) {
-        const progress = 1 + item.flopTime / TOSS_SECONDS;
-        item.model.position.lerpVectors(item.tossStart, handPoint.set(x, y, z), progress);
-        item.model.position.y += 4.905*TOSS_SECONDS*TOSS_SECONDS*progress*(1-progress);
-        item.model.quaternion.slerpQuaternions(item.tossRotation, iceQuaternion, progress);
-      } else {
-        item.model.position.set(x, y, z);
-        item.model.quaternion.copy(iceQuaternion);
-        const strike=(jump+.52)*1.3;
-        if(previous<0||previous<strike&&age>=strike&&energy>.04)
-          prints.contact(item.species,x,ground,z,yaw,previous<0?1:Math.sqrt(energy));
-        if (previous < 0) sound.play('splash', .35);
-      }
-      animateTail(item.tail,Math.sin(step * Math.PI * 4)*hop*energy*.8);
-    }
   }
 
   function guideFishToHand(dt, position) {
@@ -2052,7 +1991,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     updateSnow(dt);
     updateTipUps(dt, position);
     nearbyFlag=findRaisedFlag(position);
-    updateIceFish(dt, surfaceHeight);
+    prints.tick(dt,flurry);spill.tick(dt,frostLevel,flurry);
+    updateIceFish(iceFish,dt,surfaceHeight);
     if(!interactive){showWaterEffects();followLine(rodTip);return;}
     updateJigging(dt);
     drillGame.update(phase === 'drilling' ? dt : 0);
