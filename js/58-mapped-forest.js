@@ -31,7 +31,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
   let seed=821934;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const turn=Math.PI*2;
-  const pose=new THREE.Object3D();
+  const pose=new THREE.Matrix4(),rotation=new THREE.Euler(),scale=new THREE.Vector3();
   const color=new THREE.Color();
   const hidden=new THREE.Matrix4().makeScale(0,0,0);
   const batches=new Map();
@@ -82,11 +82,33 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     plant(t.x,t.z,t.height,.91+(i%4)*.07,stand,stand.models[i%stand.models.length],true);
   }
   function poseAt(p){
-    pose.position.set(p.x,p.y,p.z);
-    pose.rotation.set(p.lean,p.angle,0);
-    pose.scale.set(p.height*p.width,p.height,p.height*p.width);
-    pose.updateMatrix();
-    return pose.matrix;
+    const width=p.height*p.width;
+    return pose.makeRotationFromEuler(rotation.set(p.lean,p.angle,0))
+      .scale(scale.set(width,p.height,width)).setPosition(p.x,p.y,p.z);
+  }
+
+  // Transform the local box by projecting its half-extents onto each world
+  // axis. Read the rounded instance matrix that the GPU will actually use.
+  const center=new THREE.Vector3(),half=new THREE.Vector3();
+  function woodlandBounds(mesh){
+    const geometry=mesh.geometry;
+    if(!geometry.boundingBox)geometry.computeBoundingBox();
+    geometry.boundingBox.getCenter(center);
+    geometry.boundingBox.getSize(half).multiplyScalar(.5);
+    const box=new THREE.Box3(),m=mesh.instanceMatrix.array;
+    const {min,max}=box;
+    for(let i=0;i<m.length;i+=16){
+      const x=m[i]*center.x+m[i+4]*center.y+m[i+8]*center.z+m[i+12];
+      const y=m[i+1]*center.x+m[i+5]*center.y+m[i+9]*center.z+m[i+13];
+      const z=m[i+2]*center.x+m[i+6]*center.y+m[i+10]*center.z+m[i+14];
+      const dx=Math.abs(m[i])*half.x+Math.abs(m[i+4])*half.y+Math.abs(m[i+8])*half.z;
+      const dy=Math.abs(m[i+1])*half.x+Math.abs(m[i+5])*half.y+Math.abs(m[i+9])*half.z;
+      const dz=Math.abs(m[i+2])*half.x+Math.abs(m[i+6])*half.y+Math.abs(m[i+10])*half.z;
+      min.x=Math.min(min.x,x-dx);max.x=Math.max(max.x,x+dx);
+      min.y=Math.min(min.y,y-dy);max.y=Math.max(max.y,y+dy);
+      min.z=Math.min(min.z,z-dz);max.z=Math.max(max.z,z+dz);
+    }
+    return box.expandByScalar(1e-7);
   }
   function prepareMaterial(m){
     m.transparent=false;
@@ -225,7 +247,9 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
       mesh.setColorAt(i,color.setRGB(p.tone,p.snow,p.foliage));
       p.mesh=mesh;p.index=i;
     }
-    mesh.computeBoundingBox();
+    // The full stand is static. Boreal mode may enlarge its own copy.
+    cell.bounds??=woodlandBounds(mesh);
+    mesh.boundingBox=cell.bounds.clone();
     mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new THREE.Sphere());
     mesh.matrixAutoUpdate=false;
     mesh.receiveShadow=true;
