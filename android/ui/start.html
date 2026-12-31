@@ -1,0 +1,19 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мумариха</title>
+<style>
+[hidden]{display:none}body{background:linear-gradient(#07192bbb,#07192bfa),url(assets/images/ice-dawn.webp) center/cover fixed;color:#effaff;font:16px/1.5 system-ui;margin:auto;padding:6vh 6vw;max-width:440px}
+button,a,input{display:block;box-sizing:border-box;width:100%;margin:14px 0;background:#193147;border:1px solid #7495ab;border-radius:12px;padding:12px;color:inherit;font:inherit;text-align:center;text-decoration:none}
+a{background:#bfebff;color:#092137;font-weight:bold}small{color:#b8d3e8}summary{cursor:pointer;padding:8px 0}
+</style>
+<small>ЗИМНЯЯ РЫБАЛКА</small><h1>Мумариха</h1>
+<p>Озеро доступно без сети. Когда появится интернет, игра проверит обновления.</p>
+<a href="./index.html">Играть</a>
+<details open><summary>Перенести прогресс из версии 1.19</summary>
+<small>В старой игре создай копию дневника игрока. Здесь выбери файл .muj и введи пароль копии.</small>
+<input type="file" id="file"><input type="password" id="pass" placeholder="Пароль копии" autocomplete="off">
+<button id="restore">Проверить и восстановить</button>
+<button id="undo" hidden>Вернуть прежний дневник</button>
+<p id="message" role="status"></p></details>
+<small>Кнопка «Назад» в игре открывает меню версии и переноса прогресса.</small>
+<script src="journal.js"></script></html>
