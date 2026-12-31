@@ -26,6 +26,10 @@ const vertexShader = `
   uniform vec3 cameraOrigin;
   uniform vec2 windTravel;
   uniform vec2 wind;
+  uniform float turbulent;
+  uniform float clusters;
+  uniform float dust;
+  uniform float fallRate;
   uniform float fallTime;
   uniform float weatherTime;
   uniform float pixelScale;
@@ -51,17 +55,18 @@ const vertexShader = `
 
   void main() {
     float phase = variation.z * 6.2831853;
-    float speed = length(wind);
-    float turbulent = smoothstep(1.0,18.0,speed);
-    float flutterClock = weatherTime * (1.1 + variation.y*1.8) + phase;
+    float flutterRate = 1.1 + variation.y*1.8;
+    float flutterClock = weatherTime * flutterRate + phase;
     // Flutter + coherent swirls: no synchronised straight paths or camera-locked rain.
-    vec2 wobble = vec2(sin(flutterClock),cos(flutterClock*.83+phase));
+    vec2 flutter = vec2(flutterClock,flutterClock*.83+phase);
+    vec2 wobble = vec2(sin(flutter.x),cos(flutter.y));
     vec2 travel = windTravel + wobble*(.13+.38*turbulent)
         + vec2(sin(weatherTime*.34+phase*2.),cos(weatherTime*.41+phase))*.57*turbulent;
     vec2 ground = cameraOrigin.xz + mod(position.xz * (2.*radius) + travel - cameraOrigin.xz + radius, 2.*radius) - radius;
     float bottom = cameraOrigin.y-lower;
     float fallSpeed = .47+1.05*variation.y;
-    float altitude = bottom + mod(position.y*height-bottom-fallTime*fallSpeed + .12*sin(flutterClock)*turbulent,height);
+    float lift = (.12+.29*dust)*turbulent;
+    float altitude = bottom + mod(position.y*height-bottom-fallTime*fallSpeed + lift*wobble.x,height);
     vec3 world = vec3(ground.x,altitude,ground.y);
     // Do not generate snow inside the physical cafe. Outdoor flakes are
     // still visible through its glass and open doorway.
@@ -89,33 +94,44 @@ const vertexShader = `
     if(border*vertical*inner*nearFade<=0.){
       gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
     }
-    float bank = sin(world.x*.19+world.z*.15-weatherTime*.49+sin(world.y*.27));
-    float stream = sin(world.x*.44-world.z*.28+weatherTime*.83+world.y*.31);
-    float field = mix(.91+.09*bank,.76+.24*bank+.12*stream,turbulent);
+    // Broad gusts pass through the particles. Whole cycles over half the
+    // 7920 m travel period keep the density continuous across wind wraps.
+    vec2 swept = (world.xz - .5*windTravel)*(6.2831853/3960.);
+    float bank = sin(dot(swept,vec2(120.,95.))+sin(world.y*.27));
+    float stream = sin(dot(swept,vec2(277.,-177.))+world.y*(.31+1.6*dust)+bank);
+    float field = mix(.91+.09*bank,.80+.29*bank+.22*stream,turbulent);
     // Instantaneous projected motion sets the direction of the flake's streak.
-    vec2 turbulence = vec2(cos(flutterClock),-sin(flutterClock*.83+phase))*(.21+1.1*turbulent);
-    vec3 velocity = vec3(wind.x+turbulence.x,-fallSpeed*(1.+.13*turbulent),wind.y+turbulence.y);
+    vec2 flutterVelocity = vec2(cos(flutter.x),-.83*sin(flutter.y))*flutterRate;
+    vec2 turbulence = flutterVelocity*(.13+.38*turbulent);
+    float verticalSpeed = -fallSpeed*fallRate + lift*flutterVelocity.x;
+    vec3 velocity = vec3(wind.x+turbulence.x,verticalSpeed,wind.y+turbulence.y);
     vec3 v = (viewMatrix*vec4(velocity,0.)).xyz;
     vec2 screenVelocity = v.xy + mvPosition.xy*v.z/max(depth,.25);
     streakAxis = normalize(screenVelocity+vec2(.0001,-.0001));
     float detailScale = mix(1.,1.43,quality/3.);
     // Clusters of calm flakes read as soft, irregular aggregates. Wind
     // separates those clusters into smaller, faster travelling crystals.
-    float diameter = mix(sizes.x,sizes.y,variation.x*variation.x)*detailScale*mix(1.,.79,turbulent);
-    // A very small exposure for drifting flakes, longer streaks in a blizzard.
-    float motion = length(screenVelocity)*mix(.004,.016,turbulent)*( .58+.64*variation.z );
-    float lengthWorld = diameter+motion;
-    stretch = clamp(lengthWorld/diameter,1.,7.);
-    float focal = pixelScale*projectionMatrix[1][1];
-    float physicalSize = focal*lengthWorld/max(depth,.35);
-    float minPixels = mix(1.05,1.65,quality/3.);
-    float pointSize = clamp(physicalSize,minPixels,36.);
+    float aggregate = mix(sizes.x,sizes.y,variation.x*variation.x)*detailScale;
+    float diameter = mix(.002+.004*variation.x,aggregate,clusters);
+    // Project the grain and its exposure separately. A long streak must
+    // never inflate the width, even right in front of the camera.
+    float pixelsPerMetre = pixelScale*projectionMatrix[1][1]/max(depth,.35);
+    float projected = diameter*pixelsPerMetre;
+    float minPixels = mix(mix(1.05,1.65,quality/3.),1.65,dust);
+    float grainLimit = clamp(pixelScale*.007,2.4,4.5);
+    float width = clamp(projected,minPixels,mix(grainLimit,36.,clusters));
+    float exposure = mix(.004*(.58+.64*variation.z),.001+.005*variation.z*variation.z,dust);
+    float trail = length(screenVelocity)*exposure*pixelsPerMetre;
+    float pointSize = min(width+trail,mix(36.,8.+13.*variation.z,dust));
+    stretch = max(1.,pointSize/width);
     softness = mix(.10,.53,1.-smoothstep(.45,3.,dist));
     grain = variation.z;
     strength = border*vertical*inner*nearFade*field*(.44+.56*variation.y);
-    strength *= smoothstep(.15,.55,depth) * min(1.,pow(physicalSize/minPixels,mix(1.35,.93,quality/3.)));
+    // Fade distant, subpixel grains rather than letting them blink on and off.
+    float coverage = min(1.,(projected+min(trail,.55*dust))/minPixels);
+    strength *= smoothstep(.15,.55,depth) * pow(coverage,mix(1.35-.42*quality/3.,.65,dust));
     strength *= 1.-smoothstep(countFade*.90,countFade,variation.w);
-    strength *= mix(1.,.83,turbulent*variation.z);
+    strength *= mix(1.,.74,turbulent*variation.z);
     strength = min(1.,strength*mix(1.,1.18,quality/3.));
     if(strength<.006){
       gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
@@ -147,6 +163,7 @@ const vertexShader = `
 `;
 const fragmentShader = `
   #include <fog_pars_fragment>
+  uniform float dust;
   varying vec2 streakAxis;
   varying float stretch;
   varying float strength;
@@ -158,13 +175,18 @@ const fragmentShader = `
     vec2 q = vec2(dot(p,streakAxis),dot(p,vec2(-streakAxis.y,streakAxis.x)));
     q.y *= stretch;
     float r=length(q);
-    if(r>.436 && (abs(q.x)>=.48 || abs(q.y)>=.20)) discard;
-    // Soft irregular ice crystal silhouette, with a tapered streak rather
-    // than a rectangular rain line. Very near flakes are optically defocused.
-    float contour = .40+.035*sin(atan(q.y,q.x+.00001)*5.+grain*14.);
-    float body = 1.-smoothstep(contour*(.72-softness*.65),contour,r);
-    float tail = (1.-smoothstep(.12,.48,abs(q.x)))*(1.-smoothstep(.025,.20,abs(q.y)));
-    float alpha = strength*mix(body,max(body,tail*.48),smoothstep(1.2,4.0,stretch));
+    if(r>.5) discard;
+    // Fine drifting crystals have a soft footprint, with no jagged lobes
+    // flickering as they cross pixels. Only larger flakes need the contour.
+    float profile = 1.-smoothstep(.06,.50,r);
+    if(dust<1.){
+      float contour = .40+.035*sin(atan(q.y,q.x+.00001)*5.+grain*14.);
+      float body = 1.-smoothstep(contour*(.72-softness*.65),contour,r);
+      float tail = (1.-smoothstep(.12,.48,abs(q.x)))*(1.-smoothstep(.025,.20,abs(q.y)));
+      float flake = mix(body,max(body,tail*.48),smoothstep(1.2,4.0,stretch));
+      profile = mix(flake,profile,dust);
+    }
+    float alpha = strength*profile;
     if(alpha<.012) discard;
     gl_FragColor=vec4(flakeLight,alpha);
     #include <tonemapping_fragment>
@@ -177,6 +199,7 @@ export function createSnowfall(scene,shelter=null) {
   const common = {
     cameraOrigin: {value:new THREE.Vector3()}, windTravel:{value:new THREE.Vector2()},
     wind:{value:new THREE.Vector2()}, fallTime:{value:0}, weatherTime:{value:0},
+    turbulent:{value:0}, clusters:{value:1}, dust:{value:0}, fallRate:{value:1},
     pixelScale:{value:540}, quality:{value:0}, light:{value:1},
     cafeShelterXZ:{value:shelter?new THREE.Vector4(shelter.minX,shelter.minZ,shelter.maxX,shelter.maxZ):new THREE.Vector4()},
     cafeShelterY:{value:shelter?new THREE.Vector2(shelter.minY,shelter.maxY):new THREE.Vector2(1,0)},
@@ -212,7 +235,7 @@ export function createSnowfall(scene,shelter=null) {
     scene.add(mesh);
     return { mesh, geometry, uniforms, layer };
   });
-  let quality=0, amount=100, visualSnow=0, visualWind=0, initialized=false;
+  let quality=0, amount=100, visualSnow=0, visualWind=0, steadyWind=0, initialized=false;
   let farFlakes=true,litSnow=true;
   let flakeBudget=1,visualBudget=1;
   let scanAt=-Infinity, candidates=[];
@@ -276,6 +299,14 @@ export function createSnowfall(scene,shelter=null) {
       initialized=true;
       visualSnow=THREE.MathUtils.lerp(visualSnow,weather.snowfall,blend);
       visualWind=THREE.MathUtils.lerp(visualWind,weather.gustWind,blend);
+      // Sustained wind breaks up loose flakes. Brief gusts mainly change
+      // their motion so a lull doesn't suddenly bring back giant flakes.
+      steadyWind=THREE.MathUtils.lerp(steadyWind,weather.wind,blend);
+      const flow=THREE.MathUtils.lerp(steadyWind,visualWind,.2);
+      common.turbulent.value=THREE.MathUtils.smoothstep(visualWind,1,18);
+      common.clusters.value=Math.exp(-flow*(.068+.005*flow));
+      common.dust.value=THREE.MathUtils.smoothstep(flow,6,17);
+      common.fallRate.value=1-.48*common.dust.value;
       common.wind.value.set(Math.cos(weather.direction)*visualWind,Math.sin(weather.direction)*visualWind);
       common.windTravel.value.addScaledVector(common.wind.value,dt);
       // All layers use the same wind travel. 7920 is a common multiple of
@@ -284,7 +315,7 @@ export function createSnowfall(scene,shelter=null) {
       common.windTravel.value.y=THREE.MathUtils.euclideanModulo(common.windTravel.value.y,7920);
       // Each particle falls at its own rate, so don't periodically reset this
       // counter. It is precise for days of continuous gameplay.
-      common.fallTime.value+=dt*(1+.16*Math.min(1,visualWind/18));
+      common.fallTime.value+=dt*common.fallRate.value;
       common.weatherTime.value+=dt;
       common.cameraOrigin.value.copy(camera.position);
       common.light.value=light;
