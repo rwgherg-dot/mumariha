@@ -1,10 +1,10 @@
 const key='mumariha.touch.positions.v1';
 const modes={
   fish:['use','strike','depth','depth-down','technique','more','secondary','feed'],
-  walk:['use','more','secondary','feed','stand','box'],
+  walk:['use','more','secondary','feed','stand','box','pickup'],
   ride:['use','more','secondary','hitch','headlight']
 };
-const text={use:'Действие',more:'Ещё',secondary:'Жерлица',feed:'Прикормить',stand:'Встать',
+const text={pickup:'Поднять рыбу',use:'Действие',more:'Ещё',secondary:'Жерлица',feed:'Прикормить',stand:'Встать',
   box:'Ящик',strike:'Взмах',depth:'Выше','depth-down':'Ниже',technique:'↻ Проводка',hitch:'Корыто',headlight:'Фары',joystick:'Ход'};
 const target=id=>document.getElementById(id==='joystick'?id:'touch-'+id);
 const orientation=()=>innerWidth>innerHeight?'wide':'tall';

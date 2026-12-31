@@ -41,7 +41,7 @@ function swimmer(scene,fish,detail){
     yaw:0,pitch:0,bank:0,bend:0,effort : .2,gape:0,motion:0,initialized:false,
     depart:0,surging:false,escapeYaw:0,speed:0,
     mouth:new T.Vector3(),goal:new T.Vector3(),offset:new T.Vector3(),previousHook:new T.Vector3(),
-    station:null,hover:0,
+    launch:null,
   };
 }
 
@@ -81,12 +81,9 @@ function approach(a,s,dt){
   if(a.clock>=1||respond)begin(a,character(a,s,false));
   const p=a.pose;
   approachPoses[a.state][a.variant](p,a.clock);
-  // Before each possible tap the fish moves in to inspect. Whether it
-  // actually touches the hook comes exclusively from the nod simulation.
-  const progress=s.progress;
-  const closeAt=at=>1-smoothstep(Math.abs(progress-at),.002,.036);
-  const ready=Math.max(closeAt(.73),closeAt(.91),smoothstep(progress,.95,1));
-  const entry=a.fish.arrival?0:1-smoothstep(progress,.57,.731);
+  // Curiosity follows the fish's own rhythm, independent of bite odds.
+  const ready=.62*Math.max(0,sin(a.breath*.47+a.seed%11))**4;
+  const entry=a.fish.arrival?0:1-smoothstep(s.approachAge,0,1.35);
   const unit=clamp(a.length,.21,.56);
   const interest=a.traits.prefersMotion?a.motion:1-a.motion;
   const scale=(1-.84*ready)*(1.08-.23*interest);
@@ -97,20 +94,7 @@ function approach(a,s,dt){
   p.effort=Math.max(p.effort,.36*entry);
   if(a.state==='chase')p.rise-=s.lift*.046;
   if(a.state==='selective')p.gap+=.08*a.motion*(1-ready);
-  if(a.fish.id==='pike'){
-    const drive=a.fish.drive;
-    const wait=1-smoothstep(drive,.48,.8);
-    // A hunting pike can track the lure from a fixed station for several
-    // seconds. Short accelerations coincide with the actual inspection.
-    const still=wait*(1-ready);
-    a.hover=still;
-    p.gap=lerp(p.gap,.13+.24*(1-drive)+.009*sin(a.breath),still);
-    p.arc=lerp(p.arc,.33,still);
-    p.rise=lerp(p.rise,-.032+.007*sin(a.breath*.53),still);
-    p.look*=1-.94*still;p.pitch=lerp(p.pitch,.055,still);
-    p.bank*=1-.96*still;
-    p.effort=lerp(p.effort,.025+.046*drive,still);
-  }
+
 }
 
 // Quick peck, lifting nip or sideways tug. The rod registers a tap for
@@ -136,7 +120,8 @@ function swim(a,dt,turn){
   a.bend=damp(a.bend,clamp(turn*.083,-.42,.42),14,dt);
   // A turning fish bends towards the inside of the arc, even on a glide.
   const sweep=sin(a.stroke)+.13*sin(2*a.stroke+.6);
-  const wave=(.016+.54*effort)*sweep;
+  const still=a.fish.id==='pike'?1-smoothstep(effort,.04,.32):0;
+  const wave=(.016+.54*effort)*sweep*(1-.82*still);
   const angle=clamp(wave-a.bend,-.74,.74);
   animateTail(a.tail,angle);
   a.rig.breathe(a.breath,a.gape,effort,a.bend/.42,a.fatigue,a.stroke);
@@ -150,9 +135,9 @@ export function createPatrol(scene,detail,fish,seed){
   const rig=detail(model,fish.id);
   scene.add(model);
   const length=fish.lengthCm ? fish.lengthCm*.01 : Math.max(.09,rig.nose*2);
-  const a={group:model,rig,tail:model.getObjectByName('tail'),tempo:clamp((.26/length)**.34,.62,1.34),
+  const a={group:model,rig,fish,tail:model.getObjectByName('tail'),tempo:clamp((.26/length)**.34,.62,1.34),
     stroke:seed,breath:seed*.63,fatigue:0,bend:0,effort:.09,bank:0,gape:0};
-  function move(dt,x,y,z,yaw,pitch,burst=0,taste=0){
+  function move(dt,x,y,z,yaw,pitch,burst=0,taste=0,lure=null){
     const pos=model.position,dx=x-pos.x,dy=y-pos.y,dz=z-pos.z;
     const first=a.yaw==null||dt<=0||Math.hypot(dx,dy,dz)>.7;
     const speed=first?0:Math.hypot(dx,dy,dz)/dt;
@@ -173,6 +158,7 @@ export function createPatrol(scene,detail,fish,seed){
     a.bank=damp(a.bank,clamp(.072*rate,-.46,.46)+.026*sin(a.stroke)*a.effort,8,dt);
     pos.set(x,y,z);
     swim(a,dt,rate);
+    avoidBait(a,lure,smoothstep(taste,.67,1));
   }
   function remove(){model.removeFromParent();rig.release();}
   return {model,move,remove};
@@ -202,7 +188,7 @@ function follow(a,s,bait,bed,dt){
   }else{
     approach(a,s,dt);
     if(s.tapAge<.55){bite=tap(a,s);open=bite*.75;}
-    else open=.35*smoothstep(s.progress,.975,1);
+    else open=0;
   }
   const snap=a.initialized?dt:1;
   a.fatigue=1-s.energy;
@@ -212,19 +198,8 @@ function follow(a,s,bait,bed,dt){
   let yaw=heading+a.side*p.look;
   const nose=Math.max(.02,a.rig.nose);
   const origin=a.fish.arrival;
-  const joining=origin&&!s.taking&&!s.run?(1-smoothstep(s.approachAge,0,1.3))*(1-smoothstep(s.progress,.57,.72)):0;
+  const joining=origin&&!s.taking&&!s.run?1-smoothstep(s.approachAge,0,1.12):0;
   a.goal.set(bait.x+a.side*p.gap*cos(p.arc),bait.y+p.rise,bait.z-p.gap*sin(p.arc));
-  if(a.hover&&!s.run&&!s.taking){
-    // Watch the lure move from a fixed post between rushes. Only the head
-    // tracks the jig, so a lifted rod cannot tow a resting pike up the column.
-    if(!a.station)a.station=a.goal.clone();
-    const hold=a.hover*(1-bite);
-    a.goal.lerp(a.station,hold);
-    a.goal.y+=.004*sin(a.breath*.67)*hold;
-    const watch=Math.atan2(a.station.z-bait.z,bait.x-a.station.x);
-    yaw+=clamp(angleDiff(watch,yaw),-.21,.21)*hold;
-    p.pitch+=clamp((bait.y-a.station.y)*.65,-.13,.13)*hold;
-  }
   if(joining){
     // Patrol positions are body centres, while follow() steers the lips.
     a.offset.set(nose,a.rig.lip,0).applyAxisAngle(up,origin.yaw).add(origin);
@@ -250,6 +225,12 @@ function follow(a,s,bait,bed,dt){
   const rotation=a.initialized?clamp(delta*(1-Math.exp(-rate*dt)),-dt*7.7,dt*7.7):delta;
   a.yaw+=rotation;
   a.bank=damp(a.bank,a.side*p.bank+clamp(delta*.16,-.21,.21),rate,snap);
+  if(a.launch&&s.taking){
+    // Retain the strike heading through contact, ease into the tug.
+    const transition=smoothstep(s.phaseTime,0,.36);
+    a.yaw+=angleDiff(a.impactYaw,a.yaw)*(1-transition);
+    p.effort=lerp(.86,p.effort,transition);
+  }
   if(s.swallow){
     const reach=clamp(a.length*.096,.009,.061)*s.swallow;
     a.goal.x+=reach*cos(a.yaw);a.goal.z-=reach*sin(a.yaw);
@@ -321,22 +302,133 @@ function leave(a,s,bed,dt){
   swim(a,dt,turn);
 }
 
+// Nearest points of the moving lure and the fish's body axis. The forward
+// end of the body capsule terminates at the lips, not at the model origin.
+// All swimmers share this scratch space, including schools and departing fish.
+const forward=new T.Vector3(),start=new T.Vector3(),between=new T.Vector3(),normal=new T.Vector3();
+function avoidBait(a,lure,contact){
+  if(!lure||contact>=.995)return;
+  const pos=a.group.position,nose=a.rig.nose;
+  const r=clamp(nose*(a.fish.id==='pike'?.205:.295),.012,.23);
+  const reach=nose*1.92-r;
+  if(pos.distanceToSquared(lure.center)>(nose*1.3+lure.half+lure.radius+.06)**2)return;
+  forward.set(1,0,0).applyQuaternion(a.group.quaternion);
+  start.copy(pos).addScaledVector(forward,nose-r);
+  between.subVectors(start,lure.center);
+  const dot=forward.dot(lure.axis);
+  const u=between.dot(forward),v=between.dot(lure.axis);
+  let body=clamp((u-dot*v)/Math.max(.00001,1-dot*dot),0,reach);
+  const tackle=clamp(v-dot*body,-lure.half,lure.half);
+  body=clamp(u-dot*tackle,0,reach);
+  normal.copy(between).addScaledVector(forward,-body).addScaledVector(lure.axis,-tackle);
+  const d=normal.length();
+  const gap=r+lure.radius+.008-d;
+  if(gap<=0)return;
+  if(d<.0001)normal.copy(forward).negate();
+  else normal.multiplyScalar(1/d);
+  // When the lure falls onto the back, slide out to the nearer side.
+  // Project both capsule radii onto the horizontal flank normal so the
+  // belly stays off the substrate even if the spoon is directly overhead.
+  if(normal.y<-.32){
+    normal.set(-forward.z,0,forward.x).normalize();
+    const side=between.dot(normal);
+    if(side<0)normal.negate();
+    const target=r+lure.radius+.008+lure.half*Math.abs(lure.axis.dot(normal));
+    pos.addScaledVector(normal,Math.max(0,target-Math.abs(side))*(1-contact));
+  }else pos.addScaledVector(normal,gap*(1-contact));
+}
+
+// Use the simulation's stationary pike for the whole watch. There is no
+// progress ramp from "interested" to "about to bite" in this animation.
+function ambush(a,s,bait,dt,bed){
+  const hunter=s.neighborhood.pike;
+  const yaw=hunter.yaw;
+  const old=a.yaw;
+  // Sculling corrections are small enough to preserve a fixed station.
+  const attentive=hunter.leaving||hunter.speed>.14?0:1;
+  const bearing=Math.atan2(hunter.z-bait.z,bait.x-hunter.x);
+  const attention=clamp(angleDiff(bearing,yaw),-.15,.15)*attentive;
+  a.yaw=a.initialized?old+angleDiff(yaw+attention,old)*(1-Math.exp(-7*dt)):yaw;
+  a.fatigue=0;
+  const watch=clamp((bait.y-hunter.y)*.45,-.18,.18)*attentive;
+  a.pitch=damp(a.pitch,hunter.pitch+watch+.009*sin(a.breath*.57),4,dt);
+  const rate=a.initialized?angleDiff(a.yaw,old)/Math.max(.001,dt):0;
+  a.bank=damp(a.bank,clamp(rate*.092,-.21,.21),6,dt);
+  a.gape=damp(a.gape,0,12,dt);
+  const work=clamp(hunter.speed*1.53,.014,.65);
+  const glide=.74+.26*sin(a.breath*.87);
+  a.effort=damp(a.effort,work*glide,8,dt);
+  if(!a.state)begin(a,'passive');
+  swim(a,dt,rate);
+  const floor=bed.height(hunter.x,hunter.z)+a.girth;
+  a.group.position.set(hunter.x,clamp(hunter.y,floor,-a.girth),hunter.z);
+  a.mouth.set(a.rig.nose,a.rig.lip,0).applyQuaternion(a.group.quaternion).add(a.group.position);
+  a.previousHook.copy(bait);
+  a.initialized=true;
+}
+
+// A short C-start: flex, accelerate, then close the jaws around the hook.
+// Capture the actual last pose once so wobbling bait never tows the fish.
+function rush(a,s,bait,dt,bed){
+  if(!a.launch){
+    a.launch=a.mouth.clone();
+    a.launchYaw=a.yaw;a.launchPitch=a.pitch;
+  }
+  const t=s.rush,reach=smoothstep(t,.12,1),kick=sin(PI*t);
+  const dx=bait.x-a.launch.x,dz=bait.z-a.launch.z;
+  const turn=angleDiff(Math.atan2(-dz,dx),a.launchYaw);
+  const targetPitch=clamp(Math.atan2(bait.y-a.launch.y,Math.hypot(dx,dz)+.001),-.67,.67);
+  a.yaw=a.launchYaw+turn*smoothstep(t,0,.81);
+  const x=lerp(a.launch.x,bait.x,reach),z=lerp(a.launch.z,bait.z,reach);
+  const y=lerp(a.launch.y,bait.y,reach);
+  const nose=Math.max(.02,a.rig.nose);
+  const floor=bed.height(x-nose*cos(a.yaw),z+nose*sin(a.yaw))+a.girth;
+  const maxPitch=Math.asin(clamp((y-floor-a.rig.lip)/nose,-.85,.85));
+  const minPitch=Math.asin(clamp((y+a.girth-a.rig.lip)/nose,-.85,.85));
+  a.pitch=clamp(lerp(a.launchPitch,targetPitch,reach),minPitch,maxPitch);
+  a.bank=a.side*.16*kick;
+  a.gape=smoothstep(t,.14,.8);
+  a.effort=.28+.72*kick;
+  a.stroke+=dt*9;
+  swim(a,dt,-a.side*4.8*sin(t*PI*2));
+  a.mouth.lerpVectors(a.launch,bait,reach);
+  a.offset.set(a.rig.nose,a.rig.lip,0).applyQuaternion(a.group.quaternion);
+  a.group.position.subVectors(a.mouth,a.offset);
+}
+
 export function createVisitor(scene,bed,detail){
   let active=null;
   function reset(){
     active?.group.removeFromParent();active?.rig.release();active=null;
   }
-  function update(s,bait,dt){
+  function update(s,bait,dt,lure){
     if(s.landed){reset();return null;}
-    if(s.fish&&active?.fish!==s.fish){
-      reset();active=swimmer(scene,s.fish,detail);
+    const hunter=s.neighborhood?.pike;
+    const candidate=s.fish??hunter?.fish;
+    if(candidate&&active?.fish!==candidate){
+      reset();active=swimmer(scene,candidate,detail);
     }
     if(!active)return null;
-    if(!s.fish&&active.fish===s.neighborhood?.pike?.fish){
-      reset();return null;
+    if(candidate){
+      const a=active;
+      const pike=hunter?.fish===candidate&&!s.taking&&!s.run;
+      if(!s.rush&&!s.taking&&!s.run)a.launch=null;
+      if(pike&&(!s.rush||!a.initialized))ambush(a,s,bait,dt,bed);
+      else if(!s.rush||!a.initialized)follow(a,s,bait,bed,dt);
+      if(s.rush){
+        rush(a,s,bait,dt,bed);
+        a.impactYaw=a.yaw;
+      }
+      if(!s.taking&&!s.run){
+        const contact=s.rush?smoothstep(s.rush,.63,1):1-smoothstep(s.tapAge,.085,.18);
+        avoidBait(a,lure,contact);
+        a.mouth.set(a.rig.nose,a.rig.lip,0).applyQuaternion(a.group.quaternion).add(a.group.position);
+      }
     }
-    if(s.fish)follow(active,s,bait,bed,dt);
-    else if(active.depart<3.6)leave(active,s,bed,dt);
+    else if(active.depart<3.6){
+      leave(active,s,bed,dt);
+      avoidBait(active,lure,0);
+    }
     else reset();
     return active;
   }

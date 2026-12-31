@@ -232,6 +232,8 @@ function normalizeGltfFish(root, speciesId) {
     }
   });
 
+  // Exact fore/aft extents of the oriented asset, including older models.
+  wrapper.userData.bodyLength=(alignedBox.max.x-alignedBox.min.x)*factor;
   wrapper.add(aligned);
   return wrapper;
 }
@@ -591,7 +593,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   let jigLift = 0;
   let spring = null, springModel = null;
   let drop = null, hooked = null, gust = 0;
-  let approaching=null, approachStart=0, lastSwallow=null;
+  let approaching=null, approachStart=0, lastSwallow=null, strike=null;
   let jigNod = 0, nodVelocity = 0, tapUntil = 0, biteStyle = 0;
   let liftVelocity=0, liftAcceleration=0, nodTension=0;
  let biteAccum = 0;
@@ -611,7 +613,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
 
   function resetJigging() {
-    approaching=null;
+    approaching=null;strike=null;
     technique.reset();
     jigHeld = false;
     jigLift = 0;
@@ -771,6 +773,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
   function changePhase(next) {
     if (next==='idle' || next==='seated') drop=hooked=null;
+    if(phase==='reeling'&&next!=='reeling')sound.dragRunning?.(0);
     phase = next;
     elapsed = 0;
     if (next !== 'waiting' && next !== 'bite') {
@@ -837,7 +840,11 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     return setBait(BAIT[(selectedBaitIndex() + 1) % BAIT.length].id);
   }
 
+  let windForce=0,windAngle=0,frostLevel=0;
   function setWeather(weather) {
+    windForce=THREE.MathUtils.smoothstep(weather?.gustWind??weather?.wind??0,2,20);
+    windAngle=weather?.direction??0;
+    frostLevel=THREE.MathUtils.smoothstep(-(weather?.temperature??-12),5,24);
     const state=fishingWeather(weather);
     climate=state;darkness=state.dark;gust=state.storm;flurry=state.flurry;
   }
@@ -947,7 +954,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     hole.tipUp = null;
     hole.drift = makeHoleDrift(hole.position.x, hole.position.z);
     hole.model.add(hole.drift.mesh);
-    setHoleSnow(hole, hole.snow ?? 0);
+    setHoleSnow(hole,hole.snow??0,windAngle);
     holes.push(hole);
     return hole;
   }
@@ -1006,25 +1013,35 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       if (snow > 0) return;
       finishClearing();
     }
-    setHoleSnow(hole, snow);
+    setHoleSnow(hole,snow,windAngle);
   }
 
   let networkSnow = false;
   function updateSnow(dt) {
-    const drift = (networkSnow ? 0 : 1) * Math.max(0, flurry - 0.12) ** 1.65 * 0.058 * dt;
+    // A crosswind transports much more powder than vertical snowfall.
+    // In a dry frost the thin wet rim can grow, but cannot bury the hole.
+    const powder=Math.max(0,flurry-.065)**1.56*(.014+.037*windForce);
+    const freezing=.00165*frostLevel;
+    const drift=networkSnow?0:(powder+freezing)*dt;
     if (drift > 0) {
       const lineInWater = phase === 'waiting' || phase === 'bite' || phase === 'reeling';
       for (const hole of holes) {
         if (hole === activeHole && phase === 'clearing') continue;
         const fishing = hole === activeHole && lineInWater;
-        const shelter = hole.tipUp || hole.remoteTipUp || fishing ? 0.10 : 1;
-        const ceiling = fishing ? SNOW_BLOCK - 0.06 : 1;
-        if (hole.snow < ceiling) setHoleSnow(hole, Math.min(ceiling, hole.snow + drift * hole.drift.exposure * shelter));
+        const gear=hole.tipUp?.gear;
+        const covered=!!gear||!!hole.remoteTipUp;
+        const shelter=covered?(gear?.design==='insulated'?.045:gear?.round?.11:.32):fishing?.12:1;
+        const ceiling=powder<=0?.33:covered||fishing||hole.instrument?SNOW_BLOCK-.06:1;
+        if(hole.snow<ceiling){
+          const snow=Math.min(ceiling,hole.snow+drift*hole.drift.exposure*shelter);
+          setHoleSnow(hole,snow,windAngle,dt*(freezing*2.35+powder*.51)*shelter);
+        }
       }
     }
     if (phase !== 'clearing') return;
     const progress = clearingProgress();
-    setHoleSnow(activeHole, clearStartSnow * (1 - THREE.MathUtils.smoothstep(progress, 0, 1)));
+    const scoop=.59*THREE.MathUtils.smoothstep(progress,.04,.45)+.41*THREE.MathUtils.smoothstep(progress,.52,1);
+    setHoleSnow(activeHole,clearStartSnow*(1-scoop));
     if (progress < 1) return;
     onEvent({ type: 'hole-cleared', hole: { x: activeHole.position.x, z: activeHole.position.z } });
     finishClearing();
@@ -1201,10 +1218,12 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (phase !== 'idle' && phase !== 'seated') return false;
     const hole = tipUpTarget(position);
     if (!hole?.tipUp?.ready) return false;
-    const { bait, gear, fish } = hole.tipUp;
+    const { bait, gear, fish, runOut } = hole.tipUp;
     removeTipUp(hole);
     activeHole = hole;
     beginFight(fish, bait, null, gear);
+    fight.extraLine=runOut;
+    announce('notice','Выбирай леску руками · одно нажатие за перехват');
     return true;
   }
 
@@ -1257,6 +1276,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     model.rotation.y = Math.atan2(position.x - hole.position.x, position.z - hole.position.z);
     scene.add(model);
     hole.tipUp = {
+      reel:model.getObjectByName('tip-spool'),runOut:0,runSpeed:0,raisedAt:0,
       model, arm: model.getObjectByName('arm'), flag: model.getObjectByName('flag'),
       bait, gear: tipUp, ready: false, mark: sessionTime + rules.tip,
     };
@@ -1289,6 +1309,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         }
         if (!loadout) baitStock[minnow]--;
         tipUp.ready = true;
+        tipUp.raisedAt=sessionTime;
         tipUp.fish=candidate;
         tipUp.mark = sessionTime + TIPUP_RESPONSE_SECONDS;
         onEvent({type:'tipup-stock'});
@@ -1301,8 +1322,21 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         if (hole.position.distanceToSquared(position) < 196) announce('tipup-miss', 'Рыба сорвалась с жерлицы');
         continue;
       }
-      tipUp.arm.rotation.z = THREE.MathUtils.damp(tipUp.arm.rotation.z, tipUp.ready ? -0.08 : 1.31, 8, dt);
-      tipUp.flag.rotation.y = Math.sin(sessionTime * 6.2 + hole.position.x) * (tipUp.ready ? 0.36 : 0.12);
+      const age=sessionTime-tipUp.raisedAt;
+      if(tipUp.ready){
+        // First run, then a pause to turn the bait and shorter bursts.
+        const first=1-THREE.MathUtils.smoothstep(age,.65,1.65);
+        const surge=Math.max(0,Math.sin((age-3.1)*1.21))**5;
+        const pace=.48+.41*Math.min(1,tipUp.fish.massKg/2.5);
+        const speed=pace*(first+.63*surge*Math.min(1,age*.26))*Math.exp(-age*.076);
+        tipUp.runSpeed=THREE.MathUtils.damp(tipUp.runSpeed,speed,speed>tipUp.runSpeed?19:5,dt);
+        tipUp.runOut=Math.min(3.2,tipUp.runOut+dt*tipUp.runSpeed);
+        tipUp.reel.rotation.z=-tipUp.runOut/tipUp.reel.userData.radius;
+        tipUp.arm.rotation.z=-.08+1.39*Math.exp(-age*6.8)*Math.cos(age*18);
+      }
+      const flutter=Math.sin(sessionTime*6.2+hole.position.x)+.33*Math.sin(sessionTime*11.7);
+      tipUp.flag.rotation.y=flutter*(tipUp.ready?.14+.26*windForce:.075);
+
     }
   }
 
@@ -1353,8 +1387,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     const cushion = Math.min(.985 - DANGER_TENSION, (tackle?.line.limit || 0) + (tipUp?.fightCushion || 0)
       + (species.id === 'pike' && tackle?.leader.protection > 0 ? tackle.leader.protection : 0));
     fight = {
-      fromRod:!tipUp, handPull:0, lakeDepth,
-      slip:0, payout:0, clickDistance:0, energy:1,
+      fromRod:!tipUp, handPull:0, extraLine:0, stroke:0, strokes:0, queued:false, lakeDepth,
+      slip:0, payout:0, energy:1,
       // Set the clutch below the working limit, retaining some shock load on a run.
       clutch:tackle?THREE.MathUtils.clamp(.82*tackle.reel.maxDrag/fishForce(species,1),.46,.76+cushion):Infinity,
       steering:0, edge:0, side:0, control:0,
@@ -1364,11 +1398,20 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       tension: 0.43, overload: 0, slack: 0, swimAngle: Math.random() * Math.PI * 2,
       landingFrom: null, landingTime: 0,
     };
+    reelHeld=false;
     changePhase('reeling');
     announce('hook', 'Рыба на крючке!');
   }
 
   function setReeling(held) {
+    if(fight?.tipUp){
+      if(!held||fight.landingFrom)return;
+      // A press starts one pull. A late press may queue the other hand,
+      // but holding the control never continuously winds a tip-up.
+      if(fight.stroke<=0)fight.stroke=.54;
+      else if(fight.stroke<=.18)fight.queued=true;
+      return;
+    }
     reelHeld = held;
   }
 
@@ -1579,7 +1622,23 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     }
 
     const { species, model, tail } = fight;
-    const {pull,target:targetTension,turn,depth,energy} = fight.motion(dt,fight.depth,reelHeld);
+    let draw=1;
+    if(fight.tipUp){
+      const before=1-fight.stroke/.54;
+      fight.stroke=Math.max(0,fight.stroke-dt);
+      const after=1-fight.stroke/.54;
+      const stroke=t=>THREE.MathUtils.smoothstep(t,.04,.86);
+      draw=.54*(stroke(after)-stroke(before))/Math.max(dt,.00001);
+      reelHeld=draw>.01;
+      if(before<1){
+        fight.handPull=fight.strokes+after;
+        if(!fight.stroke){
+          fight.strokes++;
+          if(fight.queued){fight.queued=false;fight.stroke=.54;}
+        }
+      }
+    }
+    const {pull,target:targetTension,turn,depth,energy}=fight.motion(dt,fight.depth,reelHeld);
     fight.pull=pull;
     fight.turn=turn;
     // Resolve the underwater run onto the camera's right axis. The side
@@ -1599,7 +1658,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     fight.energy=energy;
     // 60% preserves the former working load. A tighter clutch transfers
     // the surge to the weakest component instead of paying out line.
-    const threshold=fight.clutch*(dragPercent/60);
+    const threshold=fight.tipUp?Infinity:fight.clutch*(dragPercent/60);
     const excessPull=Math.max(0,tension-threshold);
     const demand=Math.min(1.15,excessPull*1.9)*Math.min(1,pull*1.7);
     fight.slip=THREE.MathUtils.damp(fight.slip,demand,demand>fight.slip?14:7,dt);
@@ -1628,19 +1687,18 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
     const gain=Math.max(0,fight.depth-depth);
     const leverage=fight.depth<1.1 ? .95 : .53;
-    const retrieved=depth-gain*leverage*fight.control;
+    let retrieved=depth-gain*leverage*fight.control;
+    if(fight.tipUp&&gain>0){
+      const take=Math.min(.48*draw*dt/.54,gain*1.94*draw*(1+.28*fight.control));
+      const extra=Math.min(fight.extraLine,take);
+      fight.extraLine-=extra;
+      retrieved=fight.depth-(take-extra);
+    }
     const nextDepth=Math.min(fight.lakeDepth-.04,retrieved+dt*fight.slip);
     const paid=Math.max(0,nextDepth-retrieved);
     fight.payout+=paid;
     fight.paidSpeed=dt>0?paid/dt:0;
-    const tooth=.018;
-    fight.clickDistance+=paid;
-    const clicks=Math.floor(fight.clickDistance/tooth);
-    if(clicks && fight.rig && !fight.tipUp){
-      fight.clickDistance-=clicks*tooth;
-      sound.dragClick?.(fight.paidSpeed,clicks,dt);
-    }
-    if (fight.tipUp) fight.handPull+=Math.max(0,fight.depth-nextDepth)/.38;
+    if(fight.rig&&!fight.tipUp)sound.dragRunning?.(fight.paidSpeed);
     fight.depth=nextDepth;
     const radius = Math.min(fight.depth * 0.61, 1.65) * (0.59 + pull * 0.62);
     model.position.copy(activeHole.position);
@@ -1654,6 +1712,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
     if (fight.depth <= SURFACE_DEPTH) {
       fight.depth = 0;
+      sound.dragRunning?.(0);
       fight.landingFrom = model.position.clone();
       fight.landingRotation = model.quaternion.clone();
       sound.play('splash');
@@ -1671,7 +1730,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     setBore?.(cutting.visible ? cutting.position : null, bore.radius);
     const target = breakthrough ? nearHole : (clearing || phase === 'drilling') ? activeHole : null;
     const kick = breakthrough ? 1 : !target ? 0 : clearing
-      ? Math.sin(Math.PI * clearingProgress()) : drill.cuttingRate;
+      ? Math.sin(2*Math.PI*clearingProgress())**2 : drill.cuttingRate;
     shavings.update(dt, target?.position, kick, breakthrough);
   }
 
@@ -1824,9 +1883,12 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       lake.probe=null;
       visitor=approaching.temperament;
       approachStart=sessionTime;
+      visitor.inspections=[.61+.17*Math.random(),.81+.14*Math.random()];
       tapUntil=0;
     }
-    if(visitor.stage<2&&biteAccum>=(visitor.stage===0?.73:.91)){
+    if(!approaching)return;
+    const ambush=approaching.id==='pike';
+    if(!ambush&&!strike&&visitor.stage<2&&biteAccum>=visitor.inspections[visitor.stage]){
       visitor.stage++;
       if(Math.random()<.08+.39*visitor.caution+.34*visitor.curiosity-.15*visitor.aggression){
         visitor.taps++;
@@ -1834,9 +1896,19 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       }
     }
     if(biteAccum<1)return;
-    const rod=rig?.rod??ITEMS[STARTER.rod];
-    const chance=rules.real?rules.real/100:getRealBiteChance(rod);
-    if(Math.random()>=chance){
+    // Finish the actual rush before starting the reaction window. This
+    // clock runs with or without a monitor, including on a slow phone.
+    if(!strike){
+      if(ambush&&(!lake.pike?.poised||Math.abs(drop.depth+lake.pike.y)>.46))return;
+      if(sessionTime<tapUntil+.17)return;
+      const rod=rig?.rod??ITEMS[STARTER.rod];
+      const chance=rules.real?rules.real/100:getRealBiteChance(rod);
+      strike={start:sessionTime,seconds:ambush?.155+.065*Math.random():.14+.11*Math.random(),
+        takes:Math.random()<chance};
+      return;
+    }
+    if(sessionTime-strike.start<strike.seconds)return;
+    if(!strike.takes){
       abandon();
       nextBiteInterval=getBiteInterval()*tackleTiming(rig,usedBait.id);
       registerTap();
@@ -1846,6 +1918,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     visitor.moving=moving;
     visitor.paused=!moving&&sessionTime-pauseStarted<4;
     biteWindow*=1+.18*(visitor.hunger-visitor.caution);
+    strike=null;
     hooked=approaching;
     approaching=null;visitor=null;
     hooked.hookDepth=drop.depth;
@@ -1860,7 +1933,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
   function abandon(){
     neighborhood.release(activeHole,approaching??hooked);
-    approaching=null;hooked=null;visitor=null;biteAccum=0;tapUntil=0;
+    approaching=null;hooked=null;visitor=null;strike=null;biteAccum=0;tapUntil=0;
   }
 
   function missedTake(swallowed=false){
@@ -1966,10 +2039,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         handPull: fight?.tipUp ? fight.handPull : null,
         tensionLimits: { low: SLACK_TENSION, high: DANGER_TENSION + (fight?.cushion ?? 0) },
         reelProgress: fight ? Math.max(0, 1 - fight.depth / fight.startDepth) : 0,
-        fishDepth: fight?.depth ?? 0,
+        fishDepth: fight?fight.depth+fight.extraLine:0,
         landing: Boolean(fight?.landingFrom),
        reelHeld,
-        seated: Boolean(activeHole),
+        seated: phase==='clearing' ? resumeAfterClearing==='seated' : Boolean(activeHole),
         isSeated: Boolean(activeHole),
 
         jigLift,
@@ -2005,6 +2078,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     tipUpStock,
     get state(){return snapshot(true);},
     get frameState(){return snapshot(false);},
+    get cameraBurst(){
+      return !!strike||(phase==='bite'&&elapsed<.32)||sessionTime<tapUntil||
+        (lastSwallow&&sessionTime-lastSwallow.at<.5);
+    },
     underwaterReading(hole){
       const here=activeHole===hole;
       const fishing=here && (phase==='waiting'||phase==='bite');
@@ -2020,6 +2097,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         motion:fishing?drop.movement:0,
         slack:fishing?drop.slack:0,
         approachAge:Math.max(0,sessionTime-approachStart),
+        rush:fishing&&strike?THREE.MathUtils.clamp((sessionTime-strike.start)/strike.seconds,0,1):0,
         bait:fishing||hookedFight?(usedBait.id==='jig'?rig?.lure??ITEMS[STARTER.lure]:ITEMS[usedBait.id]):null,
         fish:hookedFight?.species??(fishing?hooked??approaching:null),
         progress:phase==='bite'||hookedFight?1:biteAccum,
@@ -2043,7 +2121,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       const onLine=here && phase==='reeling' && !fight.landingFrom ? fight : null;
       const bite=here && phase==='bite' ? hooked : null;
       const approach=lure!=null && phase==='waiting' && visitor && biteAccum>.7
-        ? Math.min(bottom,lure+.55*(1-biteAccum)/.3) : null;
+        ? Math.min(bottom,lure+.55*Math.max(0,1-biteAccum)/.3) : null;
       return {bottom,school:neighborhood.get(hole)?.scatter>.35?null:school,lure,approach,time:climate.seconds,
         nearby:neighborhood.signals(hole,bottom,angle),
         fishDepth:onLine?.depth??(bite?lure:null),mass:onLine?.species.massKg??bite?.massKg};
@@ -2095,7 +2173,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       const fish = heldCatch?.species;
       return {
         target: activeHole && { x: activeHole.position.x, y: activeHole.position.y, z: activeHole.position.z },
-        snowfall: flurry, seated: Boolean(activeHole), progress: phase === 'clearing' ? clearingProgress() : 0,
+        snowfall: flurry, seated: phase==='clearing' ? resumeAfterClearing==='seated' : Boolean(activeHole), progress: phase === 'clearing' ? clearingProgress() : 0,
         handPull: fight?.tipUp ? fight.handPull : null,
         jigLift, jigNod, tension: fight ? Math.min(1, fight.tension) : 0, reelHeld,
         fish: fish && { id: fish.id, scale: fish.scale },
@@ -2103,7 +2181,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         tipUps: [...tipUps].map(hole => {
           const t = hole.tipUp;
           return { x: t.model.position.x, y: t.model.position.y, z: t.model.position.z,
-            yaw: t.model.rotation.y, gearId: t.gear.id, round: t.gear.round, ready: t.ready, snow: hole.snow };
+            yaw: t.model.rotation.y, gearId: t.gear.id, round: t.gear.round, ready: t.ready, spin:t.reel.rotation.z, snow: hole.snow };
         }),
       };
     },
@@ -2190,6 +2268,8 @@ export function createRemoteTipUps(scene) {
           }
           model.position.set(data.x, data.y, data.z);
           model.rotation.y = data.yaw;
+          const spool=model.getObjectByName('tip-spool');
+          if(spool&&Number.isFinite(data.spin))spool.rotation.z=data.spin;
           const arm = model.getObjectByName('arm');
           arm.rotation.z = THREE.MathUtils.damp(arm.rotation.z, data.ready ? -.08 : 1.31, 8, dt);
           model.getObjectByName('flag').rotation.y = Math.sin(performance.now() * .0062 + data.x) * (data.ready ? .36 : .12);

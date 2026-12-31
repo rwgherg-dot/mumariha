@@ -1,3 +1,4 @@
+import { createSubmergedCover } from './102-submerged-cover.js?v=lake2';
 import * as T from 'three';
 import { mobile } from './66-mobile.js';
 
@@ -16,7 +17,7 @@ const sandFragment=`
   uniform float seconds, day, lamp, ceiling, murk;
   uniform vec3 waterColor;
   uniform vec3 beamDirection;
-  uniform vec4 fishShadow;
+  uniform vec4 fishShadow,logs[3];
   uniform vec2 fishAxis;
   uniform vec2 seed;
   float hash(vec2 q){
@@ -54,6 +55,12 @@ const sandFragment=`
       color*=.65+.55*max(0.,dot(normalize(n),normalize(vec3(-.55,.9,.3))));
       color*=vec3(.54,.91,.94)*day*(.55+.45*lightPool+.14*caustic)+vec3(.055,.105,.115);
       color+=vec3(.45,.44,.28)*torch*(.49+.43*grit);
+      for(int i=0;i<3;i++){
+        vec2 root=p.xz-logs[i].xy,stem=logs[i].zw-logs[i].xy;
+        float u=clamp(dot(root,stem)/dot(stem,stem),0.,1.);
+        vec2 gap=root-stem*u;
+        color*=1.-(.57-.24*u)*exp(-dot(gap,gap)*(11.+13.*u));
+      }
       vec2 d=(p.xz-fishShadow.xy)*fishShadow.z;
       float longAxis=dot(d,fishAxis);
       float shortAxis=dot(d,vec2(-fishAxis.y,fishAxis.x));
@@ -79,6 +86,8 @@ export function createRiverbed(scene,world,waterColor){
     const mesh=new T.Mesh(geometry,mat);
     scene.add(mesh);return mesh;
   }
+  const cover=createSubmergedCover(scene,height);
+  uniforms.logs={value:cover.shade};
   const floor=surface(false),ice=surface(true);
   // Sample the very triangles visible on screen, including small sand ridges.
   // Avoid repeated world coastline/noise queries for every swimmer.
@@ -96,9 +105,8 @@ export function createRiverbed(scene,world,waterColor){
   }
   ice.position.y=.015;
   const amount=mobile?125:290,tufts=mobile?32:61;
-  const stones=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.99}),amount);
-  const wood=new T.InstancedMesh(new T.CylinderGeometry(.56,1,1,7),new T.MeshStandardMaterial({color:0x544839,roughness:.95}),23);
-  scene.add(stones,wood);
+  const stones=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({roughness:.99}),amount);
+  scene.add(stones);
   const grassGeo=new T.BufferGeometry();
   const leafCount=tufts*6,leafPositions=new Float32Array(leafCount*10*3);
   const leafColors=new Float32Array(leafPositions.length),leafIndices=[];
@@ -109,8 +117,19 @@ export function createRiverbed(scene,world,waterColor){
   grassGeo.setAttribute('color',new T.BufferAttribute(leafColors,3));
   grassGeo.setIndex(leafIndices);
   const weeds=new T.Mesh(grassGeo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+  const sway=new Float32Array(leafCount*10);
+  for(let i=0;i<sway.length;i++)sway[i]=(Math.floor((i%10)/2)*.25)**2;
+  grassGeo.setAttribute('tipFlex',new T.BufferAttribute(sway,1));
+  weeds.material.onBeforeCompile=shader=>{
+    shader.uniforms.seconds=uniforms.seconds;
+    shader.vertexShader='uniform float seconds; attribute float tipFlex;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float t=seconds*1.14+position.z*2.7-position.x*1.28+position.y*1.7;
+      transformed.xz+=tipFlex*vec2(.042*sin(t)+.011*cos(t*2.1),.024*sin(.71*t));
+    `);
+  };
   scene.add(weeds);
-  const dummy=new T.Object3D(),tint=new T.Color(),up=new T.Vector3(0,1,0);
+  const dummy=new T.Object3D(),tint=new T.Color();
   // Scattered light below the opening in the ice. A single tapered volume
   // is depth-tested against the school and the lake bed.
   const beamGeometry=new T.CylinderGeometry(.078,.74,1,mobile?12:24,1,true);
@@ -142,11 +161,11 @@ export function createRiverbed(scene,world,waterColor){
     uniforms.seed.value.set(origin.x%75,origin.z%75);
     const depth=world.depthAt(origin.x,origin.z);
     beam.scale.set(1,depth+.2,1);
-    const height=(x,z)=>-world.depthAt(origin.x+x,origin.z+z)+
+    const relief=(x,z)=>-world.depthAt(origin.x+x,origin.z+z)+
       (.042*Math.sin(2.4*x+origin.x)*Math.cos(2.7*z)+.064*Math.sin(z*1.25+x))*
       clamp((x*x+z*z)*2,0,1);
     const v=floor.geometry.attributes.position;
-    for(let i=0;i<v.count;i++)v.setY(i,height(v.getX(i),v.getZ(i)));
+    for(let i=0;i<v.count;i++)v.setY(i,relief(v.getX(i),v.getZ(i)));
     v.needsUpdate=true;
     floor.geometry.computeVertexNormals();floor.geometry.computeBoundingSphere();
     for(let i=0;i<amount;i++){
@@ -161,7 +180,8 @@ export function createRiverbed(scene,world,waterColor){
     stones.instanceMatrix.needsUpdate=stones.instanceColor.needsUpdate=true;
     stones.computeBoundingSphere();
     for(let i=0;i<tufts;i++){
-      const a=rand()*6.283,r=.95+rand()*4.6,x=r*Math.sin(a),z=r*Math.cos(a);
+      const around=i%5, a=around*1.257+Math.sin(origin.z*.82+around)*.37+rand()*.48;
+      const r=1.02+rand()**2*4.4,x=r*Math.sin(a),z=r*Math.cos(a);
       const y=height(x,z)-.06,h=(.15+.66*rand())*clamp(1.3-depth*.073,.32,1);
       for(let j=0;j<6;j++){
         const angle=rand()*6.283,dx=Math.sin(angle),dz=Math.cos(angle),size=h*(.52+.55*rand());
@@ -179,26 +199,7 @@ export function createRiverbed(scene,world,waterColor){
     }
     grassGeo.attributes.position.needsUpdate=grassGeo.attributes.color.needsUpdate=true;
     grassGeo.computeVertexNormals();grassGeo.computeBoundingSphere();
-    let branch=0;
-    function limb(start,dir,radius){
-      dummy.position.copy(start).addScaledVector(dir,.5);
-      dummy.scale.set(radius,dir.length(),radius);
-      dummy.quaternion.setFromUnitVectors(up,dir.clone().normalize());dummy.updateMatrix();
-      wood.setMatrixAt(branch++,dummy.matrix);
-    }
-    for(let i=0;i<2;i++){
-      const side=i?1:-1,z=-1.05-rand()*1.7;
-      const start=new T.Vector3(side*3.2,height(side*3.2,z)+.04,z);
-      const axis=new T.Vector3(-side*2.52,.23+rand()*.22,-.57);
-      limb(start,axis,.105);
-      for(let k=0;k<5;k++){
-        const from=start.clone().addScaledVector(axis,(k+rand())/5);
-        const dir=new T.Vector3(-side*(.23+.46*rand()),.13+rand()*.55,rand()-.5);
-        limb(from,dir,.03);
-        limb(from.addScaledVector(dir,.68),new T.Vector3(.13,.21,-.18),.01);
-      }
-    }
-    wood.count=branch;wood.instanceMatrix.needsUpdate=true;wood.computeBoundingSphere();
+    cover.build(rand,depth);
   }
   const dots=new T.BufferGeometry(),dust=new Float32Array((mobile?190:410)*3);
   for(let i=0;i<dust.length;i++)dust[i]=(rand()-.5)*6;

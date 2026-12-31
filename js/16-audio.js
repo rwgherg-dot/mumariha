@@ -1,10 +1,10 @@
 import { engineRevs } from './59-snowmobile-dynamics.js?v=buran1';
 import { fireworkSound } from './50-radio.js?v=hook1';
 const SOUND_FILES = {
-  drag: 'drag-hardy.wav',
-  'lake-ice-long-1': 'lake-ice-long-1.wav', 'lake-ice-long-2': 'lake-ice-long-2.wav', 'lake-ice-long-3': 'lake-ice-long-3.wav',
-  'lake-ice-1': 'lake-ice-1.wav', 'lake-ice-2': 'lake-ice-2.wav',
-  'lake-ice-3': 'lake-ice-3.wav', 'lake-ice-4': 'lake-ice-4.wav',
+  slowPull:'reel-slow.wav', fastPull:'reel-run.wav',
+  pines:'pines-snow.wav', whistle:'wind-whistle.wav',
+  crack0:'lake-fracture-1.wav', crack1:'lake-fracture-2.wav',
+  crack2:'lake-fracture-3.wav', crack3:'lake-fracture-4.wav',
   sled: 'sled-snow.wav',
   'snowmobile-idle': 'snowmobile-idle-short.wav',
   'snowmobile-rev': 'snowmobile-rev-short.wav',
@@ -21,16 +21,16 @@ const SOUND_FILES = {
 };
 
 const LEVELS = {
-  'lake-ice-long-1': 0.55, 'lake-ice-long-2': 0.55, 'lake-ice-long-3': 0.55,
-  'lake-ice-1': 0.55, 'lake-ice-2': 0.55, 'lake-ice-3': 0.55, 'lake-ice-4': 0.55,
   drill: 0.74, cast: 0.67, bite: 0.55, catch: 0.62, miss: 0.38,
   step: 0.46, step2: 0.50, ice: 0.40, splash: 0.71, wind: 1,
 };
 
 export function createGameAudio() {
+  // Defer long weather recordings until the corresponding conditions occur.
+  const background = new Set(['pines','whistle','crack0','crack1','crack2','crack3']);
   const files = new Map(Object.entries(SOUND_FILES).map(([name, file]) => [
     name,
-    fetch(new URL(`../assets/audio/${file}`, import.meta.url))
+    background.has(name) ? null : fetch(new URL(`../assets/audio/${file}`, import.meta.url))
       .then((response) => {
         if (!response.ok) {
           console.warn(`[audio] Не найден файл: assets/audio/${file} (HTTP ${response.status})`);
@@ -70,27 +70,101 @@ export function createGameAudio() {
   let moveToken = 0;
 
   let muted = false;
-  // Eight filtered transients from paulprit, Fly Fishing Reel Running_5
-  // https://freesound.org/people/paulprit/sounds/507099/ (CC0 1.0).
-  let ratchet, toothIndex=0, nextTooth=0;
-  function dragClick(speed,count=1,dt=.016) {
-    if(!ratchet || muted || context.state!=='running' || speed<=0)return;
-    const now=context.currentTime;
-    // Space teeth on the audio clock even if one frame spans several.
-    // Avoid a backlog of clicks after a stalled frame.
-    const spacing=Math.min(dt/Math.max(1,count),.018/speed);
-    nextTooth=Math.max(now,Math.min(now+.012,nextTooth));
-    for(let i=0;i<Math.min(5,count)&&nextTooth<now+.085;i++){
-      const source=context.createBufferSource(), gain=context.createGain();
-      source.buffer=ratchet;
-      const duration=ratchet.duration/8;
-      toothIndex=(toothIndex+1+Math.floor(Math.random()*3))%8;
-      gain.gain.value=.32+.32*Math.min(1,speed);
-      source.connect(gain).connect(master);
-      source.onended=()=>{source.disconnect();gain.disconnect();};
-      source.start(nextTooth,duration*toothIndex,duration);
-      nextTooth+=spacing;
+  // Whole CC0 field recordings, credited in assets/audio/README.txt.
+  // Keep the cadence of the pawl, even at very low line speeds. Fade
+  // between two sustained pulls instead of firing one sample per tooth.
+  const beds=new Map();
+  function loopLevel(name,level,rate,ramp){
+    if(!context||context.state!=='running')return;
+    if(muted)level=0;
+    let bed=beds.get(name);
+    if(!bed){
+      if(level<=0)return;
+      bed={level,rate};
+      beds.set(name,bed);
+      load(name).then(buffer=>{
+        if(!buffer||muted||bed.level<=0){beds.delete(name);return;}
+        const node=context.createBufferSource(),gain=context.createGain();
+        node.buffer=buffer;node.loop=true;
+        node.playbackRate.value=bed.rate;
+        gain.gain.value=0;
+        node.connect(gain).connect(master);
+        bed.node=node;bed.gain=gain;
+        node.start(0,Math.random()*buffer.duration);
+        gain.gain.setTargetAtTime(bed.level,context.currentTime,ramp);
+      });
+      return;
     }
+    const now=context.currentTime;
+    if(bed.node){
+      if(Math.abs(level-bed.level)>.001||(!level&&bed.level)){
+        bed.gain.gain.setTargetAtTime(level,now,ramp);
+        bed.level=level;
+      }
+      if(Math.abs(rate-bed.rate)>.001){
+        bed.node.playbackRate.setTargetAtTime(rate,now,ramp);
+        bed.rate=rate;
+      }
+      if(!level){
+        bed.node.stop(now+5*ramp);
+        bed.node.onended=()=>{bed.node.disconnect();bed.gain.disconnect();};
+        beds.delete(name);
+      }
+    }
+    if(!bed.node){bed.level=level;bed.rate=rate;}
+  }
+  function dragRunning(speed){
+    const v=Math.max(0,Math.min(1.15,speed));
+    const mix=Math.max(0,Math.min(1,(v-.17)/.34));
+    const volume=Math.sqrt(Math.min(1,Math.max(0,v-.004)/.095));
+    loopLevel('slowPull',.43*volume*Math.sqrt(1-mix),.74+.54*Math.min(1,v/.39),.035);
+    loopLevel('fastPull',(.38+.31*v)*Math.sqrt(mix),.78+.34*v,.045);
+  }
+
+  let iceIn=12+Math.random()*15,previousCrack=-1,nextAir=0;
+  async function fracture(level){
+    previousCrack=(previousCrack+1+Math.floor(Math.random()*3))%4;
+    const buffer=await load('crack'+previousCrack);
+    if(!buffer||muted||context.state!=='running')return;
+    const source=context.createBufferSource();
+    source.buffer=buffer;
+    // Reflections of the same recording arrive later from the opposite bank.
+    const side=(Math.random()<.5?-1:1)*(.18+.64*Math.random());
+    const nodes=[];
+    for(const echo of [false,true]){
+      const filter=context.createBiquadFilter(),gain=context.createGain();
+      filter.type='lowpass';filter.frequency.value=echo?1180:4600;
+      gain.gain.value=level*(echo?.24:1);
+      const delay=context.createDelay(1);
+      delay.delayTime.value=echo?.29+Math.random()*.38:0;
+      const pan=context.createStereoPanner?.();
+      source.connect(delay).connect(filter).connect(gain);
+      if(pan){pan.pan.value=echo?-side:side;gain.connect(pan).connect(master);nodes.push(pan);}
+      else gain.connect(master);
+      nodes.push(filter,gain,delay);
+    }
+    source.onended=()=>setTimeout(()=>{source.disconnect();for(const n of nodes)n.disconnect();},950);
+    source.start();
+  }
+  function surroundings(dt,weather,world,position,inside){
+    if(!context||muted||context.state!=='running')return;
+    const cold=Math.max(0,Math.min(1,-weather.temperature/24));
+    iceIn-=dt;
+    nextAir-=dt;
+    if(nextAir>0&&iceIn>0)return;
+    const bank=world.shoreDistance(position.x,position.z);
+    if(iceIn<=0){
+      iceIn=(36+Math.random()*74)*(1-.27*cold)*(weather.night?.76:1);
+      if(bank<28&&!inside)fracture((.19+Math.random()*.21)*(1-.56*weather.storm));
+    }
+    if(nextAir>0)return;
+    nextAir=.10;
+    const wind=Math.min(1,weather.gustWind/22);
+    const trees=Math.max(0,Math.min(1,1+bank/78));
+    const outdoors=inside?.11:1;
+    loopLevel('pines',trees*trees*wind**.7*.48*outdoors,.95+.08*wind,1.3);
+    const howl=Math.max(0,(wind-.31)/.69);
+    loopLevel('whistle',howl**1.45*.39*outdoors,.92+.16*wind,.55);
   }
 
   let volume = 0.85;
@@ -103,7 +177,9 @@ export function createGameAudio() {
 
   function load(name) {
     if (!sounds.has(name)) {
-      const pending = files.get(name)
+      const bytesForSound = files.get(name) ?? fetch(new URL(`../assets/audio/${SOUND_FILES[name]}`, import.meta.url))
+        .then(response => response.ok ? response.arrayBuffer() : null);
+      const pending = bytesForSound
         .then((bytes) => {
           if (!bytes || !context) return null;
           return context.decodeAudioData(bytes.slice(0));
@@ -411,7 +487,7 @@ export function createGameAudio() {
   }
 
   return {
-    dragClick,
+    dragRunning,surroundings,
     sonarPing(){
       if(!context||muted||context.state!=='running')return;
       const osc=context.createOscillator(),gain=context.createGain(),t=context.currentTime;
@@ -435,8 +511,8 @@ export function createGameAudio() {
         windGain = context.createGain();
         windGain.gain.value = windStrength * 0.58;
         windGain.connect(master);
-        for (const name of files.keys()) load(name);
-        load("drag").then(buffer=>{ratchet=buffer;});
+        for (const name of files.keys()) if(!background.has(name))load(name);
+
       }
       startEngine().catch((error) => console.warn('[audio] Не удалось запустить двигатель:', error));
       startSled().catch((error) => console.warn('[audio] Не удалось запустить звук корыта:', error));
@@ -465,6 +541,7 @@ export function createGameAudio() {
     setMuted(value) {
       muted = Boolean(value);
       if (muted) {
+        dragRunning(0);
         stopDrill();
         setMovementSound(null);
       }

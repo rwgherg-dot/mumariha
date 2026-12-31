@@ -184,7 +184,7 @@ export function movementNote(a){
   // Keep the last observation through contact. Neither a tap nor a firm
   // take changes the text or gives away a timing window.
   if(a.state==='take')return a.lastObservation??'';
-  const stalking=a.fish.id==='pike' && a.fish.drive<.58 && a.state in approachPoses;
-  a.lastObservation=stalking?'Щука · в засаде':notes[a.state]?.[a.variant]??'';
+  const stalking=a.fish.id==='pike' && a.state in approachPoses;
+  a.lastObservation=stalking?(a.effort>.20?'Щука · скользит':'Щука · в засаде'):notes[a.state]?.[a.variant]??'';
   return a.lastObservation;
 }

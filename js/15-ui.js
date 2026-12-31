@@ -131,6 +131,7 @@ export function createUI(document,adjustDrag=()=>{}) {
   const weatherLabel = find('weather-label');
   const pauseWeather = find('pause-weather');
   const touchUse = find('touch-use');
+  const touchPickup=find('touch-pickup');
   const touchSecondary = find('touch-secondary');
   const touchFeed = find('touch-feed');
   const touchHitch = find('touch-hitch');
@@ -230,6 +231,8 @@ export function createUI(document,adjustDrag=()=>{}) {
     const full=guideMode.value==='full',quiet=guideMode.value==='off';
     const passive=phase==='idle'||Boolean(context.travelMode);
     updateRide(context);
+    hide(touchPickup,!isTouch||context.piloting||!!context.travelMode||
+      !['idle','seated'].includes(phase)||!(context.aimedIceFish||fishing.nearIceFish));
     hide(touchStand,!(isTouch&&phase==='seated'&&target?.code!=='KeyR'&&target?.secondary?.code!=='KeyR'&&!context.travelMode));
     const limits = fishing.tensionLimits;
     const strain = phase === 'reeling' && limits
@@ -290,11 +293,12 @@ export function createUI(document,adjustDrag=()=>{}) {
       hint=target?.help || '';
       if(!isTouch&&target?.secondary)hint+=seated?' · R — встать с рыбой':' · V — на лёд';
       amount = weight(fishing.heldFish?.massKg);
-    } else if (context.aimedIceFish) {
+    } else if ((phase==='idle'||phase==='seated')&&(context.aimedIceFish||fishing.nearIceFish)) {
+      const pickup=context.aimedIceFish||fishing.nearIceFish;
       label = 'V';
-      headline = context.aimedIceFish.name;
+      headline = pickup.name;
       hint = !isTouch&&fishing.nearTipUp ? 'Поднять рыбу · T — жерлица' : 'Поднять рыбу';
-      amount = weight(context.aimedIceFish.massKg);
+      amount = weight(pickup.massKg);
     } else if (phase === 'reeling') {
       label = fishing.landing ? '' : 'Пробел';
       if (fishing.landing) {
@@ -305,13 +309,13 @@ export function createUI(document,adjustDrag=()=>{}) {
           hook:'Крючок на пределе', rod:'Удилище на пределе', reel:'Катушка на пределе',
           tipUp:'Жерлица на пределе',
         })[fishing.strainPart] || 'Леска натянута';
-        hint = fishing.reelHeld ? 'Отпусти и дай рыбе уйти глубже' : 'Дождись ослабления рывка';
+        hint = fishing.handPull!=null?'Сделай паузу, пока рыба тянет':fishing.reelHeld ? 'Отпусти и дай рыбе уйти глубже' : 'Дождись ослабления рывка';
       } else {
         headline = strain === 'low' ? 'Леска провисла' : 'Вываживание';
         hint = isTouch ? 'Удерживай «Подматывать»' : 'Удерживай для подмотки';
         if (fishing.tipUpLoad != null) {
           if (!strain) headline='Жерлица · '+Math.round(fishing.tipUpLoad*100)+'% нагрузки';
-          hint=isTouch?'Удерживай «Тянуть»':'Удерживай, чтобы выбрать леску';
+          hint=isTouch?'Каждое нажатие «Потянуть» — один перехват':'Нажимай пробел для каждого перехвата';
         }
       }
       amount = fishing.landing ? '' : (fishing.fishDepth || 0).toFixed(1).replace('.', ',') + ' м';

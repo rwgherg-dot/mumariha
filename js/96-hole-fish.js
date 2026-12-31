@@ -33,9 +33,9 @@ function move(f,x,y,z,rate,dt,look,limit=1.6){
   const course=distance>.008?Math.atan2(-dz,dx):f.yaw;
   // Brake into a turn before accelerating. Only the last few cm at a
   // stationary target can be covered by sculling backwards or sideways.
-  const hover=look==null?0:1-smoothstep(distance,.045,.18);
+  const hover=look==null?0:f.fish.id==='pike'?1-smoothstep(distance,.24,.50):1-smoothstep(distance,.045,.18);
   const desired=course+hover*angleTo(course,look??course);
-  const yawRate=f.bolting||f.taste>.12?11:f.fish.id==='pike'?4.8:7.8;
+  const yawRate=f.bolting||f.taste>.12?11:f.fish.id==='pike'?1.45:7.8;
   const turn=clamp(angleTo(f.yaw,desired)*(1-Math.exp(-12*dt)),-yawRate*dt,yawRate*dt);
   f.yaw+=turn;
   const aligned=Math.max(0,cos(course-f.yaw));
@@ -43,7 +43,8 @@ function move(f,x,y,z,rate,dt,look,limit=1.6){
   const forward=step*aligned*(1-hover),trim=step*hover/Math.max(.001,distance);
   f.x+=cos(f.yaw)*forward+dx*trim;
   f.z+=-sin(f.yaw)*forward+dz*trim;
-  const dy=clamp(damp(f.y,y,rate,dt)-f.y,-dt*.86,dt*.86);
+  const vertical=dt*(f.fish.id==='pike'&&!f.leaving?.14:.86);
+  const dy=clamp(damp(f.y,y,rate,dt)-f.y,-vertical,vertical);
   f.y+=dy;
   const travel=forward+step*hover;
   f.speed=damp(f.speed,Math.hypot(travel,dy)/Math.max(.001,dt),8,dt);
@@ -78,6 +79,10 @@ export function createHoleFish(smallFish,pikeFish){
     pike.y=-bottom+pike.height;
     pike.until=time+random(36,52);
     pike.interest=Math.random();
+    pike.station=0;
+    pike.nextShift=time+random(8,15);
+    pike.feintAt=time+random(9,18);
+    pike.settledAt=null;
     lake.pike=pike;
     lake.huntIn=random(90,160);
     return pike;
@@ -132,25 +137,44 @@ export function createHoleFish(smallFish,pikeFish){
       if(lake.huntIn<=0&&!occupied)chase(lake,pikeFish(),bottom,food.depth,food.climate);
     }
     const pike=lake.pike;
-    if(pike&&pike.fish!==occupied){
-      const t=time-pike.visit,dir=pike.direction;
-      const drive=pike.drive;
-      pike.chasing=t<4.8-2.2*drive;
-      pike.leaving=time>pike.until;
-      // Wait in cover. A brief change of station is followed by a long
-      // still interval. Only strongly motivated pike patrol the whole area.
-      const period=19-12*drive, cycle=t/period, n=Math.floor(cycle);
-      const shift=smoothstep(cycle-n,.02,.02+1.55/period);
-      const station=sin(n*2.7+pike.seed)*(1-shift)+sin((n+1)*2.7+pike.seed)*shift;
-      const hunt=smoothstep(drive,.58,.84),orbit=t*(.32+.31*drive);
-      const range=.005*pike.fish.lengthCm+.12+.23*(1-drive)+.1*station;
-      const x=dir*(range*(1-hunt)+.79*cos(orbit)*hunt);
-      const z=-.12-.13*station-.29*hunt*sin(orbit);
-      const y=-bottom+clamp(pike.height+.014*sin(t*.86)+.085*station,.15,bottom-.15);
+    if(pike&&(food||pike.fish!==occupied)){
+      // The visible ambush and the unclaimed patrol share the same body.
+      // A take roll never teleports a hunter from its station to the line.
+      const t=time-pike.visit,dir=pike.direction,drive=pike.drive;
+      const active=smoothstep(drive,.60,.92);
+      pike.leaving=!pike.claimed&&time>pike.until;
+      if(time>=pike.nextShift){
+        pike.station=random(-1,1);
+        pike.nextShift=time+random(7,17)*(1-.55*active);
+      }
+      const feintAge=time-pike.feintAt;
+      if(feintAge>2)pike.feintAt=time+random(5,15);
+      const check=feintAge>0&&feintAge<2?sin(PI*feintAge*.5)**2:0;
+      const length=pike.fish.lengthCm*.01;
+      const nose=.50*length;
+      const gap=.19+.16*(1-drive)+.075*pike.interest+.057*pike.station-.11*check;
+      const arc=.17+.16*pike.station+.045*sin(t*.71+pike.seed)+.26*active*sin(.59*t);
+      const x=dir*(nose+gap)*cos(arc),z=-(nose+gap)*sin(arc);
+      // A pike watches short jig strokes from the same depth. Follow only
+      // persistent changes, then stop and trim with the pectoral fins.
+      if(food&&Math.abs(bottom-food.depth+.065-pike.height)>.115){
+        pike.height=damp(pike.height,bottom-food.depth+.065,.65,dt);
+      }
+      const y=-bottom+clamp(pike.height+.006*sin(t*.86)+.022*pike.station,
+        .07+.105*length,bottom-.15);
+      const d=Math.hypot(pike.x-x,pike.z-z);
+      const watch=Math.atan2(pike.z,-pike.x);
       if(pike.leaving)move(pike,dir*4.8,y,-1.7,2.1,dt,null,1.52);
-      else move(pike,x,y,z,1.9,dt,hunt>.4?null:Math.atan2(pike.z,-pike.x),
-        pike.chasing ? .64+.46*drive : .18+.61*drive);
-      if(time>pike.until+4.4)lake.pike=null;
+      else {
+        const cruise=.17+.105*drive+.25*active;
+        const trim=.028+.032*drive+.089*active+.088*check;
+        move(pike,x,y,z,1.06+check,dt,watch,trim+(cruise-trim)*smoothstep(d,.08,.47));
+      }
+      pike.chasing=d>.50&&pike.settledAt==null;
+      if(d<.19&&pike.settledAt==null)pike.settledAt=time;
+      pike.poised=pike.settledAt!=null&&time-pike.settledAt>.9+2.6*(1-drive)+pike.interest
+        &&d<.23&&Math.abs(angleTo(pike.yaw,watch))<.61;
+      if(!pike.claimed&&time>pike.until+4.4)lake.pike=null;
     }
     lake.scatter=damp(lake.scatter,(lake.pike||occupied?.id==='pike')?1:0,lake.pike?2.3:.43,dt);
     if(!food||occupied||lake.pike||lake.scatter>.15)lake.probe=null;

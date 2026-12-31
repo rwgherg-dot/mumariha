@@ -644,6 +644,67 @@ function animateAdminDance(avatar,time) {
   }
 }
 
+
+// The lip of the skimmer follows the hole in world space. Keep the handle
+// attached to the mitten even when the view changes midway through a stroke.
+function makeSkimmer(scene) {
+  const root=new THREE.Group(),bowl=new THREE.Group();
+  scene.add(root);
+  root.add(bowl);
+  root.visible=false;
+  const steel=material(0x9aadb8,.42,.42);
+  steel.side=THREE.DoubleSide;
+  const disc=new THREE.Shape();
+  disc.absarc(0,0,.079,0,Math.PI*2,false);
+  for(const [count,radius] of [[1,0],[6,.029],[12,.057]]){
+    for(let i=0;i<count;i++){
+      const a=i*Math.PI*2/count;
+      const hole=new THREE.Path();
+      hole.absarc(radius*Math.cos(a),radius*Math.sin(a),.007,0,Math.PI*2,true);
+      disc.holes.push(hole);
+    }
+  }
+  const plate=new THREE.ShapeGeometry(disc,5);
+  const pts=plate.attributes.position;
+  for(let i=0;i<pts.count;i++)pts.setZ(i,3.8*(pts.getX(i)**2+pts.getY(i)**2)-.024);
+  plate.computeVertexNormals();
+  mesh(bowl,plate,steel).rotation.x=-Math.PI/2;
+  ring(bowl,steel,.079,.003,0,0,0,28).rotation.x=-Math.PI/2;
+  const snow=oval(bowl,material(0xd9e7ef),0,.004,0,.073,.035,.071);
+  const shaft=mesh(root,CYLINDER,steel);
+  const grip=mesh(root,CYLINDER,material(0x864520));
+  const axis=new THREE.Vector3(),end=new THREE.Vector3();
+  const {smoothstep}=THREE.MathUtils;
+  function stroke(t,camera,target,hand){
+    const u=(2*t)%1;
+    const sweep=smoothstep(u,.36,.78)*(1-smoothstep(u,.79,1));
+    const dip=smoothstep(u,0,.26)*(1-smoothstep(u,.31,.62));
+    const tip=smoothstep(u,.61,.8)*(1-smoothstep(u,.8,.98));
+    hand.set((.20+.13*sweep)*Math.min(1,camera.aspect),-.185-.097*dip+.063*sweep,-.62-.13*dip);
+    const yaw=Math.atan2(camera.position.x-target.x,camera.position.z-target.z);
+    const x=.27*sweep,z=.045-.087*dip+.061*sweep;
+    bowl.position.copy(target);
+    bowl.position.x+=x*Math.cos(yaw)+z*Math.sin(yaw);
+    bowl.position.z+=z*Math.cos(yaw)-x*Math.sin(yaw);
+    bowl.position.y+=.151-.13*dip+.07*sweep;
+    bowl.rotation.set(.16*dip,yaw,-1.69*tip,'YXZ');
+    snow.visible=u>.24&&u<.81;
+    snow.scale.y=.035*smoothstep(u,.24,.49)*(1-smoothstep(u,.71,.81));
+    snow.position.x=.066*tip;
+    end.set(0,0,.075).applyQuaternion(bowl.quaternion).add(bowl.position);
+    axis.copy(hand).applyMatrix4(camera.matrixWorld).sub(end);
+    const length=axis.length();
+    shaft.position.copy(end).addScaledVector(axis,.5);
+    shaft.scale.set(.008,length,.008);
+    axis.normalize();
+    shaft.quaternion.setFromUnitVectors(UP,axis);
+    grip.position.copy(end).addScaledVector(axis,length-.023);
+    grip.quaternion.copy(shaft.quaternion);
+    grip.scale.set(.018,.235,.018);
+  }
+  return {root,stroke};
+}
+
 export function createPlayer(scene, camera, canvas) {
   const m = makeAvatarMaterials();
   const camouflage = camouflageMaterial().clone();
@@ -690,6 +751,7 @@ export function createPlayer(scene, camera, canvas) {
     shoulder: new THREE.Vector3(side * .265, -.51, -.21),
     hand: new THREE.Vector3(),
   }));
+  const skimmer=makeSkimmer(scene);
   const glove = oval(camera, m.mitten, 0.24, -0.35, -0.55, 0.075, 0.085, 0.10);
   const fishHand = oval(camera, m.mitten, 0.05, -0.34, -0.49, 0.075, 0.08, 0.10);
   const wrist = new THREE.Vector3();
@@ -756,7 +818,7 @@ const touchMove = new THREE.Vector2();
   let drillAngle = 0;
   let drillDepth = 0;
   let drillSpeed = 0;
-  const isSitting = () => localSeatedPhases.has(pose) || (pose === 'holding' && seatedPose);
+  const isSitting = () => localSeatedPhases.has(pose) || ((pose === 'holding' || pose === 'clearing') && seatedPose);
   const isGearPose = () => pose === 'placing' || pose === 'retrieving';
 
   function travelInput(touchRun = true) {
@@ -897,12 +959,14 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
 
   function updateFirstPersonHands(dt, fishing) {
     const holding = pose === 'holding';
-    const carryingGear = hasCarry && !fishing && !holding && pose !== 'drilling';
+    const clearing = pose === 'clearing' && hasTarget;
+    skimmer.root.visible = clearing && !hiddenPilot;
+    const carryingGear = hasCarry && !clearing && !fishing && !holding && pose !== 'drilling';
     const byHand=handPull!==null;
     handLine.visible=byHand;
-    fishing=fishing&&!byHand&&(hasRod||pose==='reeling');
+    fishing=fishing&&!byHand&&!clearing&&(hasRod||pose==='reeling');
     firstPersonRod.visible = gripHand.visible = fishing;
-    sleeve.visible = cuff.visible = fishing || holding || carryingGear || byHand;
+    sleeve.visible = cuff.visible = fishing || holding || carryingGear || byHand || clearing;
     glove.visible = holding || carryingGear;
     fishHand.visible = holding || carryingGear && carryCount>1;
     const raise = holding ? THREE.MathUtils.smoothstep(poseTime, 0, .28) : 0;
@@ -912,23 +976,35 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     cameraFish.position.set(fishSway, -.26 + .07 * raise, -reach);
     cameraFish.rotation.set(.12, -.32, .08 + fishSway);
 
-    if (byHand) {
+    if (clearing) {
+      glove.visible=true;
+      skimmer.stroke(drillDepth,camera,target,glove.position);
+      wrist.copy(glove.position).add(holdingWrist);
+    } else if (byHand) {
       glove.visible=fishHand.visible=true;
-      const cycle=handPull*Math.PI*2;
-      const lift=.5-.5*Math.cos(cycle);
+      // Alternate grips. The lower hand guides the loaded line while
+      // the other draws back, then both meet to transfer the load.
+      const cycle=handPull*Math.PI;
+      const lift=.5-.5*Math.cos(cycle),transfer=Math.sin(cycle)**2;
       const span=Math.min(1,camera.aspect/.88);
-      const side=span*(rodSide*.075+fishSide*tension*.025);
-      fishHand.position.set(side-.084*span,-.185-.025*tension,-.74);
-      glove.position.set(side+span*(.12+.095*Math.max(0,-Math.sin(cycle))),-.15+.20*lift,-.70+.19*lift);
-      handGuide.copy(fishHand.position);
-      handGuide.x+=.045;
-      const sag=.009+.075*Math.max(0,-Math.sin(cycle))+.02*(1-tension);
+      const side=span*(rodSide*.075+fishSide*tension*.029);
+      const grip=.092-.017*transfer;
+      const tensionDip=.032*tension;
+      fishHand.position.set(side-span*(grip+.093*(1-lift)),
+        -.224-tensionDip+.229*(1-lift),-.73+.214*(1-lift));
+      glove.position.set(side+span*(grip+.093*lift),
+        -.224-tensionDip+.229*lift,-.73+.214*lift);
+      const leftX=fishHand.position.x+.037*span,rightX=glove.position.x-.037*span;
+      handGuide.lerpVectors(glove.position,fishHand.position,THREE.MathUtils.smoothstep(lift,.29,.71));
+      handGuide.x=THREE.MathUtils.lerp(rightX,leftX,THREE.MathUtils.smoothstep(lift,.29,.71));
+      handGuide.y-=.024*transfer;
+      const sag=.009+.039*transfer+.014*(1-tension);
       for(let i=0;i<handPoints.count;i++){
         const t=i/(handPoints.count-1);
         handPoints.setXYZ(i,
-          THREE.MathUtils.lerp(handGuide.x,glove.position.x-.035,t),
-          THREE.MathUtils.lerp(handGuide.y,glove.position.y,t)-4*t*(1-t)*sag,
-          THREE.MathUtils.lerp(handGuide.z,glove.position.z,t));
+          THREE.MathUtils.lerp(leftX,rightX,t),
+          THREE.MathUtils.lerp(fishHand.position.y,glove.position.y,t)-4*t*(1-t)*sag,
+          THREE.MathUtils.lerp(fishHand.position.z,glove.position.z,t));
       }
       handPoints.needsUpdate=true;
       wrist.copy(glove.position).add(holdingWrist);
@@ -1081,6 +1157,9 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
         aim.set(s * 0.136, torso.position.y + 0.24, 0.37);
       } else if (gear) {
         aim.set(s * 0.25, 0.95 - gearAmount * 0.48, 0.12 + gearAmount * 0.40);
+      } else if (handPull!==null) {
+        const lift=.5-s*.5*Math.cos(handPull*Math.PI);
+        aim.set(s*(.087+.072*lift),.76+.27*lift,.45-.16*lift);
       } else if (rod.visible && s>0) {
         aim.copy(rod.position);
         aim.y-=.026;
@@ -1490,7 +1569,7 @@ export function createRemotePlayers(scene) {
             arm.hand.copy(a.rod.position);
             arm.hand.y-=.026;
           } else if (byHand) {
-            const lift=side>0 ? .5-.5*Math.cos(a.action.handPull*Math.PI*2) : 0;
+            const lift=.5-side*.5*Math.cos(a.action.handPull*Math.PI);
             arm.hand.set(side*.115,.77+.26*lift,.44-.15*lift);
           } else if (holding) {
             arm.hand.set(side * .136, a.torso.position.y + .24, .66);

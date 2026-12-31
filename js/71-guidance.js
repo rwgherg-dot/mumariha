@@ -5,7 +5,7 @@ const putDown={code:'KeyV',label:'На лёд'};
 const stand={code:'KeyR',label:'Встать'};
 const feed={code:'Feed',label:'Прикормить'};
 const clear={code:'KeyE',label:'Расчистить'};
-const hookTip={code:'KeyT',label:'Жерлица'};
+const hookTip={code:'KeyT',label:'Взять леску'};
 const keyNames={Space:'Пробел',Feed:'C',DrillTurn:'Пробел',CancelDrill:'E'};
 export function keyName(code){
   return code?.startsWith('Key')?code.slice(3):keyNames[code]||'';

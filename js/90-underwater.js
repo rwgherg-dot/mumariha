@@ -65,6 +65,9 @@ function createView(world){
   let previousLift=0,swing=0,swingAge=0;
   // Bind the actual residents to models. Moving a fish between the patrol
   // and a take never changes its species or rolls another weight.
+  // A capsule follows the full bait, including horizontal balancers and
+  // live bait. The hook remains the single actual contact point.
+  const collision={center:new T.Vector3(),axis:new T.Vector3(),radius:0,half:0};
   const locals=new Map();
   function showResidents(s,dt){
     const lake=s.neighborhood;
@@ -85,11 +88,13 @@ function createView(world){
       const limit=Math.max(.022,length*.14);
       const y=atHook?T.MathUtils.lerp(f.y,hook.y,f.taste):f.y;
       const pitch=atHook?Math.min(f.pitch,Math.asin(clamp((y-floor-limit)/(.5*length),-.56,.56))):f.pitch;
-      entry.move(dt,f.x+dx,clamp(y,floor+limit,-limit),f.z+dz,f.yaw,pitch,f.bolting?1:0,f.taste);
+      entry.move(dt,f.x+dx,clamp(y,floor+limit,-limit),f.z+dz,f.yaw,pitch,f.bolting?1:0,f.taste,line.visible?collision:null);
     }
     if(lake){
       for(const f of lake.fish)drawMember(f);
-      drawMember(lake.pike);
+      // A hunter is always animated by the same rig while watching, even
+      // before a bite roll. Keep a second fish visible during its retreat.
+      if(s.fish&&s.fish!==lake.pike?.fish)drawMember(lake.pike);
     }
     for(const [fish,entry] of locals)if(!entry.seen){
       entry.remove();locals.delete(fish);
@@ -133,7 +138,7 @@ function createView(world){
       const rise=(style===1 ? .18 : .057)*Math.sin(beat*.65)+.084*(i%4)-.11;
       const y=bottomHugger?floor+reading.bottom-school.depth:-school.depth;
       member.move(entering?0:dt,x,clamp(y+rise,floor+.074,-.105),z,
-        entering?Math.atan2(-dz,dx):null,null,burst);
+        entering?Math.atan2(-dz,dx):null,null,burst,0,line.visible?collision:null);
       member.placed=true;
     }
   }
@@ -151,6 +156,12 @@ function createView(world){
       model.scale.multiplyScalar(item.shape==='balance'||item.shape==='spoon'?1.2:1.55);
       // The line ties to the upper eye; the fish takes the hook below it.
       const bounds=new T.Box3().setFromObject(model,true);
+      const dims=bounds.getSize(new T.Vector3());
+      const axis=new T.Vector3();
+      const long=Math.max(dims.x,dims.y,dims.z);
+      axis.setComponent(long===dims.x?0:long===dims.y?1:2,1);
+      const radius=.5*dims.toArray().sort((a,b)=>b-a)[1]+.003;
+      model.userData.shell={center:bounds.getCenter(new T.Vector3()),axis,radius,half:Math.max(0,.5*long-radius)};
       model.userData.tip=Math.max(.004,-bounds.min.y);
       model.userData.tie=item.slot==='lure'?bounds.max.y : .015;
       if(item.id==='minnow'){
@@ -202,6 +213,10 @@ function createView(world){
     const yaw=balance?Math.PI*.5+swing*.83*Math.sin(phase):live ? .46*Math.sin(t*3.4) : .41*Math.sin(t*2.1);
     bait.rotation.set(.075*Math.sin(t*4)+.41*tap,yaw,
       roll+.11*attack*Math.sin(t*7)+ground*.35+(live ? .13*tailBeat:0));
+    const shell=bait.userData.shell;
+    collision.center.copy(shell.center).applyQuaternion(bait.quaternion).add(baitPoint);
+    collision.axis.copy(shell.axis).applyQuaternion(bait.quaternion);
+    collision.radius=shell.radius;collision.half=shell.half;
     hook.set(0,live?0:-tip*.82,0).applyQuaternion(bait.quaternion).add(baitPoint);
     tie.set(0,bait.userData.tie,0).applyQuaternion(bait.quaternion).add(baitPoint);
     // Soft bait vanishes into the mouth. A metal lure stays tied to the line.
@@ -228,10 +243,10 @@ function createView(world){
   function draw(renderer,target,hole,s,weather,settings){
     const t=s.sessionTime,dt=clamp(t-lastTime,0,.1);
     lastTime=t;
-    showSchool(s,s.time,dt);
     showBait(s,hole,t,dt);
+    showSchool(s,s.time,dt);
     showResidents(s,dt);
-    const actor=visitor.update(s,hook,dt);
+    const actor=visitor.update(s,hook,dt,line.visible?collision:null);
     // The cable length and the lens angle only change on manual input.
     const level=settings.level;
     const depth=clamp([s.bottom-.32,s.bottom-1.32,s.bottom*.5,.34][level],.18,s.bottom-.16);
@@ -364,8 +379,12 @@ export function createUnderwater(scene,world,storage,fishing,toast,player,openRi
     if(panel.hidden!==hidden)panel.hidden=hidden;
   }
   function render(renderer,now){
-    if(!hole||now<nextFrame)return;
-    nextFrame=now+1000/(mobile?15:24)-1;
+    if(!hole)return;
+    // The short acceleration should span several monitor frames even on
+    // mobile. Go back to the regular refresh rate after the encounter.
+    const interval=1000/(fishing.cameraBurst?(mobile?30:48):(mobile?15:24));
+    if(nextFrame&&now-nextFrame<interval-1)return;
+    nextFrame=now;
     const previous=renderer.getRenderTarget();
     let frame;
     try{

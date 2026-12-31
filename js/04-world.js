@@ -1365,6 +1365,7 @@ export function createWorld(scene) {
     deformSnow(x,z,yaw,steer,kind,loaded,previous){return !lodgeCafeContains(x,z,.13)&&shoreDistance(x,z)>-2?deformation.stamp(x,z,yaw,steer,kind,loaded,previous):[];},
     updateSnowDeformation(clock){return deformation.tick(clock);},
     resetSnowDeformation(){deformation.reset();},
+    shoreDistance,
     isIce(x,z){return shoreDistance(x,z)<=0;},
     isCleared(x,z){return clearance.isCleared(x,z);},
     snowPackingAt(x,z){return shoreDistance(x,z)<=0?1:snowPacking(x,z);},

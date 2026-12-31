@@ -77,14 +77,23 @@ export function createTipUpModel(item) {
   }
   box(root,baseColor,[-.12,.12,0],[.08,.18,.07]);
   const radius = design === 'wood' ? .065 : design === 'fold' ? .072 : design === 'disc' ? .08 : .09;
-  bar(root,[-.12,.17,.025],[-.12,.17,.075],radius,trim);
-  const spool = ring(root,[-.12,.17,.08],radius*.72,.008,0xaab5b9);
-  for (let i=0;i<(item.price ? 5 : 3);i++) {
-    const angle=i*Math.PI*2/(item.price ? 5 : 3);
-    oval(root,0x263039,[-.12+Math.cos(angle)*radius*.48,.17+Math.sin(angle)*radius*.48,.084],[.009,.009,.004]);
+  const reel=new THREE.Group();
+  reel.name='tip-spool';
+  reel.position.set(-.12,.17,.05);
+  reel.userData.radius=radius*.81;
+  root.add(reel);
+  bar(reel,[0,0,-.025],[0,0,.025],radius,trim);
+  ring(reel,[0,0,.03],radius*.72,.008,0xaab5b9);
+  const holes=item.price?5:3;
+  for(let i=0;i<holes;i++){
+    const angle=i*Math.PI*2/holes;
+    oval(reel,0x263039,[Math.cos(angle)*radius*.48,Math.sin(angle)*radius*.48,.034],[.009,.009,.004]);
   }
-  bar(root,[-.12,.17,.09],[-.12,.17+radius*.65,.09],.007,0xb7bdbe);
-  oval(root,0x171e25,[-.12,.17+radius*.65,.10],[.013,.018,.012]);
+  bar(reel,[0,0,.04],[0,radius*.65,.04],.007,0xb7bdbe);
+  oval(reel,0x171e25,[0,radius*.65,.05],[.013,.018,.012]);
+  // The guide stays attached to the stand when the spool unwinds.
+  bar(root,[-.12+radius*.81,.17,.05],[0,.055,0],.00115,0x989d9e);
+  bar(root,[0,.055,0],[0,-.035,0],.00115,0x989d9e);
   const arm=new THREE.Group();
   arm.name='arm';
   arm.position.set(.20,.045,-.012);

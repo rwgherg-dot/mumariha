@@ -21,7 +21,8 @@ const vertexMotion=`
   float along=.5-position.x*anatomy.w;
   float jaw=1.-smoothstep(0.,anatomy.z,along);
   float lower=1.-smoothstep(-.007,.003,position.y-anatomy.x+.09*along);
-  transformed.y+=jaw*action.x*(.004-.033*lower);
+  float gape=mix(.033,.064,smoothstep(.12,.18,anatomy.z));
+  transformed.y+=jaw*action.x*(.005-gape*lower);
   transformed.x+=jaw*action.x*anatomy.w*.006;
   float cover=1.-smoothstep(.008,.066,abs(along-anatomy.y+.018));
   transformed.z*=1.+.115*cover*action.y;
@@ -83,7 +84,7 @@ export function createFishDetail(){
     let nose,lip;
     const fins=[],layers=[];
     if(model.userData.preparedFish){
-      nose=(base.position.x+.5*base.scale.x)*scale;
+      nose=(model.userData.bodyLength*.5)*scale;
       lip=(base.position.y+y*base.scale.y)*scale;
       for(const mesh of model.getObjectByName('tail')?.swimMeshes??[]){
         if(!mesh.material?.isMeshStandardMaterial)continue;
@@ -100,11 +101,15 @@ export function createFishDetail(){
     }
     const flex=id==='burbot' ? .068 : id==='pike' ? .038 : .026;
     function breathe(t,mouth,effort,turn,exhaustion,phase){
-      const bend=flex*(.085+.915*effort);
+      const bend=flex*(.045+.955*effort);
       const breath=.5+.5*Math.sin(t);
       // Scull with the paired fins while hovering, tuck them in on a sprint.
       // The outside fin brakes harder when the fish turns.
-      const sweep=t*1.72+.21*Math.sin(phase),spread=1-.82*effort;
+      const stillPike=id==='pike'?1-T.MathUtils.smoothstep(effort,.05,.38):0;
+      const sweep=t*(id==='pike'?.87:1.72)+.21*Math.sin(phase);
+      // Fin corrections arrive in pairs during a long stationary watch.
+      const trim=.24+.76*Math.max(0,Math.sin(.64*t)+.18)**2;
+      const spread=(1-.82*effort)*(1+stillPike*(trim-1));
       const fan=(.54+.43*Math.cos(sweep))*spread;
       const steer=.37*turn+.13*Math.sin(sweep*.53)*spread;
       for(const {bodyWave,action} of layers){

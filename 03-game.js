@@ -1,3 +1,4 @@
+import {createFrostBreath} from './js/103-frost-breath.js?v=lake2';
 import { createRodControls } from './js/97-rod-controls.js?v=swim1';
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=swim1';
 import {career,fleet,vehicleById} from './js/68-career.js?v=swim1';
@@ -556,6 +557,7 @@ function buildGame() {
   applySettings(player, audio);
   return {
     renderer, scene, camera, world, catchView, campLights, audio, player, equipment, npc, fishing, session, spawn, network, transport, remoteTipUps, helicopter, admin,
+    breath:createFrostBreath(scene),
     underwater:createUnderwater(scene,world,storage,fishing,ui.toast,player,()=>actions.Digit1()),birds:createBirds(scene),sonar:createSonar(scene,world,storage,fishing,audio,ui.toast,player),fishingMap,snowTracks,holiday,
     traders: [
       {kind:'cafe',model:scene.getObjectByName('cafe-trader')},
@@ -844,7 +846,6 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
     return { code: 'Space', label: 'Тормоз', secondary: stopped ? {code:'KeyM',label:'Слезть'} : null };
   }
   if (mode === 'passenger') return { code: 'KeyX', label: 'Слезть' };
-  if ((phase === 'idle' || phase === 'seated') && game.fishing.aimedIceFish) return {code:'KeyV',label:'Поднять рыбу',secondary:state.nearTipUp?{code:'KeyT',label:'Жерлица'}:null};
   if ((phase === 'idle' || phase === 'seated') && state.nearTipUp) return touchHoleAction(state,gear.inventory);
   if (trader==='door') return {code:'KeyE',label:game.world.cafeAccess.open?'Закрыть дверь':'Открыть дверь'};
   if (trader==='cafe') return {code:'KeyE',label:'Читать меню'};
@@ -862,7 +863,7 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
     return { code: 'DrillTurn', label: 'Бурить', secondary: { code: 'CancelDrill', label: 'Отменить' } };
   }
   if (phase === 'clearing' || state.landing) return null;
-  if (phase === 'reeling') return { code: 'Space', label: state.handPull!=null?'Тянуть':'Подматывать' };
+  if (phase === 'reeling') return { code: 'Space', label: state.handPull!=null?'Потянуть':'Подматывать' };
   if (phase === 'waiting' || phase === 'bite') {
     return {
       code: 'KeyC', label: 'Играть',
@@ -998,13 +999,14 @@ const actions = {
     else game.fishing.feed(game.player.position);
   },
   PickUpNearby: () => {
-    if(!game.fishing.pickUpFish(game.player.position,true))ui.toast('Подойди ближе к рыбе');
+    game.fishing.aimIceFish(game.camera,game.player.position,true);
+    if(!game.fishing.pickUpFish(game.player.position)&&!game.fishing.pickUpFish(game.player.position,true))ui.toast('Подойди ближе к рыбе');
   },
   KeyV: () => {
     if (game.transport.mode()==='driver') {game.admin.setWheelie(true);return;}
     if(game.fishing.state.phase==='holding'){game.fishing.dropCatch(game.player.position,game.player.getForward(game.forward),game.world.surfaceHeight);return;}
     game.fishing.aimIceFish(game.camera,game.player.position,true);
-    if(game.fishing.pickUpFish(game.player.position))return;
+    if(game.fishing.pickUpFish(game.player.position)||game.fishing.pickUpFish(game.player.position,true))return;
     cycleBait();
   },
   KeyH: () => {
@@ -1401,6 +1403,8 @@ function frame(now) {
         pauseUpdatedAt=now;
       }
       const inCafe=world.isInCafe(player.position.x,player.position.z,player.position.y);
+      game.breath(dt,camera,weather,walk,currentFishing,
+        !playing||inCafe||!!mode||game.helicopter.active||root.classList.contains('clean-view'));
       if(playing)coolDown(session,dt,weather?.storm||0,inCafe);
       game.fishingMap.update(player);
       if(playing){
@@ -1429,7 +1433,8 @@ function frame(now) {
         rentalTime,
       });
       }
-    audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94)*(inCafe ? .12 : 1));
+      if(playing)audio.surroundings(dt,weather,world,player.position,inCafe);
+      audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94)*(inCafe ? .12 : 1));
       audio.setMovementSound(!mode && walk?.moving ? (walk.running ? 'run' : 'walk') : null);
       if (walk?.stepped && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {
         audio.play('ice');

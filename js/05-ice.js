@@ -115,37 +115,47 @@ export function makeHoleTemplate() {
   return hole;
 }
 
-const driftGeometry = new THREE.CircleGeometry(HOLE_RADIUS * 1.63, 40);
+const driftGeometry = new THREE.RingGeometry(0,HOLE_RADIUS*1.63,48,9);
 const driftPositions = driftGeometry.attributes.position;
 for (let i = 0; i < driftPositions.count; i += 1) {
   const x = driftPositions.getX(i);
   const z = driftPositions.getY(i);
   const edge = Math.hypot(x, z) / (HOLE_RADIUS * 1.63);
-  driftPositions.setZ(i, (1 - edge) * 0.033 + Math.sin(x * 31) * Math.cos(z * 28) * 0.006);
+  const lee=Math.exp(-((x+.073)**2+z*z*.38)*148);
+  driftPositions.setZ(i,(1-edge)*.027+.026*lee+.005*Math.sin(x*37)*Math.cos(z*29)-.009*edge);
 }
 driftGeometry.computeVertexNormals();
 
 export function makeHoleDrift(x, z) {
-  const coverage = { value: 0 };
+  const coverage = { value: 0 },crust={value:0};
   const material = new THREE.MeshStandardMaterial({
     color: 0xe3eef3, roughness: 0.91, alphaTest: 0.34, alphaToCoverage: true,
   });
   material.onBeforeCompile = shader => {
     shader.uniforms.holeSnow = coverage;
+    shader.uniforms.holeCrust=crust;
     shader.vertexShader = `varying vec2 snowPosition;\n${shader.vertexShader}`.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nsnowPosition = position.xy / 0.20864;',
     );
-    shader.fragmentShader = `uniform float holeSnow;\nvarying vec2 snowPosition;\n${shader.fragmentShader}`.replace(
+    shader.fragmentShader = `uniform float holeSnow,holeCrust;\nvarying vec2 snowPosition;\n${shader.fragmentShader}`.replace(
       '#include <alphatest_fragment>', `
         vec2 p = snowPosition;
         float ridges = sin(p.y * 17.0 + p.x * 10.0) * sin(p.x * 23.0 - p.y * 9.0);
         float grains = fract(sin(dot(floor(p * 217.0), vec2(15.79, 82.23))) * 35436.8373);
-        // Wind pushes the drift in from one side. The outside edge softens into the old ice.
-        float advance = holeSnow * 1.94 - (p.x * 0.93 + 0.85 + ridges * 0.105);
-        float edge = 0.98 - length(p * vec2(0.96, 1.0)) + ridges * 0.065;
-        float mask = min(advance, edge);
-        diffuseColor.a *= smoothstep(-0.025, 0.075, mask + (grains - 0.5) * 0.032);
-        diffuseColor.rgb *= 0.93 + grains * 0.075 + ridges * 0.035;
+        float radius=length(p);
+        // Dark, wet ice grows inwards. Drier windblown snow builds an
+        // uneven bank across that rim. A working hole retains open water.
+        float rim=radius-.62+.60*holeCrust+.035*ridges;
+        float dust=holeSnow*1.92-p.x-.88-ridges*.12;
+        float outer=.97-radius+.053*ridges;
+        float front=max(min(rim,.66-radius),dust);
+        float mask=min(outer,front);
+        float opening=.165*(1.-smoothstep(.62,.79,holeSnow));
+        if(opening>0.)mask=min(mask,radius-opening+.036*ridges);
+        diffuseColor.a*=smoothstep(-.018,.048,mask+(grains-.5)*.043);
+        float dry=smoothstep(-.02,.16,dust);
+        vec3 slush=mix(vec3(.12,.25,.32),vec3(.62,.79,.85),clamp(.19+rim*3.+.15*ridges,0.,1.));
+        diffuseColor.rgb*=mix(slush,vec3(.96,.98,1.),dry)*(.91+.12*grains+.05*ridges);
         #include <alphatest_fragment>
       `,
     );
@@ -154,15 +164,25 @@ export function makeHoleDrift(x, z) {
   mesh.receiveShadow = true;
   mesh.visible = false;
   const angle = Math.sin(x * 35.7 + z * 17.2);
-  mesh.rotateZ(angle * 0.82);
-  return { mesh, coverage, exposure: 0.85 + angle * 0.16 };
+  return {mesh,coverage,crust,angle:0,exposure:.91+angle*.13};
 }
 
-export function setHoleSnow(hole, value) {
+export function setHoleSnow(hole,value,windAngle=0,frozen=0){
+  const drift=hole.drift,old=hole.snow??0;
+  if(value>old||!drift.mesh.visible){
+    // New powder follows the local wind. An existing bank cannot rotate
+    // with every gust; weight the new bearing by the deposited fraction.
+    const w=old<.018||!drift.mesh.visible?1:(value-old)/Math.max(value,.001);
+    drift.angle+=Math.atan2(Math.sin(windAngle-drift.angle),Math.cos(windAngle-drift.angle))*w;
+    drift.mesh.rotation.z=-drift.angle;
+  }
   hole.snow = THREE.MathUtils.clamp(value, 0, 1);
   hole.drift.mesh.visible = hole.snow > 0.018;
   hole.drift.coverage.value = hole.snow;
-  hole.drift.mesh.position.y = 0.025 + hole.snow * 0.029;
+  if(value<old)drift.crust.value*=hole.snow/Math.max(old,.001);
+  else drift.crust.value=Math.min(1,drift.crust.value+frozen);
+  drift.mesh.scale.z=.22+hole.snow*.97;
+  drift.mesh.position.y=.016+hole.snow*.008;
 }
 
 
