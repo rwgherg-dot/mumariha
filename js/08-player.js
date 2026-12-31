@@ -719,6 +719,55 @@ export function createPlayer(scene, camera, canvas) {
   const avatar=makeAvatar(scene,m);
   const { root, torso, head, legs, arms, auger, rotor, rod, stool, tackle } = avatar;
   const cameraArms=fitArms(camera);
+  const powder={value:0},dressed=new WeakSet(),fabrics=new Map();
+  let exposure=0;
+  function snowFabric(mat){
+    if(!mat||dressed.has(mat))return;
+    dressed.add(mat);
+    const original=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+    mat.customProgramCacheKey=()=>key+'-winter-fabric';
+    mat.onBeforeCompile=function(shader,renderer){
+      original.call(this,shader,renderer);
+      shader.uniforms.coatSnow=powder;
+      shader.vertexShader='varying vec3 fabricPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nfabricPoint=position;');
+      shader.fragmentShader='varying vec3 fabricPoint; uniform float coatSnow;\n'+shader.fragmentShader
+        .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+          if(coatSnow>.001){
+            vec3 cell=floor(fabricPoint*165.);
+            vec3 patchCell=floor(fabricPoint*29.);
+            float grains=fract(sin(dot(cell,vec3(13.71,7.63,31.12)))*4375.5);
+            float patches=fract(sin(dot(patchCell,vec3(28.3,17.1,43.3)))*3245.);
+            float facingUp=inverseTransformDirection(normal,viewMatrix).y;
+            float depth=coatSnow*(.21+.79*smoothstep(-.1,.83,facingUp));
+            float dust=smoothstep(.04,.31,depth-.41*grains-.32*patches);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.83,.88),dust*.92);
+          }
+        `);
+    };
+    mat.needsUpdate=true;
+  }
+  for(const mat of [m.coat,m.yoke,m.hat,m.pants,m.trim,m.knee,m.mitten])snowFabric(mat);
+  function dressRig(model){
+    if(!model||dressed.has(model))return;
+    dressed.add(model);
+    model.traverse(o=>{
+      if(!o.isSkinnedMesh||!o.material||/face|skin|eye|goggle/i.test(o.name))return;
+      const src=o.material;
+      if(!fabrics.has(src)){
+        const copy=src.clone();snowFabric(copy);fabrics.set(src,copy);
+      }
+      o.material=fabrics.get(src);
+    });
+  }
+  function snowWear(dt,weather,seated,inside){
+    dressRig(avatar.pro?.outfit);dressRig(cameraArms.outfit());
+    const settling=seated&&!inside&&weather.snowfall>.16;
+    exposure=settling?Math.min(30,exposure+dt):Math.max(0,exposure-dt*3);
+    const rate=settling?(exposure>=30?weather.snowfall*(.004+.006*weather.storm):0)
+      :inside?-.09:seated?-.002:-.041;
+    powder.value=THREE.MathUtils.clamp(powder.value+dt*rate,0,1);
+  }
   const skinState = new Map([...new Set([m.coat,m.yoke,m.pants,m.hat,m.knee,m.trim,m.skin,m.cheek,m.mitten])]
     .map(mat=>[mat,{color:mat.color.clone(),map:mat.map}]));
   let dress=suitStyle(head,torso,m);
@@ -1247,6 +1296,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       controls.reset();
       touchMove.set(0, 0);
     },
+    snowWear,
     setPilotHidden(value) { hiddenPilot = value === true; },
     setSkins(skins) {
       currentSuit=skins?.[2]||0;

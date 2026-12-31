@@ -239,7 +239,7 @@ function createView(world){
     hook.set(0,live?0:-tip*.82,0).applyQuaternion(bait.quaternion).add(baitPoint);
     tie.set(0,bait.userData.tie,0).applyQuaternion(bait.quaternion).add(baitPoint);
     // Soft bait vanishes into the mouth. A metal lure stays tied to the line.
-    if(s.swallow>.68&&item.slot!=='lure')bait.visible=false;
+    if(s.baitGone||(s.swallow>.68&&item.slot!=='lure'))bait.visible=false;
     const slack=s.run?clamp(1-s.tension*1.8,0,1):s.slack;
     const bow=Math.min(s.lineDepth*.11,.024+.09*slack)*(s.run ? .27 : .65);
     for(let i=0;i<9;i++){

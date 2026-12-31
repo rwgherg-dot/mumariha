@@ -6,8 +6,8 @@ const SOUND_FILES = {
   crack0:'lake-fracture-1.wav', crack1:'lake-fracture-2.wav',
   crack2:'lake-fracture-3.wav', crack3:'lake-fracture-4.wav',
   sled: 'sled-snow.wav',
-  'snowmobile-idle': 'snowmobile-idle-short.wav',
-  'snowmobile-rev': 'snowmobile-rev-short.wav',
+  'snowmobile-idle': 'rotax-idle.wav',
+  'snowmobile-rev': 'rotax-accel.wav', ignition:'rotax-start.wav', coast:'rotax-coast.wav',
   drill: 'drill.wav',
   cast: 'cast.wav',
   bite: 'bite.wav',
@@ -122,31 +122,40 @@ export function createGameAudio() {
   }
 
   let iceIn=12+Math.random()*15,previousCrack=-1,nextAir=0;
-  async function fracture(level){
+  const iceVoices=new Set();
+  async function fracture(level,x,z,range,camera,listener){
     previousCrack=(previousCrack+1+Math.floor(Math.random()*3))%4;
     const buffer=await load('crack'+previousCrack);
     if(!buffer||muted||context.state!=='running')return;
     const source=context.createBufferSource();
     source.buffer=buffer;
     // Reflections of the same recording arrive later from the opposite bank.
-    const side=(Math.random()<.5?-1:1)*(.18+.64*Math.random());
+    const panners=[];
+    function orient(){
+      const e=camera.matrixWorld.elements,dx=x-listener.x,dz=z-listener.z;
+      const side=.93*(dx*e[0]+dz*e[2])/Math.max(1,Math.hypot(dx,dz));
+      panners.forEach((p,i)=>p.pan.setTargetAtTime(i?-side:side,context.currentTime,.04));
+    }
+    level*=125/(range+65);
     const nodes=[];
     for(const echo of [false,true]){
       const filter=context.createBiquadFilter(),gain=context.createGain();
-      filter.type='lowpass';filter.frequency.value=echo?1180:4600;
+      filter.type='lowpass';filter.frequency.value=echo?1180:6500-range*20;
       gain.gain.value=level*(echo?.24:1);
       const delay=context.createDelay(1);
-      delay.delayTime.value=echo?.29+Math.random()*.38:0;
+      delay.delayTime.value=echo?.26+range*.002:0;
       const pan=context.createStereoPanner?.();
       source.connect(delay).connect(filter).connect(gain);
-      if(pan){pan.pan.value=echo?-side:side;gain.connect(pan).connect(master);nodes.push(pan);}
+      if(pan){panners.push(pan);gain.connect(pan).connect(master);nodes.push(pan);}
       else gain.connect(master);
       nodes.push(filter,gain,delay);
     }
-    source.onended=()=>setTimeout(()=>{source.disconnect();for(const n of nodes)n.disconnect();},950);
+    orient();iceVoices.add(orient);
+    source.onended=()=>setTimeout(()=>{iceVoices.delete(orient);source.disconnect();for(const n of nodes)n.disconnect();},950);
     source.start();
   }
-  function surroundings(dt,weather,world,position,inside){
+  function surroundings(dt,weather,world,position,inside,camera){
+    for(const orient of iceVoices)orient();
     if(!context||muted||context.state!=='running')return;
     const cold=Math.max(0,Math.min(1,-weather.temperature/24));
     iceIn-=dt;
@@ -155,7 +164,13 @@ export function createGameAudio() {
     const bank=world.shoreDistance(position.x,position.z);
     if(iceIn<=0){
       iceIn=(36+Math.random()*74)*(1-.27*cold)*(weather.night?.76:1);
-      if(bank<28&&!inside)fracture((.19+Math.random()*.21)*(1-.56*weather.storm));
+      if(bank<28&&!inside&&camera)for(let attempt=0;attempt<7;attempt++){
+        const angle=Math.random()*Math.PI*2,range=48+Math.random()*165;
+        const x=position.x+range*Math.sin(angle),z=position.z+range*Math.cos(angle);
+        if(!world.isIce(x,z))continue;
+        fracture((.19+Math.random()*.21)*(1-.56*weather.storm),x,z,range,camera,position);
+        break;
+      }
     }
     if(nextAir>0)return;
     nextAir=.10;
@@ -376,7 +391,7 @@ export function createGameAudio() {
       }
       if (rev) engineRevRecording = rev;
       // Use the steady part of the rev recording, with its ends aligned in phase.
-      for (const [index, buffer, start, end, fade] of [[0, idle, 0, 8, 0.35], [1, rev, 1.51, 1.988958, 0.05]]) {
+      for (const [index, buffer, start, end, fade] of [[0, idle, 0, 13, 0.42], [1, rev, 1.25, 3.17, 0.24]]) {
         if (!buffer || engineSources[index]) continue;
         const source = context.createBufferSource();
         const gain = context.createGain();
@@ -392,18 +407,28 @@ export function createGameAudio() {
     }
   }
 
-  function playEnginePop(now, movement) {
-    const offset = 0.795;
-    const duration = 0.1;
-    const source = context.createBufferSource();
-    const gain = context.createGain();
-    source.buffer = engineRevRecording;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.11 + movement * 0.08, now + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  let cranking=false,transient=null,serial=0;
+  function stopTransient(){
+    serial++;
+    if(!transient)return;
+    const {gain,source}=transient;
+    gain.gain.setTargetAtTime(0,context.currentTime,.035);
+    source.stop(context.currentTime+.18);
+    transient=null;
+  }
+  async function motorClip(name,volume){
+    stopTransient();
+    const id=serial,buffer=await load(name);
+    if(!buffer||muted||serial!==id)return;
+    const source=context.createBufferSource(),gain=context.createGain();
+    source.buffer=buffer;gain.gain.value=volume;
     source.connect(gain).connect(master);
-    source.onended = () => { source.disconnect(); gain.disconnect(); };
-    source.start(now, offset, duration);
+    transient={source,gain};
+    source.onended=()=>{
+      if(transient?.source===source)transient=null;
+      source.disconnect();gain.disconnect();
+    };
+    source.start();
   }
 
   // Tap only the idle loop, upstream of volume, mute and the rev crossfade.
@@ -429,7 +454,12 @@ export function createGameAudio() {
     if (sum > 0) return Math.max(-1, Math.min(1, (Math.sqrt(sum / n) - .096) / .02));
   }
 
-  function setEngine(active, speed, throttle, parkedGain = 0) {
+  function setEngine(active, speed, throttle, parkedGain = 0, starting=false) {
+    if(!context)return;
+    if(starting&&!cranking)motorClip('ignition',.78);
+    if((!active||(!starting&&cranking))&&transient)stopTransient();
+    cranking=starting;
+    if(starting){active=false;parkedGain=0;}
     if (!context || !engineSources.some(Boolean)) return;
     const movement = Math.min(1, Math.abs(speed) / 15);
     const revs = engineRevs(speed, throttle);
@@ -439,12 +469,14 @@ export function createGameAudio() {
     if (!active || throttle < -0.08) {
       engineThrottleSince = null;
     } else if (throttle >= 0.6) {
+      if(engineThrottleSince===null&&speed<4)motorClip('snowmobile-rev',.39);
       engineThrottleSince ??= now;
     } else if (throttle <= 0.08) {
+      if(engineThrottleSince!==null)stopTransient();
       if (engineThrottleSince !== null && now - engineThrottleSince >= 0.18
           && speed >= 6 && now - lastEnginePop >= 0.55
           && engineRevRecording && !muted && context.state === 'running') {
-        playEnginePop(now, movement);
+        motorClip('coast',.23+movement*.24);
         lastEnginePop = now;
       }
       engineThrottleSince = null;
@@ -453,11 +485,11 @@ export function createGameAudio() {
     const [idle, rev] = engineSources;
     if (idle) {
       idle.gain.gain.setTargetAtTime(active ? 0.8 * (1 - (rev ? mix : 0)) : parkedGain, now, 0.22);
-      idle.source.playbackRate.setTargetAtTime(0.95 + revs * 0.35, now, 0.35);
+      idle.source.playbackRate.setTargetAtTime(0.985 + revs * 0.043, now, 0.35);
     }
     if (rev) {
       rev.gain.gain.setTargetAtTime(active ? (idle ? mix : 1) * 0.5 : 0, now, 0.22);
-      rev.source.playbackRate.setTargetAtTime(0.72 + revs * 0.48, now, 0.25);
+      rev.source.playbackRate.setTargetAtTime(0.95 + revs * 0.085, now, 0.25);
     }
   }
 

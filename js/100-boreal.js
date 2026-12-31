@@ -1,3 +1,4 @@
+import {branchlets} from './108-branchlets.js';
 import * as THREE from 'three';
 
 // These bands overlap. Use complementary sample coverage so the incoming
@@ -12,7 +13,7 @@ function shadeTree(material,level,eye,wind,depth=false){
   const distant=level==='far';
   material.vertexColors=true;
   material.side=THREE.DoubleSide;
-  material.alphaTest=distant?.31:level==='mid'?.15:.23;
+  material.alphaTest=distant?.31:level==='mid'?.15:.16;
   material.customProgramCacheKey=()=> 'boreal-v1-'+level+(depth?'-depth':'');
   material.onBeforeCompile=shader=>{
     shader.uniforms.groveEye=eye;
@@ -37,9 +38,9 @@ function shadeTree(material,level,eye,wind,depth=false){
         transformed.y+=.14*dot(habit,position.xz);
         transformed.xz+=.033*habit.yx*crownHeight*crownHeight;
         float phase=groveWind.z+dot(foot,vec2(.124,.087));
-        float bend=crownHeight*crownHeight*(.010+.006*sin(phase)+.003*sin(1.71*phase));
+        float bend=crownHeight*crownHeight*(.024+.012*sin(phase)+.006*sin(1.71*phase)+.002*crownHeight*sin(3.2*phase));
         ${distant?'':`
-          float snowPad=step(.25,woodMeta.g)-step(.8,woodMeta.g);
+          float snowPad=step(.25,woodMeta.g)-step(.62,woodMeta.g);
           transformed.y-=snowPad*(woodMeta.b-.5)*(1.-standColor.g)/24.;
           bend+=.0019*(1.-snowPad)*woodMeta.b*sin(3.1*phase+dot(position,vec3(19.,23.,13.)));`}
         vec2 flow=vec2(dot(normalize(instanceMatrix[0].xz),groveWind.xy),
@@ -63,6 +64,7 @@ function shadeTree(material,level,eye,wind,depth=false){
     // The packed channels are AO, surface type and flex/snow depth. Instance
     // colours describe tone, snow load and species, never a tint multiplier.
     shader.fragmentShader=shader.fragmentShader
+       .replace('#include <map_fragment>',level==='near'?'vec4 sampledDiffuseColor=texture2D(map,vMapUv,-.55);diffuseColor*=sampledDiffuseColor;':'#include <map_fragment>')
       .replace('#include <color_fragment>','')
       .replace('#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>
@@ -70,7 +72,8 @@ function shadeTree(material,level,eye,wind,depth=false){
         vec3 albedo=min(vec3(1.),diffuseColor.rgb/max(.32,diffuseColor.a));
         float snowLoad=standColor.g;
         float foliage=step(.8,woodMeta.g);
-        float cap=step(.25,woodMeta.g)-foliage;
+        float needleTip=step(.62,woodMeta.g)-foliage;
+        float cap=step(.25,woodMeta.g)-foliage-needleTip;
         float crystal=max(cap,foliage*smoothstep(.15,.43,albedo.b));
         vec3 roundCrown=normalize(limbDirection);
         normal=normalize(mix(normal,roundCrown,foliage*${distant?'1.':'.34'}));
@@ -92,7 +95,9 @@ function shadeTree(material,level,eye,wind,depth=false){
         albedo=mix(albedo,mix(bed,snowy,mantle),crystal);
         float frost=foliage*(1.-crystal)*snowLoad*sunward;
         albedo=mix(albedo,vec3(.71,.81,.9),frost*(.06+.19*step(.30,standColor.b)));
-        diffuseColor.rgb=albedo*standColor.r*woodMeta.r;
+        vec3 needleColor=mix(vec3(.026,.066,.049),vec3(.11,.18,.113),sunward);
+        needleColor=mix(needleColor,vec3(.63,.75,.84),smoothstep(.59,.98,snowLoad*sunward));
+        diffuseColor.rgb=mix(albedo,needleColor,needleTip)*standColor.r*woodMeta.r;
       `);
   };
   return material;
@@ -130,7 +135,7 @@ export function createBorealForest(scene,loader,cells,poseAt){
               depthPacking:THREE.RGBADepthPacking,map:material.map
             }),level,eye,wind,true);
           }
-          data[level].push({geometry:source.geometry,material,shadow});
+          data[level].push({geometry:level==="near"?branchlets(source.geometry,Math.floor(i/2)):source.geometry,material,shadow});
         }
       }
       assets=data;
@@ -175,7 +180,7 @@ export function createBorealForest(scene,loader,cells,poseAt){
     if(enabled){
       for(const level of ['near','far']){
         const map=assets[level][0].material.map;
-        const filtering=Math.min(4,settings.filtering||1);
+        const filtering=Math.min(12,Math.max(4,settings.filtering||1));
         if(map.anisotropy!==filtering){
           map.anisotropy=filtering;
           map.needsUpdate=true;

@@ -110,6 +110,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     }
     return box.expandByScalar(1e-7);
   }
+  const breeze={value:new THREE.Vector4()};
   function prepareMaterial(m){
     m.transparent=false;
     m.alphaTest=.38;
@@ -122,8 +123,15 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     // Radial lighting rounds out the distant crossed cards. Their normals
     // alone are vertical and would never collect any snow on the crowns.
     m.onBeforeCompile=shader=>{
-      const varyings='varying vec4 treeCover; varying vec3 crownDirection;\n';
-      shader.vertexShader=varyings+shader.vertexShader.replace('#include <color_vertex>', `
+      shader.uniforms.breeze=breeze;
+      const varyings='uniform vec4 breeze; varying vec4 treeCover; varying vec3 crownDirection;\n';
+      shader.vertexShader=varyings+shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        float swayPhase=breeze.z+dot(instanceMatrix[3].xz,vec2(.124,.087));
+        vec2 localFlow=vec2(dot(normalize(instanceMatrix[0].xz),breeze.xy),dot(normalize(instanceMatrix[2].xz),breeze.xy));
+        transformed.xz+=localFlow*max(position.y,0.)*smoothstep(.15,1.,position.y)*breeze.w*(.024+.012*sin(swayPhase)+.006*sin(1.71*swayPhase));
+        #endif
+      `).replace('#include <color_vertex>', `
         #include <color_vertex>
         treeCover=vec4(1.,.8,0.,position.y);
         #ifdef USE_INSTANCING_COLOR
@@ -364,6 +372,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
   function update(camera,dt,weather){
     view=camera;stream(camera);
     boreal.updateWind(dt,weather);
+    breeze.value.set(Math.cos(weather.direction),Math.sin(weather.direction),breeze.value.z+dt*1.6,Math.min(1,(weather.gustWind??weather.wind)/22));
     if(!lowLoaded||!nearby.length||!limit())return;
     const now=performance.now();
     if(now-lastScan<280)return;

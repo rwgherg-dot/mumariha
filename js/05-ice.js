@@ -220,3 +220,46 @@ export function makeBore(template) {
     chips.count=Math.floor(limit*progress);
   }};
 }
+
+// A small pool of fresh drill splashes. The underlying permanent rim remains
+// when the thin film freezes or is covered by new snowfall.
+export function drillWater(scene){
+  const pool=[];
+  let cursor=0;
+  function make(){
+    const geo=new THREE.RingGeometry(HOLE_RADIUS*1.03,.36,72,8);
+    const pos=geo.attributes.position,colors=[];
+    for(let i=0;i<pos.count;i++){
+      const a=Math.atan2(pos.getY(i),pos.getX(i)),t=Math.floor(i/73)/8;
+      const r=HOLE_RADIUS*1.03+t*(.21+.047*Math.sin(5*a)+.026*Math.cos(9*a)+.014*Math.sin(21*a));
+      const ice=Math.max(0,Math.sin(39*a+t*27)*Math.cos(17*a-19*t));
+      const grain=ice*ice*(1-t)*t*4;
+      pos.setXYZ(i,r*Math.cos(a),r*Math.sin(a),grain*.011);
+      colors.push(.23+.61*grain+.21*t,.38+.52*grain+.21*t,.48+.49*grain+.21*t,1-t**4);
+    }
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));
+    geo.computeVertexNormals();
+    const mesh=horizontalMesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,
+      transparent:true,depthWrite:false,roughness:.08}),.008);
+    mesh.receiveShadow=true;scene.add(mesh);return mesh;
+  }
+  return {
+    add(hole){
+      const mesh=pool[cursor]??=make();
+      cursor=(cursor+1)%6;
+      mesh.visible=true;mesh.userData.age=0;mesh.position.copy(hole.position);mesh.position.y+=.008;
+      mesh.rotation.z=Math.random()*Math.PI*2;
+      mesh.scale.setScalar(hole.diameter/256);
+      mesh.material.opacity=.94;mesh.material.roughness=.08;
+    },
+    tick(dt,cold,snow){
+      for(const m of pool)if(m.visible){
+        const t=m.userData.age+=dt*(1+1.6*cold+2*snow)/110;
+        m.material.roughness=.08+.84*Math.min(1,t*1.65);
+        m.material.opacity=.94*(1-THREE.MathUtils.smoothstep(t,.12,1));
+        if(t>=1)m.visible=false;
+      }
+    },
+    clear(){for(const m of pool)m.visible=false;}
+  };
+}

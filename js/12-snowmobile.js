@@ -862,15 +862,27 @@ export function createSnowmobileModel(scene, options = {}) {
       }
       updateLinks();
     },
-    setSuspension(lean,pitch,lift=0) {
-      if(Math.abs(lean-poseLean)+Math.abs(pitch-posePitch)+Math.abs(lift-poseLift)<.00015)return;
+    setSuspension(lean,pitch,lift=0,dt=0) {
+      if(!dt&&Math.abs(lean-poseLean)+Math.abs(pitch-posePitch)+Math.abs(lift-poseLift)<.00015)return;
       poseLean=lean;posePitch=pitch;poseLift=lift;
       chassis.rotation.z=lean;chassis.rotation.x=pitch;
       suspensionHeight=.8*Math.sin(lift);
       chassis.position.z=-.8+.8*Math.cos(lift);
       for(const ski of skis){
-        ski.position.y=THREE.MathUtils.clamp(.95*(pitch+lift)-ski.position.x*lean,-.17,.17);
-        ski.rotation.x=-(pitch+lift);
+        const spring=ski.userData;
+        let target=0,angle=0;
+        const contact=root.userData.runnerContact;
+        if(contact){
+          const r=ski.position.x*root.scale.x,f=.95*root.scale.z;
+          const ground=r<0?contact.skiRight:contact.skiLeft;
+          const slope=r<0?contact.angleRight:contact.angleLeft;
+          target=THREE.MathUtils.clamp((ground-root.position.y+f*root.rotation.x-r*root.rotation.z)/root.scale.y,-.13,.14);
+          angle=THREE.MathUtils.clamp(slope-root.rotation.x,-.23,.23);
+        }
+        spring.travel=THREE.MathUtils.damp(spring.travel||0,target,21,dt||1);
+        spring.angle=THREE.MathUtils.damp(spring.angle||0,angle,16,dt||1);
+        ski.position.y=THREE.MathUtils.clamp(.95*(pitch+lift)-ski.position.x*lean+spring.travel,-.20,.20);
+        ski.rotation.x=-(pitch+lift)+spring.angle;
         ski.rotation.z=-lean;
       }
       // Track stays on its support plane while the sprung chassis pitches and rolls.
@@ -934,6 +946,7 @@ export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0, steer=0) {
   const roll=blend?THREE.MathUtils.damp(root.rotation.z,support.roll,4.8,dt):support.roll;
   root.position.set(x,y,z);
   root.rotation.set(pitch,yaw,roll,'YXZ');
+  root.userData.runnerContact=support;
   root.userData.snowSuspensionReady=true;
 }
 
@@ -952,7 +965,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
   const seatCamera = new THREE.Vector3();
   // Physics owns the position so a garage swap keeps parking and tow anchors.
   const position = new THREE.Vector3();
-  let riding = false;
+  let riding = false, warm=0, startLeft=0;
   let yaw = 0;
   let speed = 0;
   const drive=createDriveState();
@@ -966,11 +979,12 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
     alignSnowmobileToGround(model.root,world,position.x,position.z,yaw,dt,steering);
     position.y=model.root.position.y;
     model.setSteer(steering);
-    model.setSuspension(lean, pitch-wheelieAngle, wheelieAngle);
+    model.setSuspension(lean, pitch-wheelieAngle, wheelieAngle,dt);
     model.getHitch(hitch);
   }
 
   function reset() {
+    warm=startLeft=0;
     riding = false;
     model.setRiderVisible(false);
     headlight = true;
@@ -1011,6 +1025,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
       return 'blocked';
     }
     if (!inRange(player)) return 'far';
+    startLeft=warm>0?.48:1.55+.65*THREE.MathUtils.clamp(-(world.state?.temperature??-12)/28,0,1);
     riding = true;
     model.setRiderVisible(true);
     return 'mounted';
@@ -1020,6 +1035,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
     if(dt<=0)return;
     const ground=world.vehicleSurfaceHeight??world.surfaceHeight;
     if(!riding){
+      warm=Math.max(0,warm-dt);startLeft=0;
       lean=THREE.MathUtils.damp(lean,0,4,dt);
       pitch=THREE.MathUtils.damp(pitch,0,5,dt);
       steering=THREE.MathUtils.damp(steering,0,5,dt);
@@ -1029,6 +1045,9 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
       model.stepMotion(dt,0,{ground});return;
     }
     dt=Math.min(.10,dt);
+    startLeft=Math.max(0,startLeft-dt);
+    if(startLeft)throttle=0;
+    else warm=75;
     throttle=THREE.MathUtils.clamp(throttle,-1,1);
     steer=THREE.MathUtils.clamp(steer,-1,1);
     const oldSpeed=speed;
@@ -1069,12 +1088,14 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
     wheelieAngle=THREE.MathUtils.damp(wheelieAngle,
       admin&&wheelieHeld&&speed>2&&!drive.brake?70*Math.PI/180:0,3.2,dt);
     updatePose(dt);
-    model.stepMotion(dt,speed,{ice,factor,ground,running:true},drive.brake?0:drive.power);
+    model.stepMotion(dt,speed,{ice,factor,ground,running:!startLeft},drive.brake?0:drive.power);
   }
 
   reset();
   return {
     position,
+    get starting(){return startLeft>0;},
+    get warm(){return warm>0;},
     get lights(){return model.lights;},
     setAvailable(value) { model.root.visible=value; },
     updateVisibility(camera,available=true) { if(available)updateParkedModel(model.root,camera);else model.root.visible=false; },
@@ -1087,6 +1108,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
     get edition(){return edition?.id||'';},
     setEdition(value) {
       if(value?.id===edition?.id)return;
+      warm=startLeft=0;
       const old=model;
       model=assemble(value);edition=value;
       model.root.visible=old.root.visible;

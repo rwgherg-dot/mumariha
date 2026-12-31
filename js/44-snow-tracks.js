@@ -67,13 +67,22 @@ function boots(scene,world,clock){
   const mat=new THREE.MeshStandardMaterial({map:footTexture(),roughness:1,metalness:0,transparent:true,
     depthWrite:false,alphaTest:.008,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.bootFrost=world.icePowder.frost;shader.uniforms.bootCover=world.icePowder.cover;
     shader.uniforms.trailClock=clock;shader.uniforms.trailLife={value:life};
-    shader.vertexShader='attribute float trailBirth; attribute float trailOpacity; varying float trailBorn; varying float trailAlpha;\n'+shader.vertexShader;
-    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntrailBorn=trailBirth;trailAlpha=trailOpacity;');
-    shader.fragmentShader='uniform float trailClock; uniform float trailLife; varying float trailBorn; varying float trailAlpha;\n'+shader.fragmentShader;
+    shader.vertexShader='attribute float trailBirth; attribute float trailOpacity; varying float trailBorn; varying float trailAlpha; varying vec2 bootWorld;\n'+shader.vertexShader;
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nbootWorld=position.xz;trailBorn=trailBirth;trailAlpha=trailOpacity;');
+    shader.fragmentShader='uniform sampler2D bootFrost; uniform float bootCover; uniform float trailClock; uniform float trailLife; varying float trailBorn; varying float trailAlpha; varying vec2 bootWorld;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
-      diffuseColor.a*=trailAlpha*(1.-smoothstep(trailLife*.32,trailLife,max(0.,trailClock-trailBorn)));
+      float imprint=abs(trailAlpha);
+      if(trailAlpha<0.){
+        vec2 coord=bootWorld/45.;
+        vec2 d=mat2(.79,-.61,.61,.79)*coord*.54+vec2(.34,.63);
+        float mask=.57*texture2D(bootFrost,coord).g+.31*texture2D(bootFrost,d*vec2(1.2,2.8)).g
+          +.12*texture2D(bootFrost,d*vec2(.46,5.9)+vec2(.23,.12)).g+bootCover*.28;
+        imprint*=smoothstep(.2,.72,smoothstep(.35,.76,mask));
+      }
+      diffuseColor.a*=imprint*(1.-smoothstep(trailLife*.32,trailLife,max(0.,trailClock-trailBorn)));
     `);
   };
   mat.customProgramCacheKey=()=>'snow-boots-relief-v4';
@@ -110,7 +119,7 @@ function boots(scene,world,clock){
   function project(slot){
     const start=slot*V;
     for(let i=0;i<V;i++){
-      const n=(start+i)*3;position[n+1]=world.trackHeight(position[n],position[n+2]);
+      const n=(start+i)*3;position[n+1]=world.isIce(position[n],position[n+2])?.006:world.trackHeight(position[n],position[n+2]);
     }
     geo.attributes.position.addUpdateRange(start*3,V*3);dirty=true;
   }
@@ -127,9 +136,9 @@ function boots(scene,world,clock){
   }
   function stamp(x,z,yaw,side=0){
     if(!limit)return;
-    if(world.isIce(x,z)||world.canImprint?.(x,z)===false)return;
+    if(!world.isIce(x,z)&&world.canImprint?.(x,z)===false)return;
     const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
-    const cx=x+rx*side,cz=z+rz*side;if(world.isIce(cx,cz)||world.canImprint?.(cx,cz)===false)return;
+    const cx=x+rx*side,cz=z+rz*side;if(!world.isIce(cx,cz)&&world.canImprint?.(cx,cz)===false)return;
     const packed=world.snowPackingAt?.(cx,cz)??Number(world.isCleared(cx,cz));
     const variation=.85+.15*Math.abs(Math.sin(cx*17.53+cz*31.29));
     const strength=(1-.48*packed)*variation,start=next*V;
@@ -137,7 +146,7 @@ function boots(scene,world,clock){
     for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
       const r=(i/(COLS-1)-.5)*.15,f=(j/(ROWS-1)-.5)*.30;
       const px=cx+rx*r+fx*f,pz=cz+rz*r+fz*f,n=start+j*COLS+i;
-      position[n*3]=px;position[n*3+2]=pz;birth[n]=clock.value;opacity[n]=world.isIce(px,pz)||world.canImprint?.(px,pz)===false?0:strength;
+      position[n*3]=px;position[n*3+2]=pz;birth[n]=clock.value;opacity[n]=world.isIce(px,pz)?-strength:world.canImprint?.(px,pz)===false?0:strength;
     }
     project(next);
     for(const name of ['trailBirth','trailOpacity'])geo.attributes[name].addUpdateRange(start,V);

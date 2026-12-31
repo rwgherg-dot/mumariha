@@ -1359,7 +1359,7 @@ function frame(now) {
     const mode = transport.mode();
     const driving=playing&&mode==='driver';
     audio.setEngine(driving, transport.getVehicleSpeed(), driving ? transport.getVehicleThrottle() : 0,
-      playing&&!mode&&!game.helicopter.active ? transport.parkedIdleGain(lease) : 0);
+      playing&&!mode&&!game.helicopter.active ? transport.parkedIdleGain(lease) : 0,driving&&transport.starting);
     player.setPilotHidden(game.helicopter.active);
     player.setEquipment(equipment.carriedItems, state.catchCount || 0);
     const rig = state.castRig ?? storage.getRig();
@@ -1415,6 +1415,7 @@ function frame(now) {
         pauseUpdatedAt=now;
       }
       const inCafe=world.isInCafe(player.position.x,player.position.z,player.position.y);
+      if(playing)player.snowWear(dt,weather,currentFishing.seated&&!mode,inCafe);
       game.breath(dt,camera,weather,walk,currentFishing,
         !playing||inCafe||!!mode||game.helicopter.active||root.classList.contains('clean-view'));
       if(playing)coolDown(session,dt,weather?.storm||0,inCafe);
@@ -1445,7 +1446,7 @@ function frame(now) {
         rentalTime,
       });
       }
-      if(playing)audio.surroundings(dt,weather,world,player.position,inCafe);
+      if(playing)audio.surroundings(dt,weather,world,player.position,inCafe,camera);
       audio.setWind(Math.min(1,.035 + (weather?.gustWind || 0) / 25 * .94)*(inCafe ? .12 : 1));
       audio.setMovementSound(!mode && walk?.moving ? (walk.running ? 'run' : 'walk') : null);
       if (walk?.stepped && world.canDrill(player.position.x, player.position.z) && now > game.iceSoundAt) {

@@ -196,10 +196,11 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
     updateLights(view){updateLights(view,vehicle.lights,models);},
     getRenderRoster() { return renderRoster; },
     get sledOccupied(){return Boolean(localId&&renderRoster.some(data=>data.riding===localId));},
+    get starting(){return vehicle.starting;},
     getVehicleSpeed() { return vehicle.speed; },
     getVehicleThrottle(){return vehicle.throttle;},
     parkedIdleGain(lease){
-      if(!parkedBuran(lease))return 0;
+      if(!vehicle.warm||!parkedBuran(lease))return 0;
       const d2=vehicle.position.distanceToSquared(player.position);
       return .34*(1-THREE.MathUtils.smoothstep(d2,9,64))/(1+.11*d2);
     },
@@ -307,6 +308,7 @@ export function createTransport(scene, world, spawn, player, equipment, remotePl
       const result = vehicle.toggle(player.position);
       previousYaw = null;
       if (result === 'mounted') {
+        if(!vehicle.warm)toast('Холодный запуск двигателя…');
         automaticParking=false;
         if (equipment.tow === 'hand') equipment.toggle(player.position);
         player.face(vehicle.yaw, .28);

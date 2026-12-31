@@ -450,7 +450,7 @@ function addLake(scene, texture, snowTexture, winter) {
     shader.uniforms.snowAlbedo=layers.snow;
     shader.uniforms.pbrReady=layers.pbr;
     // Skip scene HDR reflections only for the lake. Other materials keep the environment.
-    shader.fragmentShader='#undef USE_ENVMAP\n'+surfaceLight+snowAlbedoGLSL+'uniform sampler2D winterFractures; uniform vec3 bore; uniform float accumulation; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
+    shader.fragmentShader='#undef USE_ENVMAP\n'+surfaceLight+snowAlbedoGLSL+'uniform sampler2D shadeCloud; uniform float shadeTime,shadeSun; uniform sampler2D winterFractures; uniform vec3 bore; uniform float accumulation; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 lakeWorld = vMapUv * 45.0;
@@ -472,6 +472,11 @@ function addLake(scene, texture, snowTexture, winter) {
         ${iceDepth}
         ${polarDepth}
         vec3 crust=mix(blueIce,cleanSnowAlbedo(pbrSnow),powder);
+        vec2 cloudPlane=lakeWorld*.005;
+        vec2 shadeFlow=vec2(.066,.019)*shadeTime;
+        float coverNoise=.72*texture2D(shadeCloud,cloudPlane*vec2(.17,.28)+shadeFlow).r
+          +.28*texture2D(shadeCloud,cloudPlane*.68+shadeFlow*1.8).r;
+        diffuseColor.rgb*=1.-.235*smoothstep(.43,.69,coverNoise)*clamp(shadeSun,0.,1.)*(1.-skyOvercast);
         diffuseColor.rgb*=mix(crust,blueIce*vec3(.82,.92,1.04),glaze*.35);
       `)
       .replace('#include <roughnessmap_fragment>', `
@@ -1110,7 +1115,7 @@ export function createWorld(scene) {
   const { updateSnow, setSnowAmount, setViewportHeight } = snowEffect;
   const extreme = createExtreme(scene,sky,daylight,ambient,woodland.cells,randomSequence(2958));
   const cinema=createCinematicWinter(scene,sky,daylight,ambient);
-  Object.assign(winter,extreme.uniforms,cinema.uniforms, {skyOvercast:sky.material.uniforms.skyOvercast,overcastTint:sky.material.uniforms.overcastTint});
+  Object.assign(winter,extreme.uniforms,cinema.uniforms, {shadeCloud:sky.material.uniforms.cloudField,shadeTime:sky.material.uniforms.drift,shadeSun:sky.material.uniforms.glowStrength,skyOvercast:sky.material.uniforms.skyOvercast,overcastTint:sky.material.uniforms.overcastTint});
   extreme.postLight.cinema=cinema.post;
   let minFog = 0;
   woodland.load(()=>extreme.refreshForest());
@@ -1245,7 +1250,7 @@ export function createWorld(scene) {
     uniforms.glowStrength.value = smooth(time,472,482)*(1-smooth(time,913,923))*(1-.94*storm);
     uniforms.night.value = 1-smooth(light,.01,.15);
     uniforms.weather.value = storm;
-    uniforms.drift.value = elapsed * .009;
+    uniforms.drift.value += dt*(.003+.00175*visual.wind);
     const optics = snowOptics(visual.snowfall,visual.wind,darkness);
     // Background mist remains thin. The extra extinction is the contribution
     // of snow suspended in the air; graphics quality never clears the storm.
@@ -1357,7 +1362,7 @@ export function createWorld(scene) {
     canDrill(x, z) {
       return shoreDistance(x, z) < -0.65;
     },
-    surfaceHeight,vehicleSurfaceHeight,imprints,cafeAccess:baseCamp.cafeAccess,
+    surfaceHeight,vehicleSurfaceHeight,imprints,icePowder:{frost:layers.frost,cover:snowCover},cafeAccess:baseCamp.cafeAccess,
     isInCafe(x,z,y){return lodgeCafeContains(x,z)&&(!Number.isFinite(y)||(y>=baseCamp.cafeShelter.minY&&y<=baseCamp.cafeShelter.maxY));},
     canImprint(x,z){return !lodgeCafeContains(x,z,.13)&&shoreDistance(x,z)>-2;},
     deformSnow(x,z,yaw,steer,kind,loaded,previous){return !lodgeCafeContains(x,z,.13)&&shoreDistance(x,z)>-2?deformation.stamp(x,z,yaw,steer,kind,loaded,previous):[];},

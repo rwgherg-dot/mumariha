@@ -316,7 +316,7 @@ export function fitFisherman(avatar) {
     root.add(rig.model);
     update();
   });
-  return {ready,update,select(value){if(active!==value){active=value;update();}},dispose(){disposed=true;rig?.dispose();}};
+  return {ready,update,get outfit(){return rig?.model;},select(value){if(active!==value){active=value;update();}},dispose(){disposed=true;rig?.dispose();}};
 }
 
 // Local camera arms and the driver's chassis use the same gloves and solver.
@@ -344,5 +344,6 @@ export function fitArms(parent) {
     rig.apply();
   }
   show.dispose=()=>{disposed=true;rig?.dispose?.();};
+  show.outfit=()=>rig?.model;
   return show;
 }

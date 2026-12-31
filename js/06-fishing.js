@@ -15,7 +15,7 @@ import { createTipUpModel } from './21-tackle-models.js?v=tackle2';
 import { createGameAudio } from './16-audio.js?v=lakeLife1';
 import { FISH_STOCK, CATCH_LABELS, ITEMS, STARTER, TACKLE, SUPPLIES, rigLoads, rigHookStrength, fishForce, tackleReactionBonus, tackleTiming } from './20-tackle.js?v=swim1';
 import { createDrillMinigame } from './07-drilling.js?v=lake28a';
-import { makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=ice28c';
+import { drillWater, makeBore, makeHoleTemplate, makeHoleDrift, setHoleSnow, SNOW_BLOCK } from './05-ice.js?v=ice28c';
 
 const BITE_INTERVAL=[22,40];
 function getBiteInterval(){return BITE_INTERVAL[0]+Math.random()*(BITE_INTERVAL[1]-BITE_INTERVAL[0]);}
@@ -487,7 +487,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   const gaff=makeGaff(scene);
   const drillGame = createDrillMinigame({ audio: sound });
   const holes = [];
-  const prints=struggle(scene);
+  const prints=struggle(scene),spill=drillWater(scene);
   const chisel=new THREE.Group();
   const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.016,.013,.91,9),new THREE.MeshStandardMaterial({color:0x814b24}));
   shaft.position.y=.56;
@@ -1003,6 +1003,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   function finishHole() {
     activeHole.quality = drillGame.state.quality;
     nearHole = placeHole(activeHole);
+    spill.add(nearHole);
     activeHole = null;
     changePhase('idle');
     onEvent({ type: 'hole', hole: { x: nearHole.position.x, z: nearHole.position.z } });
@@ -1590,7 +1591,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
 
   function updateIceFish(dt, surfaceHeight) {
-    prints.tick(dt,flurry);
+    prints.tick(dt,flurry);spill.tick(dt,frostLevel,flurry);
     for (const item of iceFish) {
       const previous = item.flopTime;
       item.flopTime += dt;
@@ -1996,6 +1997,13 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     }
     if(sessionTime-strike.start<strike.seconds)return;
     if(!strike.takes){
+      if(approaching?.id==='pike'&&usedBait.id==='minnow'){
+        // Already debited at cast. A failed grab still tears the bait away.
+        lastSwallow={hole:activeHole,fish:approaching,at:sessionTime};
+        abandon();resetJigging();changePhase('seated');
+        announce('notice','Живец сорван');
+        return;
+      }
       abandon();
       nextBiteInterval=getBiteInterval()*tackleTiming(rig,usedBait.id);
       registerTap();
@@ -2069,7 +2077,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     for (let i = holes.length - 1; i >= 0; i -= 1) removeHoleAt(i);
     for (const item of iceFish) scene.remove(item.model);
     iceFish.length = 0;
-    prints.clear();chisel.visible=false;
+    prints.clear();spill.clear();chisel.visible=false;
     gaff.visible=false;
     if (fight) scene.remove(fight.model);
     heldCatch?.model.removeFromParent();
@@ -2190,6 +2198,8 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
         slack:fishing?drop.slack:0,
         approachAge:Math.max(0,sessionTime-approachStart),
         rush:fishing&&strike?THREE.MathUtils.clamp((sessionTime-strike.start)/strike.seconds,0,1):0,
+        baitGone:usedBait.id==='minnow'&&(hookedFight?.species??hooked)?.id==='pike'&&
+          (!!hookedFight||phase==='bite'&&elapsed>.09),
         bait:fishing||hookedFight?(usedBait.id==='jig'?rig?.lure??ITEMS[STARTER.lure]:usedBait.kind?usedBait:ITEMS[usedBait.id]):null,
         fish:hookedFight?.species??(fishing?hooked??approaching:null),
         progress:phase==='bite'||hookedFight?1:biteAccum,

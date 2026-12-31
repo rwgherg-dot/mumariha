@@ -14,7 +14,8 @@ export function skiYaw(steer,side){
 // Even deep powder still carries the chassis on the underlying snow.
 export function snowSink(looseDepth,pressure,packed=0,oldRut=0){
   const depth=Math.max(0,Number(looseDepth)||0);
-  const loose=Math.min(depth*.19,.060+.016*smooth(.28,.85,depth));
+  const loose=Math.min(depth*.19,.060+.016*smooth(.28,.85,depth))
+    +.08*smooth(.18,.72,depth)*smooth(.78,1,pressure)*(1-.85*clamp(packed,0,1));
   // Ordinary tyre grooves and a fresh belt share the same pressure budget.
   // On existing wheel floors the remaining crust yields by a few mm.
   const crust=Math.max(.003,.032-Math.max(0,oldRut))*clamp(Number(packed)||0,0,1);
@@ -132,17 +133,20 @@ export function sampleSnowmobileSupport(height,x,z,yaw,steer=0,twin=false){
   if(twin){
     const a=skiYaw(steer,0),sn=Math.sin(a),cs=Math.cos(a);
     const tip=f=>at(sn*f,UTILITY.ski+cs*f,'ski');
-    const front=contactSupport(tip(-.2),tip(.14),tip(.367));
+    const back=tip(-.2),nose=tip(.367),front=contactSupport(back,tip(.14),nose);
     const belt=r=>contactSupport(at(r,-.90,'track'),at(r,-.40,'track'),at(r,.17,'track'));
     const left=belt(UTILITY.belt),right=belt(-UTILITY.belt);
     const rear=(left+right)*.5;
-    return {y:front*.31+rear*.69,pitch:clamp(-Math.atan2(front-rear,1.38),-.33,.33),
+    return {skiLeft:front,angleLeft:Math.atan2(back-nose,.567),y:front*.31+rear*.69,pitch:clamp(-Math.atan2(front-rear,1.38),-.33,.33),
       roll:clamp(Math.atan2(left-right,2*UTILITY.belt),-.21,.21)};
   }
+  let angleLeft,angleRight;
   function ski(side){
     const a=skiYaw(steer,side),s=Math.sin(a),c=Math.cos(a);
-    return contactSupport(at(side*SKI_X+s*(-.25),SKI_Z+c*(-.25),'ski'),
-      at(side*SKI_X+s*.20,SKI_Z+c*.20,'ski'),at(side*SKI_X+s*.46,SKI_Z+c*.46,'ski'));
+    const back=at(side*SKI_X-s*.25,SKI_Z-c*.25,'ski'),nose=at(side*SKI_X+s*.46,SKI_Z+c*.46,'ski');
+    if(side>0)angleLeft=Math.atan2(back-nose,.71);
+    else angleRight=Math.atan2(back-nose,.71);
+    return contactSupport(back,at(side*SKI_X+s*.20,SKI_Z+c*.20,'ski'),nose);
   }
   function belt(side){
     const r=side*.19;
@@ -150,7 +154,7 @@ export function sampleSnowmobileSupport(height,x,z,yaw,steer=0,twin=false){
   }
   const fl=ski(1),fr=ski(-1),rl=belt(1),rr=belt(-1);
   const front=(fl+fr)*.5,rear=(rl+rr)*.5;
-  return {y:front*.34+rear*.66,
+  return {skiLeft:fl,skiRight:fr,angleLeft,angleRight,y:front*.34+rear*.66,
     pitch:clamp(-Math.atan2(front-rear,1.44),-.33,.33),
     roll:clamp(Math.atan2(fl-fr,.90)*.74+Math.atan2(rl-rr,.38)*.26,-.21,.21)};
 }
