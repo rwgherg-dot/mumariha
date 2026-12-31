@@ -1106,7 +1106,9 @@ export function createWorld(scene) {
 
   const woodland=createMappedForest(scene,baseCamp,surfaceHeight,shoreDistance,area,noise);
   addShoreDetails(scene, baseCamp, surfaceHeight);
-  const snowEffect = createSnowfall(scene,baseCamp.cafeShelter);
+  const snowEffect = createSnowfall(scene,baseCamp.cafeShelter,{
+    outline:waterOutline, bore:snowCover.bore, shoreDistance,
+  });
   const { updateSnow, setSnowAmount, setViewportHeight } = snowEffect;
   const extreme = createExtreme(scene,sky,daylight,ambient,woodland.cells,randomSequence(2958));
   const cinema=createCinematicWinter(scene,sky,daylight,ambient);

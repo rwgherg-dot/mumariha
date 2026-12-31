@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSpindrift } from './101-spindrift.js?v=groundWind1';
 
 // Three independent world-space volumes with progressively wider coverage.
 // Draw ranges shrink during light snow; all positions/animation stay on GPU.
@@ -20,6 +21,37 @@ export function snowDrawCount(layer, quality, snowfall, amount=100) {
   return Math.ceil(layers[layer].counts[level]*density*Math.max(0,Math.min(100,amount))/100);
 }
 
+// All airborne snow uses the same daylight and nearby headlight beams.
+const snowLighting = `
+  uniform float light;
+  uniform vec4 lampPosition[3];
+  uniform vec4 lampDirection[3];
+  uniform vec3 lampPower[3];
+  vec3 lightSnow(vec3 world,float dist){
+    vec3 flakeLight = vec3(.85,.92,1.)*(.038+1.23*light);
+    // Unlit flakes should not glow at night; actual spotlights still light
+    // individual particles inside the beam.
+    flakeLight = mix(flakeLight,vec3(.014,.015,.017),(1.-light)*(1.-light));
+    // Only the nearest real spotlights contribute: flakes light up in the
+    // headlamp/vehicle beam, not everywhere in front of the camera.
+    if(dist<44.) {
+      for(int i=0;i<3;i++){
+        float reach = lampPosition[i].w;
+        if(reach<=0.) continue;
+        vec3 delta = world-lampPosition[i].xyz;
+        float d = length(delta);
+        if(reach>0. && d<reach){
+          float cone = dot(delta/max(d,.01),lampDirection[i].xyz);
+          float beam = smoothstep(lampDirection[i].w,min(1.,lampDirection[i].w+.12),cone);
+          float atten = (1.-smoothstep(reach*.70,reach,d))/(1.+d*d*.40);
+          flakeLight += lampPower[i]*beam*atten;
+        }
+      }
+    }
+    return flakeLight;
+  }
+`;
+
 const vertexShader = `
   #include <fog_pars_vertex>
   attribute vec4 variation;
@@ -39,13 +71,10 @@ const vertexShader = `
   uniform vec2 sizes;
   uniform vec2 rangeFade;
   uniform float quality;
-  uniform float light;
   uniform float countFade;
   uniform vec4 cafeShelterXZ;
   uniform vec2 cafeShelterY;
-  uniform vec4 lampPosition[3];
-  uniform vec4 lampDirection[3];
-  uniform vec3 lampPower[3];
+  ${snowLighting}
   varying vec2 streakAxis;
   varying float stretch;
   varying float strength;
@@ -136,26 +165,7 @@ const vertexShader = `
     if(strength<.006){
       gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
     }
-    flakeLight = vec3(.85,.92,1.)*(.038+1.23*light);
-    // Unlit flakes should not glow at night; actual spotlights still light
-    // individual particles inside the beam.
-    flakeLight = mix(flakeLight,vec3(.014,.015,.017),(1.-light)*(1.-light));
-    // Only the nearest real spotlights contribute: flakes light up in the
-    // headlamp/vehicle beam, not everywhere in front of the camera.
-    if(depth>0. && dist<44.) {
-      for(int i=0;i<3;i++){
-        float reach = lampPosition[i].w;
-        if(reach<=0.) continue;
-        vec3 delta = world-lampPosition[i].xyz;
-        float d = length(delta);
-        if(reach>0. && d<reach){
-          float cone = dot(delta/max(d,.01),lampDirection[i].xyz);
-          float beam = smoothstep(lampDirection[i].w,min(1.,lampDirection[i].w+.12),cone);
-          float atten = (1.-smoothstep(reach*.70,reach,d))/(1.+d*d*.40);
-          flakeLight += lampPower[i]*beam*atten;
-        }
-      }
-    }
+    flakeLight=lightSnow(world,dist);
     gl_PointSize = pointSize;
     gl_Position = clipPosition;
     #include <fog_vertex>
@@ -195,7 +205,7 @@ const fragmentShader = `
   }
 `;
 
-export function createSnowfall(scene,shelter=null) {
+export function createSnowfall(scene,shelter=null,lake=null) {
   const common = {
     cameraOrigin: {value:new THREE.Vector3()}, windTravel:{value:new THREE.Vector2()},
     wind:{value:new THREE.Vector2()}, fallTime:{value:0}, weatherTime:{value:0},
@@ -207,6 +217,7 @@ export function createSnowfall(scene,shelter=null) {
     lampDirection:{value:Array.from({length:3},()=>new THREE.Vector4())},
     lampPower:{value:Array.from({length:3},()=>new THREE.Vector3())},
   };
+  const spindrift=lake?createSpindrift(scene,common,snowLighting,randomSource(291437),lake):null;
   const volumes = layers.map((layer,i)=>{
     const random=randomSource(10263+1949*i);
     const position=new Float32Array(layer.max*3), variation=new Float32Array(layer.max*4);
@@ -271,6 +282,7 @@ export function createSnowfall(scene,shelter=null) {
   }
   return {
     reset(){
+      spindrift?.reset();
       common.windTravel.value.set(0,0);common.fallTime.value=0;
       common.weatherTime.value=0;initialized=false;scanAt=-Infinity;candidates=[];
     },
@@ -319,6 +331,7 @@ export function createSnowfall(scene,shelter=null) {
       common.weatherTime.value+=dt;
       common.cameraOrigin.value.copy(camera.position);
       common.light.value=light;
+      spindrift?.update(flow,visualWind,visualSnow,amount,visualBudget);
       for(let i=0;i<volumes.length;i++){
         const {mesh,geometry,uniforms,layer}=volumes[i];
         // Preserve the near flakes and their lighting around a fishing rod.
