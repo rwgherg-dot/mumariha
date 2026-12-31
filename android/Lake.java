@@ -18,6 +18,7 @@ public final class Lake extends Activity {
     Updates updates;
     SharedPreferences prefs;
     JSONObject session;
+    String adminPath;
     ConnectivityManager network;
     ValueCallback<Uri[]> picker;
     volatile boolean closed;
@@ -90,6 +91,16 @@ public final class Lake extends Activity {
         try{
             String p=uri.getPath().substring(1);
             if(!"appassets.androidplatform.net".equals(uri.getAuthority())||!"https".equals(uri.getScheme())||p.contains(".."))throw new IOException();
+            // Only the non-exported game activity in the licensed variant uses
+            // the existing offline admin route and its separate journal.
+            if(adminPath!=null&&p.startsWith(adminPath)){
+                p=p.substring(adminPath.length());
+                if(p.equals("access.json")){
+                    byte[] body="{\"role\":\"admin\"}".getBytes("UTF-8");
+                    return new WebResourceResponse("application/json","UTF-8",200,"OK",
+                        Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(body));
+                }
+            }
             InputStream data;
             if(p.equals("start.html")||p.equals("journal.js"))data=getAssets().open(p);
             else{
@@ -110,9 +121,14 @@ public final class Lake extends Activity {
     void menu(){
         boolean hold=prefs.getBoolean("hold",false);
         String[] actions={"Продолжить","Перезапустить с последним обновлением","Копия прогресса",hold?"Включить обновления":"Вернуться к предыдущей версии и приостановить обновления","Закрыть"};
+        if(getPackageName().equals("ru.mumariha.player")){
+            actions=Arrays.copyOf(actions,6);
+            actions[5]="ID и смена кода";
+            if(adminPath!=null)actions[2]="Копия дневника игрока";
+        }
         new AlertDialog.Builder(this).setItems(actions,(d,i)->{
             if(i==1)recreate();
-            if(i==2)view.loadUrl(ROOT+"start.html");
+            if(i==2)view.loadUrl(ROOT+(adminPath==null?"":adminPath)+"start.html");
             if(i==3){
                 synchronized(queue){
                     SharedPreferences.Editor edit=prefs.edit().putBoolean("hold",!hold);
@@ -122,6 +138,10 @@ public final class Lake extends Activity {
                 recreate();
             }
             if(i==4)finish();
+            if(i==5){
+                startActivity(new Intent().setClassName(this,"ru.mumariha.lake.Panel").putExtra("change",true));
+                finish();
+            }
         }).show();
     }
     public void onBackPressed(){menu();}
@@ -131,6 +151,8 @@ public final class Lake extends Activity {
         try{updates=new Updates(getDir("blobs",0),Updates.json(getAssets().open("base.json")));}
         catch(Exception e){throw new IllegalStateException(e);}
         session=version("active");
+        if(getPackageName().equals("ru.mumariha.player")&&getIntent().getBooleanExtra("verifiedAdmin",false))
+            adminPath="offline/play/"+session.optString("revision")+"/";
         queue.execute(this::collectOldFiles);
         view=new WebView(this);
         setContentView(view);
@@ -158,7 +180,8 @@ public final class Lake extends Activity {
                 return true;
             }
         });
-        view.loadUrl(ROOT+(prefs.getBoolean("started",false)?"index.html":"start.html"));
+        if(adminPath!=null)view.loadUrl(ROOT+adminPath+"index.html");
+        else view.loadUrl(ROOT+(prefs.getBoolean("started",false)?"index.html":"start.html"));
         prefs.edit().putBoolean("started",true).apply();
         network=getSystemService(ConnectivityManager.class);
         network.registerDefaultNetworkCallback(callback);

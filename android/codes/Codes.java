@@ -18,23 +18,29 @@ final class Codes {
     static String normalize(String s){
         return s.replaceAll("[\\s-]","").toUpperCase(java.util.Locale.ROOT);
     }
-    static byte[] message(String device){
+    static byte[] message(String device,boolean admin){
         String id=normalize(device);
         if(!id.matches("[0-9A-F]{16}"))throw new IllegalArgumentException();
-        return ("lake/player/v1/"+id).getBytes(StandardCharsets.UTF_8);
+        return ((admin?"lake/admin/v1/":"lake/player/v1/")+id).getBytes(StandardCharsets.UTF_8);
     }
     static String issue(byte[] key,String device)throws Exception{
+        return issue(key,device,false);
+    }
+    static String issue(byte[] key,String device,boolean admin)throws Exception{
         Signature sig=Signature.getInstance("SHA256withECDSA");
         sig.initSign(KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(key)));
-        sig.update(message(device));
-        return "L1."+Base64.getUrlEncoder().withoutPadding().encodeToString(sig.sign());
+        sig.update(message(device,admin));
+        return (admin?"A1.":"L1.")+Base64.getUrlEncoder().withoutPadding().encodeToString(sig.sign());
     }
     static boolean valid(byte[] key,String device,String code){
+        return valid(key,device,code,false);
+    }
+    static boolean valid(byte[] key,String device,String code,boolean admin){
         try{
-            if(!code.startsWith("L1.")||code.length()>120)return false;
+            if(!code.startsWith(admin?"A1.":"L1.")||code.length()>120)return false;
             Signature sig=Signature.getInstance("SHA256withECDSA");
             sig.initVerify(KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(key)));
-            sig.update(message(device));
+            sig.update(message(device,admin));
             return sig.verify(Base64.getUrlDecoder().decode(code.substring(3)));
         }catch(Exception e){return false;}
     }

@@ -4,7 +4,7 @@ import android.content.*;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
-import java.util.*;
+
 
 public class Panel extends Activity {
     static byte[] read(Activity a,String name)throws IOException{
@@ -55,6 +55,7 @@ public class Panel extends Activity {
         label(box,issuer?"Мумариха  /  Коды":"Мумариха  /  Игрок",26);
         try{
             byte[] key=read(this,issuer?"issuer.der":"verify.der");
+            byte[] adminKey=read(this,issuer?"admin-issuer.der":"admin-verify.der");
             String androidId=issuer?null:android.provider.Settings.Secure.getString(
                 getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);
             if(!issuer&&(androidId==null||androidId.trim().isEmpty())){
@@ -64,8 +65,13 @@ public class Panel extends Activity {
             final String device=issuer?"":Codes.deviceId(androidId);
             if(!issuer){
                 String old=prefs.getString("id","");
-                if(!old.isEmpty()&&Codes.valid(key,old,prefs.getString("code",""))){play();return;}
-                if(Codes.valid(key,device,prefs.getString("code",""))){play();return;}
+                String saved=prefs.getString("code","");
+                boolean admin=Codes.valid(adminKey,device,saved,true);
+                boolean player=Codes.valid(key,device,saved)||(!old.isEmpty()&&Codes.valid(key,old,saved));
+                if(admin||player){
+                    if(!getIntent().getBooleanExtra("change",false)){play(admin);return;}
+                    button(box,admin?"Продолжить как админ":"Продолжить как игрок",v->play(admin));
+                }
                 label(box,"Отправь свой ID организатору бета-теста. Вставь полученный код ниже. Доступ бессрочный.",17);
                 share(box,label(box,device.replaceAll("(.{4})(?!$)","$1-"),23));
             }
@@ -75,26 +81,39 @@ public class Panel extends Activity {
             box.addView(input);
             LinearLayout result=new LinearLayout(this);
             result.setOrientation(LinearLayout.VERTICAL);
-            button(box,issuer?"Выдать код":"Играть",v->{
+            if(issuer){
+                button(box,"Выдать код игрока",v->issue(input,result,scroll,key,false));
+                button(box,"Выдать код администратора",v->{
+                    String id=Codes.normalize(input.getText().toString());
+                    new android.app.AlertDialog.Builder(this).setTitle("Права администратора")
+                        .setMessage("Открыть панель админа для "+id+" бессрочно?")
+                        .setNegativeButton("Отмена",null)
+                        .setPositiveButton("Выдать",(d,i)->issue(input,result,scroll,adminKey,true)).show();
+                });
+            }else button(box,"Играть",v->{
                 result.removeAllViews();
                 String value=input.getText().toString().trim();
-                try{
-                    if(issuer){
-                        String code=Codes.issue(key,value);
-                        label(result,"Код для "+Codes.normalize(value),16);
-                        share(result,label(result,code,15));
-                        scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
-                    }else if(Codes.valid(key,device,value)){
-                        if(prefs.edit().putString("code",value).commit())play();
-                        else label(result,"Не удалось сохранить код",16);
-                    }else label(result,"Код не подходит. Проверь устройство и скопируй код целиком.",16);
-                }catch(Exception e){label(result,"Вставь код устройства из 16 символов.",16);}
+                boolean admin=Codes.valid(adminKey,device,value,true);
+                if(admin||Codes.valid(key,device,value)){
+                    if(prefs.edit().putString("code",value).commit())play(admin);
+                    else label(result,"Не удалось сохранить код",16);
+                }else label(result,"Код не подходит. Проверь ID и скопируй код целиком.",16);
             });
             box.addView(result);
         }catch(IOException e){label(box,"Ошибка сборки приложения",16);}
     }
-    void play(){
-        startActivity(new Intent().setClassName(this,"ru.mumariha.lake.Lake"));
+    void issue(EditText input,LinearLayout result,ScrollView scroll,byte[] key,boolean admin){
+        result.removeAllViews();
+        String id=Codes.normalize(input.getText().toString());
+        try{
+            String code=Codes.issue(key,id,admin);
+            label(result,(admin?"Администратор · ":"Игрок · ")+id,16);
+            share(result,label(result,code,15));
+            scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+        }catch(Exception e){label(result,"Проверь ID из 16 символов.",16);}
+    }
+    void play(boolean admin){
+        startActivity(new Intent().setClassName(this,"ru.mumariha.lake.Lake").putExtra("verifiedAdmin",admin));
         finish();
     }
 }
