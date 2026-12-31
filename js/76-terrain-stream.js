@@ -60,7 +60,7 @@ export function createTerrainStream(tiles){
             tile.fill();filled++;
             if(building===tile)building=null;
           }else{
-            tile.priority=building===tile?-1:d2*(facing?1:1.55);
+            tile.priority=d2*(facing?1:1.55);
             tile.drawWhenReady=inView&&d2<=load2;
             pending.push(tile);
           }
@@ -97,17 +97,27 @@ export function createTerrainStream(tiles){
     }
     // A slow device may have spent the budget on visibility alone.
     // Still progress one chunk so distant sectors cannot starve.
+    let warmedHidden=false;
     if(pending.length && filled<budget && (!filled||performance.now()<deadline)){
-      pending.sort((a,b)=>a.priority-b.priority);
+      // Finish an already-started sector first. Otherwise spend the budget
+      // on visible ground before warming at most one out-of-view sector.
+      pending.sort((a,b)=>{
+        if(a===b)return 0;
+        if(a===building)return -1;
+        if(b===building)return 1;
+        return Number(b.drawWhenReady)-Number(a.drawWhenReady)||a.priority-b.priority;
+      });
       for(let i=0;i<pending.length && filled<budget;i++){
         const tile=pending[i];
+        if(!tile.drawWhenReady&&warmedHidden)continue;
         if(!prepare(tile))return;
+        if(!tile.drawWhenReady)warmedHidden=true;
         filled++;
         tile.mesh.visible=tile.drawWhenReady;
         if(performance.now()>=deadline)break;
       }
     }
-    if(candidate && (!budget||filled<budget) && performance.now()<deadline)prepare(candidate);
+    if(candidate && !warmedHidden && (!budget||filled<budget) && performance.now()<deadline)prepare(candidate);
   };
 }
 

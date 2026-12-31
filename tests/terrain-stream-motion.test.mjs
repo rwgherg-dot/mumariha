@@ -69,3 +69,43 @@ test('shadow passes can warm a boundary sector without showing it before its ran
   assert.equal(tile.mesh.visible,true);
   assert.equal(fills,1);
 });
+
+test('one hidden sector leaves budget for visible ground and shadow casters',t=>{
+  t.mock.method(performance,'now',()=>0);
+  const view=new PerspectiveCamera(60,1,.1,250),order=[];
+  const hidden=sector(0,112,()=>order.push('hidden'));
+  const other=sector(0,120,()=>order.push('other'));
+  const shadow=sector(0,95,()=>order.push('shadow'));
+  const visible=sector(0,-200,()=>order.push('visible'));
+  const update=createTerrainStream([hidden,other,shadow,visible]);
+  update(view,{shadowRadius:100},{stream:4});
+  assert.deepEqual(order,['shadow','visible','hidden']);
+  assert.ok(shadow.mesh.visible&&visible.mesh.visible);
+  assert.ok(!hidden.mesh.visible&&!other.mesh.visible);
+  update(view,false,{stream:4});
+  assert.deepEqual(order,['shadow','visible','hidden','other']);
+});
+
+test('a turn finishes an in-progress buffer without showing incomplete terrain',t=>{
+  let time=0;
+  t.mock.method(performance,'now',()=>time);
+  const camera=new PerspectiveCamera(60,1,.1,250);
+  const order=[];
+  const partial=sector(0,100,()=>order.push('finished'));
+  const finish=partial.fill;
+  let started=false;
+  partial.fill=()=>{
+    if(started)return finish();
+    started=true;
+    time+=4;
+    return false;
+  };
+  const next=sector(0,110,()=>order.push('next'));
+  const update=createTerrainStream([next,partial]);
+  update(camera,false,{stream:3});
+  assert.ok(started&&!partial.mesh.visible&&!next.mesh.visible);
+  camera.rotation.y=Math.PI;
+  update(camera,false,{stream:3});
+  assert.deepEqual(order,['finished','next']);
+  assert.ok(partial.mesh.visible&&next.mesh.visible);
+});
