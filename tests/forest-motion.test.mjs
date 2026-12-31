@@ -28,7 +28,7 @@ function fixture(t,options,mobile=false){
     camera.position.set(x,1.65,z);
     camera.rotation.y=yaw;
     camera.updateMatrixWorld();
-    forest.update(camera);
+    forest.update(camera,1/60,{direction:0,wind:3,gustWind:5});
     return scene.children.filter(m=>m.visible&&m.name==='Detailed spruce LOD');
   }
   return {forest,camera,move};

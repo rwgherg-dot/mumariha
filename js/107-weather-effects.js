@@ -18,7 +18,7 @@ export function struggle(scene){
       gl_FragColor=vec4(mix(vec3(.12,.22,.29),vec3(.87,.94,.98),lip),fade*(1.-smoothstep(.76,1.,r))*(.4+.56*n));
     }`});
   const prints=new T.InstancedMesh(geo,mat,limit),pose=new T.Object3D();
-  prints.count=0;prints.frustumCulled=false;scene.add(prints);
+  prints.count=0;prints.visible=false;prints.frustumCulled=false;scene.add(prints);
   let cursor=0;
   function stamp(x,y,z,yaw,length,width,amount){
     pose.position.set(x,y+.009,z);pose.rotation.set(-Math.PI/2,yaw,0,'YXZ');
@@ -34,6 +34,7 @@ export function struggle(scene){
       stamp(x-.41*size*Math.cos(yaw),y,z+.41*size*Math.sin(yaw),yaw+1.15,.42*size,.15*size,.81*power);
     },
     tick(dt,snow){
+      if(!prints.count)return;
       let visible=false;
       for(let i=0;i<prints.count;i++){
         const a=Math.max(0,alpha.getX(i)-dt*(.002+.035*snow));
@@ -42,8 +43,9 @@ export function struggle(scene){
       }
       prints.visible=visible;
       if(visible)alpha.needsUpdate=true;
+      else cursor=prints.count=0;
     },
-    clear(){cursor=prints.count=0;}
+    clear(){cursor=prints.count=0;prints.visible=false;}
   };
 }
 
@@ -60,13 +62,16 @@ export function lowFog(scene){
       float blend=smoothstep(3.,25.,d)*(1.-smoothstep(68.,115.,d));
       gl_FragColor=vec4(vec3(.78,.85,.91)*brightness,blend*drift*fogAmount*(1.-smoothstep(.07,1.55,p.y)));
     }`});
-  const mesh=new T.InstancedMesh(new T.PlaneGeometry(245,245),material,6);
+  // The shader is transparent inside 3 m and beyond 115 m. Keep the
+  // polygon's outer edges beyond 115 m, including between adjacent vertices.
+  const sides=48,outer=115/Math.cos(Math.PI/sides)+.01;
+  const mesh=new T.InstancedMesh(new T.RingGeometry(2.99,outer,sides),material,6);
   const o=new T.Object3D();
   for(let i=0;i<6;i++){o.rotation.x=-Math.PI/2;o.position.y=.12+.24*i;o.updateMatrix();mesh.setMatrixAt(i,o.matrix);}
   mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);
   const u=material.uniforms;
   return (dt,camera,w,light,bank)=>{
-    const target=w.mist*(1-smoothstep(-5,12,bank));
+    const target=w.mist*(1-smoothstep(bank,-5,12));
     u.fogAmount.value=damp(u.fogAmount.value,target*.22,.15,dt);
     mesh.visible=u.fogAmount.value>.003;
     u.brightness.value=.09+.86*light;
@@ -101,7 +106,7 @@ export function runningGear(scene,root,belt,lugs,single){
       gl_FragColor=vec4(vec3(.85,.89,.92)*light,a*(1.-smoothstep(.0,1.,r)));}`});
   const cloud=new T.Points(geo,mat);cloud.visible=false;cloud.frustumCulled=false;scene.add(cloud);
   const particles=Array.from({length:n},()=>({p:new T.Vector3(),v:new T.Vector3(),age:2}));
-  let slot=0,next=0;
+  let slot=0,next=0,alive=false;
   return {
     step(dt,speed,throttle,ice,w,active){
       const motion=Math.min(1,Math.abs(speed)/4);
@@ -110,23 +115,26 @@ export function runningGear(scene,root,belt,lugs,single){
       next-=dt;
       if(active&&root.visible&&next<=0){
         next=.075-.042*throttle;
-        const p=particles[slot++%n];p.age=0;
+        const p=particles[slot++%n];p.age=0;alive=true;
         p.p.set(single?.42:.31,.43,-1.34);root.localToWorld(p.p);
         p.v.set(.12*Math.sin(slot*3),.12,-.64-throttle).transformDirection(root.matrixWorld).multiplyScalar(.73+throttle);
         p.v.y+=.21;
       }
+      if(!alive)return;
+      const windX=w.gustWind*.27*Math.cos(w.direction),windZ=w.gustWind*.27*Math.sin(w.direction);
+      const blend=1-Math.exp(-2*dt),opacity=.16+.15*smoothstep(-w.temperature,4,22);
       let count=0;
       for(const p of particles){
         if(p.age>=1.18)continue;
         p.age+=dt;
-        p.v.x=damp(p.v.x,w.gustWind*.27*Math.cos(w.direction),2,dt);
-        p.v.z=damp(p.v.z,w.gustWind*.27*Math.sin(w.direction),2,dt);
+        p.v.x=T.MathUtils.lerp(p.v.x,windX,blend);
+        p.v.z=T.MathUtils.lerp(p.v.z,windZ,blend);
         p.p.addScaledVector(p.v,dt);
         pts.setXYZ(count,p.p.x,p.p.y,p.p.z);
-        attr.setXY(count++,34+230*p.age,(.16+.15*smoothstep(-w.temperature,4,22))*(1-smoothstep(.04,1.18,p.age)));
+        attr.setXY(count++,34+230*p.age,opacity*(1-smoothstep(p.age,.04,1.18)));
       }
       mat.uniforms.light.value=.15+.85*w.light;
-      cloud.visible=count>0;geo.setDrawRange(0,count);
+      cloud.visible=alive=count>0;geo.setDrawRange(0,count);
       if(count)pts.needsUpdate=attr.needsUpdate=true;
     },
     dispose(){cloud.removeFromParent();geo.dispose();mat.dispose();}

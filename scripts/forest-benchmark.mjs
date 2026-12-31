@@ -19,7 +19,7 @@ function run(){
   const start=performance.now();
   for(let i=0;i<240;i++){
     camera.position.set(-850+Math.abs(120-i)*10,1.6,-500);
-    forest.update(camera);
+    forest.update(camera,1/60,{direction:0,wind:3,gustWind:5});
   }
   return performance.now()-start;
 }
