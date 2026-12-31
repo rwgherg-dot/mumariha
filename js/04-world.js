@@ -1393,7 +1393,7 @@ export function createWorld(scene) {
     update(dt, camera,visitors=[]) {
       sky.position.copy(camera.position);
       updateWeather(dt, camera,visitors);
-      woodland.update(camera);
+      woodland.update(camera,dt,visual);
     },
   };
 }

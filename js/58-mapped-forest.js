@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createBorealForest} from './100-boreal.js?v=forestHD1';
 import {cameraRadius} from './76-terrain-stream.js?v=mobilePerf2';
 import { GLTFLoader } from '../assets/vendor/three-addons/loaders/GLTFLoader.js';
 
@@ -163,12 +164,13 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     for(const p of active.keys())release(p);
   }
   function limit(){
-    if(options.nearTrees===0||!options.detail||options.trees<75)return 0;
-    return mobile?(options.trees>=90?4:0):(options.trees>=90?16:8);
+    if(options.nearTrees!==1)return 0;
+    return mobile?(options.trees>=90?4:2):(options.trees>=90?16:8);
   }
   // Adaptive quality can shed the high-poly trees without rebuilding the
   // forest, reattaching all instances or reloading the shared atlas.
   function setNearTrees(value){
+    if(options.nearTrees===2)return;
     const enabled=value?1:0;
     if(options.nearTrees===enabled)return;
     options.nearTrees=enabled;
@@ -202,6 +204,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
   // Keep deterministic placement data; allocate instancing buffers only
   // for cells within range. A wider exit radius avoids churn on boundaries.
   const cells=[],queued=[];
+  const boreal=createBorealForest(scene,loader,cells,poseAt);
   let cursor=0;
   let view=null, lastX=Infinity, lastZ=Infinity, lastRadius=-1;
   function configure(mesh){
@@ -229,6 +232,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     configure(mesh);
     scene.add(mesh);meshes.push(mesh);
     cell.mesh=mesh;
+    boreal.setCell(cell);
     if(type==='spruceFar')spruceBatches.push(cell);
   }
   function detach(cell){
@@ -288,6 +292,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     }
     // The built-in sphere test admits whole 300 m batches at the sides of
     // the screen. A tight box is particularly useful when looking down.
+    boreal.position(camera);
     const shadow2=(secondary?.shadowRadius||0)**2;
     const mirror=secondary?.mirror??(secondary&&!shadow2);
     if(!mirror){
@@ -307,6 +312,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     options={...next};
     stream(view,true);
     for(const mesh of meshes)configure(mesh);
+    boreal.configure(options);
     for(const tree of nearby)tree.castShadow=Boolean(options.shadows);
     loadNear();
     lastScan=-Infinity;
@@ -331,8 +337,9 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
       readyCallback?.();
     },undefined,err=>console.error('Could not load mapped winter forest:',err));
   }
-  function update(camera){
+  function update(camera,dt,weather){
     view=camera;stream(camera);
+    boreal.updateWind(dt,weather);
     if(!lowLoaded||!nearby.length||!limit())return;
     const now=performance.now();
     if(now-lastScan<280)return;

@@ -78,16 +78,16 @@
       "./js/19-village.js?v=mobilePerf2": "./js/19-village.js?v=lakeForest1",
       "./js/63-lodge-layout.js?v=cafeWalk1": "./js/63-lodge-layout.js?v=lakeForest1",
       "./js/65-world-signs.js?v=base27r": "./js/65-world-signs.js?v=lakeForest1",
-      "./js/04-world.js?v=travel29": "./js/04-world.js?v=lakeForest1",
+      "./js/04-world.js?v=travel29": "./js/04-world.js?v=forestHD1",
       "./js/10-equipment.js?v=rods1": "./js/10-equipment.js?v=fpsride1",
-      "./js/33-graphics.js?v=buran1": "./js/33-graphics.js?v=fixedScale1",
+      "./js/33-graphics.js?v=buran1": "./js/33-graphics.js?v=forestHD1",
       "./js/44-snow-tracks.js?v=travel29": "./js/44-snow-tracks.js?v=fpsride1",
       "./js/46-extreme.js?v=ice28c": "./js/46-extreme.js?v=lakeForest1",
       "./js/47-winter-post.js?v=night1": "./js/47-winter-post.js?v=fpsride1",
       "./js/55-cinematic-winter.js?v=ice28c": "./js/55-cinematic-winter.js?v=lakeForest1",
       "./js/55-cinematic-winter.js?v=mobilePerf2": "./js/55-cinematic-winter.js?v=lakeForest1",
       "./js/56-snow-deformation.js?v=travel29": "./js/56-snow-deformation.js?v=fpsride1",
-      "./js/58-mapped-forest.js?v=travel29": "./js/58-mapped-forest.js?v=lakeForest1",
+      "./js/58-mapped-forest.js?v=travel29": "./js/58-mapped-forest.js?v=forestHD1",
       "./js/60-snowmobile-contact.js?v=book1": "./js/60-snowmobile-contact.js?v=fpsride1",
       "./js/60-snowmobile-contact.js?v=fleet1": "./js/60-snowmobile-contact.js?v=fpsride1",
       "./js/61-snow-imprints.js?v=book1": "./js/61-snow-imprints.js?v=fpsride1",
@@ -113,7 +113,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" data-solo src="./03-game.js?v=solo-lakeForest1"></script>
+  <script id="game-module" type="module" data-solo src="./03-game.js?v=solo-forestHD1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -675,6 +675,7 @@
           <details class="graphics-row"><summary>Как настроить чёткость и FPS</summary>
             <p>Для чёткой картинки нажми «100% экрана». Игра зафиксирует масштаб и сохранит остальные настройки. Если FPS снизится, попробуй 80% или уменьши качество теней и дальность обзора.</p>
             <p>В режиме «Авто по FPS» игра может временно снижать разрешение и упрощать дальний снег, лес и тени. Лимит пикселей действует только в этом режиме. 1 Мп — миллион пикселей.</p>
+            <p>В разделе «Обзор и лес» выбери «Модели деревьев». «Лёгкие» экономят заряд, «Обычные» добавляют объёмные ели вблизи, «Реалистичные» включают детальные ели, берёзы и дубы с движением ветвей. На телефоне доступны те же модели, что и на ПК.</p>
             <p>Цель FPS задаёт желаемую плавность для автоматики. Лимит FPS ограничивает частоту кадров в обоих режимах.</p>
           </details>
           <details class="graphics-row"><summary>Авторы моделей деревьев</summary><p><a href="https://sketchfab.com/3d-models/low-poly-winter-tree-pack-824b124215fe4e459b895c9a5ff6f5a5" target="_blank" rel="noopener">Winter Tree Pack — 99.Miles</a> · CC BY 4.0</p><p><a href="https://sketchfab.com/3d-models/realistic-hd-norway-spruce-1743-652321a0e80c4bb3a36dbe6c9542e3cb" target="_blank" rel="noopener">Norway Spruce — PlantCatalog</a> · CC BY 4.0</p></details>

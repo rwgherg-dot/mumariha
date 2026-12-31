@@ -51,6 +51,9 @@ presets.auto={...presets.medium,adaptive:1,targetFPS:0,scale:mobile?80:95,
   pixels:mobile?900:2000,distance:mobile?500:1000,stream:2,relief:mobile?65:95,
   woods:mobile?300:500,trees:mobile?60:75,snow:40,tracks:750,villageLights:1,
   npcRange:120,npcHz:20,shadowHz:20,litSnow:1};
+const forestPresets=['high','max','extreme','super'];
+if(!mobile)for(const key of forestPresets)presets[key].nearTrees=2;
+else presets.auto.nearTrees=presets.medium.nearTrees=0;
 const defaults = { ...presets[mobile ? 'auto' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 1 };
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
 const rate=[[0,'Каждый кадр'],[10,'10 Гц'],[15,'15 Гц'],[20,'20 Гц'],[30,'30 Гц']];
@@ -71,7 +74,7 @@ const groups = [
     ['distance', 'Дальность обзора', { min: 200, max: 2000, step: 100, unit: ' м' }],
     ['woods','Дальность леса',[[0,'По обзору'],[150,'150 м'],[300,'300 м'],[500,'500 м'],[800,'800 м']]],
     ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
-    ['nearTrees','Детальные ели вблизи',toggle],
+    ['nearTrees','Модели деревьев',[[0,'Лёгкие'],[1,'Обычные'],[2,'Реалистичные']]],
   ]],
   ['Снегопад', [
     ['snowQuality', 'Качество снега', SNOW_QUALITY.map((label,i)=>[i,label])],
@@ -145,6 +148,12 @@ export function createGraphics(onChange) {
   if(saved){
     const legacy=Object.values(presets).find(p=>Object.keys(p).every(k=>k in extra||saved[k]===p[k]));
     if(legacy)for(const key in extra)if(saved[key]===undefined)saved[key]=legacy[key];
+  }
+  // Keep old custom choices. Only migrate unmodified named presets.
+  if(saved?.nearTrees===1 && !saved.forestVersion && !saved.manualMode){
+    const previous=(mobile?['medium','auto']:forestPresets).find(key=>
+      Object.entries(presets[key]).every(([k,v])=>k==='nearTrees'||saved[k]===v));
+    if(previous)saved.nearTrees=presets[previous].nearTrees;
   }
   // Upgrade already-saved Extreme profiles without changing other presets.
   if (saved?.extreme === 1 && saved.shaders === undefined) settings.shaders = presets.extreme.shaders;
@@ -230,7 +239,6 @@ export function createGraphics(onChange) {
         if(key==='targetFPS'||key==='pixels')row.hidden=input.disabled=!settings.adaptive;
         if(key==='scale')caption.data=settings.adaptive?'Макс. масштаб':'Масштаб';
         if(key==='shadowHz')input.disabled=!settings.shadows;
-        if(key==='nearTrees')input.disabled=!settings.detail||settings.trees<(mobile?90:75);
         if(key==='distantFlakes')input.disabled=!settings.snowQuality||!settings.snow;
         if(key==='litSnow')input.disabled=!settings.snow;
         input.value = settings[key];
@@ -320,10 +328,11 @@ export function createGraphics(onChange) {
       : 'Изменения сохраняются на этом устройстве.';
     if(persistent && initialAA===settings.aa && preset.value==='auto')status.textContent='Приоритет FPS · до '+(settings.limit||120)+' кадров/с. Игра подстраивает разрешение и дальние эффекты под нагрузку.';
     if(persistent && initialAA===settings.aa && preset.value==='phone')status.textContent='Экономный режим · цель 30 FPS. Дальний берег загружается постепенно.';
+    if (mobile && settings.nearTrees === 2) status.textContent += ' Реалистичные деревья повышают нагрузку. Для большего FPS снизь густоту леса.';
     if (settings.snowQuality === 3 && settings.snow > 0) status.textContent += ' Снег «Экстрим» повышает нагрузку на GPU.';
   }
   function commit(counterOnly=false) {
-    try { localStorage.setItem(storageKey, JSON.stringify({...settings,manualMode,fpsHudVersion:1,beforeAuto:manual})); persistent = true; }
+    try { localStorage.setItem(storageKey, JSON.stringify({...settings,manualMode,fpsHudVersion:1,forestVersion:1,beforeAuto:manual})); persistent = true; }
     catch { persistent = false; }
     if(counterOnly){refresh();return;}
     budget.reset();
