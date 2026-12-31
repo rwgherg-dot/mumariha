@@ -74,14 +74,14 @@
       "./js/39-map.js?v=betaBalance1": "./js/39-map.js?v=catchBalance2",
       "./js/54-forecast-ui.js?v=lakeLife1": "./js/54-forecast-ui.js?v=swim1",
       "./js/96-hole-fish.js?v=1": "./js/96-hole-fish.js?v=swim1",
-      "./js/04-world.js?v=travel29": "./js/04-world.js?v=winterSun2",
+      "./js/04-world.js?v=travel29": "./js/04-world.js?v=sunIce1",
       "./js/10-equipment.js?v=rods1": "./js/10-equipment.js?v=fpsride1",
-      "./js/33-graphics.js?v=buran1": "./js/33-graphics.js?v=shore2",
+      "./js/33-graphics.js?v=buran1": "./js/33-graphics.js?v=sunIce1",
       "./js/44-snow-tracks.js?v=travel29": "./js/44-snow-tracks.js?v=fpsride1",
-      "./js/46-extreme.js?v=ice28c": "./js/46-extreme.js?v=winterSun1",
+      "./js/46-extreme.js?v=ice28c": "./js/46-extreme.js?v=sunIce1",
       "./js/47-winter-post.js?v=night1": "./js/47-winter-post.js?v=fpsride1",
-      "./js/55-cinematic-winter.js?v=ice28c": "./js/55-cinematic-winter.js?v=shore2",
-      "./js/55-cinematic-winter.js?v=mobilePerf2": "./js/55-cinematic-winter.js?v=shore2",
+      "./js/55-cinematic-winter.js?v=ice28c": "./js/55-cinematic-winter.js?v=sunIce1",
+      "./js/55-cinematic-winter.js?v=mobilePerf2": "./js/55-cinematic-winter.js?v=sunIce1",
       "./js/56-snow-deformation.js?v=travel29": "./js/56-snow-deformation.js?v=fpsride1",
       "./js/58-mapped-forest.js?v=travel29": "./js/58-mapped-forest.js?v=winterSun1",
       "./js/60-snowmobile-contact.js?v=book1": "./js/60-snowmobile-contact.js?v=fpsride1",
@@ -109,7 +109,7 @@
     },true);
     document.addEventListener('click',event=>{if(event.target.id==='loading-retry')location.reload()});
   </script>
-  <script id="game-module" type="module" data-solo src="./03-game.js?v=solo-winterSun2"></script>
+  <script id="game-module" type="module" data-solo src="./03-game.js?v=solo-sunIce1"></script>
   <style>
     #game.clean-view > :not(#viewport):not(.game-vignette):not(#overlay):not(#restore-hud) { display:none !important; }
     #restore-hud { display:none; position:absolute; right:12px; bottom:12px; z-index:20; opacity:.65; }
@@ -660,7 +660,7 @@
           </details>
           <details class="graphics-row"><summary>Если игра замирает</summary>
             <p>Выбери «Авто · приоритет FPS». Игра оценит частоту экрана и временно упростит дальний снег, лес и тени, если кадры не успевают. После нескольких секунд плавной игры качество постепенно вернётся.</p>
-            <p>На телефоне при сильных зависаниях игра временно снижает разрешение и приостанавливает зеркальные отражения даже в ручном режиме. После 15 секунд плавной работы настройки восстанавливаются.</p>
+            <p>На телефоне при сильных зависаниях игра временно снижает разрешение даже в ручном режиме. После 15 секунд плавной работы настройки восстанавливаются.</p>
             <p>Если браузер ограничивает частоту, можно вручную выбрать цель 60, 90 или 120 FPS. Для экономии заряда есть режим «Телефон · экономный». Поменять сглаживание можно после перезагрузки игры.</p>
           </details>
           <div id="graphics-controls"></div>

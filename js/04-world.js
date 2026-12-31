@@ -1,6 +1,6 @@
 import { mobile } from './66-mobile.js';
 import { createMappedForest } from './58-mapped-forest.js?v=travel29';
-import { createCinematicWinter, polarSky, polarNight, polarMirror, polarDepth, polarLight } from './55-cinematic-winter.js?v=mobilePerf2';
+import { createCinematicWinter, polarSky, polarNight, polarDepth } from './55-cinematic-winter.js?v=mobilePerf2';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=travel29';
 import { snowSink, supportPressure, compressionVariation } from './60-snowmobile-contact.js?v=book1';
@@ -471,8 +471,6 @@ function addLake(scene, texture, snowTexture, winter) {
   for (let i=0;i<points.count;i++) uv.setXY(i,points.getX(i)/45,points.getZ(i)/45);
 
   const accumulation = { value: 0, bore: new THREE.Vector3(0,0,0) };
-  const skyLight = new THREE.Vector2(1,1);
-  accumulation.skyLight=skyLight;
   const layers={frost:{value:texture},snow:{value:snowTexture},pbr:{value:0}};
   const ice=new THREE.MeshStandardMaterial({map:texture,roughness:.67,bumpMap:texture,bumpScale:.017,normalScale:new THREE.Vector2(.42,.42)});
   // World UVs still use 45 m per unit: drilling coordinates do not change.
@@ -481,11 +479,11 @@ function addLake(scene, texture, snowTexture, winter) {
     Object.assign(shader.uniforms,winter);
     shader.uniforms.accumulation=accumulation;
     shader.uniforms.bore={value:accumulation.bore};
-    shader.uniforms.iceSky={value:skyLight};
     shader.uniforms.macroFrost=layers.frost;
     shader.uniforms.snowAlbedo=layers.snow;
     shader.uniforms.pbrReady=layers.pbr;
-    shader.fragmentShader=polarMirror+surfaceLight+snowAlbedoGLSL+'uniform sampler2D winterFractures; uniform float winterReflect; uniform vec3 bore; uniform float accumulation; uniform vec2 iceSky; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
+    // Skip scene HDR reflections only for the lake. Other materials keep the environment.
+    shader.fragmentShader='#undef USE_ENVMAP\n'+surfaceLight+snowAlbedoGLSL+'uniform sampler2D winterFractures; uniform vec3 bore; uniform float accumulation; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 lakeWorld = vMapUv * 45.0;
@@ -522,32 +520,20 @@ function addLake(scene, texture, snowTexture, winter) {
       `)
       .replace('#include <lights_physical_fragment>', `
         #include <lights_physical_fragment>
-        material.specularColor *= mix(1.,.25,powder);
-        material.specularF90 *= mix(1.,.25,powder);
+        float iceSun = winterClear * (1.-skyOvercast);
+        float specularWeight = iceSun * (1.-powder);
+        material.specularColor *= specularWeight;
+        material.specularF90 *= specularWeight;
       `)
       .replace('#include <opaque_fragment>', `
-        vec3 iceView=normalize(vViewPosition);
-        vec3 iceUp=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
-        vec3 moonRay=normalize(mat3(viewMatrix)*vec3(-46.,26.,-36.));
-        float lunar=max(0.,dot(reflect(-iceView,iceUp),moonRay));
-        float grazing=pow(1.0-clamp(dot(iceView,iceUp),0.,1.),4.);
-        outgoingLight+=vec3(.70,.76,.86)*iceSky.x*iceSky.y*
-          (pow(lunar,48.)*(.007+.041*glaze)*(.3+sweep)+grazing*.0012);
-        #ifndef EXTREME_WINTER
-          vec3 shineDir=mat3(viewMatrix)*winterSun;
-          float glint=max(0.,dot(reflect(-iceView,normal),shineDir));
-          outgoingLight+=mix(vec3(.82,.93,1.),vec3(1.,.39,.11),winterWarm)
-            *pow(glint,84.)*winterClear*(1.-skyOvercast)*(.12+.74*glaze)*(1.-.84*powder);
-        #endif
         ${iceLight}
-        ${polarLight}
         #include <opaque_fragment>
       `);
   };
   const lake=new THREE.Mesh(geometry,ice);
   lake.receiveShadow=true;
   scene.add(lake);
-  return {accumulation,ice,layers,lake};
+  return {accumulation,ice,layers};
 }
 
 function makeSnowTexture() {
@@ -1070,7 +1056,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
     freshNormal:{value:null},packedNormal:{value:null},bankNormal:{value:null},
     freshRough:{value:snowTexture},packedRough:{value:snowTexture},bankRough:{value:snowTexture}};
   const { updateTerrain:streamTerrain, terrainHeight, surfaceHeight:groundSurfaceHeight, vehicleSurfaceHeight, snowPacking, snowDepth, deformation, ground } = addTerrain(scene, snowTexture, clearance, snowLayers, winter,roadHistory.surface);
-  const { accumulation: snowCover, ice, layers, lake } = addLake(scene, frostTexture, snowTexture, winter);
+  const { accumulation: snowCover, ice, layers } = addLake(scene, frostTexture, snowTexture, winter);
   const village = createVillage(scene, groundSurfaceHeight, terrainHeight,clearance,snowDepth);
   const surfaceHeight=(x,z)=>{const ground=groundSurfaceHeight(x,z);const deck=village.deckHeight(x,z);return deck===null?ground:lodgeCafeContains(x,z,.13)?deck:Math.max(ground,deck);};
   // Compile tread marks independently from the original PBR snow. Even if
@@ -1174,7 +1160,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
   const { updateSnow, setSnowAmount, setViewportHeight } = snowEffect;
   const forest = woodland.meshes;
   const extreme = createExtreme(scene,sky,daylight,ambient,forest,randomSequence(2958));
-  const cinema=createCinematicWinter(scene,sky,lake,daylight,ambient,village.glazing);
+  const cinema=createCinematicWinter(scene,sky,daylight,ambient,village.glazing);
   Object.assign(winter,extreme.uniforms,cinema.uniforms, {skyOvercast:sky.material.uniforms.skyOvercast,overcastTint:sky.material.uniforms.overcastTint});
   extreme.postLight.cinema=cinema.post;
   let minFog = 0;
@@ -1298,7 +1284,6 @@ export function createWorld(scene,preparedRoadHistory=null) {
     light = winterDaylight(time);
     const darkness = 1 - light;
     const deepNight = darkness * darkness;
-    snowCover.skyLight.set(deepNight, (1 - storm) * (1 - skyOvercast));
     const dusk = (1-smooth(Math.min(Math.abs(time-SUNRISE),Math.abs(time-SUNSET)),4,43))
       * (1-skyOvercast) * smooth(light,.16,.52);
     const uniforms = sky.material.uniforms;
@@ -1373,8 +1358,7 @@ export function createWorld(scene,preparedRoadHistory=null) {
       deformation.cull(view,secondary);
     },
     applyGraphics, setViewportHeight, setSnowAmount, setForestDetail:woodland.setNearTrees,
-    get mirrorAt(){return cinema.mirrorAt;},
-    captureLake:cinema.capture, waterFX:cinema.waterFX, postLight:extreme.postLight,
+    waterFX:cinema.waterFX, postLight:extreme.postLight,
     reset,
     weatherForecast(seconds){
       const offset=Math.max(0,Number(seconds)||0);

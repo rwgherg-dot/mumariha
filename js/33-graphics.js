@@ -21,7 +21,7 @@ presets.extreme = {
   shadows: mobile ? 1024 : 2048, filtering: mobile ? 4 : 8,
 };
 const cinemaDefaults = {
-  cinematic:0, planar:mobile?384:768, ice:100, aurora:1,
+  cinematic:0, ice:100, aurora:1,
   haze:65, bloom:70, shafts:95, sharp:25, film:0, portrait:0, focus:0,
 };
 for (const preset of Object.values(presets)) Object.assign(preset,cinemaDefaults);
@@ -31,18 +31,18 @@ const previousSuper = {
 };
 presets.super = {
   ...presets.max, cinematic:1, extreme:1, adaptive:0, shaders:2,
-  snowQuality:3, planar:1280, ice:100, haze:100, aurora:2,
+  snowQuality:3, ice:100, haze:100, aurora:2,
   shafts:150, bloom:150, sharp:100,
 };
 // Old manual profiles inherit conservative device defaults for the new controls.
 const extra={
   targetFPS:mobile?0:48, pixels:mobile?1200:0, stream:mobile?3:0, relief:125,
   textures:1, woods:0, nearTrees:1, distantFlakes:1, litSnow:1, tracks:3500,
-  villageLights:2, npcRange:0, npcHz:0, shadowHz:0, mirrorHz:0, liveSonar:1
+  villageLights:2, npcRange:0, npcHz:0, shadowHz:0, liveSonar:1
 };
 for(const preset of Object.values(presets)) Object.assign(preset,extra);
 const economy={textures:0,litSnow:0,nearTrees:0,relief:65,stream:3,woods:300,
-  tracks:750,npcRange:120,npcHz:15,distantFlakes:0,shadowHz:15,mirrorHz:10,liveSonar:0};
+  tracks:750,npcRange:120,npcHz:15,distantFlakes:0,shadowHz:15,liveSonar:0};
 Object.assign(presets.fast,economy);
 if(mobile)Object.assign(presets.medium,{stream:3,relief:95,woods:500,npcRange:200,npcHz:20,shadowHz:20,litSnow:0,tracks:1500});
 presets.phone={...presets.fast,scale:45,adaptive:1,distance:200,trees:30,snow:15,
@@ -50,7 +50,7 @@ presets.phone={...presets.fast,scale:45,adaptive:1,distance:200,trees:30,snow:15
 presets.auto={...presets.medium,adaptive:1,targetFPS:0,scale:mobile?80:95,
   pixels:mobile?900:2000,distance:mobile?500:1000,stream:2,relief:mobile?65:95,
   woods:mobile?300:500,trees:mobile?60:75,snow:40,tracks:750,villageLights:1,
-  npcRange:120,npcHz:20,shadowHz:20,mirrorHz:10,litSnow:1};
+  npcRange:120,npcHz:20,shadowHz:20,litSnow:1};
 const defaults = { ...presets[mobile ? 'auto' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 1 };
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
 const rate=[[0,'Каждый кадр'],[10,'10 Гц'],[15,'15 Гц'],[20,'20 Гц'],[30,'30 Гц']];
@@ -83,7 +83,6 @@ const groups = [
   ['Освещение', [
     ['villageLights','Освещение базы',[[0,'Только вывески'],[1,'Основное'],[2,'Полное']]],
     ['shadowHz','Обновление теней',rate],
-    ['mirrorHz','Отражения на льду',[[0,'Авто'],[5,'5 Гц'],[10,'10 Гц'],[15,'15 Гц'],[20,'20 Гц']]],
   ]],
   ['Мир', [
     ['shaders', 'Шейдеры', [[0, 'Выкл.'], [1, 'Сияние'], [2, 'Ультра']]],
@@ -97,7 +96,6 @@ const groups = [
   ]],
   ['Супер экстрим', [
     ['cinematic', 'Северная зима', toggle],
-    ['planar', 'Отражения на льду', [[0,'Выкл.'],[384,'384 px'],[768,'768 px'],[1280,'1 280 px']]],
     ['ice', 'Глубина льда', {min:0,max:100,step:5,unit:'%'}],
     ['haze', 'Дымка', {min:0,max:100,step:5,unit:'%'}],
     ['aurora', 'Северное сияние', [[0,'Выкл.'],[1,'Редко'],[2,'Ясные ночи']]],
@@ -214,7 +212,6 @@ export function createGraphics(onChange) {
           settings.reflections=1;
         }
         if (key==='extreme' && !settings.extreme) settings.cinematic=0;
-        if (key==='planar' && settings.planar) settings.reflections=1;
         commit(key === "counter");
       });
       fields.push(() => {
@@ -223,7 +220,6 @@ export function createGraphics(onChange) {
         }
         if(key==='targetFPS')input.disabled=!settings.adaptive;
         if(key==='shadowHz')input.disabled=!settings.shadows;
-        if(key==='mirrorHz')input.disabled=!(settings.cinematic&&settings.reflections&&settings.planar);
         if(key==='nearTrees')input.disabled=!settings.detail||settings.trees<(mobile?90:75);
         if(key==='distantFlakes')input.disabled=!settings.snowQuality||!settings.snow;
         if(key==='litSnow')input.disabled=!settings.snow;
@@ -245,7 +241,7 @@ export function createGraphics(onChange) {
     sampleStart=performance.now();
   });
   const previousView=new Quaternion();
-  const shadowView={padding:0,shadowRadius:96},mirrorView={padding:64,mirror:true,shadowRadius:0};
+  const shadowView={padding:0,shadowRadius:96};
   // This layer never gets serialized or fed back into a preset.
   const runtime=Object.create(settings);
   let nextShadow=0,viewAt=0,motionUntil=0,appliedLevel=-1,appliedMotion=false;
@@ -290,7 +286,6 @@ export function createGraphics(onChange) {
     }
     const cap=level>=4?10:level>=2?15:mobile&&moving?20:mobile?30:0;
     runtime.shadowHz=cap?Math.min(settings.shadowHz||cap,cap):settings.shadowHz;
-    runtime.mirrorDelay=level>=4?200:level>=2||moving?125:mobile?80:0;
   }
   let nextDraw = 0, lastScreen, sampleStart = 0, frames = 0, covered = false;
   function refresh() {
@@ -303,7 +298,7 @@ export function createGraphics(onChange) {
     status.textContent = !persistent ? 'Браузер не сохранил настройки. Изменения действуют до перезагрузки.'
       : postKey && settings.shaders && !post ? 'HDR недоступен на этом устройстве. Игра продолжит работу без постобработки.'
       : !settings.shaders && initialAA !== settings.aa ? 'Для смены сглаживания обновите страницу после рыбалки. Остальные настройки применены.'
-      : settings.cinematic ? 'Северная зима · '+(settings.planar && settings.reflections?'отражения '+settings.planar+' px':'без зеркальных отражений')+(settings.adaptive?' · авторазрешение':'')
+      : settings.cinematic ? 'Северная зима · солнечные блики на льду'+(settings.adaptive?' · авторазрешение':'')
       : settings.shaders ? (settings.shaders === 2 ? 'Солнечные лучи, свечение и контактные тени.' : 'Солнечные лучи и мягкое свечение.')
         + (settings.adaptive ? ' Разрешение 3D подстраивается под FPS.' : '')
       : settings.extreme ? 'Динамичный свет, облака, детальный лес и лёд.'
@@ -401,20 +396,15 @@ export function createGraphics(onChange) {
       const now = performance.now();
       const view = inspection || filmCamera(game, filming ? settings.film : 0, now);
       adjustWork(game,view,now);
-      const mirror=settings.cinematic && settings.planar && settings.reflections && !inspection;
       const shadows=renderer.shadowMap;
       shadows.autoUpdate=!runtime.shadowHz;
       if(settings.shadows && runtime.shadowHz && now>=nextShadow){
         shadows.needsUpdate=true;
         nextShadow=now+1000/runtime.shadowHz-1;
       }
-      // Keep the overscan resident, but only submit off-screen casters and
-      // reflected scenery on frames that actually refresh the secondary view.
       const refreshShadows=settings.shadows && (shadows.autoUpdate||shadows.needsUpdate);
-      mirrorView.mirror=!rescue && now>=world.mirrorAt && view.position.y>=.035;
-      mirrorView.shadowRadius=refreshShadows?96:0;
       const terrainStart=performance.now();
-      world.updateTerrain(view,mirror?mirrorView:refreshShadows?shadowView:false,runtime);
+      world.updateTerrain(view,refreshShadows?shadowView:false,runtime);
       this.terrainMs=performance.now()-terrainStart;
       if(mobile)game.transport.updateVisibility(view);
       game.transport.updateLights(view);
@@ -424,7 +414,6 @@ export function createGraphics(onChange) {
       renderer.toneMappingExposure=settings.brightness/100*adapt;
       try {
         if (view !== camera) camera.visible = false;
-        if (mirror) world.captureLake(renderer, view, now, runtime.mirrorDelay,rescue);
         // Keep small type clear of film grading, glare and depth of field.
         if (post && !inspection) {
           if (post.render(scene, view, world.postLight, filming ? settings.focus : 0, rescue?5:budget.level)) return;

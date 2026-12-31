@@ -1,4 +1,3 @@
-import { mobile } from './66-mobile.js';
 import * as T from 'three';
 
 // Shared time, cloud cover and illumination come from the world clock.
@@ -108,40 +107,6 @@ export const polarDepth = `
   }
 #endif
 `;
-export const polarMirror = `
-#ifdef SUPER_WINTER
-  uniform sampler2D lakeMirror;
-  uniform mat4 mirrorClip;
-  uniform float mirrorReady;
-#endif
-`;
-export const polarLight = `
-#ifdef SUPER_WINTER
-  {
-    float viewCos=clamp(lakeView.y,.0,1.);
-    float fresnel=.022+.978*pow(1.-viewCos,5.);
-    float clearPatch=clamp(glaze*1.29,0.,1.);
-    vec3 n=inverseTransformDirection(normal,viewMatrix);
-    vec4 projected=mirrorClip*vec4(lakeWorld.x,0.,lakeWorld.y,1.);
-    vec2 uv=projected.xy/max(.001,projected.w)*.5+.5;
-    float edgeFade=smoothstep(.0,.048,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
-    float spread=.003+.011*roughnessFactor;
-    vec2 bend=n.xz*vec2(.026,.048);
-    vec3 reflectedColor=texture2D(lakeMirror,uv+bend).rgb*.5;
-    reflectedColor+=.25*(texture2D(lakeMirror,uv+bend+vec2(.0,spread)).rgb+
-                       texture2D(lakeMirror,uv+bend-vec2(.0,spread)).rgb);
-    float reflectivity=clearPatch*(.13+.70*fresnel)*mirrorReady*edgeFade;
-    outgoingLight=mix(outgoingLight,min(reflectedColor,vec3(3.5)),reflectivity);
-    vec3 sunTint=mix(vec3(1.,.92,.74),vec3(1.,.38,.088),winterWarm);
-    vec3 flatRay=reflect(-lakeView,vec3(0.,1.,0.));
-    float pathWidth=dot(normalize(flatRay.xz+1e-6),normalize(winterSun.xz));
-    float road=pow(clamp(pathWidth,0.,1.),130.)*exp(-abs(flatRay.y-winterSun.y)*6.5);
-    outgoingLight+=sunTint*road*clearPatch*winterDay*winterClear*(1.-skyOvercast)*(.12+1.08*winterWarm)*polarIce;
-    outgoingLight+=polarAurora*vec3(.009,.058,.054)*clearPatch*max(0.,flatRay.z)*(.25+.75*grazing);
-  }
-#endif
-`;
-
 export const polarSnow = `
 #ifdef SUPER_WINTER
   float ridge=texture2D(winterField,world*vec2(.054,.192)).r;
@@ -158,22 +123,17 @@ export const polarSnow = `
 #endif
 `;
 
-// Reflect the camera in the horizontal lake, keeping the previous view-projection
-// until the next capture so a slow reflection refresh never slides with the view.
-export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazing) {
-  const mirror=new T.PerspectiveCamera();
-  const at=new T.Vector3(), skyCenter=new T.Vector3(), size=new T.Vector2();
+export function createCinematicWinter(scene, sky, daylight, ambient, glazing) {
   const iceSky=new T.Color(0x9ac4ff), twilight=new T.Color(0xf3948b);
   const gold=new T.Color(0xff984d), violet=new T.Color(0x535da4);
   const uniforms={
     polarSeconds:{value:0},polarAurora:{value:0},polarIce:{value:0},
     polarHaze:{value:1},polarDrift:{value:0},polarDawn:{value:0},
-    mirrorReady:{value:0},mirrorClip:{value:new T.Matrix4()},lakeMirror:{value:null},
   };
   Object.assign(sky.material.uniforms,uniforms);
   const poolDay={value:1};
   const waterFX=createWaterSurface(uniforms,poolDay);
-  let target,enabled=false,options={},width=0,next=0;
+  let enabled=false,options={};
   const post={enabled:false,bloom:1,sharp:0,shafts:1,haze:0,aurora:0};
   function apply(settings,materials) {
     options=settings;
@@ -190,13 +150,6 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
         else delete m.defines.SUPER_WINTER;
         m.needsUpdate=true;
       }
-    }
-    const w=enabled && settings.reflections ? settings.planar : 0;
-    if(w!==width) {
-      width=w;
-      target?.dispose();target=null;next=0;
-      uniforms.mirrorReady.value=0;
-      uniforms.lakeMirror.value=null;
     }
     uniforms.polarIce.value=settings.ice/100;
     uniforms.polarHaze.value=settings.haze/100;
@@ -224,60 +177,7 @@ export function createCinematicWinter(scene, sky, lake, daylight, ambient, glazi
     scene.fog.density*=1+.33*options.haze/100*warm*light;
     scene.environmentIntensity*=.95+.12*light;
   }
-  function capture(renderer,camera,now,minDelay=0,suspended=false) {
-    if(!width)return;
-    if(suspended||camera.position.y<.035) {
-      uniforms.mirrorReady.value=0;
-      next=0;
-      return;
-    }
-    if(now<next)return;
-    next=now+Math.max(minDelay,options.mirrorHz?1000/options.mirrorHz:width>=1024?32:width>=640?48:85);
-    renderer.getDrawingBufferSize(size);
-    const cap=mobile?Math.floor(Math.min(width,768)*Math.min(1,camera.aspect)):width;
-    const w=Math.min(cap,size.x),h=Math.max(1,Math.round(w/camera.aspect));
-    if(!w)return;
-    if(!target) {
-      target=new T.WebGLRenderTarget(w,h,{
-        type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
-      });
-      target.texture.name='Lake reflection';
-    }
-    target.setSize(w,h);
-    mirror.position.copy(camera.position);mirror.position.y*=-1;
-    camera.getWorldDirection(at);at.y*=-1;
-    mirror.up.set(0,1,0).applyQuaternion(camera.quaternion);mirror.up.y*=-1;
-    mirror.lookAt(at.add(mirror.position));
-    // Overscan preserves reflections when the view changes between captures.
-    mirror.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov*.5))*1.16));mirror.aspect=camera.aspect;mirror.near=camera.near;
-    mirror.far=camera.far;mirror.zoom=camera.zoom;
-    mirror.updateProjectionMatrix();mirror.updateMatrixWorld(true);
-    uniforms.mirrorClip.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-    const prev=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
-    const pendingShadow=renderer.shadowMap.needsUpdate;
-    const visible=camera.visible,lakeVisible=lake.visible;
-    skyCenter.copy(sky.position);
-    try {
-      // The lake cannot sample its own render target. Exclude first-person
-      // attachments as well, but keep remote players, headlights and trees.
-      lake.visible=camera.visible=false;
-      sky.position.copy(mirror.position);
-      renderer.shadowMap.autoUpdate=false;
-      renderer.shadowMap.needsUpdate=false;
-      renderer.setRenderTarget(target);
-      renderer.render(scene,mirror);
-      uniforms.lakeMirror.value=target.texture;
-      uniforms.mirrorReady.value=1;
-    } finally {
-      renderer.setRenderTarget(prev);
-      renderer.shadowMap.autoUpdate=shadows;
-      renderer.shadowMap.needsUpdate=pendingShadow;
-      camera.visible=visible;lake.visible=lakeVisible;
-      sky.position.copy(skyCenter);
-    }
-  }
-  scene.addEventListener('dispose',()=>target?.dispose());
-  return {apply,update,uniforms,capture,post,waterFX,get mirrorAt(){return next;}};
+  return {apply,update,uniforms,post,waterFX};
 }
 
 // Hole clones share one material. The line's world-space impact restricts

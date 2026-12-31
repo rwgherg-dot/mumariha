@@ -139,8 +139,8 @@ export const surfaceLight = atmosphere + `
 `;
 
 export const iceDepth = `
+  vec3 lakeView = inverseTransformDirection(normalize(vViewPosition),viewMatrix);
   #ifdef EXTREME_WINTER
-    vec3 lakeView = inverseTransformDirection(normalize(vViewPosition),viewMatrix);
     vec2 under = refract(-lakeView,vec3(0.,1.,0.),.76).xz;
     vec2 iceUv = lakeWorld/6.7;
     float seam = texture2D(winterFractures,iceUv+under*.009).r;
@@ -155,14 +155,19 @@ export const iceDepth = `
 `;
 
 export const iceLight = `
+  // A narrow glint follows the surface detail. A broader streak follows the
+  // sun's azimuth, broken up by frost instead of sampling a second camera.
+  if (iceSun > .001 && powder < .999) {
+    vec3 facetNormal = inverseTransformDirection(normal,viewMatrix);
+    vec3 iceRay = reflect(-lakeView,normalize(mix(vec3(0.,1.,0.),facetNormal,.36)));
+    float core = pow(clamp(dot(iceRay,winterSun),0.,1.),260.);
+    float across = dot(iceRay.xz,normalize(winterSun.xz)) / max(.001,length(iceRay.xz));
+    float streak = pow(clamp(across,0.,1.),148.) * exp(-abs(iceRay.y-winterSun.y)*7.);
+    vec3 sunTint = mix(vec3(1.,.94,.83),vec3(1.,.42,.12),winterWarm);
+    float exposed = mix(.10*(1.-powder),1.,clamp(glaze,0.,1.));
+    outgoingLight += sunTint*iceSun*exposed*(1.12*core+(.16+.76*winterWarm)*streak);
+  }
   #ifdef EXTREME_WINTER
-    vec3 reflected = reflect(-lakeView,normalize(mix(vec3(0.,1.,0.),
-      inverseTransformDirection(normal,viewMatrix),.36)));
-    vec3 skyTint = mix(vec3(.11,.29,.52),overcastTint,skyOvercast);
-    float path = pow(clamp(dot(reflected,winterSun),0.,1.),260.);
-    float direct = smoothstep(.12,.61,outgoingLight.g);
-    outgoingLight += winterReflect * glaze * winterClear * winterDay *
-      (skyTint*(.05+.43*grazing) + vec3(1.,.79,.54)*path*direct*1.35*(1.-skyOvercast));
     outgoingLight = winterFinish(outgoingLight,lakeWorld,lakeView,powder);
   #endif
 `;
@@ -199,7 +204,7 @@ function paintShade(forest,density,texture) {
 
 export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   const uniforms = {
-    forestShade:{value:null}, winterField:{value:null}, winterFractures:{value:null}, winterReflect:{value:1},
+    forestShade:{value:null}, winterField:{value:null}, winterFractures:{value:null},
     winterSun:{value:new THREE.Vector3()}, winterWind:{value:new THREE.Vector2()},
     winterDay:{value:1}, winterWarm:{value:0}, winterClear:{value:1},
   };
@@ -210,7 +215,6 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   let active=false, density=-1;
 
   function apply(options,materials) {
-    uniforms.winterReflect.value=Number(Boolean(options.reflections));
     if(options.extreme && options.trees!==density) {
       density=options.trees;
       uniforms.forestShade.value=paintShade(forest,density,uniforms.forestShade.value);
