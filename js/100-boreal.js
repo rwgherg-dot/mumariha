@@ -201,14 +201,21 @@ export function createBorealForest(scene,loader,cells,poseAt){
     const key=(level==='near'?0:64)+id*8+sector;
     let batch=batches.get(key);
     if(!batch){
-      batch={asset:assets[level][id],level,trees:[],mesh:null};
+      batch={asset:assets[level][id],level,trees:[],mesh:null,count:0,firstChange:Infinity};
       batches.set(key,batch);
     }
-    batch.trees.push(p);
+    // Static tree poses and colours are independent of the camera and wind.
+    // Keep the unchanged prefix of the previous scan in the instance buffers.
+    const i=batch.count++;
+    if(batch.trees[i]!==p){
+      batch.firstChange=Math.min(batch.firstChange,i);
+      batch.trees[i]=p;
+    }
   }
   function upload(batch){
     const {trees,asset}=batch;
-    let {mesh}=batch;
+    let {mesh,firstChange}=batch;
+    trees.length=batch.count;
     if(!trees.length){
       if(mesh)mesh.visible=false;
       return;
@@ -219,6 +226,7 @@ export function createBorealForest(scene,loader,cells,poseAt){
         mesh.dispose();
       }
       const capacity=THREE.MathUtils.ceilPowerOfTwo(Math.max(trees.length,batch.level==='near'?16:64));
+      firstChange=0;
       mesh=batch.mesh=new THREE.InstancedMesh(asset.geometry,asset.material,capacity);
       mesh.name='Winter grove '+batch.level;
       mesh.matrixAutoUpdate=false;
@@ -228,14 +236,16 @@ export function createBorealForest(scene,loader,cells,poseAt){
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(mesh);
     }
-    mesh.count=trees.length;
     mesh.visible=true;
-    for(let i=0;i<trees.length;i++){
+    if(firstChange===Infinity&&mesh.count===trees.length)return;
+    mesh.count=trees.length;
+    for(let i=firstChange;i<trees.length;i++){
       const p=trees[i];
       mesh.setMatrixAt(i,poseAt(p));
       mesh.setColorAt(i,color.setRGB(p.tone,p.snow,p.foliage));
     }
-    mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+    // Removing only a suffix changes the draw count and bounds, not the data.
+    if(firstChange<trees.length)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
     mesh.computeBoundingSphere();
     mesh.boundingSphere.radius+=.7;
   }
@@ -246,7 +256,10 @@ export function createBorealForest(scene,loader,cells,poseAt){
     if(!dirty&&(x-scanX)**2+(z-scanZ)**2<25)return;
     dirty=false;
     scanX=x;scanZ=z;
-    for(const batch of batches.values())batch.trees.length=0;
+    for(const batch of batches.values()){
+      batch.count=0;
+      batch.firstChange=Infinity;
+    }
     for(const cell of cells){
       if(!cell.mesh?.count||cell.minX>x+122||cell.maxX<x-122||cell.minZ>z+122||cell.maxZ<z-122)continue;
       for(let i=0;i<cell.mesh.count;i++){
