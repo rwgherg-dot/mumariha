@@ -28,30 +28,30 @@ export const lodgePlan={
   lane:[[15.1,10.25],[15.1,4.0],[15.8,.0],[18.0,-4.2],[20.7,-8.8],[21.74,-15]],
   // Sparse tree clusters create a sheltered woodland edge. Tall crowns stay
   // outside the actual vehicle/service paths; compact saplings sit in corners.
-  landscape:[[-21.45,-10.65,4.2,'spruceFar'],[-21.4,-5.7,3.8,'spruceFar'],
-    [-22.0,1.1,4.6,'spruceFar'],[-20.8,12.25,4.4,'spruceFar'],
-    [-25.7,-9.6,8.2,'spruceFar'],[-26.1,-2.5,6.6,'winter2'],
-    [-26.2,6.8,8.8,'spruceFar'],[-24.7,16.9,7.7,'winter5'],
-    [-18.2,17.1,8.5,'spruceFar'],[-11.3,17.5,6.8,'spruceFar'],
-    [-5.0,17.0,5.7,'winter1'],[-20.0,-17.4,8.5,'spruceFar'],
-    [-12.5,-17.1,6.9,'winter4'],[-5.0,-17.6,8.7,'spruceFar'],
-    [1.5,-16.9,6.3,'spruceFar'],[8.5,-16.9,8.1,'winter3'],
+  landscape:[[-21.45,-10.65,4.2],[-21.4,-5.7,3.8],
+    [-22.0,1.1,4.6],[-20.8,12.25,4.4],
+    [-25.7,-9.6,8.2],[-26.1,-2.5,6.6],
+    [-26.2,6.8,8.8],[-24.7,16.9,7.7],
+    [-18.2,17.1,8.5],[-11.3,17.5,6.8],
+    [-5.0,17.0,5.7],[-20.0,-17.4,8.5],
+    [-12.5,-17.1,6.9],[-5.0,-17.6,8.7],
+    [1.5,-16.9,6.3],[8.5,-16.9,8.1],
     // A staggered woodland backdrop, not a row of equally sized trees.
     // Tighter near the western/northern boundary and progressively taller
     // behind it. The east side remains open for the approach and helipad.
-    [-30.3,-13.1,10.4,'spruceFar'],[-31.1,-7.0,7.8,'winter3'],
-    [-31.9,-1.7,10.8,'spruceFar'],[-30.5,4.0,6.8,'spruceFar'],
-    [-32.3,9.3,9.9,'spruceFar'],[-29.8,15.2,9.4,'winter2'],
-    [-26.9,21.6,10.0,'spruceFar'],[-20.9,22.0,9.1,'winter5'],
-    [-15.0,21.7,11.3,'spruceFar'],[-8.4,22.1,8.2,'spruceFar'],
-    [-2.3,22.2,10.2,'winter4'],[2.8,18.9,6.4,'spruceFar'],
-    [-27.2,-19.2,8.6,'winter6'],[-22.3,-23.0,10.8,'spruceFar'],
-    [-16.5,-21.7,8.1,'spruceFar'],[-10.6,-23.7,10.6,'winter2'],
-    [-4.6,-23.8,10.0,'spruceFar'],[1.4,-22.3,8.4,'winter1'],
-    [7.6,-23.5,10.7,'spruceFar'],[12.7,-20.3,7.2,'spruceFar'],
-    [-31.0,-24.3,11.6,'spruceFar'],[-24.4,-29.3,11.7,'spruceFar'],
-    [-17.2,-28.3,9.8,'winter8'],[-8.8,-28.9,11.1,'spruceFar'],
-    [-1.0,-28.3,10.4,'spruceFar'],[6.1,-29.1,9.9,'winter4']],
+    [-30.3,-13.1,10.4],[-31.1,-7.0,7.8],
+    [-31.9,-1.7,10.8],[-30.5,4.0,6.8],
+    [-32.3,9.3,9.9],[-29.8,15.2,9.4],
+    [-26.9,21.6,10.0],[-20.9,22.0,9.1],
+    [-15.0,21.7,11.3],[-8.4,22.1,8.2],
+    [-2.3,22.2,10.2],[2.8,18.9,6.4],
+    [-27.2,-19.2,8.6],[-22.3,-23.0,10.8],
+    [-16.5,-21.7,8.1],[-10.6,-23.7,10.6],
+    [-4.6,-23.8,10.0],[1.4,-22.3,8.4],
+    [7.6,-23.5,10.7],[12.7,-20.3,7.2],
+    [-31.0,-24.3,11.6],[-24.4,-29.3,11.7],
+    [-17.2,-28.3,9.8],[-8.8,-28.9,11.1],
+    [-1.0,-28.3,10.4],[6.1,-29.1,9.9]],
   // Furniture is outside the 6 m-deep service apron and main vehicle area.
   benches:[[-14.3,6.7,Math.PI/2],[-9.8,11.3,Math.PI],[-5.3,6.7,-Math.PI/2]],
   // Cafe seating uses the edge of its own forecourt, out of the three
@@ -66,9 +66,6 @@ export const lodgePlan={
           [[-23.05,-13.7],[15.4,-13.7]],
           [[20.9,13.85],[22.85,13.85],[22.85,8.05]]],
 };
-// Facing west, slightly towards the arriving vehicle. On its printed face
-// +X (right arrow) points roughly south, to the ice; -X north to the village.
-export const lodgeJunctionYaw=-Math.PI/2-.10;
 export const lodgeServiceFront=main.z+main.d/2;
 export const lodgeCafeFront=cafe.z+cafe.d/2;
 export const lodgeCafeDoorWidth=1.38;

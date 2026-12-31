@@ -1,6 +1,5 @@
 import { polarUniforms, polarSnow } from './55-cinematic-winter.js?v=ice28c';
 import * as THREE from 'three';
-import { treeDrawCount } from './53-render-optimise.js?v=perf1';
 
 // One seamless, mipmapped cloud field for the sky, reflected light and the
 // moving shade on the ground. The other channels hold independent crystal seeds.
@@ -178,13 +177,13 @@ function paintShade(forest,density,texture) {
   const size=2048;
   const pixels=texture?.image.data ?? new Uint8Array(size*size);
   pixels.fill(0);
-  for(const mesh of forest) {
-    if(!mesh.userData.forestShade) continue;
-    const m=mesh.instanceMatrix.array;
-    const count=treeDrawCount(mesh,density);
-    for(let i=0;i<count*16;i+=16) {
-      const x=m[i+12]+1024, y=m[i+14]+1152;
-      const r=1.6+.38*Math.hypot(m[i],m[i+1],m[i+2]);
+  // Use the same shuffled prefix as the render batches, including trees
+  // outside the streaming radius and those swapped to detailed models.
+  for(const {trees,lodgeLandscape} of forest) {
+    const count=lodgeLandscape?trees.length:Math.round(trees.length*density/100);
+    for(let i=0;i<count;i++) {
+      const tree=trees[i], x=tree.x+1024, y=tree.z+1152;
+      const r=1.25+.32*tree.height*tree.width;
       for(let j=Math.max(0,Math.floor(y-r));j<=Math.min(size-1,y+r);j++) {
         for(let k=Math.max(0,Math.floor(x-r));k<=Math.min(size-1,x+r);k++) {
           const d2=((j+.5-y)**2+(k+.5-x)**2)/(r*r);

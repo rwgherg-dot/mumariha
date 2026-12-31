@@ -1,7 +1,7 @@
 import * as T from 'three';
 // The same monochrome palette and Oswald family as mono.css. Each board has
 // its real aspect ratio, so tall letters remain tall on wide shop fascias.
-const names=['ПРИЁМ РЫБЫ','РЫБОЛОВНЫЕ СНАСТИ','КАРТЫ КЛЁВА','ПРОКАТ СНЕГОХОДОВ','СТОЯНКА','В ДЕРЕВНЮ','НА ЛЁД','КАФЕ','МУМАРИХА','РЫНОК'];
+const names=['ПРИЁМ РЫБЫ','РЫБОЛОВНЫЕ СНАСТИ','КАРТЫ КЛЁВА','ПРОКАТ СНЕГОХОДОВ','СТОЯНКА','','НА ЛЁД','КАФЕ','МУМАРИХА','РЫНОК'];
 const cache=new Map();
     function glyph(ctx,i,x,y){
       ctx.save();ctx.translate(x,y);ctx.strokeStyle='#eeeeee';ctx.fillStyle='#eeeeee';ctx.lineWidth=7;ctx.lineJoin='round';ctx.lineCap='round';
@@ -64,9 +64,7 @@ export function worldSignMaterial(id,aspect){
   if(document.fonts)document.fonts.load('600 64px Oswald',names[id]).then(()=>{draw();map.needsUpdate=true;}).catch(()=>{});
   return mat;
 }
-// The current lodge has eight wide signs. Keep their existing 1024px
-// resolution and individual aspect ratios in one strip atlas. It is one
-// draw call and a single font refresh, rather than eight separate materials.
+// Keep lodge signs in a single strip atlas at their original aspect ratios.
 export function lodgeSignAtlas(specs){
   const width=1024,pad=4,rows=[];let total=0;
   for(const {id,aspect} of specs){

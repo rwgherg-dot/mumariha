@@ -12,7 +12,6 @@ import { createCatchView } from './js/31-catch.js?v=swim1';
 import { createCampLights } from './js/30-lighting.js?v=holiday1';
 import * as THREE from 'three';
 import { createWorld } from './js/04-world.js?v=travel29';
-import { preloadRoadHistory } from './js/79-road-history.js?v=book1';
 import { createPlayer, createRemotePlayers } from './js/08-player.js?v=swim1';
 import { createTransport } from './js/11-transport.js?v=buran1';
 import { createFishing, createRemoteTipUps, createRemoteFishModel } from './js/06-fishing.js?v=swim1';
@@ -327,11 +326,9 @@ async function launch() {
   await nextPaint();
   const assets=startupAssets();
   try {
-    label.textContent='Готовим зимние дороги';
-    const preparedRoadHistory=await preloadRoadHistory();
     label.textContent='Создаём ландшафт';
     await nextPaint();
-    game = buildGame(preparedRoadHistory);
+    game = buildGame();
     graphics.apply(game);
     resize();
     message.textContent='Загружаем мир';
@@ -435,7 +432,7 @@ function home() {
   ui.showSite();
 }
 
-function buildGame(preparedRoadHistory=null) {
+function buildGame() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: graphics.antialias, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -445,7 +442,7 @@ function buildGame(preparedRoadHistory=null) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(52, 1, 0.045, 2000);
-  const world = createWorld(scene,preparedRoadHistory);
+  const world = createWorld(scene);
   const snowTracks=createSnowTracks(scene,world);
   const catchView = createCatchView();
   const campLights = createCampLights(scene,world,storage);

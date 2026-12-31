@@ -32,10 +32,3 @@ function toWorld([x, y]) {
 }
 
 export const waterOutline = [...tracedShore, ...outerWater].map(toWorld);
-
-// Visible bend in the road across the open field west of the bay.
-export const westRoad = [
-  [37, 327], [44, 307], [50, 292], [55, 276], [57, 256], [55, 233],
-  [53, 217], [50, 198], [44, 180], [39, 167], [41, 156], [49, 150],
-  [61, 146], [73, 145], [85, 149],
-].map(toWorld);

@@ -123,7 +123,7 @@ export const polarSnow = `
 #endif
 `;
 
-export function createCinematicWinter(scene, sky, daylight, ambient, glazing) {
+export function createCinematicWinter(scene, sky, daylight, ambient) {
   const iceSky=new T.Color(0x9ac4ff), twilight=new T.Color(0xf3948b);
   const gold=new T.Color(0xff984d), violet=new T.Color(0x535da4);
   const uniforms={
@@ -142,7 +142,6 @@ export function createCinematicWinter(scene, sky, daylight, ambient, glazing) {
       enabled=active;
       waterFX.enable(enabled);
       if(!enabled) {
-        glazing.emissiveIntensity=0;
         post.aurora=0;
       }
       for(const m of [sky.material,...materials]) {
@@ -167,9 +166,6 @@ export function createCinematicWinter(scene, sky, daylight, ambient, glazing) {
     uniforms.polarDawn.value=dawn?1:0;
     uniforms.polarDrift.value=T.MathUtils.smoothstep(weather.gustWind,5,21)*(.25+.75*weather.snowfall);
     ambient.groundColor.lerp(iceSky,.23*light).lerp(violet,warm*.55*light);
-    const darkness=1-light;
-    // Night illumination is calibrated in createWorld for every preset.
-    glazing.emissiveIntensity=1.38*darkness+.32*warm;
     ambient.color.g+=.14*strength;
     ambient.color.b+=.045*strength;
     daylight.color.lerp(gold,warm*light*.49);

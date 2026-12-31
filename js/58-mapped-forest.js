@@ -2,20 +2,28 @@ import * as THREE from 'three';
 import {cameraRadius} from './76-terrain-stream.js?v=mobilePerf2';
 import { GLTFLoader } from '../assets/vendor/three-addons/loaders/GLTFLoader.js';
 
-// 128 × 128 mask traced from the player's marked-up gameplay map.
-// Grid holes in the paint were closed offline. Shore and road checks below
-// take precedence, so a rough brush stroke can never put a tree on the ice.
-const marks=atob('/////////AAAAf/////+AP////////////////////D/////////////////////////////////////////f////////////////////3////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wAB//+///+D//AAAB//4AAAAP//v///AAAAAAAAAAAAAAB//7///gAAAAAAAAAAAAAAf/+///wAAAAAAAAAAAAAAH//v//4AAAAAAAAAAAAAAA//7//+AAAAAAAAAAAAAAAH/+///AAAAAAAAAAAAAAAA//v//wAAAAAAAAAAAAAAAH/7//8AAAAAAAAAAAAAAAB/+//+AAAAAAAAAAAAAAAAf/v//AAAAAAAAAAAAAAAAH////gAAAAAAAAAAAAAAAB////4AAAAAAAAAAAAAAAAf///8AAAAAAAAAAAAAAAB////+AAAAAAAAAAAAAAAB/////gAAAAAAAAAAAAAAAf////4AAAAAAAAAAAAAAAH////8AAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAB/////wAAAAAAAAAAAAAAAf////8AAAAAAAAAAAAAAAP//+//AAAAAAAAAAAAAAAD///v/wAAAAAAAAAAAAAAB/////8AAAAAAAAAAAAAAAf//+//AAAAAAAAAAAAAAAP///v/4AAAAAAAAAAAAAAH/////+AAAAAAAAAAAAAAB//////gAAAAAAAAAAAAAAf/////8AAAAAAAAAAAAAAH//////AAAAAAAAAAAAAAD//////4AAAAAAAAAAAAAB//////+AAAAAAAAAAAAAA///////wAAAAAAAAAAAAAf//////8AAAAAAAAAAAAAP///////AAAAAAAAAAAAAH////9//wAAAAAAAAAAAAD/////f/+AAAAAAAAAAAAB/////3//gAAAAAAAAAAAA/////8//4AAAAAAAAAAAAP/////P/+AAAAAAAAAAAAH/////z//gAAAAAAAAAAAB/////8//4AAAAAAAAAAAAf/////P//AAAAAAAAAAAAH/////x//wAAAAAAAAAAAB/////8f/+AAAAAAAAAAAAP/////H//gAAAAAAAAAAAD/////x//8AAAAAAAAAAAAf////8f//gAAAAAAAAAAAD/////H//4AAAAAAAAAAAA/////x//+AAAAAAAAAAAAP////8f//gAAAAAAAAAAAB/////H//4AAAAAAAAAAAAf////x///gAAAAAAAAAAAD////8f///AAAAAAAAAAAA/////H///+AAAAAAAAAAAH////x////4AAAAAAAAAABAA//8f////gAAAAAAAAAAYAP//H////+AAAAAAAAAAH////x/////wAAAAAAAAAB////8/////+AAAAAAAAAAf////P/////gAAAAAAAAAH////z/////+AAAAAAAAAB////8//////wAAAAAAAAAf////f//////AAAAAAAAAH////3//////+AAAAAAAAB////////////8AAAAAAAAf////////////gAAAAAAAD////////////8AAAAAAAA//////////////8AAAAAAP/////////////hgAAAAAD////////////+AIAAAAAAP////////////gGAAAAAAD////////////4BgwAAAAAf/////8AAAAAAAwOAAAAAD//////AAAAAAAMHgAAAAAB/////x////4ADBsAAAAAAH//3/8YACAHwBgx/+AAAAB//9//GAAAAPhwMP/gAAAAf//f/xgAAAAf4DD/4AAAAP//3/8YAAAAAAAw/+AAAAH//9//EAAAAAAAGP/wAAAB///f/zAAAAAAABn/8AAAA///3/8wAAAAAAAP//AAAAf//9//4AAAAAAAD//wAAAP///f/+AAAAAAAA//8AAAH///n//gAAAAAAAP//AAAD///5//wAAAAAAAD//wAAA///+f/8AAAAAAAA//8AAAf///n//AAAAAAAAP//AAAH///5//wAAAAAAAD//4AAD///+f/4AAAAAAAA//+AAA////n/+AAAAAAAAP//gAAP///5//gAAAAAAAD//8AAH///+f/wAAAAAAAA///AAD////n/8AAAAAAAAP//4AA////5/+AAAAAAAAB//+AAP///+f/AAAAAAAAAf//gAH////n/wAAAAAAAAH//8AB////7/4AAAAAAAAB///AAf///+/8AAAAAAAAAf//wAP////v/AAAAAAAAAH//+AD//////gAAAAAAAAB///gB//////wAAAAAAAAAf//4B//////4AAAAAAAAAH///g//////8AAAAAD+AAB//////////+AAAAAD/wAA//////////8AAAAAB/+AAP/////////8AAAAAB//wAG//////////AAAAAA///ADP/////////wAAAA////4Az/////////8AAAD/////AM/////////+AAAB/////4DP/////////gAAA//////Bz/////////4AAAf/////8P//////8AD8AAAH//////gf///4AAAAAAAAB////n/4B/+AAAAAAAA=');
-const west=-958,east=458,north=-1045,south=529;
-function marked(x,z){
-  const u=Math.round((x-west)/(east-west)*127),v=Math.round((z-north)/(south-north)*127);
-  if(u<0||u>127||v<0||v>127)return false;
-  const i=v*128+u;
-  return Boolean(marks.charCodeAt(i>>3)&(128>>(i&7)));
+// The shore is the forest boundary. Low frequencies choose whole stands,
+// while small changes in exposure shape the edges and gaps within a grove.
+const snowFir={models:['spruceFar'],low:9,high:17,width:1.04,snow:.92,foliage:0};
+const ridgeFir={models:['spruceFar'],low:12,high:21,width:.86,snow:.49,foliage:0};
+const silverGrove={models:['winter0','winter4','winter6'],low:7,high:14,width:1.02,snow:.96,foliage:.5};
+const shelteredGrove={models:['winter7','winter8'],low:6,high:12,width:1.09,snow:.41,foliage:1};
+
+function standAt(x,z,shore,elevation,noise){
+  // Warp the margins, so changes of species follow coves and low ground.
+  const u=x+62*(noise(x*.012+14,z*.012)-.5);
+  const v=z+55*(noise(x*.015,z*.015-9)-.5);
+  const shelter=noise(u/175+2.7,v/145-3.1);
+  const ridge=.67*noise(u/235-6.1,v/192+.8)+.33*THREE.MathUtils.smoothstep(elevation,4,22);
+  const edge=THREE.MathUtils.smoothstep(shore,16,96);
+  if(shelter>.72 && shore>22 && ridge<.58)return shelteredGrove;
+  if(ridge<.28 || (shelter<.58 && ridge<.68-.4*edge))return silverGrove;
+  if(ridge>.69 && shore>46)return ridgeFir;
+  return snowFir;
 }
 
-export function createMappedForest(scene,village,height,shoreDistance,area){
-  const meshes=[], spruceBatches=[], points=[];
+export function createMappedForest(scene,baseCamp,height,shoreDistance,area,noise){
+  const meshes=[], spruceBatches=[];
   const loader=new GLTFLoader();
   const mobile=matchMedia('(pointer: coarse), (hover: none)').matches ||
     (navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<=820);
@@ -25,47 +33,52 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
   const pose=new THREE.Object3D();
   const color=new THREE.Color();
   const hidden=new THREE.Matrix4().makeScale(0,0,0);
-  const variants=['winter0','winter1','winter2','winter3','winter4','winter5','winter6','winter7','winter8'];
   const batches=new Map();
   const nearby=[], active=new Map();
   let options={trees:100,detail:1,shadows:0}, loadingNear=false, nearFailed=false, lastScan=-Infinity;
   let scanX=Infinity,scanZ=Infinity;
   let lowLoaded=false, readyCallback=null;
 
-  // One independently jittered position per cell. Dense woodland, slightly
-  // larger clearings at the margins, and consistent positions on all clients.
-  const spacing=12.2;
-  for(let z=area.north+spacing*.5;z<area.south;z+=spacing)for(let x=area.west+spacing*.5;x<area.east;x+=spacing){
-    const px=x+(random()-.5)*spacing*.82,pz=z+(random()-.5)*spacing*.82;
-    if(!marked(px,pz)||shoreDistance(px,pz)<5.5)continue;
-    const h=5+11*random()**.85;
-    const w=.85+random()*.40;
-    if(village.clearsTree(px,pz,h*w*.28+1.4))continue;
-    // Keep an irregular treeline and small openings, not a plantation grid.
-    if(random()<.10)continue;
-    const deciduous=random()<.14;
-    const v=deciduous?variants[Math.floor(random()*variants.length)]:'spruceFar';
-    const scale=deciduous?h*(.76+random()*.22):h;
-    const y=height(px,pz)-.055;
-    const p={x:px,y,z:pz,height:scale,width:w,angle:random()*turn,lean:(random()-.5)*.045,v,tone:.84+random()*.22};
-    points.push(p);
-    const cell=px=>Math.floor(px/(deciduous?300:160));
-    const key=v+'/'+cell(px)+'/'+cell(pz);
+  function plant(x,z,h,w,stand,model,permanent=false,ground=height(x,z)){
+    const p={x,y:ground-.06,z,height:h,width:w,angle:random()*turn,
+      lean:(random()-.5)*.064,v:model,tone:.84+random()*.2,
+      snow:Math.min(1,stand.snow*(.89+.2*random())),foliage:stand.foliage};
+    const size=model==='spruceFar'?160:220;
+    const key=model+'/'+(permanent?'lodge':Math.floor(x/size)+'/'+Math.floor(z/size));
     if(!batches.has(key))batches.set(key,[]);
     batches.get(key).push(p);
   }
+  // Denser edges with low saplings open onto the ice. Keep a little
+  // untouched snow between trunks and leave the entire launch accessible.
+  const spacing=9.6;
+  for(let z=area.north+spacing*.5;z<area.south;z+=spacing)for(let x=area.west+spacing*.5;x<area.east;x+=spacing){
+    const px=x+(random()-.5)*spacing*.84,pz=z+(random()-.5)*spacing*.84;
+    const shore=shoreDistance(px,pz);
+    if(shore<4.2)continue;
+    const patch=noise(px*.024+7,pz*.024-5);
+    const edge=THREE.MathUtils.smoothstep(shore,4,36);
+    if(random()<.055+.42*edge*THREE.MathUtils.smoothstep(patch,.57,.94))continue;
+    const ground=height(px,pz);
+    const stand=standAt(px,pz,shore,ground,noise);
+    const h=THREE.MathUtils.lerp(stand.low,stand.high,.34*patch+.66*random())*(.63+.37*edge);
+    const w=stand.width*(.85+.30*random());
+    if(baseCamp.clearsTree(px,pz,h*w*.28+1.4))continue;
+    const model=stand.models[Math.floor(random()*stand.models.length)];
+    plant(px,pz,h,w,stand,model,false,ground);
+    if(shore<60 && random()<.32){
+      const theta=random()*turn;
+      const sx=px+Math.cos(theta)*3.9,sz=pz+Math.sin(theta)*3.9;
+      if(shoreDistance(sx,sz)>2.8&&!baseCamp.clearsTree(sx,sz,2.1)){
+        plant(sx,sz,Math.min(h*.68,2.6+random()*3.7),w*1.14,stand,model);
+      }
+    }
+  }
 
-  // Base landscaping uses the same licensed tree assets and instance
-  // machinery. These fixed trunks also have actual village colliders, so
-  // they remain visible when the decorative woodland density is reduced.
-  for(const [i,t] of (village.lodgeTrees||[]).entries()){
-    const {x,z,height:scale,variant:v}=t;
-    const p={x,y:height(x,z)-.06,z,height:scale,width:.88+(i%4)*.08,
-      angle:i*2.399,lean:(i%3-1)*.025,v,tone:.88+(i%3)*.06};
-    points.push(p);
-    const key=v+'/lodge';
-    if(!batches.has(key))batches.set(key,[]);
-    batches.get(key).push(p);
+  // The collidable trees around spawn always stay visible. A compact
+  // grove of frosted hardwoods borders the cafe, firs shelter the west side.
+  for(const [i,t] of baseCamp.lodgeTrees.entries()){
+    const stand=t.grove?silverGrove:snowFir;
+    plant(t.x,t.z,t.height,.91+(i%4)*.07,stand,stand.models[i%stand.models.length],true);
   }
   function poseAt(p){
     pose.position.set(p.x,p.y,p.z);
@@ -82,14 +95,50 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     m.roughness=1;
     m.metalness=0;
     m.envMapIntensity=.15;
-    // Rime settles on upward-facing twigs. Keep dark bark visible.
+    // Both LODs carry brightness, snow load and foliage type in instanceColor.
+    // Radial lighting rounds out the distant crossed cards. Their normals
+    // alone are vertical and would never collect any snow on the crowns.
     m.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>', `
-        #include <normal_fragment_maps>
-        float upward=inverseTransformDirection(normal,viewMatrix).y;
-        float deposit=smoothstep(.04,.77,upward)*smoothstep(.016,.23,diffuseColor.g);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.91,.98),.69*deposit);
+      const varyings='varying vec4 treeCover; varying vec3 crownDirection;\n';
+      shader.vertexShader=varyings+shader.vertexShader.replace('#include <color_vertex>', `
+        #include <color_vertex>
+        treeCover=vec4(1.,.8,0.,position.y);
+        #ifdef USE_INSTANCING_COLOR
+          treeCover.xyz=instanceColor;
+        #endif
+        vec3 branch=vec3(position.x,.055+.055*position.y,position.z);
+        #ifdef USE_INSTANCING
+          branch=mat3(instanceMatrix)*branch;
+        #endif
+        crownDirection=mat3(modelViewMatrix)*branch;
       `);
+      shader.fragmentShader=varyings+shader.fragmentShader
+        .replace('#include <color_fragment>','')
+        .replace('#include <normal_fragment_maps>', `
+          #include <normal_fragment_maps>
+          vec3 texel=diffuseColor.rgb;
+          float crown=smoothstep(.11,.47,treeCover.w);
+          float needles=1.-step(.25,treeCover.z);
+          float leaves=step(.75,treeCover.z);
+          float rime=1.-needles-leaves;
+          float bright=dot(texel,vec3(.22,.71,.07));
+          // Keep the warm bark visible through the snow. The atlas already
+          // contains small patches of white and dark needles inside each bough.
+          float bark=smoothstep(.004,.064,texel.r-texel.b);
+          float green=smoothstep(.004,.068,texel.g-texel.r);
+          float tips=smoothstep(.025,.39,bright);
+          float canopy=crown*(1.-bark*(1.-green)*(.86-.54*rime));
+          float upward=clamp(inverseTransformDirection(normal,viewMatrix).y,0.,1.);
+          float snow=clamp(treeCover.y*canopy*(.12+1.12*tips+.27*upward+.34*rime),0.,1.);
+          vec3 foliage=mix(texel,texel*vec3(.44,.67,.67),needles*green);
+          // Dry leaves persist only in the sheltered stands. The brighter
+          // tips still have white frost, even above this warmer underlayer.
+          vec3 copper=mix(vec3(.082,.039,.018),vec3(.48,.25,.095),tips);
+          foliage=mix(foliage,copper,leaves*canopy*(1.-smoothstep(.32,.68,bright)));
+          vec3 fresh=mix(vec3(.53,.63,.74),vec3(.98,.985,1.),tips);
+          diffuseColor.rgb=mix(foliage,fresh,snow)*treeCover.x;
+          normal=normalize(mix(normal,normalize(crownDirection),.42*canopy));
+        `);
     };
     if(m.map)m.map.anisotropy=Math.min(4,options.filtering||1);
     m.needsUpdate=true;
@@ -166,12 +215,11 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     const mesh=new THREE.InstancedMesh(asset.geometry,asset.material,trees.length);
     mesh.userData.treeCount=trees.length;
     mesh.userData.lodgeLandscape=cell.lodgeLandscape;
-    mesh.userData.forestShade=true;
     mesh.name='Mapped woodland '+type;
     for(let i=0;i<trees.length;i++){
       const p=trees[i];
       mesh.setMatrixAt(i,poseAt(p));
-      mesh.setColorAt(i,color.setRGB(p.tone,p.tone,p.tone));
+      mesh.setColorAt(i,color.setRGB(p.tone,p.snow,p.foliage));
       p.mesh=mesh;p.index=i;
     }
     mesh.computeBoundingBox();
@@ -205,11 +253,10 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
     }
   }
   function stream(camera,force=false){
-    if(!lowLoaded||(!camera&&!options.extreme&&!options.cinematic))return;
-    const {x,z}=camera?.position??{x:0,z:0};
-    // Keep batches through temporary zooms. Neither static environment maps
-    // nor the overscanned planar reflection need an infinite forest radius.
-    const radius=options.woods||(camera?cameraRadius(camera,Math.min(1,camera.zoom))*(options.cinematic?1.16:1):Infinity);
+    if(!lowLoaded||!camera)return;
+    const {x,z}=camera.position;
+    // Keep batches resident through temporary camera zooms.
+    const radius=options.woods||cameraRadius(camera,Math.min(1,camera.zoom));
     if(!force&&Math.abs(x-lastX)<12&&Math.abs(z-lastZ)<12&&radius===lastRadius)return loadQueued();
     lastX=x;lastZ=z;lastRadius=radius;
     // Continue this queue across frames instead of rescanning the whole map
@@ -312,7 +359,7 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
       if(active.has(p))continue;
       const tree=nearby.find(slot=>!slot.visible);
       tree.setMatrixAt(0,poseAt(p));
-      tree.setColorAt(0,color.setRGB(p.tone,p.tone,p.tone));
+      tree.setColorAt(0,color.setRGB(p.tone,p.snow,p.foliage));
       tree.computeBoundingSphere();
       tree.instanceMatrix.needsUpdate=true;
       tree.instanceColor.needsUpdate=true;
@@ -323,5 +370,5 @@ export function createMappedForest(scene,village,height,shoreDistance,area){
       p.mesh.instanceMatrix.needsUpdate=true;
     }
   }
-  return {meshes,load,apply,update,restore,points,cull,setNearTrees};
+  return {cells,load,apply,update,cull,setNearTrees};
 }

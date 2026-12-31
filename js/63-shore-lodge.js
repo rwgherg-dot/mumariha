@@ -6,7 +6,7 @@ import { festoonParts } from './65-festoon-model.js';
 import { lodgeSignAtlas,parkingNumberMaterial,setWorldSignFiltering } from './65-world-signs.js?v=base27r';
 import { mergeGeometries } from '../assets/vendor/three-addons/utils/BufferGeometryUtils.js';
 import { addHolidayTree, createLodgeTrader } from './45-holiday-market.js?v=cafeWalk1';
-import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeCafeDoorWidth, lodgeCafeCounter, lodgeBayCenters, lodgeServices, lodgeJunctionYaw, worldPoint } from './63-lodge-layout.js?v=cafeWalk1';
+import { lodgeOrigin, lodgePoint, lodgePlan, lodgeServiceFront, lodgeCafeFront, lodgeCafeDoorWidth, lodgeCafeCounter, lodgeBayCenters, lodgeServices, worldPoint } from './63-lodge-layout.js?v=cafeWalk1';
 
 // All static surfaces are merged by material. This gives the building actual
 // openings, joinery, rafters and roof snow without one draw call per board.
@@ -1236,11 +1236,11 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
   }
   // Sparse local trees share the actual woodland asset batches, not separate
   // individual mesh loads. Place trunks only on dry land clear of structures.
-  for(const [x,z,height,variant] of lodgePlan.landscape){
+  for(const [x,z,height] of lodgePlan.landscape){
     const [X,Z]=lodgePoint(x,z),radius=height*.055+.16;
     if(surfaceHeight(X,Z)<.35||roadGap(X,Z)<height*.26+.55||collisions.blocks(X,Z,radius+.18))continue;
     solid(x,z,radius*2,radius*2);
-    landscape.push({x:X,z:Z,height,variant});
+    landscape.push({x:X,z:Z,height,grove:x>-7 && z<-12});
   }
   // A quiet pedestrian lounge faces the tree; all benches sit outside the
   // central circulation loop. No objects at the doors or in the garage aisle.
@@ -1266,27 +1266,6 @@ export function createShoreLodge(scene,surfaceHeight,terrainHeight,collisions,ro
       break;
     }
   }
-  // Junction direction board, well beyond the ploughed road edge. The
-  // north branch goes to the village, the east branch to the lake.
-  const [jx,jz]=worldPoint(552,215);
-  for(let off=6.5;off<13;off+=.35){
-    const X=jx-.9,Z=jz+off,yaw=lodgeJunctionYaw;
-    const c=Math.cos(yaw),s=Math.sin(yaw),faceOffset=.145;
-    // Check the board itself as well as the post. Its arrows correspond
-    // to the actual left (village) and right (lake) turn for arriving drivers.
-    if(roadGap(X,Z)<1.4||collisions.blocks(X,Z,1.05)||
-       [-1,0,1].some(t=>roadGap(X+s*faceOffset+c*t*1.42,Z+c*faceOffset-s*t*1.42)<.55))continue;
-    const x=X-lodgeOrigin.x,z=Z-lodgeOrigin.z,y=ground(x,z);
-    box(m.stone,x,y+.16,z,.42,.33,.42,0,yaw);
-    box(m.wood,x,y+1.32,z,.18,2.52,.18,0,yaw);
-    // Board faces must sit in front of the central post, not through it.
-    sign(5,x+s*faceOffset,y+2.10,z+c*faceOffset,2.78,.53,yaw);
-    sign(6,x+s*faceOffset,y+1.39,z+c*faceOffset,2.78,.53,yaw);
-    solid(x,z,.45,.45,yaw);
-    break;
-  }
-  // The former direct village road is closed. Keep only the northeast
-  // opening for the shared junction and leave the right drive aisle unobstructed.
   for(const span of lodgePlan.fences)fence(span);
   // Small snow caps along the base of fence and building. Keep the front
   // access, rental lane and all bay exits completely unobstructed.
