@@ -1,3 +1,4 @@
+import {snagAt} from './105-lake.js';
 // Local fish belong to a hole, not to a cast or a rendering device.
 // Distances here use the same local metres as the camera. The sonar
 // and the bite logic read these objects even when no camera is owned.
@@ -57,7 +58,7 @@ export function createHoleFish(smallFish,pikeFish){
   function site(hole,bottom){
     let lake=holes.get(hole);
     if(lake&&time-lake.last<85)return lake;
-    lake={last:time,fish:[],pike:null,probe:null,scatter:0,
+    lake={snag:snagAt(hole.position,bottom),last:time,fish:[],pike:null,probe:null,scatter:0,
       nextProbe:time+random(1.2,3.8),lastProbe:-1,
       huntIn:random(25,75)};
     const count=Math.floor(random(4,8));
@@ -72,6 +73,13 @@ export function createHoleFish(smallFish,pikeFish){
     lake.probe=null;
     const pike=body(fish,Math.random()<.5?0:1,bottom,true);
     pike.visit=time;
+    if(lake.snag&&bottom-depth<1.3){
+      pike.hide=lake.snag;
+      pike.direction=lake.snag.side;
+      pike.x=pike.direction*2.35;pike.z=lake.snag.z+.57;
+      pike.yaw=pike.direction>0?PI:0;
+      pike.wait=random(2.4,8.5);
+    }
     fish.drive=pikeActivity(fish.temperament,climate);
     pike.drive=fish.drive;
     pike.willing=Math.random()<pikeTakeFactor(fish.drive);
@@ -154,7 +162,15 @@ export function createHoleFish(smallFish,pikeFish){
       const nose=.50*length;
       const gap=.19+.16*(1-drive)+.075*pike.interest+.057*pike.station-.11*check;
       const arc=.17+.16*pike.station+.045*sin(t*.71+pike.seed)+.26*active*sin(.59*t);
-      const x=dir*(nose+gap)*cos(arc),z=-(nose+gap)*sin(arc);
+      let x=dir*(nose+gap)*cos(arc),z=-(nose+gap)*sin(arc);
+      if(pike.hide){
+        const cover=pike.hide;
+        const sx=cover.x+dir*.28,sz=cover.z+.53;
+        if(Math.hypot(sx-pike.x,sz-pike.z)<.21)pike.hiddenAt??=time;
+        const glide=pike.hiddenAt==null?0:smoothstep(time-pike.hiddenAt,pike.wait,pike.wait+2.6);
+        x=sx+(x-sx)*glide;z=sz+(z-sz)*glide;
+        if(glide===1||t>23||pike.leaving)pike.hide=null;
+      }
       // A pike watches short jig strokes from the same depth. Follow only
       // persistent changes, then stop and trim with the pectoral fins.
       if(food&&Math.abs(bottom-food.depth+.065-pike.height)>.115){
@@ -171,7 +187,7 @@ export function createHoleFish(smallFish,pikeFish){
         move(pike,x,y,z,1.06+check,dt,watch,trim+(cruise-trim)*smoothstep(d,.08,.47));
       }
       pike.chasing=d>.50&&pike.settledAt==null;
-      if(d<.19&&pike.settledAt==null)pike.settledAt=time;
+      if(!pike.hide&&d<.19&&pike.settledAt==null)pike.settledAt=time;
       pike.poised=pike.settledAt!=null&&time-pike.settledAt>.9+2.6*(1-drive)+pike.interest
         &&d<.23&&Math.abs(angleTo(pike.yaw,watch))<.61;
       if(!pike.claimed&&time>pike.until+4.4)lake.pike=null;

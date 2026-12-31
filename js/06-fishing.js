@@ -1,3 +1,4 @@
+import {struggle} from './107-weather-effects.js';
 import {localShares,liveBait,vigor,rareMark,identify,makeGaff} from './105-lake.js';
 import { createHoleFish, pikeActivity, pikeTakeFactor } from './96-hole-fish.js?v=swim1';
 import { createJigPatterns } from './87-jig-patterns.js';
@@ -486,6 +487,22 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   const gaff=makeGaff(scene);
   const drillGame = createDrillMinigame({ audio: sound });
   const holes = [];
+  const prints=struggle(scene);
+  const chisel=new THREE.Group();
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.016,.013,.91,9),new THREE.MeshStandardMaterial({color:0x814b24}));
+  shaft.position.y=.56;
+  const bit=new THREE.Mesh(new THREE.BoxGeometry(.046,.18,.012),new THREE.MeshStandardMaterial({color:0x586371,metalness:.5}));
+  bit.position.y=.08;chisel.add(shaft,bit);chisel.visible=false;scene.add(chisel);
+  let diameter=180;
+  function cycleDiameter(){
+    if(phase!=='idle')return announce('notice','Выбери диаметр до бурения');
+    diameter=diameter===130?180:diameter===180?250:130;
+    announce('notice','Ледобур · '+diameter+' мм');
+  }
+  function resizeHole(hole){
+    const ratio=hole.diameter/256;
+    hole.model.scale.set(ratio,1,ratio);
+  }
   const tipUps = new Set();
   const catches = [];
   const iceFish = [];
@@ -954,6 +971,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     model.position.copy(hole.position);
     scene.add(model);
     hole.model = model;
+    hole.diameter??=180;resizeHole(hole);
     hole.quality ??= 0.66;
     hole.fedUntil = 0;
     hole.tipUp = null;
@@ -1093,10 +1111,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       announce('notice', 'Между лунками должно быть не меньше 3 м');
       return;
     }
-    activeHole = { position: point };
-    drillGame.reset();
+    activeHole = { position: point,diameter };
+    drillGame.reset(diameter);
     changePhase('drilling');
-    announce('drill-start', 'Бурим лунку');
+    announce('drill-start', 'Бурим · '+diameter+' мм');
   }
 
   function toggleSeat(position) {
@@ -1413,7 +1431,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
   function setReeling(held) {
     if(fight?.lip){
-      if(held&&fight.lip.turn===1)fight.lip.gaff=true;
+      if(held&&fight.lip.turn===1&&!fight.lip.tight)fight.lip.gaff=true;
       return;
     }
     if(fight?.tipUp){
@@ -1572,6 +1590,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   }
 
   function updateIceFish(dt, surfaceHeight) {
+    prints.tick(dt,flurry);
     for (const item of iceFish) {
       const previous = item.flopTime;
       item.flopTime += dt;
@@ -1601,6 +1620,9 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       } else {
         item.model.position.set(x, y, z);
         item.model.quaternion.copy(iceQuaternion);
+        const strike=(jump+.52)*1.3;
+        if(previous<0||previous<strike&&age>=strike&&energy>.04)
+          prints.contact(item.species,x,ground,z,yaw,previous<0?1:Math.sqrt(energy));
         if (previous < 0) sound.play('splash', .35);
       }
       animateTail(item.tail,Math.sin(step * Math.PI * 4)*hop*energy*.8);
@@ -1637,7 +1659,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
 
     if(fight.lip){
       const lip=fight.lip;
-      if(lip.turn<1){
+      if(lip.turn<1&&!lip.tight){
         lip.turn=THREE.MathUtils.clamp(lip.turn+dt*(-steer*lip.side*1.6-.035),0,1);
       }
       const lift=lip.turn===1&&(!lip.heavy||lip.gaff);
@@ -1755,8 +1777,10 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
   animateTail(tail,Math.sin(elapsed*(6.6+pull*4.3))*(.22+pull*.54));
 
     // Broad fish have to face the bore before their head can clear the lip.
-    if(!fight.lip&&fight.depth<=.24&&fight.extraLine<.01&&species.lengthCm>=55){
-      fight.lip={side:side<0?-1:1,turn:0,heavy:species.massKg>=4||species.lengthCm>=85};
+    const girth=species.id==='pike'?1.39:species.id==='bream'?2.45:1.88;
+    const required=Math.ceil(species.lengthCm*girth);
+    if(!fight.lip&&fight.depth<=.24&&fight.extraLine<.01&&(species.lengthCm>=55||required>activeHole.diameter*.82)){
+      fight.lip={required,tight:required>activeHole.diameter,side:side<0?-1:1,turn:0,heavy:species.massKg>=4||species.lengthCm>=85};
       fight.depth=.22;
       sound.dragRunning?.(0);
       return;
@@ -1776,9 +1800,21 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     if (cutting.visible) {
       const depth = THREE.MathUtils.clamp(drill.progress || 0, 0, 1);
       cutting.position.copy(activeHole.position);
+      cutting.scale.set(diameter/256,1,diameter/256);
       bore.advance(depth);
     }
-    setBore?.(cutting.visible ? cutting.position : null, bore.radius);
+    setBore?.(cutting.visible ? cutting.position : null, bore.radius*diameter/256);
+    const chopping=phase==='reeling'&&fight?.lip?.readyAt>elapsed;
+    chisel.visible=!!chopping;
+    if(chopping){
+      const t=1-(fight.lip.readyAt-elapsed)/.35;
+      chisel.position.copy(activeHole.position);
+      chisel.position.x+=fight.lip.side*(activeHole.diameter*.0005-.01);
+      chisel.position.y=.012+.22*t*t;
+      chisel.rotation.z=-fight.lip.side*(.31+t*.17);
+      shavings.update(dt,chisel.position,1-t,false);
+      return;
+    }
     const target = breakthrough ? nearHole : (clearing || phase === 'drilling') ? activeHole : null;
     const kick = breakthrough ? 1 : !target ? 0 : clearing
       ? Math.sin(2*Math.PI*clearingProgress())**2 : drill.cuttingRate;
@@ -2033,6 +2069,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     for (let i = holes.length - 1; i >= 0; i -= 1) removeHoleAt(i);
     for (const item of iceFish) scene.remove(item.model);
     iceFish.length = 0;
+    prints.clear();chisel.visible=false;
     gaff.visible=false;
     if (fight) scene.remove(fight.model);
     heldCatch?.model.removeFromParent();
@@ -2073,7 +2110,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       return {
         phase,
         progress: phase === 'drilling' ? drillState.progress : phase === 'clearing' ? clearingProgress() : 0,
-        drillForce: drillState.force,
+        diameter:activeHole?.diameter??actionHole?.diameter??diameter,drillForce: drillState.force,
         drillAngle: drillState.angle,
         drillSpeed: drillState.speed,
         drillQuality: drillState.quality,
@@ -2142,7 +2179,7 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
       const bottom=bottomAt(hole);
       return {
         bottom,school:passingSchool(hole.position,{bottom},climate,20),
-        neighborhood:neighborhood.get(hole),
+        openings:holes,neighborhood:neighborhood.get(hole),
         feedAge:hole.fedUntil>performance.now()?sessionTime-hole.sprinkled:-1,
         vigor:vigor(usedBait,sessionTime),
         time:climate.seconds,sessionTime,
@@ -2183,10 +2220,18 @@ export function createFishing(scene, { waterFX, setBore, canDrill, depthAt, inHo
     },
     turnHead(){
       const lip=fight?.lip;
+      if(lip?.tight){
+        if(elapsed<(lip.readyAt||0))return;
+        lip.readyAt=elapsed+.35;
+        activeHole.diameter=Math.min(lip.required+8,activeHole.diameter+22);
+        resizeHole(activeHole);sound.play('ice',.65);
+        lip.tight=activeHole.diameter<lip.required;
+        return;
+      }
       if(lip&&lip.turn<1)lip.turn=Math.min(1,lip.turn+.38);
       else if(lip)lip.gaff=true;
     },
-    drill, drillSite,
+    cycleDiameter,drill, drillSite,
     drillTurn,
     cancelDrill,
     clearSnow,

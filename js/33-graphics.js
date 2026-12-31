@@ -21,7 +21,7 @@ presets.extreme = {
   shadows: mobile ? 1024 : 2048, filtering: mobile ? 4 : 8,
 };
 const cinemaDefaults = {
-  cinematic:0, ice:100, aurora:1,
+  cinematic:0, ice:100,
   haze:65, bloom:70, shafts:95, sharp:25, film:0, portrait:0, focus:0,
 };
 for (const preset of Object.values(presets)) Object.assign(preset,cinemaDefaults);
@@ -31,7 +31,7 @@ const previousSuper = {
 };
 presets.super = {
   ...presets.max, cinematic:1, extreme:1, adaptive:0, shaders:2,
-  snowQuality:3, ice:100, haze:100, aurora:2,
+  snowQuality:3, ice:100, haze:100,
   shafts:150, bloom:150, sharp:100,
 };
 // Old manual profiles inherit conservative device defaults for the new controls.
@@ -110,7 +110,6 @@ const groups = [
     ['cinematic', 'Северная зима', toggle],
     ['ice', 'Глубина льда', {min:0,max:100,step:5,unit:'%'}],
     ['haze', 'Дымка', {min:0,max:100,step:5,unit:'%'}],
-    ['aurora', 'Северное сияние', [[0,'Выкл.'],[1,'Редко'],[2,'Ясные ночи']]],
     ['shafts', 'Световые лучи', {min:0,max:150,step:5,unit:'%'}],
     ['bloom', 'Свечение', {min:0,max:150,step:5,unit:'%'}],
     ['sharp', 'Резкость', {min:0,max:100,step:5,unit:'%'}],

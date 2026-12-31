@@ -36,7 +36,7 @@ export function snowOptics(snowfall, wind, darkness = 0) {
 
 export function sampleWeather(elapsed, override = null) {
   const t = Number.isFinite(elapsed) ? Math.max(0,elapsed) : 0;
-  const phase = t % PERIOD;
+  const phase = (t / 4) % PERIOD;
   const next = fronts.findIndex((front,i)=>i>0 && phase<front[0]);
   const a = fronts[next-1], b = fronts[next];
   const mix = smooth(phase,a[0],b[0]);
@@ -53,14 +53,18 @@ export function sampleWeather(elapsed, override = null) {
   const direction = .44+.40*Math.sin(t*.009)+.28*Math.sin(t*.021);
   const storm = smooth(snowfall,.30,.9)*smooth(wind,5,18);
   const cloud = Math.max(.86*smooth(snowfall,.18,.89),storm);
-  return { snowfall, wind, gustWind, direction, storm, cloud };
+  // Moist air after precipitation, with little mixing near the ice.
+  const humidity=.64+.25*Math.cos(t*.0021)+.09*Math.sin(t*.005);
+  const mist=smooth(humidity,.61,.89)*(1-smooth(wind,1.4,4))*(1-smooth(snowfall,.15,.46));
+  return { snowfall, wind, gustWind, direction, storm, cloud, mist };
 }
 
-export function weatherLabel({snowfall, wind, storm, visibility, night}) {
+export function weatherLabel({snowfall, wind, storm, visibility, night, mist}) {
   const flow = wind < .5 ? 'штиль' : 'ветер '+Math.round(wind)+' м/с';
   const type = storm > .58 ? 'Метель'
     : snowfall >= .65 ? 'Сильный снегопад'
     : snowfall >= .28 ? 'Снегопад'
+    : mist>.53 ? 'Низовой туман'
     : snowfall > .025 ? 'Лёгкий снег'
     : night ? 'Ясная ночь' : 'Ясно';
   const detail = snowfall >= .50 ? ' · видимость '+visibility+' м' : '';

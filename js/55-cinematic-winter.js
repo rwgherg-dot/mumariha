@@ -1,19 +1,8 @@
 import * as T from 'three';
 
-// Shared time, cloud cover and illumination come from the world clock.
-// One broad pulse every four game days, fading out under dense clouds.
-export function polarActivity(seconds, daylight, clear, mode) {
-  if (!mode) return 0;
-  const phase = T.MathUtils.euclideanModulo(seconds - 977, 4*1440);
-  const distance = Math.min(phase, 4*1440-phase);
-  const strength = mode===2 ? 1 : 1-T.MathUtils.smoothstep(distance,58,162);
-  return strength * (1-daylight) * clear*clear;
-}
-
 export const polarUniforms = `
 #ifdef SUPER_WINTER
   uniform float polarSeconds;
-  uniform float polarAurora;
   uniform float polarIce;
   uniform float polarHaze;
   uniform float polarDrift;
@@ -55,35 +44,12 @@ export const polarSky = `
 
 export const polarNight = `
 #ifdef SUPER_WINTER
-  if(polarAurora>.001 && ray.z>.0 && elevation>.02) {
-    float longitude=atan(ray.x,ray.z);
-    float t=polarSeconds*.036;
-    vec3 ribbons=vec3(0.);
-    for(int i=0;i<3;i++){
-      float k=float(i);
-      float u=longitude*(1.8+k*.24)+.36*k+t*.08;
-      float arc=.16+.117*k+.072*sin(3.1*u+t*.51)+.038*sin(6.7*u-t*.81)+.013*sin(18.*u+t);
-      float h=elevation-arc;
-      float edge=smoothstep(-.028,.018,h)*exp(-max(0.,h)*(8.4+1.6*k));
-      float warp=u-.24*h+.017*sin(17.*u+t*.5);
-      float strands=texture2D(winterField,vec2(warp*2.4,t*.08+k*.5)).r;
-      strands*=.84+.32*texture2D(winterField,vec2(warp*10.1,.051*t+h*.06)).g;
-      float band=.52+.48*sin(u*3.2-.81*t+k);
-      vec3 hue=mix(vec3(.017,.52,.275),vec3(.029,.31,.55),.5+.5*sin(u*1.78+t*.5));
-      hue=mix(hue,vec3(.32,.058,.5),smoothstep(.045,.255,h));
-      ribbons+=hue*edge*(.25+strands*strands*2.1)*(.21+band*.79)/(1.+k*.72);
-    }
-    sky+=ribbons*polarAurora*smoothstep(.06,.77,ray.z)*(1.-coverage);
-  }
   float streakTime=mod(polarSeconds,113.);
   if(streakTime<1.6){
     vec2 a=vec2(ray.x-.35*(streakTime-.8),ray.y+.165*streakTime-.55);
     float meteor=exp(-abs(a.y+.47*a.x)*740.)*smoothstep(-.23,0.,a.x)*(1.-smoothstep(.0,.004,a.x));
     sky+=vec3(.46,.69,1.)*meteor*night*clearSky*sin(streakTime*1.9635)*max(0.,ray.z);
   }
-#else
-  sky += mix(vec3(.012,.098,.069),vec3(.039,.026,.097),smoothstep(.0,.17,h))
-    * veil * (.28 + shafts * .72) * north * clearSky * night;
 #endif
 `;
 
@@ -114,7 +80,6 @@ export const polarSnow = `
   vec3 scatter=mix(vec3(.06,.115,.18),vec3(.32,.119,.052),winterWarm);
   lit+=snow*sun*scatter*(silver+.075)*(.42+ridge);
   lit*=mix(vec3(1.),vec3(.80,.89,1.04),snow*shade*sun*.62);
-  lit+=vec3(.001,.009,.011)*snow*polarAurora;
   if(polarDrift>.001) {
     vec2 air=world*vec2(.04,.32)-winterWind*vec2(28.,49.);
     float drift=smoothstep(.56,.85,texture2D(winterField,air).r);
@@ -127,23 +92,21 @@ export function createCinematicWinter(scene, sky, daylight, ambient) {
   const iceSky=new T.Color(0x9ac4ff), twilight=new T.Color(0xf3948b);
   const gold=new T.Color(0xff984d), violet=new T.Color(0x535da4);
   const uniforms={
-    polarSeconds:{value:0},polarAurora:{value:0},polarIce:{value:0},
+    polarSeconds:{value:0},polarIce:{value:0},
     polarHaze:{value:1},polarDrift:{value:0},polarDawn:{value:0},
   };
   Object.assign(sky.material.uniforms,uniforms);
   const poolDay={value:1};
   const waterFX=createWaterSurface(uniforms,poolDay);
   let enabled=false,options={};
-  const post={enabled:false,bloom:1,sharp:0,shafts:1,haze:0,aurora:0};
+  const post={enabled:false,bloom:1,sharp:0,shafts:1,haze:0};
   function apply(settings,materials) {
     options=settings;
     const active=!!(settings.cinematic && settings.extreme);
     if(active!==enabled) {
       enabled=active;
       waterFX.enable(enabled);
-      if(!enabled) {
-        post.aurora=0;
-      }
+
       for(const m of [sky.material,...materials]) {
         if(enabled) m.defines.SUPER_WINTER=1;
         else delete m.defines.SUPER_WINTER;
@@ -161,13 +124,9 @@ export function createCinematicWinter(scene, sky, daylight, ambient) {
     if(!enabled)return;
     const clear=1-weather.cloud, warm=sun.warm*clear;
     const dawn=time<840;
-    const strength=polarActivity(seconds,light,clear,options.aurora);
-    uniforms.polarAurora.value=post.aurora=strength;
     uniforms.polarDawn.value=dawn?1:0;
     uniforms.polarDrift.value=T.MathUtils.smoothstep(weather.gustWind,5,21)*(.25+.75*weather.snowfall);
     ambient.groundColor.lerp(iceSky,.23*light).lerp(violet,warm*.55*light);
-    ambient.color.g+=.14*strength;
-    ambient.color.b+=.045*strength;
     daylight.color.lerp(gold,warm*light*.49);
     scene.fog.color.lerp(dawn?iceSky:twilight,light*warm*.58);
     scene.fog.density*=1+.33*options.haze/100*warm*light;

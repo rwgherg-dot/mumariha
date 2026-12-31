@@ -816,7 +816,44 @@ const touchMove = new THREE.Vector2();
   let hasDrill = false;
   let hasCarry=false,hasRod=false,carryCount=0;
   let drillAngle = 0;
-  let drillDepth = 0;
+  let drillDepth = 0, drillSize=180, cutterSize=0;
+  const cutterParts=[];
+  // Only resize the cutting section. Crank and hand anchors never shift.
+  function sizeCutter(){
+    if(drillSize===cutterSize)return;
+    if(!cutterParts.length){
+      rotor.updateWorldMatrix(true,true);
+      const inverse=rotor.matrixWorld.clone().invert();
+      rotor.traverse(o=>{
+        if(!o.isMesh)return;
+        const transform=inverse.clone().multiply(o.matrixWorld);
+        cutterParts.push({o,transform,source:o.geometry,variants:new Map()});
+      });
+    }
+    const p=new THREE.Vector3();
+    for(const {o,transform,source,variants} of cutterParts){
+      if(!variants.has(drillSize)){
+        const geometry=source.clone(),a=geometry.attributes.position;
+        const inverse=transform.clone().invert();
+        for(let i=0;i<a.count;i++){
+          p.fromBufferAttribute(a,i).applyMatrix4(transform);
+          const scale=1+(drillSize/250-1)*(1-THREE.MathUtils.smoothstep(p.y,.67,.76));
+          p.x*=scale;p.z*=scale;p.applyMatrix4(inverse);a.setXYZ(i,p.x,p.y,p.z);
+        }
+        geometry.computeVertexNormals();geometry.computeBoundingSphere();
+        variants.set(drillSize,geometry);
+      }
+      o.geometry=variants.get(drillSize);
+    }
+    cutterSize=drillSize;
+  }
+  auger.userData.ready.then(()=>{
+    for(const part of cutterParts){
+      part.o.geometry=part.source;
+      for(const variant of part.variants.values())variant.dispose();
+    }
+    cutterParts.length=0;cutterSize=0;
+  });
   let drillSpeed = 0;
   const isSitting = () => localSeatedPhases.has(pose) || ((pose === 'holding' || pose === 'clearing') && seatedPose);
   const isGearPose = () => pose === 'placing' || pose === 'retrieving';
@@ -1127,6 +1164,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
     else if (!drilling && auger.parent !== root) root.add(auger);
     auger.visible = drilling;
     if (drilling) {
+      sizeCutter();
       auger.position.copy(target);
       auger.position.y += 0.015 - 0.32 * drillDepth;
       const vibration = Math.min(0.002, Math.abs(drillSpeed) * .0002);
@@ -1281,6 +1319,7 @@ function movePlayer(dt, { canWalk, busy, surfaceHeight, speedFactor = 1, anchor 
       jigLift = THREE.MathUtils.clamp(mechanics.jigLift ?? 0, 0, 1);
       jigNod = mechanics.jigNod ?? 0;
       drillAngle = mechanics.drillAngle ?? 0;
+      if(next==="drilling")drillSize=mechanics.diameter??180;
       drillDepth = THREE.MathUtils.clamp(mechanics.progress ?? 0, 0, 1);
       drillSpeed = mechanics.drillSpeed ?? 0;
     },

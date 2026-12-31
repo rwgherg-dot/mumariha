@@ -1,3 +1,4 @@
+import {snagAt} from './105-lake.js';
 import * as T from 'three';
 import { mobile } from './66-mobile.js';
 
@@ -42,7 +43,7 @@ export function createSubmergedCover(scene,height){
   const dummy=new T.Object3D(),up=new T.Vector3(0,1,0),tint=new T.Color();
   const dir=new T.Vector3(),slope=new T.Vector3();
   const shade=Array.from({length:3},()=>new T.Vector4());
-  function build(rand,depth,wood){
+  function build(rand,depth,density,origin){
     let n=0;
     function segment(a,b,r,age){
       if(n>=wood.instanceMatrix.count)return;
@@ -53,8 +54,8 @@ export function createSubmergedCover(scene,height){
       wood.setMatrixAt(n,dummy.matrix);
       wood.setColorAt(n++,tint.setHSL(.071+age*.067,.21+age*.29,.14+rand()*.125));
     }
-    const trunks=wood>.45?3:wood>.08?2:depth<6?1:0;
-    const side=rand()<.5?1:-1;
+    const trunks=density>.45?3:density>.08?2:depth<6?1:0;
+    const snag=snagAt(origin,depth),side=snag?.side||1;
     for(let i=0;i<3;i++){
       if(i>=trunks){shade[i].set(99,99,100,100);continue;}
       const sign=side*(i===1?-1:1);
@@ -64,7 +65,7 @@ export function createSubmergedCover(scene,height){
       const angle=(sign>0?Math.PI:0)+(rand()-.5)*.57;
       const radius=.094+rand()*.068;
       const length=(i===2?1.52:2.55)+rand()*.54;
-      const endX=x+length*Math.cos(angle),endZ=z+length*Math.sin(angle);
+      const endX=i===0?snag.x:x+length*Math.cos(angle),endZ=i===0?snag.z:z+length*Math.sin(angle);
       shade[i].set(x,z,endX,endZ);
       // Splayed root ball, half covered with river mud.
       for(let j=0;j<7;j++){
@@ -108,7 +109,8 @@ export function createSubmergedCover(scene,height){
       leaves.setColorAt(i,tint.setHSL(.051+.092*rand(),.33+.36*rand(),.15+.18*rand()));
     }
     for(const mesh of [wood,leaves]){
-      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
       mesh.computeBoundingSphere();
     }
   }

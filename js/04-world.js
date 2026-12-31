@@ -1,3 +1,4 @@
+import {lowFog} from './107-weather-effects.js';
 import {createFlurries} from './106-winter.js';
 import {bottomHabitat} from './105-lake.js';
 import { mobile } from './66-mobile.js';
@@ -905,7 +906,7 @@ function addSky(scene) {
         vec3 sunTint=mix(vec3(1.,.96,.85),vec3(1.,.48,.13),winterWarm);
         sky += sunTint*glowStrength*(solarDisc*9.+2.1*exp(-solarDistance*46.)+.23*exp(-solarDistance*6.));
         #endif
-        // Skip the stars and aurora in full daylight.
+        // Skip the stars in full daylight.
         if (night > 0. && skyOvercast < .999) {
         // Fixed celestial directions avoid stars swimming as the camera moves.
         vec3 moonDirection = normalize(vec3(-46.0, 26.0, -36.0));
@@ -915,13 +916,6 @@ function addSky(scene) {
         float halo = exp(-moonDistance * 38.0) * .016 + exp(-moonDistance * 11.0) * .002;
         halo += .002 * exp(-abs(moonDistance-.098)*140.0);
         moonDisc *= .62 + .38 * noise(ray.xz * 420.);
-        // Thin moving curtains low in the northern sky, obscured by clouds.
-        float north = smoothstep(.05,.75,ray.z);
-        vec2 curtain = vec2(ray.x * 5.0 + drift * .28, drift * .42);
-        float fold = noise(curtain) * .18 + noise(curtain * 2.7) * .035;
-        float h = elevation - .085 - fold;
-        float veil = smoothstep(-.018,.019,h) * exp(-max(h,0.) * 10.);
-        float shafts = noise(vec2(ray.x * 102. - h * 6. + drift,drift*.75));
         ${polarNight}
         sky += vec3(.64, .75, .94) * (moonDisc * 1.8 + halo) * night * clearSky;
         // A spherical grid uses longitude/latitude rather than a stretched horizon plane.
@@ -1107,6 +1101,7 @@ export function createWorld(scene) {
   const parkingYaw=lodgePlan.parking.yaw;
 
   const woodland=createMappedForest(scene,baseCamp,surfaceHeight,shoreDistance,area,noise);
+  const mistLayer=lowFog(scene);
   const winterAir=createFlurries(scene,woodland,surfaceHeight);
   addShoreDetails(scene, baseCamp, surfaceHeight);
   const snowEffect = createSnowfall(scene,baseCamp.cafeShelter,{
@@ -1403,6 +1398,7 @@ export function createWorld(scene) {
       updateWeather(dt, camera,visitors);
       woodland.update(camera,dt,visual);
       winterAir(dt,camera,visual,light);
+      mistLayer(dt,camera,conditions,light,shoreDistance(camera.position.x,camera.position.z));
     },
   };
 }

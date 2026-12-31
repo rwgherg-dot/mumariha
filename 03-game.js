@@ -866,7 +866,7 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
     return { code: 'DrillTurn', label: 'Бурить', secondary: { code: 'CancelDrill', label: 'Отменить' } };
   }
   if (phase === 'clearing' || state.landing) return null;
-  if(state.lip)return {code:'KeyE',label:state.lip.turn<1?'Завести головой':state.lip.heavy?'Багорик':'Поднять'};
+  if(state.lip)return {code:'KeyE',label:state.lip.tight?'Пешня':state.lip.turn<1?'Завести головой':state.lip.heavy?'Багорик':'Поднять'};
   if (phase === 'reeling') return { code: 'Space', label: state.handPull!=null?'Потянуть':'Подматывать' };
   if (phase === 'waiting' || phase === 'bite') {
     return {
@@ -886,6 +886,10 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
     vehicle:transport.touchTarget(forward,lease),
     site:gear.inventory.drill?game.fishing.drillSite(player.position,forward):'shore',
   });
+  if(target.code==='KeyE'&&gear.inventory.drill){
+    target.label='Бурить · '+state.diameter+' мм';
+    target.feed={code:'F7',label:'Сменить Ø'};
+  }
   if(target.findSled)target.bearing=bearingToSled(player.position,forward,gear);
   return target;
 }
@@ -982,6 +986,7 @@ const actions = {
   Digit0: () => game.sonar.adjust('sound'),
   KeyY: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,false)),
   KeyU: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,true)),
+  F7:()=>game.fishing.cycleDiameter(),
   F8:()=>shutter(game,ui.toast),
   KeyE: ()=>game.fishing.frameState.lip?game.fishing.turnHead():interact(),
   KeyF: cast,

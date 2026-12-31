@@ -3,6 +3,7 @@ const CUT_ANGLE = MAX_ANGULAR_SPEED * 6;
 const ACCELERATION = MAX_ANGULAR_SPEED / .32;
 
 export function createDrillMinigame({ audio } = {}) {
+  let required=CUT_ANGLE;
   let activeThisFrame = false;
   let angle = 0;
   let speed = 0;
@@ -30,7 +31,8 @@ export function createDrillMinigame({ audio } = {}) {
   }
 
   return {
-    reset() {
+    reset(diameter=180) {
+      required=CUT_ANGLE*(diameter/180)**.85;
       activeThisFrame = false;
       angle = speed = progress = finishTime = 0;
       force = 0.38;
@@ -67,8 +69,8 @@ export function createDrillMinigame({ audio } = {}) {
       const rotation = ramp * (speed + .5 * ACCELERATION * ramp)
         + (dt - ramp) * MAX_ANGULAR_SPEED;
       speed = Math.min(MAX_ANGULAR_SPEED, speed + ACCELERATION * ramp);
-      angle = Math.min(CUT_ANGLE, angle + rotation);
-      progress = angle / CUT_ANGLE;
+      angle = Math.min(required, angle + rotation);
+      progress = angle / required;
       force = 0.46 + Math.sin(progress * Math.PI * 2) * 0.1;
 
       if (progress >= 1) {

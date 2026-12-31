@@ -264,7 +264,7 @@ export function createUI(document,adjustDrag=()=>{}) {
       hint = context.trader === 'fish' ? 'Ларёк «Приём рыбы»' : 'Ларёк «Рыболовные снасти»';
     } else if (phase === 'drilling') {
       label = isTouch ? '' : 'Пробел';
-      headline = 'Бурим лёд';
+      headline = 'Бурим · '+fishing.diameter+' мм';
       hint = isTouch ? 'Удерживай «Бурить» до конца шкалы' : 'Удерживай Пробел. E — отмена';
       progress = fishing.progress;
       amount = Math.round(progress * 100) + '%';
@@ -357,7 +357,7 @@ export function createUI(document,adjustDrag=()=>{}) {
     const lineDown = phase === 'waiting';
     if(isTouch&&passive&&!context.travelMode&&target?.code){
       // The primary touch button already names the action.
-      if(target.code==='KeyE'&&!context.trader&&!fishing.snowBlocked)headline='Удерживай «Бурить», чтобы сделать лунку';
+      if(target.code==='KeyE'&&!context.trader&&!fishing.snowBlocked)headline='Бур · '+fishing.diameter+' мм';
       else if(hint)headline=hint;
       else if(!full) suppress=true;
       hint='';
@@ -373,8 +373,13 @@ export function createUI(document,adjustDrag=()=>{}) {
     }
     if(fishing.lip){
       const lip=fishing.lip;
+      label=isTouch?'':'E';
       headline=lip.turn<1?'Рыба поперёк лунки · '+Math.round(lip.turn*100)+'%':'Голова в лунке';
       hint=lip.turn<1?(isTouch?'Веди джойстик ':'Веди удочку ')+(lip.side>0?'влево':'вправо'):lip.heavy?(isTouch?'Подбери багориком':'E · Багорик'):'Подъём';
+      if(lip.tight){
+        headline='Лунка мала · '+fishing.diameter+' / '+lip.required+' мм';
+        hint=isTouch?'Расшири лунку пешнёй':'E · Расширить пешнёй';
+      }
       suppress=false;
     }
     if(!fishing.lip&&full&&phase==='reeling'&&!strain&&!fishing.landing&&Math.abs(fishing.fishSide)>.35){
@@ -382,7 +387,7 @@ export function createUI(document,adjustDrag=()=>{}) {
       hint+=(isTouch?' · Джойстик '+(left?'влево':'вправо'):' · '+(left?'A  Влево':'D  Вправо'));
     }
     if(full&&phase==='idle'&&!context.trader&&target?.code==='KeyE'&&!fishing.snowBlocked&&!isTouch)
-      hint='Затем удерживай Пробел'+(target.secondary?.code==='KeyG'?'   ·   G  Отпустить верёвку':'');
+      hint='F7 · Ø '+fishing.diameter+' мм · затем удерживай Пробел'+(target.secondary?.code==='KeyG'?'   ·   G  Отпустить верёвку':'');
     if(target?.bearing){
       if(phase==='holding'){
         headline='Корыто '+target.bearing;

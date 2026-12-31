@@ -288,6 +288,7 @@ function createView(world){
     light.position.copy(eye.position);
     eye.getWorldDirection(light.target.position).add(eye.position);
     light.intensity=lamp*2.1;
+    bed.openings(hole,s.openings,t);
     bed.update(t,day,lamp,murk,eye,actor,line.visible?hook:null,dt,target.height);
     const shadows=renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate=false;

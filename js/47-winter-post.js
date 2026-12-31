@@ -252,7 +252,7 @@ export function createWinterPost(renderer, quality, antialias) {
     const now=performance.now();
     if(fx?.enabled){
       uniforms.cinema.value.set(1,fx.bloom,fx.shafts,fx.sharp);
-      uniforms.atmosphereGrade.value.set(sky.warm*sky.day*sky.clear,fx.haze,1-sky.clear,fx.aurora);
+      uniforms.atmosphereGrade.value.set(sky.warm*sky.day*sky.clear,fx.haze,1-sky.clear,0);
       // The shared renderer exposure is responsible for headlight adaptation.
       const target=THREE.MathUtils.lerp(1.36-.45*sky.day+.07*(1-sky.clear),1,(1-sky.day)**2);
       uniforms.eyeAdapt.value=lastDraw?THREE.MathUtils.damp(uniforms.eyeAdapt.value,target,1.65,(now-lastDraw)*.001):target;

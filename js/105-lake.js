@@ -10,6 +10,12 @@ export function bottomHabitat(x,z){
   const wood=smoothstep(Math.sin(.093*x)*Math.cos(.077*z),.27,.85);
   return {edge,pool,rocks,wood,relief:1.75*channel+2.35*pool-1.09*rocks};
 }
+// First submerged trunk is shared by the rendered bed and fish AI.
+export function snagAt({x,z},depth){
+  if(bottomHabitat(x,z).wood<=.08&&depth>=6)return null;
+  const side=Math.sin(x*19.17-z*31.13)>0?1:-1;
+  return {side,x:side*(.56+.26*Math.cos(x)),z:-1.12-.25*Math.sin(z)};
+}
 export function localShares(weights,p,bait){
   const h=bottomHabitat(p.x,p.z),out={};let sum=0;
   for(const [id,value] of Object.entries(weights)){

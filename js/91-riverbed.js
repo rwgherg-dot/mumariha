@@ -18,7 +18,7 @@ const sandFragment=`
   uniform float seconds, day, lamp, ceiling, murk;
   uniform vec3 waterColor;
   uniform vec3 beamDirection;
-  uniform vec4 fishShadow,logs[3];
+  uniform vec4 fishShadow,logs[3],openings[5];
   uniform vec2 fishAxis;
   uniform vec2 seed;
   float hash(vec2 q){
@@ -43,18 +43,25 @@ const sandFragment=`
     float waves=sin(q.x*13.+sin(q.y*9.+seconds*.37)*2.+seconds*.25)
       +sin(q.y*15.+sin(q.x*6.-seconds*.28)*2.);
     float caustic=pow(max(0.,1.-abs(waves)*.75),5.);
+    float shafts=0.;
+    for(int k=0;k<5;k++){
+      vec4 hole=openings[k];
+      vec2 delta=p.xz-hole.xy;
+      float radius=hole.z+(1.-ceiling)*.58;
+      shafts+=hole.w*(1.-smoothstep(.42*radius,radius,length(delta)));
+    }
     vec3 color;
     if(ceiling>.5){
       float veins=1.-smoothstep(.0,.032,abs(broad-.71));
       color=mix(vec3(.087,.25,.29),vec3(.46,.69,.66),min(1.,broad))*(.1+day*.94);
       color*=.81+grit*.17+veins*.18;
-      color+=vec3(.79,.94,.96)*(.15+day*2.)*(1.-smoothstep(.07,.1,r));
+      color+=vec3(.79,.94,.96)*(.15+day*2.)*shafts;
       color+=vec3(.24,.33,.31)*torch;
     }else{
       color=mix(vec3(.095,.11,.061),vec3(.39,.32,.195),smoothstep(.12,1.35,broad));
       color*=.55+.58*grit+.18*noise(q*22.);
       color*=.65+.55*max(0.,dot(normalize(n),normalize(vec3(-.55,.9,.3))));
-      color*=vec3(.54,.91,.94)*day*(.55+.45*lightPool+.14*caustic)+vec3(.055,.105,.115);
+      color*=vec3(.54,.91,.94)*day*(.54+.5*shafts+.14*caustic)+vec3(.055,.105,.115);
       color+=vec3(.45,.44,.28)*torch*(.49+.43*grit);
       for(int i=0;i<3;i++){
         vec2 root=p.xz-logs[i].xy,stem=logs[i].zw-logs[i].xy;
@@ -89,6 +96,7 @@ export function createRiverbed(scene,world,waterColor){
   }
   const cover=createSubmergedCover(scene,height);
   uniforms.logs={value:cover.shade};
+  uniforms.openings={value:Array.from({length:5},()=>new T.Vector4(0,0,.1,0))};
   const floor=surface(false),ice=surface(true);
   // Sample the very triangles visible on screen, including small sand ridges.
   // Avoid repeated world coastline/noise queries for every swimmer.
@@ -154,6 +162,27 @@ export function createRiverbed(scene,world,waterColor){
       }`
   });
   const beam=new T.Mesh(beamGeometry,beamMaterial);scene.add(beam);
+  const rays=[beam];
+  for(let i=1;i<5;i++){const m=beam.clone();rays.push(m);scene.add(m);}
+  let refreshed=-1,station=null;
+  function openings(hole,all,t){
+    if(hole===station&&t>=refreshed&&t-refreshed<.33)return;
+    station=hole;refreshed=t;
+    const dist=h=>h.position.distanceToSquared(hole.position);
+    const nearby=[hole,...all.filter(h=>h!==hole&&dist(h)<100).sort((a,b)=>dist(a)-dist(b)).slice(0,4)];
+    rays.forEach((ray,i)=>{
+      const h=nearby[i],u=uniforms.openings.value[i];
+      if(!h){ray.visible=false;u.w=0;return;}
+      const x=h.position.x-hole.position.x,z=h.position.z-hole.position.z;
+      const light=(1-T.MathUtils.smoothstep(h.snow||0,.15,.86))*((h.tipUp||h.remoteTipUp) ? .08 : 1);
+      const radius=(h.diameter||180)/2000;
+      u.set(x,z,radius,light);
+      ray.visible=light>.02;
+      ray.position.set(x,0,z);
+      const width=(radius/.09)**.6*Math.sqrt(light);
+      ray.scale.set(width,.2-height(x,z),width);
+    });
+  }
   let seed=1;
   function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function build(origin){
@@ -201,7 +230,7 @@ export function createRiverbed(scene,world,waterColor){
     }
     grassGeo.attributes.position.needsUpdate=grassGeo.attributes.color.needsUpdate=true;
     grassGeo.computeVertexNormals();grassGeo.computeBoundingSphere();
-    cover.build(rand,depth,habitat.wood);
+    cover.build(rand,depth,habitat.wood,origin);
   }
   const dots=new T.BufferGeometry(),dust=new Float32Array((mobile?190:410)*3);
   for(let i=0;i<dust.length;i++)dust[i]=(rand()-.5)*6;
@@ -210,7 +239,7 @@ export function createRiverbed(scene,world,waterColor){
     opacity:.32,depthWrite:false,blending:T.AdditiveBlending}));
   scene.add(flecks);
   const silt=createSilt(scene);
-  return {build,height,update(t,day,lamp,murk,camera,actor,bait,dt,pixels){
+  return {build,height,openings,update(t,day,lamp,murk,camera,actor,bait,dt,pixels){
     camera.getWorldDirection(uniforms.beamDirection.value);
     const shade=uniforms.fishShadow.value;
     if(actor){

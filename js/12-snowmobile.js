@@ -1,3 +1,4 @@
+import {runningGear} from './107-weather-effects.js';
 import {frost} from './106-winter.js';
 import { utilityBody,utilityRunner,modernBody,instruments } from './72-snowmobile-body.js?v=fleet1';
 import { mobile,updateParkedModel } from './66-mobile.js';
@@ -453,6 +454,9 @@ export function createSnowmobileModel(scene, options = {}) {
   const kit={B,P,Q,L,T,R,beam:roundedBeam,loft:shell,tube:tubePath,primary,secondary,accent,lite};
   const {glass,yl,zl}=single?utilityBody(kit):modernBody(kit,edition?.id);
   const dashboard=instruments(kit,chassis,single,options.shadows!==false);
+  const pipeX=single?.42:.31;
+  B.between([pipeX*.76,.48,-1.07],[pipeX,.43,-1.34],.035,0x44464a,10);
+  B.between([pipeX,.43,-1.34],[pipeX,.43,-1.38],.032,0x17181a,10);
   const bodyMesh=new THREE.Mesh(B.build(),matBody);
   const paintMesh=new THREE.Mesh(P.build(),matPaint);
   const seatMesh=new THREE.Mesh(Q.build(),matSeat);
@@ -746,7 +750,7 @@ export function createSnowmobileModel(scene, options = {}) {
     riderArms.add(mitten);
     const palm = addPart(mitten, gloveGeometry, gloveMaterial);
     palm.scale.set(0.064, 0.061, 0.082);
-    const fingers = addPart(mitten, gloveGeometry, matBelt, 0, -0.040, 0.021);
+    const fingers = addPart(mitten, gloveGeometry, matBelt.clone(), 0, -0.040, 0.021);
     fingers.scale.set(0.056, 0.031, 0.057);
     const thumb = addPart(mitten, gloveGeometry, gloveMaterial, -side * 0.046, -0.027, 0.049);
     thumb.scale.set(0.030, 0.041, 0.047);
@@ -805,6 +809,7 @@ export function createSnowmobileModel(scene, options = {}) {
   const driver = new THREE.Vector3(0, 0.50, -0.60);
   let animTime = 0, armRefreshTime=0;
   const spray = createTrackSpray(scene, root);
+  const gearFX=options.world?runningGear(scene,root,matBelt,matLug,single):null;
   let suspensionHeight = 0, lastSteer=Infinity, lastSkin='', poseLean=0,posePitch=0,poseLift=0;
   function updateLamp(dt){
     const target=brakeOn?4.8:headlightOn?.32:.075;
@@ -884,6 +889,7 @@ export function createSnowmobileModel(scene, options = {}) {
     stepMotion(dt=.016,speed=0,surface={},throttle=0) {
       if(dt<=0)return;
       if(bulb&&root.visible)bulb.update(dt,headlightOn,engineRevs(speed,throttle));
+      gearFX?.step(dt,speed,throttle,surface.ice,options.world.state,!!surface.running);
       spray.update(dt,speed,{...surface,braking:brakeOn});
       animTime+=dt;
       if(riderArms.visible&&!specialSuit&&animTime>=armRefreshTime&&originals[0]?.visible){armRefreshTime=animTime+.35;updateRiderArms();}
@@ -898,7 +904,7 @@ export function createSnowmobileModel(scene, options = {}) {
     },
     dispose() {
       proArms.dispose();
-      spray.dispose();
+      spray.dispose();gearFX?.dispose();
       root.removeFromParent();
       bulb?.dispose();tailGlowMap.dispose();dashboard.map?.dispose();
       const geometries = new Set();
@@ -934,7 +940,7 @@ export function alignSnowmobileToGround(root, world, x, z, yaw, dt=0, steer=0) {
 export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePulse) {
   let edition=initialEdition,currentSkins;
   function assemble(value){
-    const sled=createSnowmobileModel(scene,{edition:value,readIdlePulse});
+    const sled=createSnowmobileModel(scene,{edition:value,readIdlePulse,world});
     sled.root.name='Snowmobile '+(value?.id||'rental');
     return sled;
   }
@@ -1063,7 +1069,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
     wheelieAngle=THREE.MathUtils.damp(wheelieAngle,
       admin&&wheelieHeld&&speed>2&&!drive.brake?70*Math.PI/180:0,3.2,dt);
     updatePose(dt);
-    model.stepMotion(dt,speed,{ice,factor,ground},drive.brake?0:drive.power);
+    model.stepMotion(dt,speed,{ice,factor,ground,running:true},drive.brake?0:drive.power);
   }
 
   reset();
