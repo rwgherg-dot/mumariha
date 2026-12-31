@@ -55,44 +55,53 @@ const defaults = { ...presets[mobile ? 'auto' : 'max'], brightness: 105, fov: 52
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
 const rate=[[0,'Каждый кадр'],[10,'10 Гц'],[15,'15 Гц'],[20,'20 Гц'],[30,'30 Гц']];
 const groups = [
-  ['Экран', [
-    ['scale', 'Разрешение 3D', { min: 35, max: 100, step: 5, unit: '%' }],
-    ['adaptive', 'Автонастройка FPS', toggle],
+  ['Разрешение 3D', [
+    ['adaptive', 'Режим', [[0,'Вручную'],[1,'Авто по FPS']]],
+    ['scale', 'Масштаб', { min: 35, max: 100, step: 5, unit: '%' }],
+    ['targetFPS','Цель для авто',[[0,'По экрану · до 120'],[24,'24 FPS'],[30,'30 FPS'],[45,'45 FPS'],[48,'48 FPS'],[60,'60 FPS'],[90,'90 FPS'],[120,'120 FPS']]],
+    ['pixels','Максимум пикселей',[[0,'Без лимита'],[400,'0,4 Мп'],[600,'0,6 Мп'],[900,'0,9 Мп'],[1200,'1,2 Мп'],[2000,'2 Мп']]],
+  ]],
+  ['Экран и частота кадров', [
     ['limit', 'Лимит FPS', [[0, 'Без лимита'], [30, '30'], [45, '45'], [60, '60'], [90, '90'], [120, '120']]],
     ['counter', 'Счётчик FPS', toggle],
     ['brightness', 'Яркость', { min: 60, max: 160, step: 5, unit: '%' }],
     ['fov', 'Угол обзора', { min: 40, max: 90, step: 1, unit: '°' }],
   ]],
-  ['Плавность и память', [
-    ['targetFPS','Цель FPS',[[0,'По экрану · до 120'],[24,'24 FPS'],[30,'30 FPS'],[45,'45 FPS'],[48,'48 FPS'],[60,'60 FPS'],[90,'90 FPS'],[120,'120 FPS']]],
-    ['pixels','Лимит пикселей 3D',[[0,'Без лимита'],[400,'0,4 Мп'],[600,'0,6 Мп'],[900,'0,9 Мп'],[1200,'1,2 Мп'],[2000,'2 Мп']]],
-    ['stream','Дальние участки за кадр',[[1,'1'],[2,'2'],[3,'3'],[6,'6'],[0,'Без лимита']]],
-    ['relief','Детальный рельеф',[[45,'45 м'],[65,'65 м'],[95,'95 м'],[125,'125 м']]],
-    ['textures',mobile?'Текстуры льда':'Текстуры снега и льда',[[0,'Лёгкие'],[1,'Полные 1K']]],
-    ['liveSonar','Экран эхолота на льду',[[0,'Только панель'],[1,'Дублировать в 3D']]],
-  ]],
-  ['Окружение', [
+  ['Обзор и лес', [
+    ['distance', 'Дальность обзора', { min: 200, max: 2000, step: 100, unit: ' м' }],
     ['woods','Дальность леса',[[0,'По обзору'],[150,'150 м'],[300,'300 м'],[500,'500 м'],[800,'800 м']]],
+    ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
     ['nearTrees','Детальные ели вблизи',toggle],
-    ['tracks','Следы ботинок',[[0,'Выкл.'],[300,'300'],[750,'750'],[1500,'1 500'],[3500,'3 500']]],
-    ['npcRange','Видимость рыбаков базы',[[0,'По обзору'],[65,'65 м'],[120,'120 м'],[200,'200 м']]],
-    ['npcHz','Анимация рыбаков',rate],
+  ]],
+  ['Снегопад', [
+    ['snowQuality', 'Качество снега', SNOW_QUALITY.map((label,i)=>[i,label])],
+    ['snow', 'Количество снежинок', { min: 0, max: 100, step: 5, unit: '%' }],
     ['distantFlakes','Дальний снегопад',toggle],
     ['litSnow','Снежинки в свете фар',toggle],
   ]],
-  ['Освещение', [
-    ['villageLights','Освещение базы',[[0,'Только вывески'],[1,'Основное'],[2,'Полное']]],
-    ['shadowHz','Обновление теней',rate],
-  ]],
-  ['Мир', [
-    ['shaders', 'Шейдеры', [[0, 'Выкл.'], [1, 'Сияние'], [2, 'Ультра']]],
-    ['extreme', 'Эффекты «Экстрим»', toggle],
-    ['distance', 'Дальность', { min: 200, max: 2000, step: 100, unit: ' м' }],
-    ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
-    ['snowQuality', 'Снег', SNOW_QUALITY.map((label,i)=>[i,label])],
-    ['snow', 'Количество снежинок', { min: 0, max: 100, step: 5, unit: '%' }],
+  ['Лёд и рельеф', [
+    ['textures',mobile?'Текстуры льда':'Текстуры снега и льда',[[0,'Лёгкие'],[1,'Полные 1K']]],
     ['detail', 'Рельеф льда и снега', toggle],
+    ['relief','Дальность детализации',[[45,'45 м'],[65,'65 м'],[95,'95 м'],[125,'125 м']]],
+    ['tracks','Следы ботинок',[[0,'Выкл.'],[300,'300'],[750,'750'],[1500,'1 500'],[3500,'3 500']]],
+    ['stream','Загрузка участков за кадр',[[1,'1'],[2,'2'],[3,'3'],[6,'6'],[0,'Без лимита']]],
+  ]],
+  ['Свет и тени', [
+    ['villageLights','Освещение базы',[[0,'Только вывески'],[1,'Основное'],[2,'Полное']]],
+    ['shadows', 'Качество теней', [[0, 'Выкл.'], [512, 'Низкое'], [1024, 'Среднее'], [2048, mobile?'Высокое · до 1024':'Высокое']]],
+    ['shadowHz','Обновление теней',rate],
     ['reflections', 'Отражения неба', toggle],
+  ]],
+  ['Качество изображения', [
+    ['aa', 'Сглаживание MSAA', toggle],
+    ['filtering', 'Чёткость текстур вдали', [[1, '1×'], [2, '2×'], [4, '4×'], [8, '8×']]],
+    ['shaders', 'Эффекты освещения', [[0, 'Выкл.'], [1, 'Сияние'], [2, 'Ультра']]],
+    ['extreme', 'Эффекты «Экстрим»', toggle],
+  ]],
+  ['Рыбаки и эхолот', [
+    ['npcRange','Видимость рыбаков базы',[[0,'По обзору'],[65,'65 м'],[120,'120 м'],[200,'200 м']]],
+    ['npcHz','Анимация рыбаков',rate],
+    ['liveSonar','Экран эхолота на льду',[[0,'Только панель'],[1,'Дублировать в 3D']]],
   ]],
   ['Супер экстрим', [
     ['cinematic', 'Северная зима', toggle],
@@ -108,11 +117,6 @@ const groups = [
     ['portrait', 'Формат кадра', [[0,'Весь экран'],[1,'Вертикальный 9:16']]],
     ['focus', 'Фокус по центру', [[0,'Выкл.'],[1,'Мягкий'],[2,'Портретный']]],
   ]],
-  ['Качество изображения', [
-    ['shadows', 'Тени', [[0, 'Выкл.'], [512, 'Низкие'], [1024, 'Средние'], [2048, mobile?'Высокие · до 1024':'Высокие']]],
-    ['aa', 'Сглаживание MSAA', toggle],
-    ['filtering', 'Фильтрация текстур', [[1, 'Обычная'], [2, '2×'], [4, '4×'], [8, '8×']]],
-  ]],
 ];
 
 export function createGraphics(onChange) {
@@ -121,6 +125,9 @@ export function createGraphics(onChange) {
   const controls = find('graphics-controls');
   const counter = find('graphics-fps');
   const status = find('graphics-status');
+  const resolution = find('graphics-resolution');
+  const resolutionHint = find('graphics-resolution-hint');
+  const nativeButton = find('graphics-native');
   const settings = { ...defaults };
   const fields = [];
   const filmCamera = createFilmCamera();
@@ -186,7 +193,8 @@ export function createGraphics(onChange) {
       const row = document.createElement('div');
       row.className = 'graphics-row';
       const label = document.createElement('label');
-      label.textContent = name;
+      const caption = document.createTextNode(name);
+      label.append(caption);
       const select = Array.isArray(spec);
       const input = document.createElement(select ? 'select' : 'input');
       input.id = label.htmlFor = 'graphics-' + key;
@@ -206,6 +214,7 @@ export function createGraphics(onChange) {
       }
       input.addEventListener('change', () => {
         settings[key] = Number(input.value);
+        if(key==='adaptive')manualMode=!settings.adaptive;
         if (key==='cinematic' && settings.cinematic) {
           settings.extreme=1;
           settings.shaders ||= presets.super.shaders;
@@ -218,7 +227,8 @@ export function createGraphics(onChange) {
         if (key in cinemaDefaults && key !== 'cinematic') {
           input.disabled = !settings.cinematic || (!settings.shaders && ['sharp','bloom','shafts','focus'].includes(key));
         }
-        if(key==='targetFPS')input.disabled=!settings.adaptive;
+        if(key==='targetFPS'||key==='pixels')row.hidden=input.disabled=!settings.adaptive;
+        if(key==='scale')caption.data=settings.adaptive?'Макс. масштаб':'Масштаб';
         if(key==='shadowHz')input.disabled=!settings.shadows;
         if(key==='nearTrees')input.disabled=!settings.detail||settings.trees<(mobile?90:75);
         if(key==='distantFlakes')input.disabled=!settings.snowQuality||!settings.snow;
@@ -233,6 +243,7 @@ export function createGraphics(onChange) {
   }
 
   if (!settings.extreme) settings.cinematic = 0;
+  let manualMode=!settings.adaptive && saved?.manualMode===true;
   const initialAA = settings.aa;
   const budget=createFrameBudget();
   document.addEventListener('visibilitychange',()=>{
@@ -243,10 +254,9 @@ export function createGraphics(onChange) {
   const previousView=new Quaternion();
   const shadowView={padding:0,shadowRadius:96};
   // This layer never gets serialized or fed back into a preset.
-  const runtime=Object.create(settings);
+  let runtime=Object.create(settings);
   let nextShadow=0,viewAt=0,motionUntil=0,appliedLevel=-1,appliedMotion=false;
-  // Emergency fallback also covers saved manual profiles. It never writes
-  // to storage, recompiles materials or changes the simulation time step.
+  // Emergency reductions belong exclusively to automatic mode.
   let rescue=false,slowFrames=0,stableMs=0,rescues=0;
   let drawGap=0,lastFps=0,lastWorst=0,worst=0,lastDraw=0;
   let manual=saved?.beforeAuto;
@@ -269,7 +279,7 @@ export function createGraphics(onChange) {
     viewAt=now;
     const riding=game.transport.mode()==='driver' &&
       (Math.abs(game.transport.getVehicleThrottle())>.08 || Math.abs(game.transport.getVehicleSpeed())>.45);
-    const moving=(mobile||settings.adaptive) && (riding || now<motionUntil);
+    const moving=riding || now<motionUntil;
     runtime.targetFPS=budget.target(settings);
     if(appliedLevel===level && moving===appliedMotion)return;
     const wasLevel=appliedLevel;
@@ -289,11 +299,16 @@ export function createGraphics(onChange) {
   }
   let nextDraw = 0, lastScreen, sampleStart = 0, frames = 0, covered = false;
   function refresh() {
-    preset.value = Object.keys(presets).find(name =>
+    const match = Object.keys(presets).find(name =>
       Object.entries(presets[name]).every(([key, value]) => settings[key] === value)
-    ) || 'custom';
+    );
+    preset.value = manualMode ? 'custom' : match || (settings.adaptive?'custom-auto':'custom');
     preset.querySelector('[value=restore]').hidden=!manual;
     for (const sync of fields) sync();
+    nativeButton.disabled=!settings.adaptive && settings.scale===100;
+    resolutionHint.textContent=settings.adaptive
+      ? 'Авто меняет разрешение и детализацию ради FPS. Кнопка «100% экрана» отключает автоматику.'
+      : 'Масштаб зафиксирован на '+settings.scale+'%. При падении FPS игра его не снизит.';
     counter.hidden = !settings.counter;
     status.textContent = !persistent ? 'Браузер не сохранил настройки. Изменения действуют до перезагрузки.'
       : postKey && settings.shaders && !post ? 'HDR недоступен на этом устройстве. Игра продолжит работу без постобработки.'
@@ -308,7 +323,7 @@ export function createGraphics(onChange) {
     if (settings.snowQuality === 3 && settings.snow > 0) status.textContent += ' Снег «Экстрим» повышает нагрузку на GPU.';
   }
   function commit(counterOnly=false) {
-    try { localStorage.setItem(storageKey, JSON.stringify({...settings,fpsHudVersion:1,beforeAuto:manual})); persistent = true; }
+    try { localStorage.setItem(storageKey, JSON.stringify({...settings,manualMode,fpsHudVersion:1,beforeAuto:manual})); persistent = true; }
     catch { persistent = false; }
     if(counterOnly){refresh();return;}
     budget.reset();
@@ -322,11 +337,20 @@ export function createGraphics(onChange) {
     if(preset.value==='auto' && Object.entries(presets.auto).some(([k,v])=>settings[k]!==v)){
       manual=Object.fromEntries(Object.keys(presets.auto).map(k=>[k,settings[k]]));
     }
+    manualMode=preset.value==='custom';
+    if(manualMode)settings.adaptive=0;
     const profile=preset.value==='restore'?manual:presets[preset.value];
     if(profile)restoreQuality(profile);
     commit();
   });
+  nativeButton.addEventListener('click',()=>{
+    manualMode=true;
+    settings.adaptive=0;
+    settings.scale=100;
+    commit();
+  });
   find('graphics-reset').addEventListener('click', () => {
+    manualMode=false;
     Object.assign(settings, defaults);
     commit();
   });
@@ -336,14 +360,13 @@ export function createGraphics(onChange) {
     terrainMs:0,
     antialias: Boolean(initialAA),
     get portrait() { return Boolean(settings.cinematic && settings.portrait); },
-    report(canvas) {
+    report() {
       const reading=lastFps?lastFps+' FPS · самый долгий кадр за интервал '+lastWorst+' мс\n':'';
-      const fallback=rescues?'Защита от зависаний · '+rescues+(rescue?' (активна)':'')+'\n':'';
-      return reading+fallback+(settings.adaptive?'Цель '+budget.target(settings)+' FPS · снижение нагрузки '+budget.level+'/5':'Автонастройка выключена')+
-        ' · 3D '+canvas.width+' × '+canvas.height;
+      const fallback=rescues?'Срабатываний защиты за сеанс · '+rescues+(rescue?' (активна)':'')+'\n':'';
+      return reading+fallback+(settings.adaptive?'Цель '+budget.target(settings)+' FPS · снижение нагрузки '+budget.level+'/5':'Автонастройка выключена');
     },
     adapt(now, screen) {
-      if(screen!=='playing'||document.hidden)return false;
+      if(!settings.adaptive||screen!=='playing'||document.hidden)return false;
       if(mobile && drawGap>0){
         slowFrames=drawGap>120?slowFrames+1:0;
         if(!rescue && (slowFrames>=2 || drawGap>=700)){
@@ -359,19 +382,25 @@ export function createGraphics(onChange) {
           return true;
         }
       }
-      return !!settings.adaptive && budget.step(now,settings);
+      return budget.step(now,settings);
     },
-    pixelRatio(width, height) {
-      const native = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
+    pixelRatio(width, height, reading=false) {
+      // 100% is one rendered pixel per device pixel, including high-DPI phones.
+      const requested=(window.devicePixelRatio||1)*settings.scale/100;
+      if(!settings.adaptive)return requested;
       const cap=settings.pixels?Math.sqrt(settings.pixels*1000/(width*height)):Infinity;
-      const requested = Math.min(cap,native * settings.scale / 100);
-      if(rescue)return Math.min(requested,Math.sqrt(300000/(width*height)),native*.42);
-      if (!settings.adaptive) return requested;
-      const pixelBudget = mobile ? 1200000 : 3700000;
-      const peak = Math.min(requested, Math.sqrt(pixelBudget / (width * height)));
-      return Math.min(peak, Math.max(native * .35, peak * budget.scale));
+      const peak=Math.min(requested,cap);
+      if(reading)return peak;
+      return rescue?Math.min(peak*budget.scale,Math.sqrt(300000/(width*height))):peak*budget.scale;
+    },
+    showResolution(width,height) {
+      const value=width+' × '+height+' пикс.';
+      if(resolution.textContent!==value)resolution.textContent=value;
     },
     apply({ renderer, world, camera, sonar, snowTracks, npc }) {
+      // Discard all transient overrides, including those from an earlier auto profile.
+      runtime=Object.create(settings);
+      runtime.targetFPS=settings.adaptive?budget.target(settings):settings.limit||60;
       sonar.setMirror(settings.liveSonar);
       snowTracks.setFootLimit(settings.tracks);
       npc.applyGraphics(settings);
@@ -395,7 +424,7 @@ export function createGraphics(onChange) {
       const filming = cleanView && settings.cinematic;
       const now = performance.now();
       const view = inspection || filmCamera(game, filming ? settings.film : 0, now);
-      adjustWork(game,view,now);
+      if(settings.adaptive)adjustWork(game,view,now);
       const shadows=renderer.shadowMap;
       shadows.autoUpdate=!runtime.shadowHz;
       if(settings.shadows && runtime.shadowHz && now>=nextShadow){

@@ -137,6 +137,7 @@ const graphics = createGraphics(() => {
   if (!game) return;
   graphics.apply(game);
   resize();
+  if(screen==='graphics')updateFrameReport();
 });
 let screen = 'site';
 const rodControls=createRodControls(storage,()=>game,ui.toast,()=>{
@@ -183,12 +184,13 @@ function resize() {
   canvas.style.width = portrait ? width + 'px' : '';
   canvas.style.height = portrait ? height + 'px' : '';
   canvas.style.margin = portrait ? 'auto' : '';
-  const scale = graphics.pixelRatio(width, height);
-  const ratio = screen==='cafe'?Math.max(scale,Math.min(1,Math.sqrt(1500000/(width*height)))):scale;
+  const ratio = graphics.pixelRatio(width, height, screen==='cafe');
   if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)
       || game.renderer.getPixelRatio() !== ratio) {
     game.renderer.setDrawingBufferSize(width, height, ratio);
   }
+  const gl=game.renderer.getContext();
+  graphics.showResolution(gl.drawingBufferWidth,gl.drawingBufferHeight);
   game.world.setViewportHeight(canvas.height);
   game.camera.aspect = width / height;
   game.camera.updateProjectionMatrix();
@@ -218,6 +220,11 @@ function recordStall(total,simulation,render,gap,terrain,worldMs,rideMs,trackMs,
     peakStall=breakdown+'\nИгра целиком · '+Math.round(simulation)+' мс · отрисовка · '+Math.round(render)+' мс · пауза между кадрами · '+Math.round(gap)+' мс';
   }
   lastStall='Последняя задержка · '+Math.round(total)+' мс\n'+breakdown+'\nИгра · '+Math.round(simulation)+' мс\nВызов отрисовки · '+Math.round(render)+' мс\nМежду кадрами · '+Math.round(gap)+' мс';
+}
+function updateFrameReport() {
+  find('frame-report').textContent=graphics.report()+'\n\n'+(stalls
+    ? 'За сеанс · '+stalls+' задержек от 100 мс. Максимум · '+Math.round(slowest)+' мс\n'+peakStall+'\n\n'+lastStall
+    : 'За сеанс не было задержек от 100 мс во время игры.');
 }
 let actionsReturn='playing';
 function changeScreen(next) {
@@ -249,9 +256,7 @@ function changeScreen(next) {
     || (next === 'market' && marketReturn === 'pause');
   root.classList.toggle('menu-background', menuBackground);
   frameEnd=0;
-  if(next==='graphics')find('frame-report').textContent=graphics.report(canvas)+'\n\n'+(stalls
-    ? 'За сеанс · '+stalls+' задержек от 100 мс. Максимум · '+Math.round(slowest)+' мс\n'+peakStall+'\n\n'+lastStall
-    : 'За сеанс не было задержек от 100 мс во время игры.');
+  if(next==='graphics')updateFrameReport();
   const readingChanged=(screen==='cafe')!==(next==='cafe');
   screen = next;
   if(readingChanged)resize();

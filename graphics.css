@@ -52,6 +52,33 @@
   text-align:left;
 }
 #graphics-screen output {font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+#game #overlay #graphics-screen .graphics-row[hidden] {display:none}
+#game #graphics-screen .resolution-bar {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:4px 12px;
+  padding:0 0 12px;
+  border-bottom:1px solid var(--edge);
+}
+#graphics-screen .resolution-bar>div {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:2px 12px;
+  color:#ccc;
+  font-size:14px;
+}
+#graphics-resolution {font-size:clamp(16px,2.4vmin,22px);color:#fff}
+#game #overlay #graphics-native {min-height:38px;padding:6px 12px;white-space:nowrap;font-size:14px}
+#game #overlay #graphics-resolution-hint {
+  grid-column:1/-1;
+  margin:0;
+  color:#c8c8c8;
+  font-size:clamp(12px,1.8vmin,15px);
+  line-height:1.35;
+}
+#game #graphics-screen .graphics-row:has(:disabled) label {opacity:.55}
 #game #graphics-screen .graphics-row select {
   min-height:36px;
   padding:6px 9px;
@@ -65,7 +92,7 @@
   width:100%;
   min-width:0;
   touch-action:pan-y;
-  accent-color:#353433;
+  accent-color:#e8e8e8;
 }
 #game #graphics-status {font-size:13px;margin:0;text-align:center;line-height:1.3}
 #graphics-fps {
@@ -89,6 +116,8 @@
   #game #graphics-screen .graphics-row select {min-height:33px;font-size:13px;padding:5px}
   #game #graphics-status {font-size:11px}
   #graphics-screen legend {font-size:13px}
+  #game #graphics-screen .resolution-bar {padding-bottom:6px}
+  #game #overlay #graphics-native {font-size:13px;padding:5px 9px;min-height:34px}
 }
 @media (max-width:480px) {
   #graphics-fps {top:calc(48px + env(safe-area-inset-top))}
