@@ -250,6 +250,26 @@ export function createSnowfall(scene,shelter=null,lake=null) {
   let farFlakes=true,litSnow=true;
   let flakeBudget=1,visualBudget=1;
   let scanAt=-Infinity, candidates=[];
+  // The lodge already owns its fixtures when snowfall is built. Vehicle
+  // beams and portable lamps join the scene later. Track those changes once
+  // instead of walking every visible tree, vehicle and building per scan.
+  const spots=new Set();
+  function register(node){
+    if(node.isSpotLight){spots.add(node);scanAt=-Infinity;}
+  }
+  function unregister(node){
+    if(spots.delete(node))scanAt=-Infinity;
+  }
+  function visibleLamp(node){
+    for(let parent=node;parent;parent=parent.parent){
+      if(!parent.visible)return false;
+      if(parent===scene)return true;
+    }
+    return false;
+  }
+  scene.traverse(register);
+  scene.addEventListener('childadded',({child})=>child.traverse(register));
+  scene.addEventListener('childremoved',({child})=>child.traverse(unregister));
   // Pick up a warming headlight without waiting for the next periodic scan.
   scene.addEventListener('headlight-on',()=>{scanAt=-Infinity;});
   const position=new THREE.Vector3(), target=new THREE.Vector3();
@@ -258,18 +278,18 @@ export function createSnowfall(scene,shelter=null,lake=null) {
     if(time<scanAt || time-scanAt>.65){
       scanAt=time;
       const lights=[];
-      scene.traverseVisible(node=>{
-        if(!node.isSpotLight || !node.intensity || !node.distance) return;
+      for(const node of spots){
+        if(!node.intensity || !node.distance || !visibleLamp(node))continue;
         node.getWorldPosition(position);
         const d=position.distanceToSquared(camera.position);
         if(d<48*48)lights.push({node,d});
-      });
+      }
       lights.sort((a,b)=>a.d-b.d);
       candidates=lights.slice(0,3).map(entry=>entry.node);
     }
     for(let i=0;i<3;i++){
       const lamp=candidates[i];
-      if(!lamp?.visible || lamp.intensity<=0){common.lampPosition.value[i].w=0;continue;}
+      if(!lamp || lamp.intensity<=0 || !visibleLamp(lamp)){common.lampPosition.value[i].w=0;continue;}
       lamp.getWorldPosition(position);lamp.target.getWorldPosition(target);
       common.lampPosition.value[i].set(position.x,position.y,position.z,Math.min(42,lamp.distance));
       target.sub(position).normalize();

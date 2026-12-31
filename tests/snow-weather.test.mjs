@@ -1,15 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { sampleWeather, snowOptics, normalizeWeatherOverride, weatherLabel } from '../js/51-weather.js';
 import * as THREE from '../assets/vendor/three.module.min.js';
 
-// The game imports Three through the browser import map. Resolve the same
-// vendored module explicitly for this dependency-free Node test.
-const file = new URL('../js/52-snowfall.js',import.meta.url);
-const vendor = new URL('../assets/vendor/three.module.min.js',import.meta.url);
-const source = (await readFile(file,'utf8')).replace("from 'three'", "from '"+vendor.href+"'");
-const {createSnowfall,snowDrawCount} = await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+import {createSnowfall,snowDrawCount} from "../js/52-snowfall.js";
 
 test('weather independently supports calm snow, dry high wind and blizzards',()=>{
   const calm=sampleWeather(10,{snow:90,wind:0});
@@ -85,4 +79,35 @@ test('real Three scene shares GPU uniforms, changes density without allocating g
   assert.ok(volumes.every((m,i)=>!m.visible&&m.geometry.attributes.position.array===arrays[i]));
   effect.reset();effect.setSnowAmount(100,3);effect.updateSnow(.016,camera,sampleWeather(15,{snow:0,wind:25}),15,1);
   assert.ok(volumes.every(m=>!m.visible));
+});
+
+test('snow follows moving lights, hidden fixtures and replacements without rescanning scenery',t=>{
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+  const lodge=new THREE.Group(),fixture=new THREE.SpotLight(0xffffff,4,12);
+  lodge.add(fixture);
+  scene.add(lodge);
+  const snow=createSnowfall(scene);
+  const visits=t.mock.method(scene,'traverseVisible');
+  const weather=sampleWeather(0,{snow:90,wind:0});
+  const lamps=scene.children.find(o=>o.isPoints).material.uniforms.lampPosition.value;
+  function step(){
+    snow.updateSnow(.016,camera,weather,1,1);
+    return lamps.map(l=>l.w);
+  }
+  assert.deepEqual(step(),[12,0,0]);
+  const light=new THREE.SpotLight(0xffffff,3,30);
+  light.position.x=4;
+  scene.add(light);
+  assert.deepEqual(step(),[12,30,0]);
+  light.position.x=6;
+  step();
+  assert.equal(lamps[1].x,6);
+  lodge.visible=false;
+  assert.deepEqual(step(),[0,30,0]);
+  scene.remove(lodge,light);
+  assert.deepEqual(step(),[0,0,0]);
+  lodge.visible=true;
+  scene.add(lodge);
+  assert.deepEqual(step(),[12,0,0]);
+  assert.equal(visits.mock.callCount(),0);
 });
