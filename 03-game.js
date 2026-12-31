@@ -1,3 +1,4 @@
+import {notebook,shutter,capture} from './js/104-notebook.js';
 import {createFrostBreath} from './js/103-frost-breath.js?v=lake2';
 import { createRodControls } from './js/97-rod-controls.js?v=swim1';
 import {touchHoleAction,catchAction,walkingAction,lessonSteps,bearingToSled} from './js/71-guidance.js?v=swim1';
@@ -473,6 +474,7 @@ function buildGame() {
       if (event.type === 'hole') game?.network?.shareHole(event.hole);
       if (event.type === 'hole-cleared') game?.network?.shareSnowClear(event.hole);
       if (event.type === 'landed' && event.fish) {
+        event.fish.sky=world.state.label;
         catchView.show(event.fish,world.state.time,storage.state.species[event.fish.id]);
         changeScreen('specimen');
       }
@@ -856,6 +858,7 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
 
   if(phase==='holding'){
     const target=catchAction(state,nearSled);
+    target.feed={code:'F8',label:'Фото'};
     if(!state.seated&&!nearSled)target.bearing=bearingToSled(player.position,player.getForward(game.forward),gear);
     return target;
   }
@@ -863,6 +866,7 @@ function touchAction(state, trader, gear=game.equipment.state, nearSled=game.equ
     return { code: 'DrillTurn', label: 'Бурить', secondary: { code: 'CancelDrill', label: 'Отменить' } };
   }
   if (phase === 'clearing' || state.landing) return null;
+  if(state.lip)return {code:'KeyE',label:state.lip.turn<1?'Завести головой':state.lip.heavy?'Багорик':'Поднять'};
   if (phase === 'reeling') return { code: 'Space', label: state.handPull!=null?'Потянуть':'Подматывать' };
   if (phase === 'waiting' || phase === 'bite') {
     return {
@@ -978,7 +982,8 @@ const actions = {
   Digit0: () => game.sonar.adjust('sound'),
   KeyY: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,false)),
   KeyU: () => ui.toast(game.campLights.use(game.player,game.camera,game.fishing.state,true)),
-  KeyE: interact,
+  F8:()=>shutter(game,ui.toast),
+  KeyE: ()=>game.fishing.frameState.lip?game.fishing.turnHead():interact(),
   KeyF: cast,
   KeyZ: () => game.fishing.adjustDepth(),
   ArrowUp: () => game.fishing.adjustDepth(1),
@@ -1188,6 +1193,8 @@ find('tutorial-next').addEventListener('click', () => {
   else { tutorialIndex++; updateTutorial(); }
 });
 find('pause-actions').addEventListener('click', () => changeScreen('actions'));
+find('soundings').onclick=find('survey-open').onclick=()=>notebook(game);
+find('album').onclick=()=>notebook(game,true);
 find('journal').addEventListener('click', () => openJournal('pause'));
 find('fish').addEventListener('click', () => openFish('pause'));
 find('forecast-method').addEventListener('change',()=>refreshForecast());
@@ -1462,7 +1469,7 @@ function frame(now) {
       driving:mode==='driver'&&!game.helicopter.active,
     },transport.getRenderRoster());
     const trackMs=playing?performance.now()-tracksStart:0;
-    game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active);
+    game.campLights.update(player,camera,Boolean(transport.mode()) || game.helicopter.active,weather.snowfall);
     const drawStart=playing?performance.now():0;
     // Limit GPU work only. Never skip controls, bites or network updates.
     graphics.terrainMs=0;
@@ -1472,6 +1479,7 @@ function frame(now) {
       if (screen === 'specimen') game.catchView.draw(renderer, now);
       else {
         graphics.render(game,root.classList.contains('clean-view'),screen==='cafe'?cafeReader.camera(now,camera):null);
+        if(playing)capture(game);
       }
     }
     if(playing&&screen==='playing'&&!document.hidden){

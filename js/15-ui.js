@@ -362,6 +362,7 @@ export function createUI(document,adjustDrag=()=>{}) {
       else if(!full) suppress=true;
       hint='';
     }
+    if(!isTouch&&phase==='holding')hint=(hint||'')+' · F8 — фото';
     if(isTouch&&phase==='holding'){
       headline=fishing.heldFish?.name||'Улов';
       if(!full&&context.nearSled&&!seated)hint='';
@@ -370,7 +371,13 @@ export function createUI(document,adjustDrag=()=>{}) {
       if(full)headline='Забрось снасть или поставь жерлицу';
       else suppress=true;
     }
-    if(full&&phase==='reeling'&&!strain&&!fishing.landing&&Math.abs(fishing.fishSide)>.35){
+    if(fishing.lip){
+      const lip=fishing.lip;
+      headline=lip.turn<1?'Рыба поперёк лунки · '+Math.round(lip.turn*100)+'%':'Голова в лунке';
+      hint=lip.turn<1?(isTouch?'Веди джойстик ':'Веди удочку ')+(lip.side>0?'влево':'вправо'):lip.heavy?(isTouch?'Подбери багориком':'E · Багорик'):'Подъём';
+      suppress=false;
+    }
+    if(!fishing.lip&&full&&phase==='reeling'&&!strain&&!fishing.landing&&Math.abs(fishing.fishSide)>.35){
       const left=fishing.fishSide>0;
       hint+=(isTouch?' · Джойстик '+(left?'влево':'вправо'):' · '+(left?'A  Влево':'D  Вправо'));
     }

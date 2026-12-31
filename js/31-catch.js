@@ -65,7 +65,7 @@ export function createCatchView() {
     label('place','Мумариха  ·  '+clock);
     const info=panel.querySelector('dl');
     info.replaceChildren();
-    for(const [name,value] of [['Способ',method],['Снасть',tackle],['Приманка',bait],
+    for(const [name,value] of [...(fish.mark?[['Примета',fish.mark]]:[]),['Способ',method],['Снасть',tackle],['Приманка',bait],
       ['Глубина поклёвки',number.format(Math.round(fish.hookDepth*10)/10)+' м'],['Вываживание',fish.fightSeconds+' с']]) {
       const pair=document.createElement('div'), term=document.createElement('dt'), data=document.createElement('dd');
       term.textContent=name;data.textContent=value;pair.append(term,data);info.append(pair);

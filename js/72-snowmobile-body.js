@@ -122,6 +122,11 @@ export function utilityBody(kit){
   P.geo(loft([[-.167,.344,.555,.727],[-.101,.428,.544,.742],[.184,.46,.512,.735],
     [.724,.453,.484,.715],[1.146,.421,.481,.696],[1.295,.35,.504,.679],[1.32,.291,.555,.662]],.31,20,2),ivory);
   for(const s of [-1,1]){
+    // Straight longitudinal stiffeners along the long twin-track tunnel.
+    B.box(.022,.082,1.67,chin,[s*.439,.508,-.46]);
+    P.box(.024,.022,1.66,ivory,[s*.451,.522,-.46]);
+    if(!lite)for(let k=0;k<8;k++)
+      B.cyl(.009,.009,.009,6,metal,[s*.464,.49,-1.216+k*.209],[0,0,PI/2]);
     // Rear deck ribs and steel step with rubber inserts.
     B.box(.03,.062,1.18,rubber,[s*.456,.567,-.744]);
     B.box(.166,.033,1.07,metal,[s*.487,.58,-.593]);
@@ -176,6 +181,8 @@ export function utilityBody(kit){
     B.between([x,.9-d,1.358],[x,.9+d,1.358],.002,alloy,4);
   }
   cruiserSeat(kit,true);
+  // Long, low seat box below the cushion and behind the hood.
+  B.geo(loft([[-1.24,.249,.755,.84],[-1.16,.268,.734,.868],[-.42,.235,.73,.856],[-.14,.206,.725,.833]],.16,16,2),graphite);
   stern(kit,true);
   B.between([-.41,.857,-1.368],[.41,.857,-1.368],.015,steel,8);
   // Vented side of the wrapped lamp fairing, heavy rubber windscreen seal.
@@ -345,6 +352,8 @@ function tunnel(kit,style){
     [-.418,.264,.44,.796],[.16,.253,.347,.829],[.54,.228,.39,.749]],.19,16,2),metal);
   for(const s of [-1,1]){
     const x=s*.271;
+    // Raised edge on the tunnel running from the saddle to the tail.
+    tube([[x,.712,-1.45],[x,.774,-1.28],[x,.791,-.78],[s*.30,.77,-.44]],.013,steel,B,10);
     P.geo(strip([[x,.664,-1.376],[x,.562,-.837],[x,.513,-.311]],
       [[x,.714,-1.376],[x,.657,-.837],[x,.524,-.311]],s<0),primary);
     tube([[x,.713,-1.43],[x,.748,-.92],[x,.75,-.581],[x,.735,-.333]],.012,ink,B,10);

@@ -223,6 +223,13 @@ export function createHoleFish(smallFish,pikeFish){
       let x=radius*sin(beat)+.14*f.direction;
       let z=-.34-.18*cos(beat)-.077*(f.i%3);
       let look;
+      if(hole.fedUntil>performance.now()&&escape<.01&&!['pike','zander','burbot'].includes(f.fish.id)){
+        const gather=smoothstep((performance.now()-hole.fedFrom)/1000,-57+f.i*6,7+f.i*6);
+        x+=(.23*sin(beat)-x)*gather;
+        z+=(.24*cos(beat)-z)*gather;
+        y+=(-bottom+.10+.048*(1+sin(beat*4))-y)*gather;
+        if(gather>.65)look=Math.atan2(z,-x);
+      }
       if(escape>.01){
         x+=escape*f.direction*(1.85+.22*(f.i%3));z-=escape*1.13;
         y=Math.min(-.16,y+.35*escape);

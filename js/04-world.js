@@ -1,3 +1,5 @@
+import {createFlurries} from './106-winter.js';
+import {bottomHabitat} from './105-lake.js';
 import { mobile } from './66-mobile.js';
 import { createMappedForest } from './58-mapped-forest.js?v=travel29';
 import { createCinematicWinter, polarSky, polarNight, polarDepth } from './55-cinematic-winter.js?v=mobilePerf2';
@@ -1105,6 +1107,7 @@ export function createWorld(scene) {
   const parkingYaw=lodgePlan.parking.yaw;
 
   const woodland=createMappedForest(scene,baseCamp,surfaceHeight,shoreDistance,area,noise);
+  const winterAir=createFlurries(scene,woodland,surfaceHeight);
   addShoreDetails(scene, baseCamp, surfaceHeight);
   const snowEffect = createSnowfall(scene,baseCamp.cafeShelter,{
     outline:waterOutline, bore:snowCover.bore, shoreDistance,
@@ -1379,7 +1382,9 @@ export function createWorld(scene) {
     trackHeight(x,z){return terrainHeight(x,z)+.014;},
     depthAt(x, z) {
       const offshore = Math.max(0, -shoreDistance(x, z));
-      return 1.65 + Math.min(9.5, offshore * 0.047) + 1.1 * noise(x * 0.018, z * 0.013);
+      const channel=bottomHabitat(x,z);
+      return 1.65 + Math.min(8.5, offshore * 0.043) + 1.1 * noise(x * 0.018, z * 0.013)
+        + THREE.MathUtils.smoothstep(offshore,3,36)*channel.relief;
     },
     prepareLighting:baseCamp.prepareLighting,
     parkingYaw,parkingCapacity:lodgeParkingCount,
@@ -1397,6 +1402,7 @@ export function createWorld(scene) {
       sky.position.copy(camera.position);
       updateWeather(dt, camera,visitors);
       woodland.update(camera,dt,visual);
+      winterAir(dt,camera,visual,light);
     },
   };
 }

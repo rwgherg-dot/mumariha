@@ -1,3 +1,4 @@
+import {haze} from './106-winter.js';
 import * as THREE from 'three';
 
 const cord = new THREE.MeshStandardMaterial({color:0x242521});
@@ -114,7 +115,7 @@ export function createCampLights(scene,world,storage) {
     if(light.target) scene.add(light.target);
     model.visible=light.visible=false;
     const bulb=model.children.find(part=>part.material===lamp || part.material===lens);
-    const entry={model,light,bulb,lit:bulb.material,warm,flood,placed:false,on:false};
+    const entry={beam:warm?null:haze(light),model,light,bulb,lit:bulb.material,warm,flood,placed:false,on:false};
     lamps.set(id,entry);
     return entry;
   }
@@ -158,19 +159,21 @@ export function createCampLights(scene,world,storage) {
     }
     return 'Найди свободное место';
   }
-  function update(player,camera,riding) {
+  function update(player,camera,riding,snow=0) {
     for(const [id,e] of lamps) {
       if(!storage.state.market.owned.includes(id)) e.placed=e.on=false;
       const carry=!e.placed && id===selected() && !riding;
       e.model.visible=e.placed;
       e.bulb.material=e.on ? e.lit : metal;
       e.light.visible=e.on && (carry || e.placed);
+      if(e.light.visible&&e.placed)e.beam?.(snow);
       if(!carry || !e.on) continue;
       camera.getWorldDirection(dir);
       right.set(-dir.z,0,dir.x).normalize();
       e.light.position.copy(player.position).addScaledVector(right,.31);
       e.light.position.y+=e.warm ? .82:1.24;
       if(e.light.target) e.light.target.position.copy(e.light.position).addScaledVector(dir,6);
+      e.beam?.(snow);
     }
   }
   return {use,update,reset};

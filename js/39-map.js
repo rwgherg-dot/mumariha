@@ -1,4 +1,4 @@
-import { mapQuote, formatMapTime, TROPHY_RADIUS, TROPHY_SPOTS, DEEP_SPOT, DEEP_RADIUS, DEEP_TROPHY_SPOTS, DEEP_TROPHY_RADIUS, NORMAL_GRADES, HOTSPOT_GRADES } from './40-economy-rules.js?v=betaBalance1';
+import { mapQuote, formatMapTime, TROPHY_RADIUS, TROPHY_SPOTS, DEEP_TROPHY_SPOTS, DEEP_TROPHY_RADIUS, NORMAL_GRADES, HOTSPOT_GRADES } from './40-economy-rules.js?v=betaBalance1';
 import * as THREE from 'three';
 import { waterOutline } from './18-shoreline.js';
 
@@ -19,20 +19,18 @@ export function createFishingMap(scene,world,storage,toast) {
   const ctx=map.getContext('2d');
   const facing=new THREE.Vector3();
   let last=-Infinity,previous=-1,serverAnchor=null,target='trophy',previousActive=[];
-  const names={trophy:'Трофеи',deep:'Глубины','deep-trophy':'Трофеи глубин'};
+  const names={trophy:'Трофеи','deep-trophy':'Трофеи глубин'};
   function setServerTime(epoch){if(Number.isFinite(epoch)&&epoch>0)serverAnchor={epoch,local:performance.now()};}
   function clock(){return serverAnchor?serverAnchor.epoch+Math.max(0,performance.now()-serverAnchor.local):Date.now();}
-  function deepOwned(){return market.owned.includes('deep-map');}
-  function owned(now=clock()){return ['trophy','deep','deep-trophy'].filter(k=>k==='deep'?deepOwned():market[k==='trophy'?'mapUntil':'deepTrophyUntil']>now);}
+  function owned(now=clock()){return ['trophy','deep-trophy'].filter(k=>market[k==='trophy'?'mapUntil':'deepTrophyUntil']>now);}
   function active(now=clock()){return owned(now).length>0;}
   function zone(k,now=clock()){
-    if(k==='deep')return {point:DEEP_SPOT,radius:DEEP_RADIUS,color:'#315f80',fill:'#5385a44d'};
     if(k==='deep-trophy')return {point:DEEP_TROPHY_SPOTS[mapQuote(now).slot%DEEP_TROPHY_SPOTS.length],radius:DEEP_TROPHY_RADIUS,color:'#7750a4',fill:'#9976d34d'};
     return {point:spot(now),radius,color:'#b0640e',fill:'#e49a344d'};
   }
   function contains(k,p,now){const {point:[x,z],radius}=zone(k,now);return Math.hypot(p.x-x,p.z-z)<=radius;}
   function inside(p,now=clock()){return contains('trophy',p,now);}
-  function insideDeep(p){return contains('deep',p);}
+  function insideDeep(p){return world.depthAt(p.x,p.z)>7.8;}
   function insideDeepTrophy(p,now=clock()){return contains('deep-trophy',p,now);}
   function switchTarget(){
     const available=owned();if(available.length<2)return false;
@@ -42,7 +40,7 @@ export function createFishingMap(scene,world,storage,toast) {
   map.addEventListener('click',switchTarget);
   map.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();switchTarget();}});
   function actionLabel(){return 'Карты клёва';}
-  function actionHint(){return 'Глубины · обычные трофеи · трофеи глубин';}
+  function actionHint(){return 'Обычные трофеи · трофеи глубин';}
   function renderShop(){
     const odds=grades=>((grades[2]+grades[3])/10).toLocaleString('ru-RU')+'%';
     document.getElementById('maps-grades').textContent='Базовый шанс трофея, включая редкий, в зоне растёт с '+
@@ -51,16 +49,16 @@ export function createFishingMap(scene,world,storage,toast) {
     document.getElementById('maps-money').textContent=market.cash.toLocaleString('ru-RU')+' ₽';
     for(const k of Object.keys(names)){
       const button=document.querySelector('[data-map-buy="'+k+'"]');
-      const available=owned(now).includes(k),price=k==='deep'?200:q.price;
+      const available=owned(now).includes(k),price=q.price;
       button.disabled=available||market.cash<price;
-      button.textContent=available?k==='deep'?'Куплена навсегда':'Действует '+formatMapTime(market[k==='trophy'?'mapUntil':'deepTrophyUntil']-now):'Купить · '+price+' ₽';
+      button.textContent=available?'Действует '+formatMapTime(market[k==='trophy'?'mapUntil':'deepTrophyUntil']-now):'Купить · '+price+' ₽';
     }
     document.getElementById('maps-period').textContent='До смены трофейных мест: '+formatMapTime(q.until-now)+'. Цена пропорциональна оставшемуся времени.';
   }
   function buy(k){
-    if(!Object.hasOwn(names,k))return false;
+    if(k==='deep'||!Object.hasOwn(names,k))return false;
     const now=clock();
-    const ok=k==='deep'?storage.buy('deep-map'):storage.buyMap(now,k);
+    const ok=storage.buyMap(now,k);
     if(ok){target=k;last=-Infinity;toast('Карта куплена: '+names[k]);}
     renderShop();return ok;
   }
@@ -96,7 +94,7 @@ export function createFishingMap(scene,world,storage,toast) {
     ctx.save();ctx.translate(px(x),py(z));ctx.rotate(Math.atan2(facing.x,-facing.z));
     ctx.beginPath();ctx.moveTo(0,-21);ctx.lineTo(15,15);ctx.lineTo(0,9);ctx.lineTo(-15,15);ctx.closePath();
     ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#222';ctx.fill();ctx.restore();
-    const timer=target==='deep'?'Глубины':formatMapTime(market[target==='trophy'?'mapUntil':'deepTrophyUntil']-now);
+    const timer=formatMapTime(market[target==='trophy'?'mapUntil':'deepTrophyUntil']-now);
     ctx.fillStyle=distance<=targetRadius?'#23553e':'#262626';ctx.fillRect(0,344,360,54);
     ctx.fillStyle='#fff';ctx.font='bold 23px Arial';ctx.textAlign='center';
     ctx.fillText((distance<=targetRadius?'На месте':Math.ceil(Math.max(0,distance-targetRadius))+' м до зоны')+' · '+timer,180,375,350);

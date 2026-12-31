@@ -63,7 +63,7 @@ export function steeringGrip(ice, factor) {
 
 // Effective wheelbase from the lower track contact to the ski pivots.
 // The physical heading follows the *same* angle displayed on the ski model.
-const wheelbase=single=>single?1.42*UTILITY.z:1.42;
+const wheelbase=single=>single?1.42*UTILITY.z:1.42*1.09;
 export function steeringLimit(speed,single=false){
   const v=Math.abs(speed);
   // Full lock for parking manoeuvres, decreasing lock as speed rises.

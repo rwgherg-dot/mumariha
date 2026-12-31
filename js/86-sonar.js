@@ -143,6 +143,7 @@ function paint(canvas,samples,profile,zoom,gain) {
   c.fillStyle='#c2dae8';c.textAlign='right';c.fillText('Ø '+metres(last.diameter)+' м',293,181);
 }
 
+import {recordSounding} from './104-notebook.js';
 export function createSonar(scene,world,storage,fishing,audio,toast,player){
   const panel=document.createElement('section');
   panel.className='ice-sonar';panel.hidden=true;
@@ -284,6 +285,7 @@ export function createSonar(scene,world,storage,fishing,audio,toast,player){
     if(seconds<nextScan)return;
     nextScan=seconds+1/item.hz-.002;
     const s=fishing.sonarReading(hole,item.angle);
+    if(hole.loggedDepth!==s.bottom){recordSounding(hole.position,s.bottom);hole.loggedDepth=s.bottom;}
     s.at=seconds;s.hz=item.hz;s.diameter=2*s.bottom*Math.tan(item.angle*Math.PI/360);
     history.push(s);
     while(history[0].at<seconds-historySeconds)history.shift();

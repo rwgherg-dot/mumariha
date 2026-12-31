@@ -1,3 +1,4 @@
+import {frost} from './106-winter.js';
 import { mobile, updateParkedModel } from './66-mobile.js';
 import { ITEMS } from './20-tackle.js?v=betaBalance1';
 import { drillStyle } from './48-skins.js?v=gift1';
@@ -207,11 +208,14 @@ function makeBox(parent) {
   // Identical hinge convention to the supplied model.
   const panel=new THREE.Group();panel.rotation.x=-BOX_CLOSED;
   block(panel,.408,.035,.245,green,0,.018,.122);placeholderLid.add(panel);fallback.add(placeholderLid);
+  const surfaces=[];fallback.traverse(m=>{if(m.isMesh)surfaces.push(m);});frost(box,surfaces);
   outlines.push(createInteractionOutline(fallback));
   let lid=placeholderLid, openAmount=0, target=0, highlighted=false;
   lid.rotation.x=BOX_CLOSED;
   if (typeof document!=='undefined') loadBox().then(gltf=>{
     const mesh=gltf.scene.clone(true); mesh.traverse(o=>{o.userData.boxShared=true;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    const faces=[];mesh.traverse(m=>{if(m.isMesh)faces.push(m);});
+    frost(box,faces);
     const hinge=mesh.getObjectByName('tackle-box_lid');
     if(!hinge)return;
     for(const show of outlines)show(false);
@@ -272,6 +276,9 @@ function createRig(scene) {
   const coil = tube(root, coilPath, 0.009, CORD, 44);
   tube(root, [[-0.28, 0.36, 0.92], [-0.16, 0.36, 1.04], [0, 0.35, TOW_EYE],
     [0.16, 0.36, 1.04], [0.28, 0.36, 0.92]], 0.016, CORD);
+  const exposed=[];
+  root.traverse(m=>{if(m.isMesh)exposed.push(m);});
+  frost(root,exposed);
   const items = { drill: makeDrill(root), chair: makeChair(root), rod: makeRod(root), box: makeBox(root) };
   items.chair.position.set(0, .145, .19);
   items.rod.position.set(-.32, .19, .20);

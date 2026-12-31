@@ -1,3 +1,4 @@
+import {frost} from './106-winter.js';
 import { utilityBody,utilityRunner,modernBody,instruments } from './72-snowmobile-body.js?v=fleet1';
 import { mobile,updateParkedModel } from './66-mobile.js';
 import { fitArms } from './54-fisherman.js?v=lamp12';
@@ -420,6 +421,7 @@ export function createSnowmobileModel(scene, options = {}) {
   const root = new THREE.Group();
   root.userData.edition=edition?.id||'rental';
   if(single)root.scale.set(UTILITY.x,UTILITY.y,UTILITY.z);
+  else root.scale.z=1.09;
   const chassis = new THREE.Group();
   chassis.name = 'chassis';
   root.add(chassis);
@@ -455,6 +457,7 @@ export function createSnowmobileModel(scene, options = {}) {
   const paintMesh=new THREE.Mesh(P.build(),matPaint);
   const seatMesh=new THREE.Mesh(Q.build(),matSeat);
   for(const m of [bodyMesh,paintMesh,seatMesh]){m.castShadow=true;m.receiveShadow=true;chassis.add(m);}
+  if(scene)frost(root,[bodyMesh,paintMesh,seatMesh]);
   const lampMesh=new THREE.Mesh(L.build(),matLamp), tailMesh=new THREE.Mesh(T.build(),matTail);
   chassis.add(lampMesh,tailMesh,new THREE.Mesh(R.build(),matReflect));
   const tailGlowMap=glowTexture();
@@ -610,7 +613,7 @@ export function createSnowmobileModel(scene, options = {}) {
   const skis=(single?[0]:[1,-1]).map(side=>{
     const ski=new THREE.Group();
     ski.name=side===0?'skiCenter':side>0?'skiLeft':'skiRight';
-    ski.position.set(side*SKI_X,0,SKI_Z);
+    ski.position.set(side*SKI_X,0,.95);
     const runner=new THREE.Mesh(skiGeo,matBody);
     runner.castShadow=true;ski.add(runner);chassis.add(ski);
     return ski;
@@ -1046,7 +1049,7 @@ export function createSnowmobile(scene, world, spawn, initialEdition, readIdlePu
       const x=position.x+velocity.x*sub,z=position.z+velocity.z*sub;
       const travel=world.advanceFootprint(position.x,position.z,x,z,
         edition?.id==='trail'?.636:VEHICLE_HALF_WIDTH,
-        edition?.id==='trail'?1.43:VEHICLE_HALF_DEPTH,yaw,headingChange);
+        edition?.id==='trail'?1.74:VEHICLE_HALF_DEPTH*1.09,yaw,headingChange);
       position.x=THREE.MathUtils.lerp(position.x,x,travel);
       position.z=THREE.MathUtils.lerp(position.z,z,travel);
       yaw=Math.atan2(Math.sin(yaw+headingChange*travel),Math.cos(yaw+headingChange*travel));

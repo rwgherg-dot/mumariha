@@ -1,3 +1,4 @@
+import {bottomHabitat} from './105-lake.js';
 import { createSubmergedCover } from './102-submerged-cover.js?v=lake2';
 import * as T from 'three';
 import { mobile } from './66-mobile.js';
@@ -160,6 +161,7 @@ export function createRiverbed(scene,world,waterColor){
     seed=(Math.round(origin.x*100)*7411^Math.round(origin.z*100)*3119)>>>0;
     uniforms.seed.value.set(origin.x%75,origin.z%75);
     const depth=world.depthAt(origin.x,origin.z);
+    const habitat=bottomHabitat(origin.x,origin.z);
     beam.scale.set(1,depth+.2,1);
     const relief=(x,z)=>-world.depthAt(origin.x+x,origin.z+z)+
       (.042*Math.sin(2.4*x+origin.x)*Math.cos(2.7*z)+.064*Math.sin(z*1.25+x))*
@@ -170,7 +172,7 @@ export function createRiverbed(scene,world,waterColor){
     floor.geometry.computeVertexNormals();floor.geometry.computeBoundingSphere();
     for(let i=0;i<amount;i++){
       const a=rand()*6.283,r=.21+rand()**1.25*5.7,x=r*Math.sin(a),z=r*Math.cos(a);
-      const size=(.011+.13*rand()**4)*Math.min(1,r);
+      const size=(.011+(.095+.24*habitat.rocks)*rand()**4)*Math.min(1,r);
       dummy.position.set(x,height(x,z),z);
       dummy.scale.set(size,.48*size,size*(.55+rand()));
       dummy.rotation.set(rand()*.52,a,rand()*.45);dummy.updateMatrix();
@@ -199,7 +201,7 @@ export function createRiverbed(scene,world,waterColor){
     }
     grassGeo.attributes.position.needsUpdate=grassGeo.attributes.color.needsUpdate=true;
     grassGeo.computeVertexNormals();grassGeo.computeBoundingSphere();
-    cover.build(rand,depth);
+    cover.build(rand,depth,habitat.wood);
   }
   const dots=new T.BufferGeometry(),dust=new Float32Array((mobile?190:410)*3);
   for(let i=0;i<dust.length;i++)dust[i]=(rand()-.5)*6;

@@ -340,7 +340,7 @@ vec2 imprintCentre(vec4 pose,float r,float f){
 // phases on top of each other in turns.
 vec4 imprintTrack(vec2 p,vec4 pose,vec4 previous,vec4 data,float pixel,float packedSurface,float grain){
   bool twin=data.z>1.125;
-  float scaleZ=twin?.79:1.;
+  float scaleZ=twin?.96:1.09;
   vec2 a=imprintCentre(previous,0.,-.38*scaleZ),b=imprintCentre(pose,0.,-.38*scaleZ);
   float endPhase=data.x-.38*scaleZ;
   if(length(b-a)<.001){
@@ -382,7 +382,7 @@ float imprintGrain(vec2 sw){
     mix(imprintHash(i+vec2(0.,1.)),imprintHash(i+vec2(1.,1.)),f.x),f.y);
 }
 float imprintSki(vec2 p,vec4 pose,vec4 previous,vec2 angle,float side,float packedSurface,float pixel,float grain){
-  float f=side==0.?.7505:.95;
+  float f=side==0.?.912:1.0355;
   vec2 a=imprintCentre(previous,side*.45,f),b=imprintCentre(pose,side*.45,f);
   if(length(b-a)<.001){
     vec2 direction=vec2(pose.z*angle.y+pose.w*angle.x,pose.w*angle.y-pose.z*angle.x);

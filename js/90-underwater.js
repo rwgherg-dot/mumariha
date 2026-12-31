@@ -28,7 +28,7 @@ function naturalBait(bait){
         [.007+side*.013,-.024-i*.002,.002]],.00155,red);
     }
   }else if(bait.id==='minnow'){
-    const fry=createRemoteFishModel({id:'roach',scale : .27});
+    const fry=createRemoteFishModel({id:bait.kind||'roach',scale:(bait.cm||8)/34});
     root.userData.fry=fry;
     root.add(fry);
   }else{
@@ -51,6 +51,23 @@ function createView(world){
   const light=new T.SpotLight(0xfff1cc,0,9,.51,.76,1.55);
   scene.add(sky,sun,light,light.target);
   const bed=createRiverbed(scene,world,water);
+  const grains=new T.BufferAttribute(new Float32Array((mobile?130:260)*3),3);
+  const groundbait=new T.Points(new T.BufferGeometry().setAttribute('position',grains),
+    new T.PointsMaterial({color:0xe9b470,size:.009,transparent:true,opacity:.77,depthWrite:false}));
+  groundbait.frustumCulled=false;scene.add(groundbait);
+  function feedCloud(age){
+    groundbait.visible=age>=0&&age<165;
+    if(!groundbait.visible)return;
+    for(let i=0;i<grains.count;i++){
+      const fine=(i*67%103)/103,fall=Math.max(0,age-.55*fine)*(.17+.86*fine*fine);
+      const r=.025+Math.min(.58,fall*.098)*(.18+.82*(i*31%97)/97);
+      const x=r*Math.sin(i*2.4)+.036*Math.sin(age*.41+i),z=r*Math.cos(i*2.4);
+      const floor=bed.height(x,z);
+      grains.setXYZ(i,x,Math.max(floor+.005+.021*fine,-fall),z);
+    }
+    grains.needsUpdate=true;
+    groundbait.material.opacity=.8*(1-smoothstep(age,55,165));
+  }
   const vertical=new T.Vector3(0,1,0),focus=new T.Vector3(),baitPoint=new T.Vector3();
   const filament=new T.BufferGeometry();
   const linePoints=new T.BufferAttribute(new Float32Array(9*3),3);
@@ -151,7 +168,8 @@ function createView(world){
       return;
     }
     const item=s.bait;
-    if(!cache.has(item.id)){
+    const key=item.kind?item.kind+'-'+item.cm:item.id;
+    if(!cache.has(key)){
       const model=item.slot==='lure'?detailedLure(item):naturalBait(item);
       model.scale.multiplyScalar(item.shape==='balance'||item.shape==='spoon'?1.2:1.55);
       // The line ties to the upper eye; the fish takes the hook below it.
@@ -166,7 +184,7 @@ function createView(world){
       model.userData.tie=item.slot==='lure'?bounds.max.y : .015;
       if(item.id==='minnow'){
         model.userData.tail=model.getObjectByName('tail');
-        model.userData.rig=detail(model.userData.fry,'roach');
+        model.userData.rig=detail(model.userData.fry,item.kind||'roach');
       }
       if(item.slot==='lure'){
         model.userData.cameraLure=true;
@@ -175,9 +193,9 @@ function createView(world){
           old.removeFromParent();old.traverse(o=>o.geometry?.dispose());cache.delete(id);break;
         }
       }
-      scene.add(model);cache.set(item.id,model);
+      scene.add(model);cache.set(key,model);
     }
-    bait=cache.get(item.id);bait.visible=true;
+    bait=cache.get(key);bait.visible=true;
     const {tip,tail}=bait.userData;
     const balance=item.shape==='balance',spoon=item.shape==='spoon',live=item.id==='minnow';
     // Store momentum from a real wrist stroke. The balancer returns along a
@@ -192,12 +210,13 @@ function createView(world){
     const tap=s.tapAge<.12?Math.sin(s.tapAge*Math.PI/.12):0;
     const pull=s.style===0?-.048:s.style===1 ? .036 : .008+.021*Math.sin(s.phaseTime*13)**2;
     const dip=attack*pull+tap*.012;
-    const tailBeat=Math.sin(t*12.7)*(.41+.25*Math.sin(t*2.6));
+    const energy=s.vigor??1;
+    const tailBeat=Math.sin(t*12.7)*(.41+.25*Math.sin(t*2.6))*energy;
     if(tail){
       animateTail(tail,tailBeat);
-      bait.userData.rig.breathe(t*4.8,0,.42+.23*Math.sin(t*2.6),0,0,t*12.7);
+      bait.userData.rig.breathe(t*4.8,0,energy*(.42+.23*Math.sin(t*2.6)),0,0,t*12.7);
     }
-    const drift=live ? .023*Math.sin(t*3.4):move*Math.sin(phase);
+    const drift=live ? .035*energy*Math.sin(t*3.4):move*Math.sin(phase);
     baitPoint.set(drift,-s.lineDepth-dip,move*.51*Math.sin(2*phase));
     if(s.run){
       baitPoint.set(s.run.x-hole.position.x,-s.lineDepth,s.run.z-hole.position.z);
@@ -210,7 +229,7 @@ function createView(world){
     if(!s.run)lastBait.copy(baitPoint);
     bait.position.copy(baitPoint);
     const roll=spoon?swing*.93*Math.sin(phase*1.75):swing*.31*Math.sin(phase);
-    const yaw=balance?Math.PI*.5+swing*.83*Math.sin(phase):live ? .46*Math.sin(t*3.4) : .41*Math.sin(t*2.1);
+    const yaw=balance?Math.PI*.5+swing*.83*Math.sin(phase):live ? .63*energy*Math.sin(t*3.4) : .41*Math.sin(t*2.1);
     bait.rotation.set(.075*Math.sin(t*4)+.41*tap,yaw,
       roll+.11*attack*Math.sin(t*7)+ground*.35+(live ? .13*tailBeat:0));
     const shell=bait.userData.shell;
@@ -243,6 +262,7 @@ function createView(world){
   function draw(renderer,target,hole,s,weather,settings){
     const t=s.sessionTime,dt=clamp(t-lastTime,0,.1);
     lastTime=t;
+    feedCloud(s.feedAge);
     showBait(s,hole,t,dt);
     showSchool(s,s.time,dt);
     showResidents(s,dt);

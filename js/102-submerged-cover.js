@@ -42,7 +42,7 @@ export function createSubmergedCover(scene,height){
   const dummy=new T.Object3D(),up=new T.Vector3(0,1,0),tint=new T.Color();
   const dir=new T.Vector3(),slope=new T.Vector3();
   const shade=Array.from({length:3},()=>new T.Vector4());
-  function build(rand,depth){
+  function build(rand,depth,wood){
     let n=0;
     function segment(a,b,r,age){
       if(n>=wood.instanceMatrix.count)return;
@@ -53,7 +53,7 @@ export function createSubmergedCover(scene,height){
       wood.setMatrixAt(n,dummy.matrix);
       wood.setColorAt(n++,tint.setHSL(.071+age*.067,.21+age*.29,.14+rand()*.125));
     }
-    const trunks=depth<5?3:depth<9?2:1;
+    const trunks=wood>.45?3:wood>.08?2:depth<6?1:0;
     const side=rand()<.5?1:-1;
     for(let i=0;i<3;i++){
       if(i>=trunks){shade[i].set(99,99,100,100);continue;}

@@ -385,7 +385,7 @@ export function createMarketUI(document, storage, close, getTipUpStock=()=>null)
     }
 
     const owned = id => !ITEMS[id].price || market.owned.includes(id);
-    const tabs = Object.entries(SLOT_NAMES).filter(([key])=>kind!=='rig'||key!=='chart').flatMap(([key, label]) =>
+    const tabs = Object.entries(SLOT_NAMES).filter(([key])=>key!=='chart').flatMap(([key, label]) =>
       key === 'lure' ? [['jig', 'Мормышки'], ['metal', 'Блёсны и балансиры']]
         : [[key, key === 'supply' ? 'Наживка' : label]]);
     for (const [key, label] of tabs) {
