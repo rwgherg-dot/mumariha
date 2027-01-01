@@ -1,6 +1,14 @@
 # Forest models
 
-The realistic preset uses the project's procedural spruce, silver birch and oak models. Run `node scripts/build-boreal.mjs` from the repository root to regenerate `boreal-winter.glb`, including the two solid levels, bark and foliage atlas, baked skylight and distant views. The build and loader use [meshoptimizer 0.24.0](https://github.com/zeux/meshoptimizer/tree/v0.24) by Arseny Kapoulkine (MIT license included in the vendored modules).
+The realistic forest uses original procedural spruce, silver birch and oak meshes. Run [the exporter](../../scripts/build-boreal.mjs) with `node scripts/build-boreal.mjs` from the repository root to regenerate all three species packs. Supply a file name as the last argument to export just one of `boreal-winter.glb`, `boreal-birch.glb` or `boreal-oak.glb`.
+
+Each species contains four growth forms with matching solid meshes, branch bend data, bark and foliage, baked skylight and a grid of 25 upper-hemisphere views per form. The source of all distant views is the detailed mesh. The paired atlases carry colour and coverage plus local normals and depth. The exporter and loader use [meshoptimizer 0.24.0](https://github.com/zeux/meshoptimizer/tree/v0.24) by Arseny Kapoulkine (MIT license included in the vendored modules).
+
+### Technical references
+
+- Epic Games on [preserving canopy density and branch motion in Fortnite](https://www.unrealengine.com/en-US/tech-blog/bringing-nanite-to-fortnite-battle-royale-in-chapter-4) and [hemispherical impostors](https://dev.epicgames.com/documentation/en-us/unreal-engine/impostor-baker-plugin-in-unreal-engine).
+- Guerrilla on [density-based placement in Horizon Zero Dawn](https://www.guerrilla-games.com/read/gpu-based-procedural-placement-in-horizon-zero-dawn).
+- SpeedTree on [wind hierarchy](https://docs.speedtree.com/doku.php?id=advancewind).
 
 ## Lightweight and standard presets
 

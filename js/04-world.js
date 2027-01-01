@@ -429,13 +429,15 @@ function makeMatteSnow(material,layers,winter) {
         }
         #ifdef EXTREME_WINTER
           outgoingLight=winterFinish(outgoingLight,snowWorld,viewer,1.);
+        #endif
+        #ifdef GROVE_OCCLUSION
           float canopy=texture2D(forestShade,(snowWorld+vec2(1024.,1152.))/2048.).r;
           outgoingLight*=mix(vec3(1.),vec3(.39,.48,.61),canopy);
         #endif
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>'snow-traffic-relief-v15';
+  material.customProgramCacheKey=()=>'snow-traffic-relief-v16';
   return material;
 }
 

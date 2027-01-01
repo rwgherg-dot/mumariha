@@ -1,8 +1,10 @@
 // Run node scripts/build-boreal.mjs from the repository root. The game loads
-// only the resulting GLB. No texture synthesis or tree growth on the client.
+// only the three species GLBs. No tree growth or baking on the client.
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { MeshoptEncoder } from './vendor/meshopt_encoder.mjs';
+
+import { PROFILES, GRID, TILES, TILE_SIZE, PIVOT, HALF_SPAN, profileSeed } from '../js/112-forest-views.js';
 
 await MeshoptEncoder.ready;
 
@@ -150,11 +152,29 @@ function frame(axis){
   return unit(cross(axis,abs(axis[1])>.94?[1,0,0]:up));
 }
 function growTree(kind,variant,close){
-  const pos=[],norm=[],uv=[],color=[],idx=[];
-  const shape=random(97512+variant*175+kind*8417);
+  const pos=[],norm=[],uv=[],color=[],idx=[],bend=[];
+  // Crown, sheltered spire, juvenile and wind-exposed veteran. Geometry
+  // and phase at a junction are identical in both solid representations.
+  const young=variant===2,exposed=variant===3,spire=variant===1;
+  let leader=null,sprout=null;
+  function setLeader(origin,angle){
+    leader={origin,phase:angle/tau-floor(angle/tau)};
+    sprout=null;
+  }
+  function setSprout(origin,angle){
+    sprout={origin,phase:angle/tau-floor(angle/tau)};
+  }
+  function pivot(p,branch,scale){
+    if(!branch){bend.push(0,0);return;}
+    const r=branch.origin;
+    const d=Math.hypot(p[0]-r[0],p[1]-r[1],p[2]-r[2]);
+    bend.push(Math.round(255*clamp(d/scale)),Math.round(255*branch.phase));
+  }
+  const shape=random(profileSeed(kind,variant));
   const detail=random(4343+variant*709+kind*1025);
   function vertex(p,n,tile,x,y,ao,part,exposure){
     pos.push(...p);
+    pivot(p,leader,.46);pivot(p,sprout,.19);
     norm.push(...n.map(v=>Math.round(clamp(v,-1,1)*127)));
     uv.push(...[(tile%4+.012+.976*clamp(x))/4,(floor(tile/4)+.012+.976*clamp(y))/2].map(v=>Math.round(v*65535)));
     color.push(Math.round(clamp(ao)*255),part,Math.round(clamp(exposure)*255));
@@ -260,7 +280,10 @@ function growTree(kind,variant,close){
   function needles(base,tip,r,ao,tile){
     const length=Math.hypot(...sub(tip,base));
     if(!close){
-      point(base,tip,r*1.52,tile,ao,NEEDLES,detail(0,tau));
+      // Retain the projected area of fine needles when individual
+      // fascicles shrink below a pixel. Widen the survivors only.
+      const centre=mix(base,tip,.45);
+      tube([base,centre,tip],[r*1.26,r*1.79,r*.48],3,tile,ao);
       return;
     }
     const axis=unit(sub(tip,base)),u=frame(axis),v=cross(axis,u);
@@ -281,12 +304,13 @@ function growTree(kind,variant,close){
   // next year's tip turns back up. Structural RNG stays identical across
   // distances, even when the close model adds thousands of small needles.
   function bough(base,a,length,pitch,ao,snowy){
+    setLeader(base,a+base[1]*11);
     const curve=shape(-.18,.18),bow=shape(.06,.17);
     const path=[0,.19,.41,.62,.84,1].map(t=>add(base,radial(a+curve*t,length*t,
       length*(pitch*t-bow*sin(Math.PI*t)+.12*t**3))));
     const r=length*shape(.021,.031);
     tube(path,[r,r*.83,r*.65,r*.45,r*.26,r*.1],close?6:3,0,ao);
-    const rows=Math.floor(clamp(3+length*19,3,7));
+    const rows=Math.floor(clamp(3.6+length*22,3,8));
     const green=shape()<.64?4:5;
     const drape=shape(.12,.49);
     for(let k=0;k<rows*2;k++){
@@ -294,13 +318,14 @@ function growTree(kind,variant,close){
       const t=.105+.78*(k+shape(.02,.98))/(rows*2);
       const l=length*(1.09-t)*shape(.38,.62);
       const p=at(path,t),dir=a+curve*t+sign*shape(.56,1.35);
-      const fall=shape(.02,.37)+drape*(1-t);
+      setSprout(p,dir+t*8);
+      const fall=shape(.02,.37)+drape*(1-t)*(young?.53:exposed?1.32:1);
       const twist=shape(-.25,.25);
       const spray=[0,.36,.72,1].map(f=>add(p,radial(dir+twist*f,l*f,l*(-fall*f-.15*sin(f*Math.PI)+.08*f*f))));
       const thickness=clamp(.032*l,.00065,.0027);
       const shade=ao*(.76+.24*t)*shape(.88,1.12);
       const tips=Math.floor(clamp(l*66+2.7,3,8));
-      const covered=shape()<(snowy?.86:.33);
+      const covered=shape()<(snowy?.72:.26);
       tube(spray,[thickness,thickness*.86,thickness*.66,thickness*.25],3,green,shade);
       // Pendant twigs emerge alternately from the sides and underneath.
       for(let j=0;j<tips;j++){
@@ -310,7 +335,7 @@ function growTree(kind,variant,close){
         const angle=dir+twist*f+turn;
         const drop=shape(-.22,1.06)+(j%3===0?.37:0);
         const end=add(origin,radial(angle,size,-drop*size));
-        const radius=clamp(.108*size,.0012,.0038);
+        const radius=clamp(.132*size,.0015,.0044);
         const tile=shape()<.2?9-green:green;
         const light=shade*shape(.85,1.18);
         const frost=covered&&shape()<.29;
@@ -318,8 +343,19 @@ function growTree(kind,variant,close){
         if(frost&&close)mantle([origin,end],.02,.97,radius*1.36,radius*.98,radius*.35,light,true);
       }
       needles(spray[2],shift(spray[3],up,.0013),clamp(.061*l,.0016,.0048),shade,green);
-      if(covered)mantle(spray,.01,.95,l*.183,l*.12,thickness*.86,shade,!close||l<.034);
+      // A lower fringe of dark pendent needles is still visible under
+      // the snow lip. The drape is most pronounced on older boughs.
+      if(l>.024){
+        for(let j=0;j<3;j++){
+          const start=at(spray,.23+.24*j);
+          const length=l*(.51-.085*j)*(young?.53:1);
+          const end=add(start,radial(dir+sign*(.33+j*.37),length*.52,-length));
+          needles(start,end,clamp(.14*length,.002,.0049),shade*.91,4);
+        }
+      }
+      if(covered)mantle(spray,.025,.9,l*.154,l*.103,thickness*.86,shade,!close||l<.034);
     }
+    sprout=null;
     // Several contiguous shoots terminate the leader rather than a bare end.
     for(let k=0;k<5;k++){
       const t=.76+k*.056,p=at(path,t);
@@ -379,7 +415,7 @@ function growTree(kind,variant,close){
       const base=at(path,f),dir=angle+(k%2?1:-1)*shape(.41,1.63);
       const len=scale*shape(.46,1.1);
       const rise=oak?len*shape(.27,1.56):len*shape(-.07,.72);
-      const drop=oak?0:len*shape(.85,2.1)*f;
+      const drop=oak?0:len*shape(.92,2.56)*f*(young?.76:spire?.91:1.24);
       const curl=shape(-.45,.45);
       const turn=shape(-.46,.46);
       const twig=[0,.37,.69,1].map(t=>add(base,radial(dir+curl*t+turn*sin(t*5),
@@ -389,8 +425,8 @@ function growTree(kind,variant,close){
       const retain=leaves&&shape()<.56;
       if(!close&&k%2)continue;
       if(close)tube(twig,[r,r*.75,r*.46,r*.14],3,0,ao);
-      else point(base,twig[3],r*1.55,0,ao,WOOD);
-      if(laden)mantle(twig,.03,.95,r*1.78,r*1.7,r*.33,ao,true);
+      else tube([base,twig[2],twig[3]],[r*1.78,r*1.41,r*.38],3,0,ao);
+      if(laden)mantle(twig,.03,.95,r*(close?1.78:2.52),r*(close?1.7:2.57),r*.33,ao,true);
       if(retain){
         const n=close?Math.floor(detail(2,5)):2;
         for(let i=0;i<n;i++){
@@ -420,6 +456,7 @@ function growTree(kind,variant,close){
   }
 
   function hardwoodLimb(base,a,reach,rise,r,ao,oak){
+    setLeader(base,a+base[1]*11);
     const curl=shape(-.43,.43),sway=shape(-.15,.15);
     const path=[0,.16,.32,.54,.71,.88,1].map((t,i)=>{
       const kink=(i%2?1:-1)*shape(.018,oak?.16:.054);
@@ -436,14 +473,15 @@ function growTree(kind,variant,close){
     for(let j=0;j<forks;j++){
       const side=j%2?1:-1,t=.16+.76*(j+shape(.1,.88))/forks;
       const b=at(path,t),phi=a+side*shape(.53,1.42)+curl*t;
+      setSprout(b,phi+t*8);
       const len=shape(.27,.58)*reach*(1-.39*t);
-      const height=min(1.032-b[1],shape(.37,1.54)*len);
+      const height=min(1.032-b[1],shape(.37,1.42)*len);
       const hook=shape(-.43,.43);
       const fork=[0,.29,.67,1].map((v,k)=>add(b,radial(phi+hook*v+sin(k*3.9)*.13,
         len*v,height*v-.11*len*sin(v*Math.PI))));
       const thickness=r*(.54-.25*t);
       const frost=shape()>(oak?.63:.085);
-      const leaves=oak&&shape()<(variant?.33:.61);
+      const leaves=oak&&shape()<[.57,.29,.78,.13][variant];
       tube(fork,[thickness,thickness*.78,thickness*.44,thickness*.13],close?6:3,bark,ao);
       if(frost)mantle(fork,.044,.904,thickness*1.24,thickness*.91,thickness*.53,ao,true);
       const n=oak?5:6;
@@ -452,7 +490,7 @@ function growTree(kind,variant,close){
         const angle=phi+(k%2?1:-1)*shape(.37,1.57)+hook*t;
         const size=clamp(len*shape(.37,.84),.018,.088);
         const rise=min(1.072-origin[1],size*shape(.41,1.36));
-        const droop=oak?0:size*shape(.03,.89)*t;
+        const droop=oak?0:size*shape(.24,1.47)*t;
         const twist=shape(-.45,.45);
         const sprig=[0,.44,.74,1].map(f=>add(origin,radial(angle+twist*f,size*f,
           rise*f-droop*f*f-.077*size*sin(Math.PI*f))));
@@ -469,9 +507,9 @@ function growTree(kind,variant,close){
   // Multi-lobed root flare, a slight lean, and a less dominant leader on
   // broadleaf trees. Sample trunk sections at the exact height of each fork.
   const spruce=kind===0,oak=kind===2;
-  const spread=spruce?.015:oak?.022:.013;
-  const tilt=shape(0,tau),lean=spruce?.017:shape(.033,.073);
-  const height=oak?.87:1;
+  const spread=(spruce?.014:oak?.021:.012)*(young?.82:exposed?1.21:1);
+  const tilt=shape(0,tau),lean=(spruce?.017:shape(.033,.069))+(exposed?.057:0);
+  const height=oak?(exposed?.77:young?.968:.89):.985;
   const stem=[-.024,0,.026,.072,.16,.25,.35,.47,.56,.67,.75,.83,.9,.962,1];
   const centres=stem.map(t=>add(radial(tilt,t*t*lean,t*height),
     radial(tilt+t*(oak?13:10),(oak?.027:spruce?.003:.011)*sin(t*5),0)));
@@ -507,20 +545,34 @@ function growTree(kind,variant,close){
   }
 
   if(spruce){
-    const levels=variant?17:15;
+    const levels=[17,19,12,16][variant];
+    const start=[.11,.255,.071,.192][variant];
     for(let i=0;i<levels;i++){
-      const y=.101+.851*(i+shape(0,.35))/levels;
+      const y=start+(.965-start)*(i+shape(0,.38))/levels;
       const count=Math.floor(shape(4.5,7.3)),angle=shape(0,tau);
       for(let j=0;j<count;j++){
         const a=angle+tau*(j+shape(-.21,.21))/count;
         const h=y+shape(-.018,.018);
-        const length=(.02+.212*(1-y)**.79)*shape(.76,1.14)*(variant?.93:1.04);
-        const pitch=shape(-.32,-.035)+.53*y*y;
+        const lee=cos(tilt-a);
+        // Uneven whorls, shorter on the scoured side. Saplings lift
+        // their boughs, while old branches start higher and hang lower.
+        const span=[1.06,.87,1.12,1+.28*lee][variant];
+        const gap=(exposed&&lee<-.25&&shape()<.3)||(!young&&shape()<.04);
+        const length=(.02+.211*(1-y)**.79)*shape(.73,1.14)*span*(gap?.33:1);
+        const pitch=shape(-.32,-.035)+.53*y*y+(young?.235:exposed?-.043:0);
         const light=shape(.78,1)*(.78+.22*y);
-        const snow=shape()<.79;
+        const snow=shape()<(exposed?.49+.27*lee:spire?.7:.84);
         bough(trunk(h),a,length,pitch,light,snow);
       }
     }
+    // Short inter-whorl branches break the regular staircase at the top.
+    for(let i=0;i<33;i++){
+      const h=.483+i*.0149;
+      const a=i*2.39996+shape(-.42,.42);
+      bough(trunk(h),a,(.014+.14*(1-h))*shape(.61,1.12),
+        shape(-.21,.24)+.34*h,.9,shape()<.47);
+    }
+    leader=sprout=null;
     // The thin leader is ringed with short upright new shoots.
     for(let i=0;i<21;i++){
       const a=i*2.4,h=.904+i*.00435;
@@ -529,7 +581,7 @@ function growTree(kind,variant,close){
       if(i%3)mantle([p,tip],.01,.92,.004,.004,.001,.94,true);
     }
     // Short, partly snapped lower limbs in the shadow of the green whorls.
-    for(let i=0;i<13;i++){
+    for(let i=0;i<(young?3:spire?22:13);i++){
       const a=i*2.4,base=trunk(shape(.053,.285));
       const end=add(base,radial(a,shape(.033,.125),shape(-.054,-.014)));
       const path=[base,shift(mix(base,end,.69),up,-.012),end];
@@ -541,20 +593,41 @@ function growTree(kind,variant,close){
       }
     }
   }else{
-    const levels=oak?15:18;
-    const start=oak?.18:variant?.23:.14;
+    const levels=(oak?[15,15,10,13]:[17,17,12,15])[variant];
+    const start=(oak?[.17,.29,.12,.19]:[.16,.33,.13,.19])[variant];
     const angle=shape(0,tau);
     for(let i=0;i<levels;i++){
       const t=start+(.985-start)*(i+shape(-.24,.23))/levels;
       const a=angle+i*2.39996+shape(-.42,.42);
-      const reach=(oak?.295:.241)*(.49+.51*sin(Math.PI*(t-.09)))*
-        (1-.76*t**4)*shape(.8,1.13);
-      const rise=min(1.007-t*height,shape(.18,.32)*(.76+t*.38));
+      const width=oak?.366:.295;
+      const crown=oak?.77+.23*sin(Math.PI*(t-.1)):.59+.41*sin(Math.PI*(t-.08));
+      const taper=1-(oak?.56:.7)*t**4;
+      const reach=width*crown*taper*shape(.75,1.06)*
+        (young?.73:spire?.81:exposed?.98+.11*cos(a-tilt):1);
+      const rise=min(1.007-t*height,shape(.16,.33)*(.78+t*.38)*(young?1.17:exposed?.89:1));
       const r=min(radius(t)*.84,(.011-.006*t)*(oak?1.32:.91));
       hardwoodLimb(trunk(t),a,reach,rise,r,shape(.79,1),oak);
     }
+    // On open ground a fork can compete with the main leader for light.
+    // Secondary stems start inside the real trunk, never in mid air.
+    if(!young&&!spire){
+      const h=exposed?.205:.34;
+      const start=trunk(h),dir=tilt+shape(2.1,3.8);
+      const fork=[0,.17,.42,.64,.82,1].map(t=>add(start,radial(
+        dir+.28*sin(5*t),(.18+.05*Number(exposed))*(1.38*t-.38*t*t),(.91-start[1])*t)));
+      leader=sprout=null;
+      const r=radius(h)*.73;
+      tube(fork,[r,.81*r,.68*r,.48*r,.24*r,.06*r],close?11:5,kind,.91);
+      if(!oak)mantle(fork,.19,.66,r*.77,r*.61,r*.45,.87);
+      for(let j=0;j<5;j++){
+        const f=.24+.142*j;
+        const origin=at(fork,f),phi=dir+(j%2?1:-1)*shape(.5,1.63);
+        hardwoodLimb(origin,phi,shape(.122,.221)*(1-.32*f),
+          min(.997-origin[1],shape(.13,.236)),r*(1-.79*f)*.63,.88,oak);
+      }
+    }
   }
-  return {pos,norm,uv,color,idx};
+  return {pos,norm,uv,color,idx,bend};
 }
 
 
@@ -620,129 +693,186 @@ function bakeSkylight(near,mid){
 }
 
 
-// Bake each real crown twice, looking down the two horizontal axes. This
-// makes the far side of the lake inexpensive even at maximum draw range.
-const horizonSize=1536, horizon=Buffer.alloc(horizonSize**2);
-const bounds=kind=>[kind===0?.33:kind===1?.52:.6,kind===0?1.05:1.2];
-function projectTree({pos,uv,idx,color,norm},kind,variant,side){
-  const [radius,top]=bounds(kind);
-  const x0=384*(2*variant+side),y0=512*kind;
-  const x=[],y=[],z=[];
-  for(let i=0;i<pos.length;i+=3){
-    x.push(192+pos[i+side*2]*191/radius);
-    y.push((top-pos[i+1])*511/(top+.018));
-    z.push(pos[i+2-side*2]);
+// Hemi-octahedral views. Along the outer rim there are sixteen horizontal
+// directions. The inner eight and the pole cover hills and aerial cameras.
+// Accumulate four samples per texel in linear light. Both maps store values
+// multiplied by coverage, so thin tips survive mipmapping without black rims.
+const resolution=TILE_SIZE*TILES;
+const horizon=Buffer.alloc(resolution**2*4),relief=Buffer.alloc(horizon.length);
+const dot=(p,i,n)=>p[i]*n[0]+p[i+1]*n[1]+p[i+2]*n[2];
+const palette=ramps.flatMap(([low,high])=>Array.from({length:32},(_,i)=>
+  low.map((x,j)=>((x+(high[j]-x)*i/31)/255)**2.2)));
+const byte=x=>Math.round(255*clamp(x));
+function projectTree({pos,uv,idx,color,norm},variant){
+  const n=TILE_SIZE*2,scale=n/(2*HALF_SPAN);
+  const x=new Float32Array(pos.length/3),y=new Float32Array(x.length),z=new Float32Array(x.length);
+  const sample=new Float32Array(n*n*7);
+  for(let row=0;row<GRID;row++)for(let col=0;col<GRID;col++){
+    const u=col/(GRID-1),v=row/(GRID-1);
+    const dx=u+v-1,dz=u-v;
+    const d=unit([dx,1-abs(dx)-abs(dz),dz]);
+    const right=dx||dz?unit(cross(up,d)):[1,0,0],vertical=cross(d,right);
+    for(let i=0;i<x.length;i++){
+      x[i]=(n-1)*.5+scale*dot(pos,3*i,right);
+      y[i]=(n-1)*.5-scale*(dot(pos,3*i,vertical)-PIVOT*vertical[1]);
+      z[i]=dot(pos,3*i,d)-PIVOT*d[1];
+    }
+    const depth=raster(idx,x,y,z,n,n,(k,j,h,a,b,c,w,u,v)=>{
+      const tx=floor((w*uv[2*a]+u*uv[2*b]+v*uv[2*c])*W/65535);
+      const ty=floor((w*uv[2*a+1]+u*uv[2*b+1]+v*uv[2*c+1])*H/65535);
+      const ink=palette[pixels[ty*W+tx]];
+      const ao=(w*color[3*a]+u*color[3*b]+v*color[3*c])/255;
+      const i=7*(j*n+k);
+      for(let m=0;m<3;m++){
+        sample[i+m]=ink[m]*ao;
+        sample[i+m+3]=(w*norm[3*a+m]+u*norm[3*b+m]+v*norm[3*c+m])/127;
+      }
+      sample[i+6]=h/(2*HALF_SPAN)+.5;
+    });
+    const ox=((variant%2)*GRID+col)*TILE_SIZE,oy=(floor(variant/2)*GRID+row)*TILE_SIZE;
+    for(let j=0;j<TILE_SIZE;j++)for(let k=0;k<TILE_SIZE;k++){
+      const target=((oy+j)*resolution+ox+k)*4;
+      let r=0,g=0,b=0,nx=0,ny=0,nz=0,distance=0,hit=0;
+      for(let m=0;m<4;m++){
+        const src=(2*j+(m>>1))*n+2*k+(m&1);
+        if(depth[src]===-Infinity)continue;
+        const p=src*7;
+        r+=sample[p];g+=sample[p+1];b+=sample[p+2];
+        nx+=sample[p+3];ny+=sample[p+4];nz+=sample[p+5];distance+=sample[p+6];hit++;
+      }
+      if(!hit)continue;
+      horizon[target]=byte((r*.25)**(1/2.2));
+      horizon[target+1]=byte((g*.25)**(1/2.2));
+      horizon[target+2]=byte((b*.25)**(1/2.2));
+      horizon[target+3]=byte(hit*.25);
+      relief[target]=byte((nx+hit)*.125);
+      relief[target+1]=byte((ny+hit)*.125);
+      relief[target+2]=byte((nz+hit)*.125);
+      relief[target+3]=byte(distance*.25);
+    }
   }
-  raster(idx,x,y,z,384,512,(k,j,h,a,b,c,w,u,v)=>{
-    const tx=floor((w*uv[2*a]+u*uv[2*b]+v*uv[2*c])*W/65535);
-    const ty=floor((w*uv[2*a+1]+u*uv[2*b+1]+v*uv[2*c+1])*H/65535);
-    const sample=pixels[ty*W+tx];
-    const brightness=(w*color[3*a]+u*color[3*b]+v*color[3*c])/255;
-    const ny=(w*norm[3*a+1]+u*norm[3*b+1]+v*norm[3*c+1])/127;
-    const light=.67+.37*brightness+.06*ny+.14*h/radius;
-    horizon[(y0+j)*horizonSize+x0+k]=ink(sample>>5,(sample&31)*light/31);
-  });
 }
-function horizonMesh(kind){
-  const [r,top]=bounds(kind);
+
+function rgbaPng(image){
+  const stride=resolution*4;
+  const raw=Buffer.alloc((stride+1)*resolution);
+  for(let y=0;y<resolution;y++)image.copy(raw,y*(stride+1)+1,y*stride,(y+1)*stride);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),
+    pngChunk('IHDR',Buffer.concat([be32(resolution),be32(resolution),Buffer.from([8,6,0,0,0])])),
+    pngChunk('IDAT',deflateSync(raw,{level:7})),pngChunk('IEND',Buffer.alloc(0))]);
+}
+function horizonMesh(){
+  // Rotate a subdivided grid into the actual view. Interior rows bend
+  // with the same trunk motion as the meshes during the handoff.
   const pos=[],norm=[],uv=[],color=[],idx=[];
-  for(let side=0;side<2;side++)for(let y=0;y<=1;y++)for(let j=0;j<=2;j++){
-    const i=pos.length/3,dx=(j-1)*r;
-    pos.push(side?0:dx,y?top:-.018,side?dx:0);
-    norm.push(side?127:0,0,side?0:127);
-    uv.push(Math.round(65535*(side+j/2)/4),Math.round(65535*(kind+1-y)/3));
-    color.push(230,255,y*170);
-    if(j&&y)idx.push(i-4,i-3,i-1,i-3,i,i-1);
+  for(let j=0;j<=6;j++)for(let i=0;i<=2;i++){
+    const a=pos.length/3,u=i*.5,v=j/6;
+    pos.push((2*u-1)*HALF_SPAN,PIVOT+(2*v-1)*HALF_SPAN,0);
+    norm.push(0,0,127);
+    uv.push(Math.round(65535*u),Math.round(65535*(1-v)));
+    color.push(255,255,255);
+    if(i&&j)idx.push(a-4,a-3,a-1,a-3,a,a-1);
   }
   return {pos,norm,uv,color,idx};
 }
 
+
 // Embedded texture atlases and indexed meshes for all three levels.
 const extensions=['KHR_mesh_quantization','EXT_meshopt_compression'];
-const glb={
-  extensionsUsed:extensions,extensionsRequired:extensions,
-  asset:{version:'2.0',generator:'Mumariha winter forest'},
-  buffers:[{byteLength:0},{byteLength:0,extensions:{EXT_meshopt_compression:{fallback:true}}}],
-  bufferViews:[],accessors:[],images:[],textures:[{source:0}],
-  materials:[{name:'Boreal',pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:1},
-    alphaMode:'OPAQUE'}],
-  meshes:[],nodes:[],scenes:[{nodes:[]}],scene:0
-};
-const chunks=[];
-function append(data){
-  const bytes=Buffer.from(data.buffer,data.byteOffset,data.byteLength);
-  const buffer=glb.buffers[0],pad=Buffer.alloc((4-bytes.length%4)%4);
-  chunks.push(bytes,pad);
-  const byteOffset=buffer.byteLength;
-  buffer.byteLength+=bytes.length+pad.length;
-  return {buffer:0,byteOffset,byteLength:bytes.length};
-}
-function imageView(data){
-  return glb.bufferViews.push(append(data))-1;
-}
-function attribute(data,componentType,type,size,extra={}){
-  // The GLB contains the compressed streams only. Buffer 1 describes the
-  // decoded layout required by EXT_meshopt_compression, with no second copy.
-  const index=type==='SCALAR',mode=index?'TRIANGLES':'ATTRIBUTES';
-  const byteStride=size*data.BYTES_PER_ELEMENT,count=data.length/size;
-  const raw=new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
-  const stream=MeshoptEncoder.encodeGltfBuffer(raw,count,byteStride,mode);
-  const packed={...append(stream),count,byteStride,mode,filter:'NONE'};
-  const decoded=glb.buffers[1];
-  const view={buffer:1,byteOffset:decoded.byteLength,byteLength:raw.length,
-    target:index?34963:34962,extensions:{EXT_meshopt_compression:packed}};
-  if(!index)view.byteStride=byteStride;
-  decoded.byteLength+=Math.ceil(raw.length/4)*4;
-  const bufferView=glb.bufferViews.push(view)-1;
-  return glb.accessors.push({bufferView,componentType,type,count,...extra})-1;
-}
-function addMesh(name,{pos,norm,uv,color,idx},material){
-  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
-  const rgba=new Uint8Array(pos.length/3*4);
-  // Normals are already signed bytes. Pad their stride to a whole word
-  // as required for glTF vertex attributes and WebGL buffer binding.
-  const normals=new Int8Array(rgba.length);
-  for(let i=0;i<pos.length;i+=3){
-    for(let k=0;k<3;k++){
-      lo[k]=min(lo[k],pos[i+k]);
-      hi[k]=max(hi[k],pos[i+k]);
-      rgba[i/3*4+k]=color[i+k];
-      normals[i/3*4+k]=norm[i+k];
-    }
-    rgba[i/3*4+3]=255;
-  }
-  const attributes={
-    POSITION:attribute(new Float32Array(pos),5126,'VEC3',3,{min:lo,max:hi}),
-    NORMAL:attribute(normals,5120,'VEC3',4,{normalized:true}),
-    TEXCOORD_0:attribute(new Uint16Array(uv),5123,'VEC2',2,{normalized:true}),
-    COLOR_0:attribute(rgba,5121,'VEC4',4,{normalized:true})
+function buildSpecies(kind,file){
+  horizon.fill(0);relief.fill(0);
+  const glb={
+    extensionsUsed:extensions,extensionsRequired:extensions,
+    asset:{version:'2.0',generator:'Mumariha winter forest'},
+    buffers:[{byteLength:0},{byteLength:0,extensions:{EXT_meshopt_compression:{fallback:true}}}],
+    bufferViews:[],accessors:[],images:[],textures:[{source:0}],
+    materials:[{name:'Boreal',pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:1},
+      alphaMode:'OPAQUE'}],
+    meshes:[],nodes:[],scenes:[{nodes:[]}],scene:0
   };
-  const indices=pos.length/3<65535?attribute(new Uint16Array(idx),5123,'SCALAR',1):attribute(new Uint32Array(idx),5125,'SCALAR',1);
-  const mesh=glb.meshes.push({name,primitives:[{attributes,indices,material}]})-1;
-  glb.scenes[0].nodes.push(glb.nodes.push({mesh,name})-1);
-}
-for(let kind=0;kind<3;kind++){
-  for(let variant=0;variant<2;variant++){
+  const chunks=[];
+  function append(data){
+    const bytes=Buffer.from(data.buffer,data.byteOffset,data.byteLength);
+    const buffer=glb.buffers[0],pad=Buffer.alloc((4-bytes.length%4)%4);
+    chunks.push(bytes,pad);
+    const byteOffset=buffer.byteLength;
+    buffer.byteLength+=bytes.length+pad.length;
+    return {buffer:0,byteOffset,byteLength:bytes.length};
+  }
+  function imageView(data){
+    return glb.bufferViews.push(append(data))-1;
+  }
+  function attribute(data,componentType,type,size,extra={}){
+    // The GLB contains the compressed streams only. Buffer 1 describes the
+    // decoded layout required by EXT_meshopt_compression, with no second copy.
+    const index=type==='SCALAR',mode=index?'TRIANGLES':'ATTRIBUTES';
+    const byteStride=size*data.BYTES_PER_ELEMENT,count=data.length/size;
+    const raw=new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
+    const stream=MeshoptEncoder.encodeGltfBuffer(raw,count,byteStride,mode);
+    const packed={...append(stream),count,byteStride,mode,filter:'NONE'};
+    const decoded=glb.buffers[1];
+    const view={buffer:1,byteOffset:decoded.byteLength,byteLength:raw.length,
+      target:index?34963:34962,extensions:{EXT_meshopt_compression:packed}};
+    if(!index)view.byteStride=byteStride;
+    decoded.byteLength+=Math.ceil(raw.length/4)*4;
+    const bufferView=glb.bufferViews.push(view)-1;
+    return glb.accessors.push({bufferView,componentType,type,count,...extra})-1;
+  }
+  function addMesh(name,{pos,norm,uv,color,idx,bend},material){
+    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    const rgba=new Uint8Array(pos.length/3*4);
+    // Normals are already signed bytes. Pad their stride to a whole word
+    // as required for glTF vertex attributes and WebGL buffer binding.
+    const normals=new Int8Array(rgba.length);
+    for(let i=0;i<pos.length;i+=3){
+      for(let k=0;k<3;k++){
+        lo[k]=min(lo[k],pos[i+k]);
+        hi[k]=max(hi[k],pos[i+k]);
+        rgba[i/3*4+k]=color[i+k];
+        normals[i/3*4+k]=norm[i+k];
+      }
+      rgba[i/3*4+3]=255;
+    }
+    const attributes={
+      POSITION:attribute(new Float32Array(pos),5126,'VEC3',3,{min:lo,max:hi}),
+      NORMAL:attribute(normals,5120,'VEC3',4,{normalized:true}),
+      TEXCOORD_0:attribute(new Uint16Array(uv),5123,'VEC2',2,{normalized:true}),
+      COLOR_0:attribute(rgba,5121,'VEC4',4,{normalized:true})
+    };
+    if(bend)attributes._BEND=attribute(new Uint8Array(bend),5121,'VEC4',4,{normalized:true});
+    const indices=pos.length/3<65535?attribute(new Uint16Array(idx),5123,'SCALAR',1):attribute(new Uint32Array(idx),5125,'SCALAR',1);
+    const mesh=glb.meshes.push({name,primitives:[{attributes,indices,material}]})-1;
+    glb.scenes[0].nodes.push(glb.nodes.push({mesh,name})-1);
+  }
+  for(let variant=0;variant<PROFILES;variant++){
     const near=growTree(kind,variant,true),mid=growTree(kind,variant,false);
     bakeSkylight(near,mid);
-    for(let side=0;side<2;side++)projectTree(near,kind,variant,side);
+    projectTree(near,variant);
     addMesh('boreal'+kind+'_'+variant+'_near',near,0);
     addMesh('boreal'+kind+'_'+variant+'_mid',mid,0);
+    console.log(file,variant+1,'of',PROFILES,'crowns baked');
   }
-  addMesh('boreal'+kind+'_far',horizonMesh(kind),1);
+  addMesh('boreal'+kind+'_far',horizonMesh(),1);
+  glb.materials.push({...glb.materials[0],name:'Horizon',alphaMode:'MASK',alphaCutoff:.22,doubleSided:true,
+    pbrMetallicRoughness:{...glb.materials[0].pbrMetallicRoughness,
+      baseColorTexture:{index:1},metallicRoughnessTexture:{index:2}}});
+  glb.textures.push({source:1},{source:2});
+  glb.images.push({mimeType:'image/png',bufferView:imageView(atlas(pixels,W,H))},
+    {mimeType:'image/png',bufferView:imageView(rgbaPng(horizon))},
+    {mimeType:'image/png',bufferView:imageView(rgbaPng(relief))});
+  const json=Buffer.from(JSON.stringify(glb));
+  const padded=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);
+  const le32=v=>{const b=Buffer.alloc(4);b.writeUInt32LE(v);return b;};
+  const bytes=glb.buffers[0].byteLength;
+  const asset=Buffer.concat([
+    le32(0x46546c67),le32(2),le32(28+padded.length+bytes),
+    le32(padded.length),le32(0x4e4f534a),padded,le32(bytes),le32(0x004e4942),...chunks
+  ]);
+  writeFileSync('assets/models/'+file,asset);
+  console.log(file,'written, '+(asset.length/1048576).toFixed(1)+' MiB.');
 }
-glb.materials.push({...glb.materials[0],name:'Horizon',alphaMode:'MASK',alphaCutoff:.31,doubleSided:true,pbrMetallicRoughness:{
-  ...glb.materials[0].pbrMetallicRoughness,baseColorTexture:{index:1}}});
-glb.textures.push({source:1});
-glb.images.push({mimeType:'image/png',bufferView:imageView(atlas(pixels,W,H))},
-  {mimeType:'image/png',bufferView:imageView(atlas(horizon,horizonSize))});
-const json=Buffer.from(JSON.stringify(glb));
-const padded=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);
-const le32=v=>{const b=Buffer.alloc(4);b.writeUInt32LE(v);return b;};
-const bytes=glb.buffers[0].byteLength;
-const asset=Buffer.concat([
-  le32(0x46546c67),le32(2),le32(28+padded.length+bytes),
-  le32(padded.length),le32(0x4e4f534a),padded,le32(bytes),le32(0x004e4942),...chunks
-]);
-writeFileSync('assets/models/boreal-winter.glb',asset);
-console.log('Winter forest GLB written, '+(asset.length/1048576).toFixed(1)+' MiB.');
+
+const files=['boreal-winter.glb','boreal-birch.glb','boreal-oak.glb'];
+for(const [kind,file] of files.entries()){
+  if(!process.argv[2]||process.argv[2]===file)buildSpecies(kind,file);
+}

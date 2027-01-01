@@ -185,13 +185,24 @@ function paintShade(forest,density,texture) {
     const count=lodgeLandscape?trees.length:Math.round(trees.length*density/100);
     for(let i=0;i<count;i++) {
       const tree=trees[i], x=tree.x+1024, y=tree.z+1152;
-      const r=1.25+.32*tree.height*tree.width;
-      for(let j=Math.max(0,Math.floor(y-r));j<=Math.min(size-1,y+r);j++) {
-        for(let k=Math.max(0,Math.floor(x-r));k<=Math.min(size-1,x+r);k++) {
-          const d2=((j+.5-y)**2+(k+.5-x)**2)/(r*r);
-          if(d2>=1) continue;
+      // A dense evergreen screens more skylight than the leafless
+      // canopy. Keep the trunk contact centred on the physical tree.
+      const evergreen=tree.foliage===0;
+      const r=.82+tree.height*tree.width*(evergreen?.285:tree.foliage===1?.39:.35);
+      const rx=r*(tree.form===1?.86:1),rz=r*(tree.form===3?.73:.91);
+      const c=Math.cos(tree.angle),s=Math.sin(tree.angle);
+      const screening=(evergreen?.72:.38)+.13*tree.snow;
+      const reach=r*1.18;
+      for(let j=Math.max(0,Math.floor(y-reach));j<=Math.min(size-1,y+reach);j++) {
+        for(let k=Math.max(0,Math.floor(x-reach));k<=Math.min(size-1,x+reach);k++) {
+          const dx=k+.5-x,dz=j+.5-y;
+          const u=(dx*c-dz*s)/rx,v=(dx*s+dz*c)/rz;
+          const d2=u*u+v*v;
+          const trunk=.49*Math.max(0,1-(dx*dx+dz*dz)/2.1)**2;
+          const canopy=screening*Math.max(0,1-d2+.14*u*(u*u-3*v*v))**2;
           const index=j*size+k;
-          pixels[index]=Math.max(pixels[index],230*(1-d2)**3);
+          const cover=Math.min(.91,trunk+canopy);
+          pixels[index]=Math.round(pixels[index]+(240-pixels[index])*cover);
         }
       }
     }
@@ -213,14 +224,16 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   const moon = new THREE.Vector3(-46,26,-36).normalize();
   const dir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const postLight = { sun:new THREE.Vector3(-.63,.39,-.62).normalize(), day:1, clear:1, warm:0 };
-  let active=false, density=-1;
+  let active=false,shadeActive=false,density=-1;
 
   function apply(options,materials) {
-    if(options.extreme && options.trees!==density) {
+    const shade=Boolean(options.extreme)||options.nearTrees===2;
+    if(shade && (!shadeActive||options.trees!==density)) {
       density=options.trees;
       uniforms.forestShade.value=paintShade(forest,density,uniforms.forestShade.value);
     }
-    if(active===Boolean(options.extreme)) return;
+    if(active===Boolean(options.extreme)&&shadeActive===shade)return;
+    shadeActive=shade;
     active=Boolean(options.extreme);
     if(active && !uniforms.winterField.value) {
       uniforms.winterField.value=winterNoise(random);
@@ -229,12 +242,14 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
     for(const mat of [sky.material,...materials]) {
       if(active) mat.defines.EXTREME_WINTER=1;
       else delete mat.defines.EXTREME_WINTER;
+      if(shadeActive)mat.defines.GROVE_OCCLUSION=1;
+      else delete mat.defines.GROVE_OCCLUSION;
       mat.needsUpdate=true;
     }
   }
 
   function refreshForest(){
-    if(active)uniforms.forestShade.value=paintShade(forest,density,uniforms.forestShade.value);
+    if(shadeActive)uniforms.forestShade.value=paintShade(forest,density,uniforms.forestShade.value);
   }
   function update(elapsed,light,camera,beam,bank,warm,overcast) {
     const sun=uniforms.winterSun.value;

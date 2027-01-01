@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {createBorealForest} from './100-boreal.js?v=forestHD1';
+import {createBorealForest} from './100-boreal.js?v=woodland2';
+import {leaderAngle} from './112-forest-views.js?v=woodland2';
 import {cameraRadius} from './76-terrain-stream.js?v=mobilePerf2';
 import { GLTFLoader } from '../assets/vendor/three-addons/loaders/GLTFLoader.js';
 
@@ -40,47 +41,85 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
   let scanX=Infinity,scanZ=Infinity;
   let lowLoaded=false, readyCallback=null;
 
-  function plant(x,z,h,w,stand,model,permanent=false,ground=height(x,z)){
-    const p={x,y:ground-.06,z,height:h,width:w,angle:random()*turn,
-      lean:(random()-.5)*.064,v:model,tone:.84+random()*.2,
-      snow:Math.min(1,stand.snow*(.89+.2*random())),foliage:stand.foliage};
+  // A tree's form is part of the site, independent of the order in which
+  // cells load or how many neighbours the density setting happens to show.
+  const occupied=new Map();
+  const bucket=(x,z)=>Math.floor(x/6)*65536+Math.floor(z/6);
+  function room(x,z,radius){
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const group=occupied.get(bucket(x+i*6,z+j*6));
+      if(!group)continue;
+      for(const p of group){
+        if((p.x-x)**2+(p.z-z)**2<(radius+p.radius)**2)return false;
+      }
+    }
+    return true;
+  }
+  function plant(x,z,h,w,stand,model,permanent=false,ground=height(x,z),shore=45){
+    const roll=random(),age=h/stand.high;
+    const site=noise(x*.032+151,z*.032-62);
+    const exposed=stand===ridgeFir||shore<30;
+    const juvenile=age<.39||(age<.55&&roll<.49);
+    const form=juvenile?2:roll<(exposed?.53:.15)?3:roll<.61+.28*(site-.5)?1:0;
+    let angle=random()*turn;
+    if(form===3){
+      // Orient the shorter side into the prevailing wind. Local shelter
+      // varies slowly across a slope, not with each frame's weather.
+      const tilt=leaderAngle(Math.round(stand.foliage*2),form);
+      angle=tilt+.45+.98*(site-.5)+.29*Math.sin(angle);
+    }
+    const p={x,y:ground-.06,z,height:h,width:w,angle,form,
+      lean:(random()-.5)*(juvenile?.112:.065),v:model,tone:.84+random()*.2,
+      snow:Math.min(1,stand.snow*(.85+.22*random()+.10*site)*(form===3?.79:1)),
+      foliage:stand.foliage};
     const size=model==='spruceFar'?160:220;
     const key=model+'/'+(permanent?'lodge':Math.floor(x/size)+'/'+Math.floor(z/size));
     if(!batches.has(key))batches.set(key,[]);
     batches.get(key).push(p);
+    const id=bucket(x,z);
+    if(!occupied.has(id))occupied.set(id,[]);
+    occupied.get(id).push({x,z,radius:Math.min(2.85,.58+h*w*.116)});
   }
-  // Denser edges with low saplings open onto the ice. Keep a little
-  // untouched snow between trunks and leave the entire launch accessible.
-  const spacing=9.6;
-  for(let z=area.north+spacing*.5;z<area.south;z+=spacing)for(let x=area.west+spacing*.5;x<area.east;x+=spacing){
-    const px=x+(random()-.5)*spacing*.84,pz=z+(random()-.5)*spacing*.84;
-    const shore=shoreDistance(px,pz);
-    if(shore<4.2)continue;
-    const patch=noise(px*.024+7,pz*.024-5);
-    const edge=THREE.MathUtils.smoothstep(shore,4,36);
-    if(random()<.055+.42*edge*THREE.MathUtils.smoothstep(patch,.57,.94))continue;
-    const ground=height(px,pz);
-    const stand=standAt(px,pz,shore,ground,noise);
-    const h=THREE.MathUtils.lerp(stand.low,stand.high,.34*patch+.66*random())*(.63+.37*edge);
-    const w=stand.width*(.85+.30*random());
-    if(baseCamp.clearsTree(px,pz,h*w*.28+1.4))continue;
-    const model=stand.models[Math.floor(random()*stand.models.length)];
-    plant(px,pz,h,w,stand,model,false,ground);
-    if(shore<60 && random()<.32){
-      const theta=random()*turn;
-      const sx=px+Math.cos(theta)*3.9,sz=pz+Math.sin(theta)*3.9;
-      if(shoreDistance(sx,sz)>2.8&&!baseCamp.clearsTree(sx,sz,2.1)){
-        plant(sx,sz,Math.min(h*.68,2.6+random()*3.7),w*1.14,stand,model);
-      }
-    }
-  }
-
-  // The collidable trees around spawn always stay visible. A compact
-  // grove of frosted hardwoods borders the cafe, firs shelter the west side.
+  // Existing collidable trees take precedence over natural regrowth.
   for(const [i,t] of baseCamp.lodgeTrees.entries()){
     const stand=t.grove?silverGrove:snowFir;
     plant(t.x,t.z,t.height,.91+(i%4)*.07,stand,stand.models[i%stand.models.length],true);
   }
+  const spacing=9.6;
+  for(let z=area.north+spacing*.5;z<area.south;z+=spacing)for(let x=area.west+spacing*.5;x<area.east;x+=spacing){
+    // Warp the seed lattice before thinning it, with a second layer of
+    // young trees in gaps. A family shares the surrounding grove's species.
+    const px=x+(random()-.5)*spacing*1.14+5*(noise(x*.037,z*.037+51)-.5);
+    const pz=z+(random()-.5)*spacing*1.14+5*(noise(x*.037-23,z*.037)-.5);
+    if(px<area.west||px>area.east||pz<area.north||pz>area.south)continue;
+    const shore=shoreDistance(px,pz);
+    if(shore<4.2)continue;
+    const patch=noise(px*.024+7,pz*.024-5);
+    const edge=THREE.MathUtils.smoothstep(shore,4,36);
+    if(random()<.055+.55*edge*THREE.MathUtils.smoothstep(patch,.59,.925))continue;
+    const ground=height(px,pz);
+    const stand=standAt(px,pz,shore,ground,noise);
+    const h=THREE.MathUtils.lerp(stand.low,stand.high,.34*patch+.66*random())*(.63+.37*edge);
+    const w=stand.width*(.85+.30*random());
+    if(!room(px,pz,Math.min(2.85,.58+h*w*.116))||baseCamp.clearsTree(px,pz,h*w*.28+1.4))continue;
+    const model=stand.models[Math.floor(random()*stand.models.length)];
+    plant(px,pz,h,w,stand,model,false,ground,shore);
+    const seedlings=noise(px*.048-27,pz*.048+11);
+    if(random()>.13+.29*(1-edge)+.38*THREE.MathUtils.smoothstep(seedlings,.44,.81))continue;
+    const direction=random()*turn;
+    const count=seedlings>.68?3:seedlings>.52?2:1;
+    for(let i=0;i<count;i++){
+      const theta=direction+i*1.53+random()*.53,reach=3.5+random()*3.2;
+      const sx=px+Math.cos(theta)*reach,sz=pz+Math.sin(theta)*reach;
+      if(sx<area.west||sx>area.east||sz<area.north||sz>area.south)continue;
+      const distance=shoreDistance(sx,sz);
+      const size=Math.min(h*.62,2.25+random()*3.45);
+      if(distance<3.4||!room(sx,sz,.59+size*.14)||baseCamp.clearsTree(sx,sz,size*.3+1.4))continue;
+      plant(sx,sz,size,w*1.08,stand,model,false,height(sx,sz),distance);
+    }
+  }
+  occupied.clear();
+
   function poseAt(p){
     const width=p.height*p.width;
     return pose.makeRotationFromEuler(rotation.set(p.lean,p.angle,0))
@@ -252,7 +291,9 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     for(let i=0;i<trees.length;i++){
       const p=trees[i];
       mesh.setMatrixAt(i,poseAt(p));
-      mesh.setColorAt(i,color.setRGB(p.tone,p.snow,p.foliage));
+      // The high bits identify the species. The low bits choose the
+      // matching set of baked views, even in a partly visible cell.
+      mesh.setColorAt(i,color.setRGB(p.tone,p.snow,p.foliage+p.form/16));
       p.mesh=mesh;p.index=i;
     }
     // The full stand is static. Boreal mode may enlarge its own copy.
@@ -278,6 +319,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     scene.remove(mesh);
     mesh.dispose(); // geometry and materials belong to the shared forest atlas
     cell.mesh=null;
+    boreal.invalidate();
   }
   function loadQueued(){
     if(cursor>=queued.length)return;
@@ -362,7 +404,8 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
           minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);
           minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);
         }
-        cells.push({type,asset,trees,minX,maxX,minZ,maxZ,mesh:null,lodgeLandscape:key.endsWith("/lodge")});
+        const tallest=trees.reduce((h,p)=>Math.max(h,p.height),0);
+        cells.push({type,asset,trees,tallest,minX,maxX,minZ,maxZ,mesh:null,lodgeLandscape:key.endsWith("/lodge")});
       }
       lowLoaded=true;
       apply(options);
