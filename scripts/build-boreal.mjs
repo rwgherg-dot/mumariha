@@ -151,7 +151,8 @@ function at(path,t){
 function frame(axis){
   return unit(cross(axis,abs(axis[1])>.94?[1,0,0]:up));
 }
-function growTree(kind,variant,close){
+function growTree(kind,variant,level){
+  const master=level==='bake',close=level!=='mid';
   const pos=[],norm=[],uv=[],color=[],idx=[],bend=[];
   // Crown, sheltered spire, juvenile and wind-exposed veteran. Geometry
   // and phase at a junction are identical in both solid representations.
@@ -232,12 +233,39 @@ function growTree(kind,variant,close){
     idx.push(start,start+2,start+1,start,start+1,end,start+1,start+2,end,start+2,start,end);
   }
 
+  // A bent, closed cluster around the original branch centreline. The
+  // detailed master is sampled offline, never included in the game's GLBs.
+  // Six vertices preserve the silhouette both from the side and from below.
+  function cluster(base,centre,tip,width,depth,tile,ao,part){
+    const axis=unit(sub(tip,base));
+    const side=abs(axis[1])<.98?unit(cross(up,axis)):frame(axis);
+    const top=cross(axis,side);
+    const start=vertex(base,mul(axis,-1),tile,.48,.06,ao*.79,part,0);
+    for(let i=0;i<4;i++){
+      const sign=i<2?1:-1;
+      const n=mul(i%2?top:side,sign);
+      const q=shift(centre,n,i%2?depth:width);
+      vertex(q,unit(shift(n,axis,.17)),tile,.5+.43*(i%2?0:sign),.5,
+        ao*(.87+.13*n[1]),part,part===SNOW?max(0,q[1]-centre[1])/.04:.61);
+    }
+    const end=vertex(tip,axis,tile,.51,.95,ao,part,part===SNOW?0:1);
+    for(let j=0;j<4;j++){
+      const a=start+1+j,b=start+1+(j+1)%4;
+      idx.push(start,b,a,a,b,end);
+    }
+  }
+
   // A snow cornice follows the actual bent wood, with a flatter underside,
   // a windward lip and unevenly settled ridges. The last channel stores
   // height above the support, so reducing the load never lifts the bottom.
   function mantle(path,from,to,width,height,lift,ao,fine=false){
-    const segments=fine?(close?3:2):(close?7:4);
-    const sides=fine?(close?5:3):(close?9:5);
+    if(!master&&(!close||fine)){
+      cluster(shift(at(path,from),up,lift),shift(at(path,(from+to)/2),up,lift+height*.31),
+        shift(at(path,to),up,lift),width*1.14,height,3,ao,SNOW);
+      return;
+    }
+    const segments=master?(fine?3:7):3;
+    const sides=master?(fine?5:9):5;
     const phase=detail(0,tau),drift=detail(-.22,.22);
     const base=at(path,from),tip=at(path,to);
     const pole=(p,n)=>vertex(shift(p,up,lift),n,3,.5,.48,ao*.84,SNOW,0);
@@ -279,11 +307,8 @@ function growTree(kind,variant,close){
   // The short fascicles lean towards the bud and rotate by the golden angle.
   function needles(base,tip,r,ao,tile){
     const length=Math.hypot(...sub(tip,base));
-    if(!close){
-      // Retain the projected area of fine needles when individual
-      // fascicles shrink below a pixel. Widen the survivors only.
-      const centre=mix(base,tip,.45);
-      tube([base,centre,tip],[r*1.26,r*1.79,r*.48],3,tile,ao);
+    if(!master){
+      point(base,tip,r*1.69,tile,ao,NEEDLES,detail(0,tau));
       return;
     }
     const axis=unit(sub(tip,base)),u=frame(axis),v=cross(axis,u);
@@ -309,7 +334,9 @@ function growTree(kind,variant,close){
     const path=[0,.19,.41,.62,.84,1].map(t=>add(base,radial(a+curve*t,length*t,
       length*(pitch*t-bow*sin(Math.PI*t)+.12*t**3))));
     const r=length*shape(.021,.031);
-    tube(path,[r,r*.83,r*.65,r*.45,r*.26,r*.1],close?6:3,0,ao);
+    if(master)tube(path,[r,r*.83,r*.65,r*.45,r*.26,r*.1],6,0,ao);
+    else if(close)tube([base,path[2],path[4],path[5]],[r,r*.74,r*.43,r*.12],4,0,ao);
+    else cluster(base,path[2],path[5],length*.172,length*.094,4,ao,NEEDLES);
     const rows=Math.floor(clamp(3.6+length*22,3,8));
     const green=shape()<.64?4:5;
     const drape=shape(.12,.49);
@@ -326,7 +353,15 @@ function growTree(kind,variant,close){
       const shade=ao*(.76+.24*t)*shape(.88,1.12);
       const tips=Math.floor(clamp(l*66+2.7,3,8));
       const covered=shape()<(snowy?.72:.26);
-      tube(spray,[thickness,thickness*.86,thickness*.66,thickness*.25],3,green,shade);
+      if(master)tube(spray,[thickness,thickness*.86,thickness*.66,thickness*.25],3,green,shade);
+      else if(close){
+        cluster(p,spray[1],spray[3],l*.17,l*.125,green,shade,NEEDLES);
+      }else if(k<2||k===rows||k===rows+1){
+        // Keep both sides of the limb, with a broader envelope covering
+        // the adjacent sprays that are below a pixel at this range.
+        const snow=covered||snowy&&k<2;
+        cluster(p,spray[1],spray[3],l*.32,l*.23,snow?3:green,shade,snow?SNOW:NEEDLES);
+      }
       // Pendant twigs emerge alternately from the sides and underneath.
       for(let j=0;j<tips;j++){
         const f=.1+.84*(j+shape(.03,.94))/tips;
@@ -339,21 +374,22 @@ function growTree(kind,variant,close){
         const tile=shape()<.2?9-green:green;
         const light=shade*shape(.85,1.18);
         const frost=covered&&shape()<.29;
-        if(close||j%2===0)needles(origin,end,radius,light,tile);
-        if(frost&&close)mantle([origin,end],.02,.97,radius*1.36,radius*.98,radius*.35,light,true);
+        if(master||(close&&l>.021&&(j===1||j===tips-2)))
+          needles(origin,end,radius,light,tile);
+        if(frost&&master)mantle([origin,end],.02,.97,radius*1.36,radius*.98,radius*.35,light,true);
       }
-      needles(spray[2],shift(spray[3],up,.0013),clamp(.061*l,.0016,.0048),shade,green);
+      if(master)needles(spray[2],shift(spray[3],up,.0013),clamp(.061*l,.0016,.0048),shade,green);
       // A lower fringe of dark pendent needles is still visible under
       // the snow lip. The drape is most pronounced on older boughs.
-      if(l>.024){
-        for(let j=0;j<3;j++){
+      if(close&&l>.024){
+        for(let j=0;j<(master?3:1);j++){
           const start=at(spray,.23+.24*j);
           const length=l*(.51-.085*j)*(young?.53:1);
           const end=add(start,radial(dir+sign*(.33+j*.37),length*.52,-length));
           needles(start,end,clamp(.14*length,.002,.0049),shade*.91,4);
         }
       }
-      if(covered)mantle(spray,.025,.9,l*.154,l*.103,thickness*.86,shade,!close||l<.034);
+      if(covered&&close)mantle(spray,.025,.9,l*.154,l*.103,thickness*.86,shade,!close||l<.034);
     }
     sprout=null;
     // Several contiguous shoots terminate the leader rather than a bare end.
@@ -361,12 +397,13 @@ function growTree(kind,variant,close){
       const t=.76+k*.056,p=at(path,t);
       const len=length*shape(.104,.173);
       const end=add(p,radial(a+curve+(k%2?1:-1)*shape(.12,.74),len,len*shape(-.58,.44)));
-      needles(p,end,clamp(len*.137,.0014,.0039),ao,green);
+      if(master||(close&&k%2===0))needles(p,end,clamp(len*.137,.0014,.0039),ao,green);
     }
     if(snowy){
       const start=shape(.05,.24),end=shape(.65,.94);
-      mantle(path,start,end,length*shape(.103,.163),length*shape(.054,.107),r*.61,ao);
-      if(close){
+      const width=length*shape(.103,.163),height=length*shape(.054,.107);
+      mantle(path,start,end,width*(close?1:1.55),height*(close?1:1.28),r*.61,ao);
+      if(master){
         mantle(path,end-.17,.989,length*.065,length*.052,r*.26,ao,true);
         // Uneven caps over the forks leave dark, open galleries below.
         for(let k=0;k<3;k++){
@@ -385,7 +422,7 @@ function growTree(kind,variant,close){
     const dir=unit(radial(phi,1,tilt));
     const u=frame(dir),v=cross(dir,u);
     const curve=detail(-.35,.35),curl=detail(-.8,.8);
-    const outline=close?[.04,.17,.12,.27,.15,.32,.18,.28,.13,.18,.015]:[.03,.22,.28,.02];
+    const outline=[.04,.17,.12,.27,.15,.32,.18,.28,.13,.18,.015];
     for(let i=0;i<outline.length;i++){
       const t=i/(outline.length-1),a=roll+curl*t;
       const side=add(mul(u,cos(a)),mul(v,sin(a))),top=cross(dir,side);
@@ -423,18 +460,29 @@ function growTree(kind,variant,close){
       const r=clamp(len*.026,.00048,.00113);
       const laden=frost&&shape()<(oak?.41:.87);
       const retain=leaves&&shape()<.56;
-      if(!close&&k%2)continue;
-      if(close)tube(twig,[r,r*.75,r*.46,r*.14],3,0,ao);
-      else tube([base,twig[2],twig[3]],[r*1.78,r*1.41,r*.38],3,0,ao);
-      if(laden)mantle(twig,.03,.95,r*(close?1.78:2.52),r*(close?1.7:2.57),r*.33,ao,true);
+      if(!master){
+        if(!close||k%2===1)continue;
+        // A whole sub-fork per solid taper. Keep the inflection at the
+        // drooping ends and the last leaves on the exposed outer twigs.
+        const tileId=laden?3:0,part=laden?SNOW:WOOD;
+        const radius=r*(laden?2.36:1.61);
+        if(k===0)cluster(base,twig[2],twig[3],radius,radius,tileId,ao,part);
+        else point(base,twig[3],radius,tileId,ao,part);
+        if(retain){
+          const tip=add(twig[3],radial(dir,.018,-.012));
+          cluster(twig[3],mix(twig[3],tip,.55),tip,.009,.003,tile,ao,LEAF);
+        }
+        continue;
+      }
+      tube(twig,[r,r*.75,r*.46,r*.14],3,0,ao);
+      if(laden)mantle(twig,.03,.95,r*1.78,r*1.7,r*.33,ao,true);
       if(retain){
-        const n=close?Math.floor(detail(2,5)):2;
+        const n=Math.floor(detail(2,5));
         for(let i=0;i<n;i++){
           const start=at(twig,.46+.54*(i+.83)/n);
-          oakLeaf(start,dir+(i%2?1:-1)*detail(.43,1.58),detail(.009,.021)*(close?1:1.38),ao,tile);
+          oakLeaf(start,dir+(i%2?1:-1)*detail(.43,1.58),detail(.009,.021),ao,tile);
         }
       }
-      if(!close)continue;
       // The finest bifurcations are closed, tapered twigs in their own right.
       const forks=detail()<.48?3:2;
       for(let j=0;j<forks;j++){
@@ -464,10 +512,11 @@ function growTree(kind,variant,close){
       return add(base,radial(a+curl*t+kink,reach*t,lift));
     });
     const bark=oak?2:1,cover=shape();
-    tube(path,[r,r*.84,r*.73,r*.56,r*.38,r*.22,r*.07],close?9:5,bark,ao);
+    if(close)tube(path,[r,r*.84,r*.73,r*.56,r*.38,r*.22,r*.07],master?9:6,bark,ao);
+    else tube([base,path[2],path[4],path[6]],[r,r*.85,r*.56,r*.13],3,bark,ao);
     if(cover>(oak?.49:.08)){
       mantle(path,.06,.55,r*1.12,r*.82,r*.68,ao);
-      mantle(path,.48,.94,r*.74,r*.65,r*.31,ao,true);
+      if(close)mantle(path,.48,.94,r*.74,r*.65,r*.31,ao,true);
     }
     const forks=oak?7:8;
     for(let j=0;j<forks;j++){
@@ -482,8 +531,9 @@ function growTree(kind,variant,close){
       const thickness=r*(.54-.25*t);
       const frost=shape()>(oak?.63:.085);
       const leaves=oak&&shape()<[.57,.29,.78,.13][variant];
-      tube(fork,[thickness,thickness*.78,thickness*.44,thickness*.13],close?6:3,bark,ao);
-      if(frost)mantle(fork,.044,.904,thickness*1.24,thickness*.91,thickness*.53,ao,true);
+      if(close)tube(fork,[thickness,thickness*.78,thickness*.44,thickness*.13],master?6:4,bark,ao);
+      else cluster(b,fork[1],fork[3],thickness*1.55,thickness*1.55,frost?3:bark,ao,frost?SNOW:WOOD);
+      if(frost&&close)mantle(fork,.044,.904,thickness*1.24,thickness*.91,thickness*.53,ao,true);
       const n=oak?5:6;
       for(let k=0;k<n;k++){
         const t=.18+.82*(k+shape(.2,.97))/n,origin=at(fork,t);
@@ -497,8 +547,17 @@ function growTree(kind,variant,close){
         const s=clamp(.029*size,.00085,.002);
         const shade=ao*shape(.84,1.16);
         const hoar=frost||shape()<(oak?.14:.44);
-        tube(sprig,[s,s*.73,s*.42,s*.14],3,0,shade);
-        if(hoar)mantle(sprig,.03,.87,s*1.6,s*1.55,s*.48,shade,true);
+        if(master){
+          tube(sprig,[s,s*.73,s*.42,s*.14],3,0,shade);
+          if(hoar)mantle(sprig,.03,.87,s*1.6,s*1.55,s*.48,shade,true);
+        }else if(close){
+          cluster(origin,sprig[1],sprig[3],s*1.6,s*1.48,hoar?3:0,shade,hoar?SNOW:WOOD);
+        }else{
+          const leaf=leaves&&k%2===0;
+          const radius=leaf?.014:hoar?.0075:.0036;
+          const tip=add(sprig[3],radial(angle,.016,oak?.014:-.021));
+          point(origin,tip,radius,leaf?6:hoar?3:0,shade,leaf?LEAF:hoar?SNOW:WOOD,k);
+        }
         twigCluster(sprig,angle,clamp(size*.65,.015,.048),shade,oak,hoar,leaves);
       }
     }
@@ -519,7 +578,7 @@ function growTree(kind,variant,close){
     const j=stem.findIndex(h=>h>=t);
     return mix(centres[j-1],centres[j],(t-stem[j-1])/(stem[j]-stem[j-1]));
   }
-  tube(centres,radii,close?24:9,kind,.95,true);
+  tube(centres,radii,master?24:close?16:6,kind,.95,true);
   if(close){
     // Twisting buttress roots fade into the snow instead of ending in a
     // circular cut at ground level.
@@ -531,7 +590,7 @@ function growTree(kind,variant,close){
       if(detail()<.74)mantle(root,.31,.89,r*1.52,r*.86,r*.47,.88);
     }
     // Raised broken bark on the lower stem and the dark scars on birches.
-    for(let k=0;k<69;k++){
+    for(let k=0;k<(master?69:23);k++){
       const t=detail(.012,kind===1?.67:.37),a=detail(0,tau);
       const birch=kind===1,len=detail(.003,.027)*(birch?.22:1);
       const arc=detail(.1,birch?.87:.24);
@@ -657,9 +716,9 @@ function raster(idx,x,y,z,width,height,paint){
 
 // Both levels receive occlusion from the same high-detail crown. Look at
 // the sky through the actual gaps between the boughs from several angles.
-function bakeSkylight(near,mid){
+function bakeSkylight(master,near,mid){
   const resolution=768,scale=resolution*.70;
-  const levels=[near,mid].map(({pos,idx,norm,color})=>{
+  const levels=[master,near,mid].map(({pos,idx,norm,color})=>{
     const f=()=>new Float32Array(pos.length/3);
     return {pos,idx,norm,color,x:f(),y:f(),z:f(),visible:f(),total:f()};
   });
@@ -695,10 +754,10 @@ function bakeSkylight(near,mid){
 
 // Hemi-octahedral views. Along the outer rim there are sixteen horizontal
 // directions. The inner eight and the pole cover hills and aerial cameras.
-// Accumulate four samples per texel in linear light. Both maps store values
-// multiplied by coverage, so thin tips survive mipmapping without black rims.
+// Bake fine normal variation and occlusion into one coverage-weighted atlas.
+// Runtime only needs to tint these views with the current sky and sunlight.
 const resolution=TILE_SIZE*TILES;
-const horizon=Buffer.alloc(resolution**2*4),relief=Buffer.alloc(horizon.length);
+const horizon=Buffer.alloc(resolution**2*4);
 const dot=(p,i,n)=>p[i]*n[0]+p[i+1]*n[1]+p[i+2]*n[2];
 const palette=ramps.flatMap(([low,high])=>Array.from({length:32},(_,i)=>
   low.map((x,j)=>((x+(high[j]-x)*i/31)/255)**2.2)));
@@ -706,7 +765,7 @@ const byte=x=>Math.round(255*clamp(x));
 function projectTree({pos,uv,idx,color,norm},variant){
   const n=TILE_SIZE*2,scale=n/(2*HALF_SPAN);
   const x=new Float32Array(pos.length/3),y=new Float32Array(x.length),z=new Float32Array(x.length);
-  const sample=new Float32Array(n*n*7);
+  const sample=new Float32Array(n*n*3);
   for(let row=0;row<GRID;row++)for(let col=0;col<GRID;col++){
     const u=col/(GRID-1),v=row/(GRID-1);
     const dx=u+v-1,dz=u-v;
@@ -722,33 +781,27 @@ function projectTree({pos,uv,idx,color,norm},variant){
       const ty=floor((w*uv[2*a+1]+u*uv[2*b+1]+v*uv[2*c+1])*H/65535);
       const ink=palette[pixels[ty*W+tx]];
       const ao=(w*color[3*a]+u*color[3*b]+v*color[3*c])/255;
-      const i=7*(j*n+k);
-      for(let m=0;m<3;m++){
-        sample[i+m]=ink[m]*ao;
-        sample[i+m+3]=(w*norm[3*a+m]+u*norm[3*b+m]+v*norm[3*c+m])/127;
-      }
-      sample[i+6]=h/(2*HALF_SPAN)+.5;
+      const i=3*(j*n+k);
+      const ny=(w*norm[3*a+1]+u*norm[3*b+1]+v*norm[3*c+1])/127;
+      const light=ao*(.94+.16*ny+.19*h);
+      for(let m=0;m<3;m++)sample[i+m]=ink[m]*light;
     });
     const ox=((variant%2)*GRID+col)*TILE_SIZE,oy=(floor(variant/2)*GRID+row)*TILE_SIZE;
     for(let j=0;j<TILE_SIZE;j++)for(let k=0;k<TILE_SIZE;k++){
       const target=((oy+j)*resolution+ox+k)*4;
-      let r=0,g=0,b=0,nx=0,ny=0,nz=0,distance=0,hit=0;
+      let r=0,g=0,b=0,hit=0;
       for(let m=0;m<4;m++){
         const src=(2*j+(m>>1))*n+2*k+(m&1);
         if(depth[src]===-Infinity)continue;
-        const p=src*7;
+        const p=src*3;
         r+=sample[p];g+=sample[p+1];b+=sample[p+2];
-        nx+=sample[p+3];ny+=sample[p+4];nz+=sample[p+5];distance+=sample[p+6];hit++;
+        hit++;
       }
       if(!hit)continue;
       horizon[target]=byte((r*.25)**(1/2.2));
       horizon[target+1]=byte((g*.25)**(1/2.2));
       horizon[target+2]=byte((b*.25)**(1/2.2));
       horizon[target+3]=byte(hit*.25);
-      relief[target]=byte((nx+hit)*.125);
-      relief[target+1]=byte((ny+hit)*.125);
-      relief[target+2]=byte((nz+hit)*.125);
-      relief[target+3]=byte(distance*.25);
     }
   }
 }
@@ -762,16 +815,16 @@ function rgbaPng(image){
     pngChunk('IDAT',deflateSync(raw,{level:7})),pngChunk('IEND',Buffer.alloc(0))]);
 }
 function horizonMesh(){
-  // Rotate a subdivided grid into the actual view. Interior rows bend
-  // with the same trunk motion as the meshes during the handoff.
+  // Four pairs of vertices let the runtime trim transparent corners
+  // on the mostly vertical skyline without drawing a full square.
   const pos=[],norm=[],uv=[],color=[],idx=[];
-  for(let j=0;j<=6;j++)for(let i=0;i<=2;i++){
-    const a=pos.length/3,u=i*.5,v=j/6;
-    pos.push((2*u-1)*HALF_SPAN,PIVOT+(2*v-1)*HALF_SPAN,0);
+  for(let j=0;j<=3;j++)for(let i=0;i<2;i++){
+    const a=pos.length/3;
+    pos.push((2*i-1)*HALF_SPAN,PIVOT+(j*2/3-1)*HALF_SPAN,0);
     norm.push(0,0,127);
-    uv.push(Math.round(65535*u),Math.round(65535*(1-v)));
+    uv.push(65535*i,65535-j*21845);
     color.push(255,255,255);
-    if(i&&j)idx.push(a-4,a-3,a-1,a-3,a,a-1);
+    if(i&&j)idx.push(a-3,a-2,a-1,a-2,a,a-1);
   }
   return {pos,norm,uv,color,idx};
 }
@@ -780,7 +833,7 @@ function horizonMesh(){
 // Embedded texture atlases and indexed meshes for all three levels.
 const extensions=['KHR_mesh_quantization','EXT_meshopt_compression'];
 function buildSpecies(kind,file){
-  horizon.fill(0);relief.fill(0);
+  horizon.fill(0);
   const glb={
     extensionsUsed:extensions,extensionsRequired:extensions,
     asset:{version:'2.0',generator:'Mumariha winter forest'},
@@ -845,21 +898,21 @@ function buildSpecies(kind,file){
     glb.scenes[0].nodes.push(glb.nodes.push({mesh,name})-1);
   }
   for(let variant=0;variant<PROFILES;variant++){
-    const near=growTree(kind,variant,true),mid=growTree(kind,variant,false);
-    bakeSkylight(near,mid);
-    projectTree(near,variant);
+    const master=growTree(kind,variant,'bake');
+    const near=growTree(kind,variant,'near'),mid=growTree(kind,variant,'mid');
+    bakeSkylight(master,near,mid);
+    projectTree(master,variant);
     addMesh('boreal'+kind+'_'+variant+'_near',near,0);
     addMesh('boreal'+kind+'_'+variant+'_mid',mid,0);
-    console.log(file,variant+1,'of',PROFILES,'crowns baked');
+    console.log(file,variant+1,'triangles in near/mid:',near.idx.length/3,mid.idx.length/3);
   }
   addMesh('boreal'+kind+'_far',horizonMesh(),1);
   glb.materials.push({...glb.materials[0],name:'Horizon',alphaMode:'MASK',alphaCutoff:.22,doubleSided:true,
     pbrMetallicRoughness:{...glb.materials[0].pbrMetallicRoughness,
-      baseColorTexture:{index:1},metallicRoughnessTexture:{index:2}}});
-  glb.textures.push({source:1},{source:2});
+      baseColorTexture:{index:1}}});
+  glb.textures.push({source:1});
   glb.images.push({mimeType:'image/png',bufferView:imageView(atlas(pixels,W,H))},
-    {mimeType:'image/png',bufferView:imageView(rgbaPng(horizon))},
-    {mimeType:'image/png',bufferView:imageView(rgbaPng(relief))});
+    {mimeType:'image/png',bufferView:imageView(rgbaPng(horizon))});
   const json=Buffer.from(JSON.stringify(glb));
   const padded=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);
   const le32=v=>{const b=Buffer.alloc(4);b.writeUInt32LE(v);return b;};

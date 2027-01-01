@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {createBorealForest} from './100-boreal.js?v=woodland2';
-import {leaderAngle} from './112-forest-views.js?v=woodland2';
+import {createBorealForest} from './100-boreal.js?v=forestBudget1';
+import {leaderAngle} from './112-forest-views.js?v=forestBudget1';
 import {cameraRadius} from './76-terrain-stream.js?v=mobilePerf2';
 import { GLTFLoader } from '../assets/vendor/three-addons/loaders/GLTFLoader.js';
 
@@ -238,8 +238,11 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
   }
   // Adaptive quality can shed the high-poly trees without rebuilding the
   // forest, reattaching all instances or reloading the shared atlas.
-  function setNearTrees(value){
-    if(options.nearTrees===2)return;
+  function setNearTrees(value,pressure=0){
+    if(options.nearTrees===2){
+      boreal.setPressure(pressure);
+      return;
+    }
     const enabled=value?1:0;
     if(options.nearTrees===enabled)return;
     options.nearTrees=enabled;
@@ -273,14 +276,14 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
   // Keep deterministic placement data; allocate instancing buffers only
   // for cells within range. A wider exit radius avoids churn on boundaries.
   const cells=[],queued=[];
-  const boreal=createBorealForest(scene,loader,cells,poseAt);
+  const boreal=createBorealForest(scene,loader,cells,poseAt,mobile);
   let cursor=0;
   let view=null, lastX=Infinity, lastZ=Infinity, lastRadius=-1;
   function configure(mesh){
     mesh.count=mesh.userData.lodgeLandscape?mesh.userData.treeCount:Math.round(mesh.userData.treeCount*options.trees/100);
     mesh.visible=mesh.count>0;
     mesh.castShadow=Boolean(options.shadows);
-    if(mesh.material.map)mesh.material.map.anisotropy=Math.min(4,options.filtering||1);
+    if(mesh.material.map&&!mesh.material.isMeshBasicMaterial)mesh.material.map.anisotropy=Math.min(4,options.filtering||1);
   }
   function attach(cell){
     const {asset,trees,type}=cell;
@@ -319,7 +322,7 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     scene.remove(mesh);
     mesh.dispose(); // geometry and materials belong to the shared forest atlas
     cell.mesh=null;
-    boreal.invalidate();
+    boreal.invalidate(cell);
   }
   function loadQueued(){
     if(cursor>=queued.length)return;

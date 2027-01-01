@@ -2,7 +2,9 @@
 
 The realistic forest uses original procedural spruce, silver birch and oak meshes. Run [the exporter](../../scripts/build-boreal.mjs) with `node scripts/build-boreal.mjs` from the repository root to regenerate all three species packs. Supply a file name as the last argument to export just one of `boreal-winter.glb`, `boreal-birch.glb` or `boreal-oak.glb`.
 
-Each species contains four growth forms with matching solid meshes, branch bend data, bark and foliage, baked skylight and a grid of 25 upper-hemisphere views per form. The source of all distant views is the detailed mesh. The paired atlases carry colour and coverage plus local normals and depth. The exporter and loader use [meshoptimizer 0.24.0](https://github.com/zeux/meshoptimizer/tree/v0.24) by Arseny Kapoulkine (MIT license included in the vendored modules).
+Each species contains four growth forms with two solid meshes, branch bend data, bark and foliage, baked skylight and a grid of 25 upper-hemisphere views per form. The exporter uses the high-poly master only to bake occlusion and coverage-weighted colour. The game loads compact meshes and one view atlas per species. All species share the same bark atlas on the GPU. The medium mesh doubles as the shadow caster for nearby trees.
+
+The exporter and loader use [meshoptimizer 0.24.0](https://github.com/zeux/meshoptimizer/tree/v0.24) by Arseny Kapoulkine (MIT license included in the vendored modules).
 
 ### Technical references
 
