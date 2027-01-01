@@ -6,39 +6,6 @@ export const polarUniforms = `
   uniform float polarIce;
   uniform float polarHaze;
   uniform float polarDrift;
-  uniform float polarDawn;
-#endif
-`;
-
-export const polarSky = `
-#ifdef SUPER_WINTER
-  {
-    // Optical path through a cold atmosphere. Approximate Rayleigh and
-    // Henyey-Greenstein scattering in linear scene colour before ACES.
-    float mu=clamp(dot(ray,winterSun),-1.,1.);
-    float air=1./max(.09,elevation+.055);
-    vec3 tr=exp(-vec3(.039,.084,.162)*air);
-    float mie=.062/pow(max(.04,1.64-1.6*mu),1.5);
-    float rayleigh=.75*(1.+mu*mu);
-    float sunset=winterWarm*(1.-smoothstep(.06,.68,elevation));
-    vec3 rose=mix(vec3(1.34,.34,.155),vec3(1.12,.36,.405),polarDawn);
-    vec3 top=mix(vec3(.026,.12,.32),vec3(.063,.078,.235),winterWarm);
-    vec3 scattering=mix(vec3(.29,.54,.87),vec3(.5,.31,.52),winterWarm);
-    vec3 atmosphereColor=top*tr+scattering*(1.-tr)*rayleigh;
-    float facing=pow(max(0.,mu),2.);
-    atmosphereColor=mix(atmosphereColor,rose*(.43+.75*facing),sunset*exp(-elevation*2.7));
-    vec3 lightColor=mix(vec3(1.,.945,.84),vec3(1.,.44,.115),winterWarm);
-    atmosphereColor+=lightColor*mie*(.46+.38*winterWarm);
-    vec3 nightBase=mix(horizon,zenith,smoothstep(.02,.75,elevation));
-    vec3 clearColor=mix(nightBase,atmosphereColor,winterDay);
-    float r=length(ray-winterSun);
-    float disk=1.-smoothstep(.006,.009+fwidth(r)*.65,r);
-    float sunThrough=glowStrength;
-    sky=clearColor;
-    sky+=sunThrough*lightColor*(18.*disk+3.1*exp(-r*39.)+.36*exp(-r*6.));
-    sky+=sunThrough*vec3(1.,.71,.56)*.055*exp(-abs(r-.384)*97.);
-    sky+=vec3(.15,.16,.22)*polarHaze*exp(-elevation*12.)*winterDay*(1.-winterWarm);
-  }
 #endif
 `;
 
@@ -89,15 +56,13 @@ export const polarSnow = `
 `;
 
 export function createCinematicWinter(scene, sky, daylight, ambient) {
-  const iceSky=new T.Color(0x9ac4ff), twilight=new T.Color(0xf3948b);
-  const gold=new T.Color(0xff984d), violet=new T.Color(0x535da4);
   const uniforms={
     polarSeconds:{value:0},polarIce:{value:0},
-    polarHaze:{value:1},polarDrift:{value:0},polarDawn:{value:0},
+    polarHaze:{value:1},polarDrift:{value:0},
   };
   Object.assign(sky.material.uniforms,uniforms);
-  const poolDay={value:1};
-  const waterFX=createWaterSurface(uniforms,poolDay);
+  const poolDay={value:1},boreSun={value:new T.Vector4(0,1,0,0)},boreTint={value:new T.Vector3()};
+  const waterFX=createWaterSurface(uniforms,poolDay,boreSun,boreTint);
   let enabled=false,options={};
   const post={enabled:false,bloom:1,sharp:0,shafts:1,haze:0};
   function apply(settings,materials) {
@@ -121,14 +86,11 @@ export function createCinematicWinter(scene, sky, daylight, ambient) {
   function update(time,seconds,light,weather,sun) {
     uniforms.polarSeconds.value=seconds;
     poolDay.value=light;
+    boreSun.value.set(sun.sun.x,sun.sun.y,sun.sun.z,sun.clear);
+    boreTint.value.set(1,.95-.47*sun.warm,.89-.67*sun.warm);
     if(!enabled)return;
-    const clear=1-weather.cloud, warm=sun.warm*clear;
-    const dawn=time<840;
-    uniforms.polarDawn.value=dawn?1:0;
+    const warm=sun.warm*(1-weather.cloud);
     uniforms.polarDrift.value=T.MathUtils.smoothstep(weather.gustWind,5,21)*(.25+.75*weather.snowfall);
-    ambient.groundColor.lerp(iceSky,.23*light).lerp(violet,warm*.55*light);
-    daylight.color.lerp(gold,warm*light*.49);
-    scene.fog.color.lerp(dawn?iceSky:twilight,light*warm*.58);
     scene.fog.density*=1+.33*options.haze/100*warm*light;
     scene.environmentIntensity*=.95+.12*light;
   }
@@ -137,7 +99,7 @@ export function createCinematicWinter(scene, sky, daylight, ambient) {
 
 // Hole clones share one material. The line's world-space impact restricts
 // waves to the occupied hole without per-hole materials or simulation writes.
-function createWaterSurface(uniforms,poolDay) {
+function createWaterSurface(uniforms,poolDay,boreSun,boreTint) {
   const impact={value:new T.Vector3()};
   const surfaces=[];
   let active=false;
@@ -163,12 +125,12 @@ function createWaterSurface(uniforms,poolDay) {
       `);
     };
     water.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{polarSeconds:uniforms.polarSeconds,impact,poolDay});
+      Object.assign(shader.uniforms,{polarSeconds:uniforms.polarSeconds,impact,poolDay,boreSun,boreTint});
       shader.vertexShader='varying vec4 pool;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         pool=vec4(position.xy,(modelMatrix*vec4(position,1.)).xz);
       `);
-      shader.fragmentShader='varying vec4 pool; uniform vec3 impact; uniform float polarSeconds, poolDay;\n'+shader.fragmentShader
+      shader.fragmentShader='varying vec4 pool; uniform vec3 impact; uniform float polarSeconds, poolDay; uniform vec4 boreSun; uniform vec3 boreTint;\n'+shader.fragmentShader
         .replace('#include <normal_fragment_maps>',`
           #include <normal_fragment_maps>
           vec2 delta=pool.zw-impact.xy;
@@ -196,7 +158,13 @@ function createWaterSurface(uniforms,poolDay) {
           float sheen=smoothstep(-.18,.94,skyBand);
           float glint=smoothstep(.22,.76,dot(slope,vec2(.57,.82))+.12*chop.x);
           float fleck=sin(54.*skyBand+3.*chop.y+1.5*t);
-          float daylight=.075+.925*poolDay;
+          float daylight=.028+.972*poolDay;
+          vec3 rippled=normalize(vec3(.084*slope.x,1.,.084*slope.y));
+          vec3 reflected=reflect(-eye,rippled);
+          float angle=clamp(dot(reflected,boreSun.xyz),0.,1.);
+          float frost=pow(max(0.,dot(normalize(vec3(p.x,.3,-p.y)),boreSun.xyz)),4.);
+          vec3 sunPatch=boreTint*boreSun.w*(1.9*pow(angle,360.)+.18*frost*wetRim);
+          outgoingLight+=sunPatch;
           outgoingLight*=vec3(.68,.86,.88);
           outgoingLight+=daylight*(
              vec3(.048,.157,.193)*edge*(.87+.13*flute)

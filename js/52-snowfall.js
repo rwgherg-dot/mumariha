@@ -24,6 +24,8 @@ export function snowDrawCount(layer, quality, snowfall, amount=100) {
 // All airborne snow uses the same daylight and nearby headlight beams.
 const snowLighting = `
   uniform float light;
+  uniform vec4 flakeSun;
+  uniform float flakeWarm;
   uniform vec4 lampPosition[3];
   uniform vec4 lampDirection[3];
   uniform vec3 lampPower[3];
@@ -32,6 +34,12 @@ const snowLighting = `
     // Unlit flakes should not glow at night; actual spotlights still light
     // individual particles inside the beam.
     flakeLight = mix(flakeLight,vec3(.014,.015,.017),(1.-light)*(1.-light));
+    // Ice crystals facing the low sun catch its colour, while particles
+    // silhouetted against the open sky still receive cool fill.
+    float back=max(0.,dot((world-cameraPosition)/max(.01,dist),flakeSun.xyz));
+    vec3 direct=mix(vec3(1.,.98,.91),vec3(1.,.47,.16),flakeWarm);
+    flakeLight*=1.-.39*flakeWarm*flakeSun.w;
+    flakeLight+=direct*flakeSun.w*(.096+.78*back*back*back*back);
     // Only the nearest real spotlights contribute: flakes light up in the
     // headlamp/vehicle beam, not everywhere in front of the camera.
     if(dist<44.) {
@@ -210,6 +218,7 @@ export function createSnowfall(scene,shelter=null,lake=null) {
     cameraOrigin: {value:new THREE.Vector3()}, windTravel:{value:new THREE.Vector2()},
     wind:{value:new THREE.Vector2()}, fallTime:{value:0}, weatherTime:{value:0},
     turbulent:{value:0}, clusters:{value:1}, dust:{value:0}, fallRate:{value:1},
+    flakeSun:{value:new THREE.Vector4(0,1,0,0)},flakeWarm:{value:0},
     pixelScale:{value:540}, quality:{value:0}, light:{value:1},
     cafeShelterXZ:{value:shelter?new THREE.Vector4(shelter.minX,shelter.minZ,shelter.maxX,shelter.maxZ):new THREE.Vector4()},
     cafeShelterY:{value:shelter?new THREE.Vector2(shelter.minY,shelter.maxY):new THREE.Vector2(1,0)},
@@ -325,7 +334,7 @@ export function createSnowfall(scene,shelter=null,lake=null) {
       mid.rangeFade.value.x=quality===0?0:layers[1].near;
     },
     setViewportHeight(height){common.pixelScale.value=Math.max(1,height)*.5;},
-    updateSnow(dt,camera,weather,time,light){
+    updateSnow(dt,camera,weather,time,light,sky){
       const blend=initialized ? 1-Math.exp(-Math.max(0,dt)*2.5) : 1;
       visualBudget=THREE.MathUtils.lerp(visualBudget,flakeBudget,Math.min(1,blend*2));
       initialized=true;
@@ -351,6 +360,10 @@ export function createSnowfall(scene,shelter=null,lake=null) {
       common.weatherTime.value+=dt;
       common.cameraOrigin.value.copy(camera.position);
       common.light.value=light;
+      if(sky){
+        common.flakeSun.value.set(sky.sun.x,sky.sun.y,sky.sun.z,sky.clear);
+        common.flakeWarm.value=sky.warm;
+      }
       spindrift?.update(flow,visualWind,visualSnow,amount,visualBudget);
       for(let i=0;i<volumes.length;i++){
         const {mesh,geometry,uniforms,layer}=volumes[i];

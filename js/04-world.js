@@ -3,7 +3,7 @@ import {createFlurries} from './106-winter.js';
 import {bottomHabitat} from './105-lake.js';
 import { mobile } from './66-mobile.js';
 import { createMappedForest } from './58-mapped-forest.js?v=travel29';
-import { createCinematicWinter, polarSky, polarNight, polarDepth } from './55-cinematic-winter.js?v=mobilePerf2';
+import { createCinematicWinter, polarNight, polarDepth } from './55-cinematic-winter.js?v=mobilePerf2';
 import * as THREE from 'three';
 import { createSnowDeformation } from './56-snow-deformation.js?v=travel29';
 import { snowSink, supportPressure, compressionVariation } from './60-snowmobile-contact.js?v=book1';
@@ -12,7 +12,7 @@ import { createSnowfall } from './52-snowfall.js?v=mobilePerf2';
 import { partitionInstances } from './53-render-optimise.js?v=perf1';
 import { lakeClimate } from './84-lake-life.js';
 import { sampleWeather, snowOptics, weatherLabel, normalizeWeatherOverride } from './51-weather.js?v=snowstorm1';
-import { createExtreme, atmosphere, skyLight as winterSky, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=ice28c';
+import { createExtreme, atmosphere, surfaceLight, iceDepth, iceLight } from './46-extreme.js?v=ice28c';
 import { loadWinterMaterial, loadWinterEnvironment, loadNightEnvironment, prepareWinterMaps } from './43-winter-materials.js?v=terrain1';
 
 import { waterOutline } from './18-shoreline.js';
@@ -26,9 +26,9 @@ import { gameTime as fishingTime, START_TIME } from './64-world-clock.js';
 const TAU = Math.PI * 2;
 const DAWN = 6 * 60, NIGHTFALL = 22 * 60;
 // Visual solar time is independent of fishing schedules.
-const SUNRISE = 480, SUNSET = 915;
+import { sunrise as SUNRISE, sunset as SUNSET, daylightAt as winterDaylight,
+  cloudLighting, cloudsGLSL, solarArc, winterSky } from './111-winter-sun.js';
 const smooth = THREE.MathUtils.smoothstep;
-const winterDaylight = t => smooth(t,430,515)*(1-smooth(t,880,960));
 const winterCover = snow => smooth(snow,.012,.245);
 const FOG = 0xbbcdd7;
 const mapMargin = 145;
@@ -256,15 +256,16 @@ function makeMatteSnow(material,layers,winter) {
   material.metalness=0;material.roughness=.98;
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,winter,layers);
-    shader.vertexShader='attribute float snowBank; attribute float snowPacked; varying vec2 snowWorld; varying vec2 snowMasks;\n'+shader.vertexShader;
+    shader.vertexShader=cloudsGLSL+'uniform vec3 winterSun; varying float terrainCloud; attribute float snowBank; attribute float snowPacked; varying vec2 snowWorld; varying vec2 snowMasks;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       snowWorld=position.xz;
+      terrainCloud=bankAt(cloudAt(cloudPlane(snowWorld,winterSun)));
       snowMasks=vec2(snowPacked,snowBank);
     `);
     shader.fragmentShader=`
       ${surfaceLight}
-      uniform sampler2D forestShade;
+      uniform sampler2D forestShade; varying float terrainCloud;
       varying vec2 snowWorld;
       varying vec2 snowMasks;
       uniform sampler2D freshColor,packedColor,bankColor;
@@ -415,9 +416,18 @@ function makeMatteSnow(material,layers,winter) {
         material.specularColor*=mix(.25,.36,pack);
         material.specularF90*=.25;
       `)
+      .replace('#include <lights_fragment_end>', `
+        #include <lights_fragment_end>
+        reflectedLight.directDiffuse*=cloudLight(terrainCloud);
+        reflectedLight.directSpecular*=cloudLight(terrainCloud);
+      `)
       .replace('#include <opaque_fragment>', `
+        vec3 viewer=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+        if(winterWarm*winterClear>.005){
+          outgoingLight+=snowRim(viewer,inverseTransformDirection(normal,viewMatrix),
+            reflectedLight.directDiffuse.r,(.55+.50*grit)*(1.-.26*pack));
+        }
         #ifdef EXTREME_WINTER
-          vec3 viewer=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
           outgoingLight=winterFinish(outgoingLight,snowWorld,viewer,1.);
           float canopy=texture2D(forestShade,(snowWorld+vec2(1024.,1152.))/2048.).r;
           outgoingLight*=mix(vec3(1.),vec3(.39,.48,.61),canopy);
@@ -425,7 +435,7 @@ function makeMatteSnow(material,layers,winter) {
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>'snow-traffic-relief-v14';
+  material.customProgramCacheKey=()=>'snow-traffic-relief-v15';
   return material;
 }
 
@@ -450,7 +460,7 @@ function addLake(scene, texture, snowTexture, winter) {
     shader.uniforms.snowAlbedo=layers.snow;
     shader.uniforms.pbrReady=layers.pbr;
     // Skip scene HDR reflections only for the lake. Other materials keep the environment.
-    shader.fragmentShader='#undef USE_ENVMAP\n'+surfaceLight+snowAlbedoGLSL+'uniform sampler2D shadeCloud; uniform float shadeTime,shadeSun; uniform sampler2D winterFractures; uniform vec3 bore; uniform float accumulation; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
+    shader.fragmentShader='#undef USE_ENVMAP\n'+surfaceLight+cloudsGLSL+snowAlbedoGLSL+'uniform sampler2D winterFractures; uniform vec3 bore; uniform float accumulation; uniform sampler2D macroFrost; uniform sampler2D snowAlbedo; uniform float pbrReady;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 lakeWorld = vMapUv * 45.0;
@@ -472,11 +482,7 @@ function addLake(scene, texture, snowTexture, winter) {
         ${iceDepth}
         ${polarDepth}
         vec3 crust=mix(blueIce,cleanSnowAlbedo(pbrSnow),powder);
-        vec2 cloudPlane=lakeWorld*.005;
-        vec2 shadeFlow=vec2(.066,.019)*shadeTime;
-        float coverNoise=.72*texture2D(shadeCloud,cloudPlane*vec2(.17,.28)+shadeFlow).r
-          +.28*texture2D(shadeCloud,cloudPlane*.68+shadeFlow*1.8).r;
-        diffuseColor.rgb*=1.-.235*smoothstep(.43,.69,coverNoise)*clamp(shadeSun,0.,1.)*(1.-skyOvercast);
+        float cloudCover=bankAt(cloudAt(cloudPlane(lakeWorld,winterSun)));
         diffuseColor.rgb*=mix(crust,blueIce*vec3(.82,.92,1.04),glaze*.35);
       `)
       .replace('#include <roughnessmap_fragment>', `
@@ -492,10 +498,15 @@ function addLake(scene, texture, snowTexture, winter) {
       `)
       .replace('#include <lights_physical_fragment>', `
         #include <lights_physical_fragment>
-        float iceSun = winterClear * (1.-skyOvercast);
+        float iceSun = winterClear*(1.-.78*cloudCover);
         float specularWeight = iceSun * (1.-powder);
         material.specularColor *= specularWeight;
         material.specularF90 *= specularWeight;
+      `)
+      .replace('#include <lights_fragment_end>', `
+        #include <lights_fragment_end>
+        reflectedLight.directDiffuse*=cloudLight(cloudCover);
+        reflectedLight.directSpecular*=cloudLight(cloudCover);
       `)
       .replace('#include <opaque_fragment>', `
         ${iceLight}
@@ -852,7 +863,7 @@ function addSky(scene) {
       glowStrength: { value: 1 },
       night: { value: 0 },
       weather: { value: 0 },
-      drift: { value: 0 },
+
     }]),
     vertexShader: `
       varying vec3 direction;
@@ -867,14 +878,14 @@ function addSky(scene) {
     fragmentShader: `
       varying vec3 direction;
       ${atmosphere}
-      uniform sampler2D cloudField;
+      ${cloudsGLSL}
       uniform vec3 horizon;
       uniform vec3 zenith;
       uniform vec3 fogColor;
       uniform float glowStrength;
       uniform float night;
       uniform float weather;
-      uniform float drift;
+
 
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -890,27 +901,7 @@ function addSky(scene) {
 
       void main() {
         vec3 ray = normalize(direction);
-        float elevation = max(ray.y, 0.0);
-        float gradient = sqrt(clamp(elevation,0.,1.));
-        vec3 sky = mix(horizon, zenith, gradient);
-        #ifndef EXTREME_WINTER
-          sky=mix(sky,vec3(.008,.137,.37),glowStrength*.75*
-            smoothstep(.015,.23,elevation)*(1.-smoothstep(.23,.88,elevation))*(1.-winterWarm));
-        #endif
-        float solarDistance=length(ray-winterSun);
-        float solarDisc=1.-smoothstep(.006,.009+.6*fwidth(solarDistance),solarDistance);
-        #ifdef EXTREME_WINTER
-          #ifdef SUPER_WINTER
-            float coverage=0.;
-            ${polarSky}
-          #else
-            ${winterSky}
-          #endif
-        #else
-        float coverage = 0.;
-        vec3 sunTint=mix(vec3(1.,.96,.85),vec3(1.,.48,.13),winterWarm);
-        sky += sunTint*glowStrength*(solarDisc*9.+2.1*exp(-solarDistance*46.)+.23*exp(-solarDistance*6.));
-        #endif
+        ${winterSky}
         // Skip the stars in full daylight.
         if (night > 0. && skyOvercast < .999) {
         // Fixed celestial directions avoid stars swimming as the camera moves.
@@ -933,33 +924,12 @@ function addSky(scene) {
         sky += vec3(.48, .57, .72) * star * rare * night * clearSky
           * smoothstep(.04, .25, elevation);
         }
-        // A low gap under the cloud deck catches the first and last sunlight.
-        vec2 plane=ray.xz/(elevation+.14);
-        vec2 flow=vec2(drift*.066,drift*.019);
-        float layer=texture2D(cloudField,plane*vec2(.17,.28)+flow).r;
-        layer=.72*layer+.28*texture2D(cloudField,plane*.68+flow*1.8).r;
-        float east=smoothstep(-.4,.4,winterSun.x);
-        float facing=max(0.,dot(ray,winterSun));
-        float ember=winterWarm*glowStrength;
-        float gap=smoothstep(.03,.20,elevation+.1*(layer-.5));
-        vec3 emberSky=mix(vec3(1.35,.14,.026),vec3(1.5,.69,.22),smoothstep(.0,.105,elevation));
-        emberSky=mix(emberSky,vec3(.39,.17,.28),smoothstep(.10,.34,elevation));
-        sky=mix(sky,emberSky,ember*(.18+.8*facing*facing)*(1.-smoothstep(.2,.52,elevation)));
-        vec3 bank=mix(vec3(.43,.19,.28),vec3(.074,.10,.15),east)*(.48+layer);
-        sky=mix(sky,bank,ember*gap*smoothstep(.23,.66,layer+.13*east));
-        sky+=ember*vec3(1.,.56,.14)*exp(-solarDistance*17.)*1.25;
-        vec3 ceiling=overcastTint*(1.09-.19*gradient+.28*(layer-.5));
-        sky=mix(sky,ceiling,skyOvercast);
-        sky+=glowStrength*(1.-weather)*vec3(1.,.89,.63)*
-          (skyOvercast*.23*exp(-solarDistance*6.)+solarDisc*(.45+ember*3.));
         gl_FragColor = vec4(sky, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        float horizonHaze = 1.0 - smoothstep(.018, .21, elevation);
-        #ifdef SUPER_WINTER
-          horizonHaze = .38*(1.-smoothstep(.003,.084,elevation));
-        #endif
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, horizonHaze * (.32 + .55 * weather));
+        float horizonHaze=1.-smoothstep(.006,.126,elevation);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,
+          horizonHaze*(.21+.66*weather)*(1.-.84*nearSun*glowStrength));
       }
     `,
   });
@@ -994,6 +964,7 @@ export function createWorld(scene) {
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.FogExp2(FOG, 0.0015);
   const sky = addSky(scene);
+  const sampleBank=cloudLighting(sky);
   const winter = {};
   const { ambient, daylight } = addLighting(scene);
 
@@ -1115,7 +1086,11 @@ export function createWorld(scene) {
   const { updateSnow, setSnowAmount, setViewportHeight } = snowEffect;
   const extreme = createExtreme(scene,sky,daylight,ambient,woodland.cells,randomSequence(2958));
   const cinema=createCinematicWinter(scene,sky,daylight,ambient);
-  Object.assign(winter,extreme.uniforms,cinema.uniforms, {shadeCloud:sky.material.uniforms.cloudField,shadeTime:sky.material.uniforms.drift,shadeSun:sky.material.uniforms.glowStrength,skyOvercast:sky.material.uniforms.skyOvercast,overcastTint:sky.material.uniforms.overcastTint});
+  const skyU=sky.material.uniforms;
+  Object.assign(winter,extreme.uniforms,cinema.uniforms,{
+    cloudField:skyU.cloudField,cloudOffset:skyU.cloudOffset,cloudBase:skyU.cloudBase,
+    skyOvercast:skyU.skyOvercast,overcastTint:skyU.overcastTint,
+  });
   extreme.postLight.cinema=cinema.post;
   let minFog = 0;
   woodland.load(()=>extreme.refreshForest());
@@ -1173,7 +1148,11 @@ export function createWorld(scene) {
   const warmDay = new THREE.Color(0xffeedb);
   const stormDay = new THREE.Color(0xeff3ff);
   const twilight = new THREE.Color(0xefaa91);
-  const sunsetLight = new THREE.Color(0xff903f);
+  const sunsetLight = new THREE.Color(0xff8137);
+  const dawnLight = new THREE.Color(0xff9a5c);
+  const dawnFog = new THREE.Color(0xc69b8a);
+  const greyHour = new THREE.Color(0x747581);
+  const violetHaze = new THREE.Color(0x585472);
   // Neutral, dark-adapted winter sky, not a blue daytime exposure.
   const nightSky = new THREE.Color(0x12161d);
   const nightHaze = new THREE.Color(0x1b2025);
@@ -1238,34 +1217,53 @@ export function createWorld(scene) {
     light = winterDaylight(time);
     const darkness = 1 - light;
     const deepNight = darkness * darkness;
-    const dusk = (1-smooth(Math.min(Math.abs(time-SUNRISE),Math.abs(time-SUNSET)),4,43))
-      * (1-skyOvercast) * smooth(light,.16,.52);
     const uniforms = sky.material.uniforms;
-    scene.fog.color.copy(clearFog).lerp(twilight,dusk).lerp(stormFog,skyOvercast)
-      .lerp(nightHaze,darkness).lerp(nightStorm,skyOvercast*deepNight);
-    uniforms.horizon.value.copy(day).lerp(twilight,dusk).lerp(nightHaze,darkness);
-    uniforms.zenith.value.copy(highSky).lerp(zenith,dusk).lerp(nightSky,darkness);
+    const sun=extreme.uniforms.winterSun.value;
+    solarArc(time,sun);
+    const morning=time<(SUNRISE+SUNSET)*.5;
+    const warmth=(1-smooth(sun.y,.035,.224))*smooth(light,.085,.52);
+    const dusk=warmth*(1-skyOvercast);
+    const bank=sampleBank(dt,visual,camera,sun,skyOvercast,morning?warmth:0);
+    const rise=smooth(sun.y,-.009,.014);
+    const beam=rise*(1-skyOvercast)*(1-.84*storm);
+    const direct=beam*(1-.63*bank);
+    const blue=smooth(light,.02,.21)*(1-smooth(light,.23,.62));
+    // Interpolate radiance, not sRGB. Faint twilight above the lake lasts
+    // longer than illumination on the ice, especially in falling snow.
+    const diffuse=light*(.48+.52*light);
+    scene.fog.color.copy(clearFog).lerp(morning?dawnFog:twilight,dusk*.84)
+      .lerp(stormFog,skyOvercast).lerp(violetHaze,blue*(1-skyOvercast))
+      .lerp(greyHour,blue*skyOvercast).lerp(nightHaze,deepNight)
+      .lerp(nightStorm,skyOvercast*deepNight);
+    uniforms.horizon.value.copy(nightHaze).lerp(day,diffuse).lerp(violetHaze,blue).lerp(twilight,dusk*.42);
+    uniforms.zenith.value.copy(nightSky).lerp(highSky,light).lerp(zenith,dusk*.68);
     uniforms.skyOvercast.value = skyOvercast;
-    uniforms.overcastTint.value.copy(snowSky).lerp(stormFog,.55*visual.storm).lerp(nightStorm,darkness);
-    uniforms.glowStrength.value = smooth(time,472,482)*(1-smooth(time,913,923))*(1-.94*storm);
+    uniforms.overcastTint.value.copy(snowSky).lerp(stormFog,.58*visual.storm)
+      .lerp(nightStorm,1-diffuse).lerp(greyHour,.22*blue);
+    uniforms.glowStrength.value=rise*(1-.87*storm);
     uniforms.night.value = 1-smooth(light,.01,.15);
     uniforms.weather.value = storm;
-    uniforms.drift.value += dt*(.003+.00175*visual.wind);
     const optics = snowOptics(visual.snowfall,visual.wind,darkness);
     // Background mist remains thin. The extra extinction is the contribution
     // of snow suspended in the air; graphics quality never clears the storm.
     scene.fog.density = Math.max(minFog,optics.density);
     visibility = snowOptics(snowfall,conditions.wind,darkness).visibility;
-    const beam = uniforms.glowStrength.value*(1-.95*skyOvercast);
+    const moonlight=(1-smooth(light,.01,.27))*(1-.83*skyOvercast);
     daylight.color.copy(nightLight).lerp(nightCloudLight,skyOvercast)
-      .lerp(warmDay,light).lerp(sunsetLight,dusk).lerp(stormDay,skyOvercast*light);
-    daylight.intensity = (.075-.069*skyOvercast)*deepNight + 2.12*beam;
-    daylight.shadow.intensity = .38*deepNight + .53*beam;
-    ambient.intensity = (.145-.048*skyOvercast)*deepNight
-      + light*(1.53 + 1.21*skyOvercast - .53*dusk - .51*storm);
+      .lerp(warmDay,rise).lerp(morning?dawnLight:sunsetLight,warmth*rise);
+    // Keep snow in open shade cool. At grazing incidence only facets that
+    // face the sun catch gold, the sky and snow bounce light the rest.
+    daylight.intensity=.073*moonlight+direct*(4.45+.73*warmth);
+    daylight.shadow.intensity=.34*moonlight+direct*(.74+.12*warmth);
+    daylight.shadow.normalBias=.018+.024*(1-smooth(sun.y,.015,.29));
+    ambient.intensity=(.133-.057*skyOvercast)*deepNight+
+      diffuse*(1.41+1.53*skyOvercast-.37*dusk-.46*storm+.19*bank*beam);
     ambient.color.copy(nightAmbient).lerp(nightCloudAmbient,skyOvercast)
-      .lerp(dayAmbient,light).lerp(blueHour,dusk).lerp(stormDay,skyOvercast*light);
-    ambient.groundColor.copy(nightGround).lerp(nightCloudGround,skyOvercast).lerp(dayGround,light);
+      .lerp(dayAmbient,smooth(light,0,.7)).lerp(blueHour,Math.max(dusk,blue*.87))
+      .lerp(stormDay,skyOvercast*smooth(light,.03,.72));
+    ambient.groundColor.copy(nightGround).lerp(nightCloudGround,skyOvercast)
+      .lerp(dayGround,light).lerp(morning?dawnLight:sunsetLight,dusk*.30)
+      .lerp(stormDay,.51*light*skyOvercast);
     // Real night reflections, not a brightly lit daytime HDR with a blue tint.
     // The procedural sky and the moon/ambient lighting remain unchanged.
     if(reflectionsEnabled&&deepNight>.88)enableNightEnvironment();
@@ -1275,13 +1273,12 @@ export function createWorld(scene) {
     if(scene.environment!==activeEnvironment)scene.environment=activeEnvironment;
     scene.environmentIntensity = usingNight
       ? THREE.MathUtils.lerp(.012,.006,skyOvercast)*(1-.55*storm)
-      : THREE.MathUtils.lerp((.002 + .23 * light) * (1 - .62 * storm),
+      : THREE.MathUtils.lerp((.002 + .21 * diffuse) * (1 - .62 * storm)*(1-.57*dusk),
         THREE.MathUtils.lerp(.0007,.0002,skyOvercast),deepNight);
-    extreme.update(time,elapsed,light,storm,camera,SUNRISE,SUNSET);
-    extreme.postLight.clear *= 1 - skyOvercast;
+    extreme.update(elapsed,light,camera,beam,bank,warmth,skyOvercast);
     cinema.update(time,elapsed,light,{...visual,cloud:Math.max(visual.cloud,skyOvercast)},extreme.postLight);
     baseCamp.updateLighting(light,camera,dt,visitors);
-    updateSnow(dt, camera, conditions, elapsed, light);
+    updateSnow(dt, camera, conditions, elapsed, light,extreme.postLight);
   }
 
  function canFit(x, z, halfWidth, halfDepth = 0, yaw = 0) {
@@ -1403,7 +1400,7 @@ export function createWorld(scene) {
       updateWeather(dt, camera,visitors);
       woodland.update(camera,dt,visual);
       winterAir(dt,camera,visual,light);
-      mistLayer(dt,camera,conditions,light,shoreDistance(camera.position.x,camera.position.z));
+      mistLayer(dt,camera,conditions,light,shoreDistance(camera.position.x,camera.position.z),extreme.postLight);
     },
   };
 }

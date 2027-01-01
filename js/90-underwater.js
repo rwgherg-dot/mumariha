@@ -29,6 +29,9 @@ function naturalBait(bait){
     }
   }else if(bait.id==='minnow'){
     const fry=createRemoteFishModel({id:bait.kind||'roach',scale:(bait.cm||8)/34});
+    // Use the rolled baitfish length, including species-specific scales.
+    const size=new T.Box3().setFromObject(fry,true).getSize(new T.Vector3());
+    if(size.x>.001)fry.scale.multiplyScalar(.01*(bait.cm||8)/size.x);
     root.userData.fry=fry;
     root.add(fry);
   }else{
@@ -75,11 +78,11 @@ function createView(world){
   const line=new T.Line(filament,new T.LineBasicMaterial({color:0x9ebabe,transparent:true,opacity:.105,depthWrite:false}));
   line.frustumCulled=false;scene.add(line);
   const shoal=[],cache=new Map();
-  const detail=createFishDetail();
+  const detail=createFishDetail(bed.scales);
   const visitor=createVisitor(scene,bed,detail);
   const hook=new T.Vector3(),tie=new T.Vector3(),lastBait=new T.Vector3();
   let shoalId=null,bait=null,lastTime=0,station=null,settled=false;
-  let previousLift=0,swing=0,swingAge=0;
+  let previousLift=0,swing=0,swingAge=0,livePhase=0,gripSign=0;
   // Bind the actual residents to models. Moving a fish between the patrol
   // and a take never changes its species or rolls another weight.
   // A capsule follows the full bait, including horizontal balancers and
@@ -105,7 +108,8 @@ function createView(world){
       const limit=Math.max(.022,length*.14);
       const y=atHook?T.MathUtils.lerp(f.y,hook.y,f.taste):f.y;
       const pitch=atHook?Math.min(f.pitch,Math.asin(clamp((y-floor-limit)/(.5*length),-.56,.56))):f.pitch;
-      entry.move(dt,f.x+dx,clamp(y,floor+limit,-limit),f.z+dz,f.yaw,pitch,f.bolting?1:0,f.taste,line.visible?collision:null);
+      entry.move(dt,f.x+dx,clamp(y,floor+limit,-limit),f.z+dz,f.yaw,pitch,f.bolting?1:0,f.taste,line.visible?collision:null,atHook?hook:null);
+      bed.castShade(entry.model);
     }
     if(lake){
       for(const f of lake.fish)drawMember(f);
@@ -120,42 +124,50 @@ function createView(world){
   function showSchool(reading,t,dt){
     const school=reading.school;
     if(school?.seed!==shoalId){
-      for(const member of shoal)member.remove();
+      for(const member of shoal)member?.remove();
       shoal.length=0;shoalId=school?.seed;
     }
     if(!school)return;
-    const direction=school.seed%2===0?1:-1;
     const scatter=reading.neighborhood?.scatter??0;
-    const count=Math.ceil(school.density*(mobile?3:6));
-    while(shoal.length<count){
-      const seed=school.seed+shoal.length;
-      const member=createPatrol(scene,detail,{id:school.id,scale:.48+.13*(seed%4)},seed%6);
-      member.style=seed%3;
-      shoal.push(member);
-    }
-    // A continuous patrol with a common heading and staggered turns. Three
-    // gaits: short bursts and coasting, rising over the group, or weaving.
+    const count=mobile?3:6;
     const bottomHugger=['bream','silver-bream','ruff'].includes(school.id);
-    const pace=bottomHugger ? .16:school.id==='bleak' ? .32 : .235;
-    const lead=t*pace+school.seed%17;
-    for(let i=0;i<shoal.length;i++){
-      const member=shoal[i],{model,style}=member;
-      const entering=!model.visible||!member.placed;
-      model.visible=i<count;
-      if(!model.visible)continue;
-      const beat=t*(1.71+.1*style)+i*2.7;
-      const burst=style===0?Math.max(0,Math.sin(beat))**2:0;
-      const a=lead-i*.169+.027*Math.sin(beat)-.045*burst;
-      const span=1.86+.25*(i%3);
-      const x=direction*span*Math.sin(a)+direction*scatter*3.1;
-      const weave=style===2 ? .14*Math.sin(beat):0;
-      const z=-1.52+.91*Math.cos(a)-.17*(i%3)+weave-2.8*scatter;
-      const dx=direction*span*Math.cos(a),dz=-.91*Math.sin(a);
+    // Keep a staggered formation on the actual lake route. The leading
+    // edge reaches the lens first; the last fish disappears into the haze.
+    const spacing=bottomHugger?.61:school.id==='bleak'?.32:.47;
+    const pace=bottomHugger?.83:school.id==='perch'?1.66:1.26;
+    const centerX=school.x*.76,centerZ=school.z*.72;
+    const threat=reading.neighborhood?.pike;
+    for(let i=0;i<count;i++){
+      const seed=school.seed+i;
+      const along=(i-(count-1)*.5)*spacing;
+      const beat=t*pace+seed%19-.37*i;
+      const bend=.22*Math.sin(t*.61-.41*i+seed%3);
+      const side=i%2?1:-1;
+      const groupX=centerX+along-.101*Math.sin(beat);
+      const groupZ=centerZ+.43*along+side*.22+bend;
+      let member=shoal[i];
+      if(!member){
+        // Far-away marks should not cost a new fish rig.
+        if(groupX*groupX+groupZ*groupZ>64)continue;
+        member=shoal[i]=createPatrol(scene,detail,{id:school.id,scale:.48+.13*(seed%4)},seed%6);
+        member.alarm=0;
+      }
+      const entering=!member.model.visible||!member.placed;
+      const distance=Math.hypot(groupX-(threat?.x??0),groupZ-(threat?.z??0));
+      const warning=scatter*(1-smoothstep(distance,.9,4.7));
+      if(warning>.05&&member.alarm<.05)member.away=groupX<(threat?.x??0)?-1:1;
+      member.alarm=T.MathUtils.damp(member.alarm,warning,warning>member.alarm?1.35:.52,dt);
+      const x=groupX+member.alarm*(member.away??side)*1.44;
+      const z=groupZ-member.alarm*(.98+.11*i);
+      member.model.visible=x*x+z*z<64;
+      if(!member.model.visible)continue;
       const floor=bed.height(x,z);
-      const rise=(style===1 ? .18 : .057)*Math.sin(beat*.65)+.084*(i%4)-.11;
+      const rise=(bottomHugger?.027:.069)*Math.sin(beat*.65)+.063*(i%4)-.081;
       const y=bottomHugger?floor+reading.bottom-school.depth:-school.depth;
+      const pulse=smoothstep(Math.sin(beat-1.22),.57,1);
       member.move(entering?0:dt,x,clamp(y+rise,floor+.074,-.105),z,
-        entering?Math.atan2(-dz,dx):null,null,burst,0,line.visible?collision:null);
+        entering?-.49:null,null,Math.max(pulse*.46,warning),0,line.visible?collision:null);
+      bed.castShade(member.model);
       member.placed=true;
     }
   }
@@ -164,16 +176,18 @@ function createView(world){
     if(bait)bait.visible=false;
     if(!line.visible){
       baitPoint.set(0,-s.bottom+.16,0);hook.copy(baitPoint);
-      swing=previousLift=0;
+      swing=previousLift=gripSign=0;
       return;
     }
     const item=s.bait;
     const key=item.kind?item.kind+'-'+item.cm:item.id;
     if(!cache.has(key)){
       const model=item.slot==='lure'?detailedLure(item):naturalBait(item);
-      model.scale.multiplyScalar(item.shape==='balance'||item.shape==='spoon'?1.2:1.55);
+      model.scale.multiplyScalar(item.id==='minnow'?1:item.shape==='balance'||item.shape==='spoon'?1.2:1.55);
       // The line ties to the upper eye; the fish takes the hook below it.
-      const bounds=new T.Box3().setFromObject(model,true);
+      // The split shot above a minnow must not make its body capsule vertical.
+      model.updateMatrixWorld(true);
+      const bounds=new T.Box3().setFromObject(model.userData.fry??model,true);
       const dims=bounds.getSize(new T.Vector3());
       const axis=new T.Vector3();
       const long=Math.max(dims.x,dims.y,dims.z);
@@ -206,18 +220,33 @@ function createView(world){
     swing=clamp(swing*Math.exp(-dt*(balance?1.13:2.55))+Math.max(0,lift)*1.8,0,1);
     const phase=swingAge*(balance?4.7:7.8);
     const move=balance ? .24*swing:spoon ? .081*swing : .012*swing;
-    const attack=s.taking?smoothstep(s.phaseTime,0,s.style===0 ? .28 : .12):0;
-    const tap=s.tapAge<.12?Math.sin(s.tapAge*Math.PI/.12):0;
-    const pull=s.style===0?-.048:s.style===1 ? .036 : .008+.021*Math.sin(s.phaseTime*13)**2;
-    const dip=attack*pull+tap*.012;
+    const attack=s.biteForce,tap=s.tapForce;
+    const dip=attack*(s.style===0?-.048:s.style===1?.036:.029)+tap*.012;
     const energy=s.vigor??1;
-    const tailBeat=Math.sin(t*12.7)*(.41+.25*Math.sin(t*2.6))*energy;
+    const pike=s.fish?.id==='pike';
+    const contact=s.taking?1:smoothstep(Math.max(s.rush,s.tapApproach),.73,1);
+    // A tethered minnow rests between escape strokes. Tail motion stops
+    // as the jaws close. Holding the stroke phase avoids a jump on a pause.
+    const age=t-(item.born??0);
+    const burst=live?smoothstep(Math.sin(age*1.72+.65*Math.sin(age*.74)),.25,.95):0;
+    const drive=energy*(.12+.88*burst)*(1-contact);
+    livePhase+=dt*(4.4+drive*15);
+    const tailBeat=Math.sin(livePhase)*.62*drive;
     if(tail){
       animateTail(tail,tailBeat);
-      bait.userData.rig.breathe(t*4.8,0,energy*(.42+.23*Math.sin(t*2.6)),0,0,t*12.7);
+      bait.userData.rig.breathe(t*3.1,0,drive,0,0,livePhase);
     }
-    const drift=live ? .035*energy*Math.sin(t*3.4):move*Math.sin(phase);
+    const drift=live ? .037*energy*Math.sin(age*1.72)*(.42+.58*burst)*(1-contact):move*Math.sin(phase);
     baitPoint.set(drift,-s.lineDepth-dip,move*.51*Math.sin(2*phase));
+    const heading=visitor.heading;
+    if(heading!=null&&s.fish&&!s.run){
+      // A brief inward pulse for suction, or a lateral carry after the
+      // jaws close. The rod and lips consume exactly the same contact.
+      const suck=pike?0:.012*Math.max(contact,1-smoothstep(s.tapAge,.04,.22));
+      const carry=pike&&s.taking?.11*smoothstep(s.phaseTime,.12,.67):0;
+      baitPoint.x+=(carry-suck)*Math.cos(heading);
+      baitPoint.z-=(carry-suck)*Math.sin(heading);
+    }
     if(s.run){
       baitPoint.set(s.run.x-hole.position.x,-s.lineDepth,s.run.z-hole.position.z);
       if(!settled)lastBait.copy(baitPoint);
@@ -229,7 +258,14 @@ function createView(world){
     if(!s.run)lastBait.copy(baitPoint);
     bait.position.copy(baitPoint);
     const roll=spoon?swing*.93*Math.sin(phase*1.75):swing*.31*Math.sin(phase);
-    const yaw=balance?Math.PI*.5+swing*.83*Math.sin(phase):live ? .63*energy*Math.sin(t*3.4) : .41*Math.sin(t*2.1);
+    let yaw=balance?Math.PI*.5+swing*.83*Math.sin(phase):live ? .58*energy*Math.sin(age*1.72) : .41*Math.sin(t*2.1);
+    if(live&&pike&&heading!=null&&contact>0){
+      // Hold the same flank through the turn instead of flipping the prey
+      // when the head crosses the grip's perpendicular bisector.
+      if(!gripSign)gripSign=Math.sin(yaw-heading)<0?-1:1;
+      const arc=heading+gripSign*Math.PI*.5-yaw;
+      yaw+=Math.atan2(Math.sin(arc),Math.cos(arc))*contact;
+    }else gripSign=0;
     bait.rotation.set(.075*Math.sin(t*4)+.41*tap,yaw,
       roll+.11*attack*Math.sin(t*7)+ground*.35+(live ? .13*tailBeat:0));
     const shell=bait.userData.shell;
@@ -238,6 +274,7 @@ function createView(world){
     collision.radius=shell.radius;collision.half=shell.half;
     hook.set(0,live?0:-tip*.82,0).applyQuaternion(bait.quaternion).add(baitPoint);
     tie.set(0,bait.userData.tie,0).applyQuaternion(bait.quaternion).add(baitPoint);
+    if(s.baitGone)tie.copy(hook);
     // Soft bait vanishes into the mouth. A metal lure stays tied to the line.
     if(s.baitGone||(s.swallow>.68&&item.slot!=='lure'))bait.visible=false;
     const slack=s.run?clamp(1-s.tension*1.8,0,1):s.slack;
@@ -250,6 +287,8 @@ function createView(world){
     linePoints.needsUpdate=true;
   }
   const dark=new T.Color(0x06161f),clear=new T.Color(0x397985);
+  const cyan=new T.Color(0xd9fcff),amber=new T.Color(0xffba79);
+  const incident=new T.Vector3(), shaft=new T.Vector2();
 
   const projection=new T.Vector3();
   const frame={depth:0,note:''};
@@ -264,8 +303,9 @@ function createView(world){
     lastTime=t;
     feedCloud(s.feedAge);
     showBait(s,hole,t,dt);
-    showSchool(s,s.time,dt);
+    bed.clearShades();
     showResidents(s,dt);
+    showSchool(s,s.time,dt);
     const actor=visitor.update(s,hook,dt,line.visible?collision:null);
     // The cable length and the lens angle only change on manual input.
     const level=settings.level;
@@ -277,19 +317,31 @@ function createView(world){
     eye.updateProjectionMatrix();eye.lookAt(focus);
     eye.rotateOnWorldAxis(vertical,settings.yaw*Math.PI/180);
     settled=true;
-    const day=clamp(weather.light*(1-.42*weather.cloud)*Math.exp(.042*eye.position.y),0,1);
+    const surface=world.postLight;
+    const blanket=surface.overcast??weather.cloud;
+    const day=clamp(weather.light*(1-.39*blanket)*Math.exp(-.071*depth),0,1);
+    // Snell's law, air into fresh water. For the translucent ice cover most
+    // illumination is diffuse. Only an open bore passes a distinct shaft.
+    const beam=surface.clear*smoothstep(surface.sun.y,.005,.23);
+    const warm=surface.warm*surface.clear*Math.exp(-depth*.23);
+    incident.copy(surface.sun).multiplyScalar(.75);
+    incident.y=Math.sqrt(Math.max(0,1-incident.x**2-incident.z**2));
+    shaft.set(-incident.x/incident.y,-incident.z/incident.y);
+    sun.position.copy(incident);
+    sun.color.copy(cyan).lerp(amber,warm);
+    const solar=day*beam;
     const lamp=settings.light?1:0;
     const murk=.212+.043*weather.storm+.025*Math.sin(hole.position.z*.12)+.045*(1-day);
     water.copy(dark).lerp(clear,.055+day*.92);
     scene.fog.color.copy(water);
     scene.fog.density=murk;
-    sky.intensity=.19+1.6*day;
-    sun.intensity=2.1*day+.07;
+    sky.intensity=.17+(2.18-.58*beam)*day;
+    sun.intensity=.045+.44*day+1.78*solar;
     light.position.copy(eye.position);
     eye.getWorldDirection(light.target.position).add(eye.position);
     light.intensity=lamp*2.1;
     bed.openings(hole,s.openings,t);
-    bed.update(t,day,lamp,murk,eye,actor,line.visible?hook:null,dt,target.height);
+    bed.update(t,day,lamp,murk,eye,actor,line.visible?hook:null,dt,target.height,shaft,beam,warm);
     const shadows=renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate=false;
     try{renderer.render(scene,eye);}finally{renderer.shadowMap.autoUpdate=shadows;}
@@ -365,7 +417,7 @@ export function createUnderwater(scene,world,storage,fishing,toast,player,openRi
     unit.position.copy(h.position);
     unit.rotation.y=Math.atan2(player.position.x-h.position.x,player.position.z-h.position.z);
     scene.add(unit);
-    settings.light=Boolean(world.state.night);
+    settings.light=world.state.light<.24;
     settings.level=settings.zoom=settings.yaw=0;
     panel.hidden=false;controls();
     toast('Монитор у лунки · камера у дна');

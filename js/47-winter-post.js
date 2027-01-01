@@ -26,11 +26,13 @@ const common = `
 const highlights = common + `
   vec4 bright(vec2 p) {
     vec3 rgb = max(texture2D(frameColor,p).rgb,vec3(0.));
-    float l = max(max(rgb.r,rgb.b),rgb.g);
-    float threshold = mix(.36,1.32,day);
+    // Bright diffuse snow covers most of the viewport. Keep it below
+    // bloom threshold even at noon; retain glints and the sun's core.
+    float l = dot(rgb,vec3(.30,.60,.10));
+    float threshold = mix(.43,1.74,day);
     float high = smoothstep(threshold*.65,threshold*1.35,l);
     float sky = step(.9999999,texture2D(frameDepth,p).r);
-    return vec4(min(vec3(5.),rgb)*high*.2,sky*smoothstep(.55,2.4,l));
+    return vec4(min(vec3(5.),max(rgb-.5*threshold,vec3(0.)))*high*.20,sky*smoothstep(.28,1.56,l));
   }
   void main() {
     vec2 d = tile*.25;
@@ -53,14 +55,18 @@ const scatter = common + `
       float beam = 0.;
       if (sunPower > .001) {
         vec2 delta = sun-coord;
-        float falloff = 1.-smoothstep(.0,.68,length(delta*vec2(pixel.y/pixel.x,1.)));
+        float radius=length(delta*vec2(pixel.y/pixel.x,1.));
+        float falloff=(1.-smoothstep(.02,.63,radius))*smoothstep(.0,.045,radius);
+        // A trunk can hide the disk while some light still gets through
+        // the surrounding canopy. Do not scatter a full beam through it.
+        float source=texture2D(lights,sun).a;
         float jitter = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
         for(int i=0;i<STEPS;i++){
           float t=(float(i)+jitter)/float(STEPS);
           vec2 uv=coord+delta*t*.92;
-          beam += texture2D(lights,uv).a*(1.-t*.52);
+          beam += texture2D(lights,uv).a*(.53+.67*t);
         }
-        beam *= sunPower*falloff/float(STEPS);
+        beam *= sunPower*falloff*(.19+.81*source)/float(STEPS);
       }
     #else
       float beam = texture2D(lights,coord).a*.4 +
@@ -143,8 +149,8 @@ const compose = common + `
         texture2D(halo,coord+wide).rgb+texture2D(halo,coord-wide).rgb+
         texture2D(halo,coord+vec2(wide.x,-wide.y)).rgb+
         texture2D(halo,coord+vec2(-wide.x,wide.y)).rgb);
-    rgb += bloom*mix(.98,.54,day)*cinema.y;
-    rgb += sunlight*veil.a*.36*smoothstep(.45,11.,z)*cinema.z;
+    rgb += bloom*mix(.87,.64,day)*cinema.y;
+    rgb += sunlight*veil.a*.29*smoothstep(.72,12.,z)*cinema.z;
     if(cinema.x>.5){
       float warmth=atmosphereGrade.x;
       float air=atmosphereGrade.y;
@@ -156,14 +162,16 @@ const compose = common + `
                        texture2D(frameColor,coord-vec2(0.,pixel.y)).rgb);
       vec3 detail=texture2D(frameColor,coord).rgb-nearby;
       rgb+=clamp(detail,-.11,.11)*cinema.w*(1.-blur);
-      float fog=air*(1.-exp(-.009*min(z,250.)))*(1.-smoothstep(325.,1050.,z));
+      float fog=air*(1.-exp(-.006*min(z,250.)))*(1.-smoothstep(320.,1020.,z));
+      float towardSun=exp(-2.2*length((coord-sun)*vec2(pixel.y/pixel.x,1.)))*atmosphereGrade.w;
       vec3 nightMist=mix(vec3(.009,.0105,.012),vec3(.008,.008,.008),wet);
-      vec3 mist=mix(nightMist,mix(vec3(.44,.62,.86),vec3(.87,.375,.235),warmth),day);
-      rgb=mix(rgb,mist,fog*(.175+.12*wet));
+      vec3 mist=mix(nightMist,mix(vec3(.34,.50,.73),vec3(1.,.401,.148),warmth*towardSun),
+        day*(.44+.56*day));
+      rgb=mix(rgb,mist,fog*(.112+.086*wet+.25*towardSun));
       float luma=luminance(rgb);
       vec3 cool=mix(vec3(.91,.985,1.08),vec3(.88,.81,1.13),warmth);
       rgb*=mix(vec3(1.),mix(cool,vec3(1.05,1.,.945),smoothstep(.06,.92,luma)),.20+.80*day);
-      rgb=mix(rgb,vec3(luma),.13*wet);
+      rgb=mix(rgb,vec3(luma),.19*wet);
       vec2 streak=(coord-.5)+(sun-.5)*.51;
       streak.x*=pixel.y/pixel.x;
       rgb+=sunlight*veil.a*.04*exp(-dot(streak,streak)*160.);
@@ -172,10 +180,10 @@ const compose = common + `
     // Keep blue shade and warm highlights separate before the ACES shoulder.
     float l=luminance(rgb);
     vec3 grade=mix(vec3(.91,.99,1.075),vec3(1.055,1.005,.96),smoothstep(.08,1.15,l));
-    rgb *= mix(vec3(1.),grade,day);
-    rgb = max(vec3(0.),mix(vec3(luminance(rgb)),rgb,1.+.12*day));
+    rgb *= mix(vec3(1.),grade,day*.58);
+    rgb = max(vec3(0.),mix(vec3(luminance(rgb)),rgb,1.+.055*day));
     vec2 corner=coord-.5;
-    rgb *= 1.-.24*dot(corner,corner);
+    rgb *= 1.-.15*dot(corner,corner);
     gl_FragColor=vec4(rgb,1.);
     #include <tonemapping_fragment>
     gl_FragColor.rgb += day*.19*gl_FragColor.rgb*(1.-gl_FragColor.rgb)*(2.*gl_FragColor.rgb-1.);
@@ -252,9 +260,9 @@ export function createWinterPost(renderer, quality, antialias) {
     const now=performance.now();
     if(fx?.enabled){
       uniforms.cinema.value.set(1,fx.bloom,fx.shafts,fx.sharp);
-      uniforms.atmosphereGrade.value.set(sky.warm*sky.day*sky.clear,fx.haze,1-sky.clear,0);
+      uniforms.atmosphereGrade.value.set(sky.warm,fx.haze,sky.overcast??0,0);
       // The shared renderer exposure is responsible for headlight adaptation.
-      const target=THREE.MathUtils.lerp(1.36-.45*sky.day+.07*(1-sky.clear),1,(1-sky.day)**2);
+      const target=THREE.MathUtils.lerp(1.16-.19*sky.day+.035*(sky.overcast??0),1,(1-sky.day)**2);
       uniforms.eyeAdapt.value=lastDraw?THREE.MathUtils.damp(uniforms.eyeAdapt.value,target,1.65,(now-lastDraw)*.001):target;
       lastDraw=now;
     } else {
@@ -271,6 +279,7 @@ export function createWinterPost(renderer, quality, antialias) {
       uniforms.sun.value.set(.5+.5*sunRay.x,.5+.5*sunRay.y);
       const edge=Math.max(Math.abs(sunRay.x),Math.abs(sunRay.y));
       uniforms.sunPower.value=sky.day*sky.clear*(1-THREE.MathUtils.smoothstep(edge,.84,1.));
+      uniforms.atmosphereGrade.value.w=sky.clear*(1-THREE.MathUtils.smoothstep(edge,.9,1.45));
     }
     draw(extract,a);
     uniforms.lights.value=a.texture;

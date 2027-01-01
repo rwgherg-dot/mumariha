@@ -90,40 +90,33 @@ export const atmosphere = polarUniforms + `
     uniform sampler2D winterField;
 
     uniform vec2 winterWind;
-    uniform float winterDay;
-
-
   #endif
-`;
-
-export const skyLight = `
-  float coverage = 0.;
-  float glow = clamp(dot(ray,winterSun),0.,1.);
-  float lowSun = winterWarm * pow(glow,3.);
-  vec3 sunlight = mix(vec3(1.,.91,.73),vec3(1.,.42,.15),winterWarm);
-  vec3 blue = mix(vec3(.39,.66,.92),vec3(.003,.018,.076),pow(elevation,.48));
-  blue = mix(blue,vec3(.98,.39,.17),lowSun*exp(-elevation*4.));
-  sky = mix(sky,blue,winterDay);
-  float transmission = 1.;
-  float filaments = .5;
-  // A 22-degree ice halo with a warm inner rim and two parhelia at the
-  // sun's elevation. Work in angular space so the halo follows FOV changes.
-  float radius = length(ray-winterSun);
-  float ring = smoothstep(.369,.38,radius)*(1.-smoothstep(.38,.424,radius));
-  float dog = exp(-abs(elevation-winterSun.y)*43.)*exp(-abs(radius-.388)*38.);
-  vec3 spectrum = mix(vec3(1.,.49,.21),vec3(.53,.79,1.),smoothstep(.374,.395,radius));
-  sky += spectrum * glowStrength * transmission * smoothstep(.0,.11,elevation)
-      * (.18*ring + .76*dog) * (.25+filaments);
-  float disc = 1.-smoothstep(.006,.009+fwidth(glow)*20.,radius);
-  sky += sunlight * glowStrength * transmission *
-    (.39*pow(glow,7.) + 1.5*pow(glow,120.) + 3.2*pow(glow,1700.) + disc*14.);
+  uniform float winterDay;
 `;
 
 export const surfaceLight = atmosphere + `
+  uniform float solarBank;
+  // Forward scattering at grazing incidence catches the ridges of the
+  // snowpack. Use the existing surface normals and direct shadow response.
+  vec3 snowRim(vec3 viewDir,vec3 normalWorld,float sunlit,float relief){
+    float facing=max(0.,dot(-viewDir,winterSun));
+    float glow=facing*facing;
+    glow*=glow;
+    float facet=smoothstep(-.012,.23,dot(normalWorld,winterSun));
+    float lit=smoothstep(.001,.12,sunlit);
+    float gain=glow*winterWarm*winterClear*(.22+.78*lit)
+      *(.073+.39*facet)*relief*(1.-.61*solarBank);
+    return vec3(1.,.345,.115)*gain;
+  }
+  // The key already includes cloud transmission at the player. Apply only
+  // the difference across the terrain, never dim ambient snow or lamp light.
+  float cloudLight(float coverage) {
+    return mix(1., (1.-.63*coverage)/(1.-.63*solarBank),winterClear);
+  }
   #ifdef EXTREME_WINTER
     vec3 winterFinish(vec3 lit,vec2 world,vec3 viewDir,float snow) {
-      float sun = winterDay * winterClear * (1.-skyOvercast);
-      float shade = (1.-winterClear)*.65;
+      float sun = winterClear * (1.-.63*solarBank);
+      float shade = .54*skyOvercast+.36*solarBank;
       lit *= mix(vec3(1.),vec3(.69,.77,.87),shade*sun);
       // Subpixel crystals fade into the base scan through the texture mip chain.
       vec2 seed = texture2D(winterField,world*.52).gb;
@@ -159,12 +152,21 @@ export const iceLight = `
   if (iceSun > .001 && powder < .999) {
     vec3 facetNormal = inverseTransformDirection(normal,viewMatrix);
     vec3 iceRay = reflect(-lakeView,normalize(mix(vec3(0.,1.,0.),facetNormal,.36)));
-    float core = pow(clamp(dot(iceRay,winterSun),0.,1.),260.);
+    float core = pow(clamp(dot(iceRay,winterSun),0.,1.),810.);
+    float broken = smoothstep(.08,.84,drift*.48+sweep*.52);
+    float ridge = .48+.52*broken;
     float across = dot(iceRay.xz,normalize(winterSun.xz)) / max(.001,length(iceRay.xz));
-    float streak = pow(clamp(across,0.,1.),148.) * exp(-abs(iceRay.y-winterSun.y)*7.);
+    float streak=pow(clamp(across,0.,1.),120.+ridge*120.)
+      *exp(-abs(iceRay.y-winterSun.y)*(9.-4.*winterWarm));
     vec3 sunTint = mix(vec3(1.,.94,.83),vec3(1.,.42,.12),winterWarm);
     float exposed = mix(.10*(1.-powder),1.,clamp(glaze,0.,1.));
-    outgoingLight += sunTint*iceSun*exposed*(1.12*core+(.16+.76*winterWarm)*streak);
+    float litFacet=smoothstep(.002,.092,reflectedLight.directDiffuse.r+reflectedLight.directSpecular.r);
+    outgoingLight+=sunTint*iceSun*exposed*ridge*(.28+.72*litFacet)
+      *(1.85*core+(.24+.87*winterWarm)*streak);
+  }
+  if(winterWarm*winterClear*powder>.005){
+    outgoingLight+=snowRim(lakeView,inverseTransformDirection(normal,viewMatrix),
+      reflectedLight.directDiffuse.r,powder*(.40+.60*drift));
   }
   #ifdef EXTREME_WINTER
     outgoingLight = winterFinish(outgoingLight,lakeWorld,lakeView,powder);
@@ -205,7 +207,7 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   const uniforms = {
     forestShade:{value:null}, winterField:{value:null}, winterFractures:{value:null},
     winterSun:{value:new THREE.Vector3()}, winterWind:{value:new THREE.Vector2()},
-    winterDay:{value:1}, winterWarm:{value:0}, winterClear:{value:1},
+    solarBank:{value:0}, winterDay:{value:1}, winterWarm:{value:0}, winterClear:{value:1},
   };
   Object.assign(sky.material.uniforms,uniforms);
   const moon = new THREE.Vector3(-46,26,-36).normalize();
@@ -234,36 +236,27 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   function refreshForest(){
     if(active)uniforms.forestShade.value=paintShade(forest,density,uniforms.forestShade.value);
   }
-  function update(time,elapsed,light,storm,camera,dawn,nightfall) {
-    postLight.day=light;
-    const upFactor=THREE.MathUtils.smoothstep(time,dawn-8,dawn+2)
-      *(1-THREE.MathUtils.smoothstep(time,nightfall-2,nightfall+8));
-    postLight.clear=(1-storm)*upFactor;
-    const phase=THREE.MathUtils.clamp((time-dawn)/(nightfall-dawn),0,1)*Math.PI;
-    const height=Math.sin(phase);
+  function update(elapsed,light,camera,beam,bank,warm,overcast) {
     const sun=uniforms.winterSun.value;
-    sun.set(Math.cos(phase),.012+.43*height,.34+.66*height).normalize();
-    const warm=(1-THREE.MathUtils.smoothstep(height,.025,.5))*THREE.MathUtils.smoothstep(light,.16,.50);
-    const clear=postLight.clear;
+    postLight.day=light;
+    postLight.clear=beam*(1-.86*bank);
+    postLight.overcast=overcast;
     postLight.sun.copy(sun);
     postLight.warm=warm;
     uniforms.winterWarm.value=warm;
     uniforms.winterDay.value=light;
-    uniforms.winterClear.value=clear;
-    // The projected layers repeat together only at a common multiple.
+    uniforms.winterClear.value=beam;
+    uniforms.solarBank.value=bank;
     const windTime=elapsed%500000;
     uniforms.winterWind.value.set(windTime*.0018,windTime*.0004);
-    const power=light*clear*(1-sky.material.uniforms.skyOvercast.value);
-    daylight.intensity+=power*(1.34+warm*1.6);
-    daylight.shadow.intensity+=power*.22;
-    scene.environmentIntensity*=1+.32*power;
-    // Snap the shadow centre in the light's own plane, independent of camera yaw.
-    dir.copy(moon).lerp(sun,upFactor).normalize();
+    // Rotate from moon to sun only during the diffuse part of twilight,
+    // before direct sunlight appears. Never rotate a visible solar shadow.
+    dir.copy(moon).lerp(sun,THREE.MathUtils.smoothstep(light,.26,.45)).normalize();
     right.set(dir.z,0,-dir.x).normalize();
     up.crossVectors(dir,right);
     const step=70/daylight.shadow.mapSize.x;
     const origin=daylight.target.position.copy(camera.position);
-    origin.y=0;
+    origin.y=Math.max(0,camera.position.y-2);
     const u=origin.dot(right),v=origin.dot(up);
     origin.addScaledVector(right,Math.round(u/step)*step-u);
     origin.addScaledVector(up,Math.round(v/step)*step-v);

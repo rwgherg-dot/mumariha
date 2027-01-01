@@ -9,6 +9,42 @@ function beat(u,peak,width){
   return Math.abs(x)<1?cos(x*PI*.5)**2:0;
 }
 
+// Relative cadence, proportion of the stroke spent gliding, and the way
+// the last few centimetres are covered. These are animation parameters,
+// never a second probability of a take.
+const cyprinid={pace:.86,coast:.57,suction:true};
+const bream={pace:.71,coast:.63,suction:true,sift:true};
+const shoal={pace:1.04,coast:.44,suction:true};
+const perch={pace:.97,coast:.74,dart:true};
+const zander={pace:.74,coast:.67,dart:true};
+const pike={pace:.65,coast:.89,ambush:true};
+const burbot={pace:.86,coast:.21,sift:true,sinuous:true};
+const styles={pike,perch,zander,berch:zander,burbot,bream,'silver-bream':bream,
+  crucian:bream,whitefish:bream,ruff:bream,dace:shoal,bleak:shoal,rudd:shoal};
+export const swimmingStyle=id=>styles[id]??cyprinid;
+
+export function inspectPose(p,style,u,closeToBed){
+  if(style.sift&&closeToBed){
+    // Drop the head first, then level out above the food. Burbot track
+    // along the substrate instead of standing on their noses like bream.
+    const dip=beat(u,.51,.34);
+    p.pitch=p.pitch*.48-(style.sinuous?.17:.46)*dip;
+    p.rise=p.rise*.40+.16*(1-dip);
+    p.bank*=.54;
+    p.effort*=.64;
+  }else if(style.dart){
+    // A perch often stops following the jig and watches it from below.
+    const hold=beat(u,.65,.29);
+    p.rise=p.rise*.53-.15*hold;
+    p.pitch+=.17*hold;
+    p.effort*=1-.88*hold;
+  }else if(style.suction){
+    p.look*=.8;
+    p.bank*=.7;
+    p.effort*=.81;
+  }
+}
+
 // gap from food, orbit, height, look away, pitch, bank, tail effort
 export const approachPoses={
   hungry:[
@@ -140,6 +176,36 @@ export function takePose(p,style,v,t){
     if(v===1)p.set(0,.15,0,.34*sin(t*13),-.13,.19*b,.37+.15*b);
     if(v===2)p.set(0,.18,0,.15*a,.13-.19*nip,-.22*sin(t*13),.21+.27*nip);
   }
+}
+
+// The initial heading is the actual bearing of the last lunge. A pike
+// clamps the prey crosswise before turning, while a suction feeder opens
+// and closes in one brief pulse, recovering pitch as it backs away.
+export function holdPose(p,gait,seconds,window,v,style){
+  takePose(p,style,v,seconds);
+  const u=Math.min(1,seconds/Math.max(.15,window));
+  if(gait.ambush){
+    const carry=1-Math.exp(-4*Math.max(0,seconds-.12));
+    const clampDown=1-Math.exp(-24*seconds);
+    p.arc=0;
+    p.look=(v===1?-1:1)*(.38+.24*(v===2))*carry+.04*beat(u,.66,.20);
+    p.pitch=.06*carry-.07*clampDown;
+    p.bank=.09*carry;
+    p.effort=.08+.72*(1-clampDown)+.25*beat(u,.68,.19);
+    return 1-.84*clampDown+.085*beat(u,.68,.15);
+  }
+  if(gait.suction){
+    p.look*=.58;
+    p.bank*=.48;
+    p.pitch*=gait.sift?.8:.57;
+    p.effort*=.58;
+    return .065+.90*Math.exp(-seconds*27)+(style===2?.32*beat(seconds,.24,.084):0);
+  }
+  if(gait.sinuous){
+    p.bank*=.39;
+    p.pitch*=.46;
+  }
+  return .18+.76*Math.exp(-seconds*19)+(style===2?.23*sin(13*seconds)**2:0);
 }
 
 // The fishing simulation supplies tension, turn, bursts and energy. Keep

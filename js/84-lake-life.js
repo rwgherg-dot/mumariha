@@ -40,7 +40,9 @@ export function passingSchool(position, water, climate, angle=0) {
     const radius=depth*Math.tan(angle*Math.PI/360);
     const density=clamp01((13+radius-distance)/7)*(angle?1:clamp01(1-Math.abs(water.depth-depth)/1.1));
     if(density>best) {
-      nearest={id,depth,density,seed};
+      // Position relative to this hole in lake coordinates. The camera
+      // follows the same passing group the transducer has detected.
+      nearest={id,depth,density,seed,x:-dx,z:-dz};
       best=density;
     }
   }
@@ -72,7 +74,7 @@ export function approachRate(fish, moving, bait) {
 export function describeCatch(fish, fight) {
   const p=fish.temperament;
   const take=fight.tipUp ? 'Поклёвка на живца под жерлицей' :
-    (p.taps===2?'Два касания, затем хватка':p.taps===1?'Касание, затем хватка':'Хватка без касаний')
+    (p.taps>2?'Несколько касаний, затем хватка':p.taps===2?'Два касания, затем хватка':p.taps===1?'Касание, затем хватка':'Хватка без касаний')
     +(p.moving?' на движении':p.paused?' на паузе':' на неподвижной приманке');
   const notes=[take];
   if(fight.payout>=.1) notes.push('Фрикцион отдал '+fight.payout.toFixed(1).replace('.',',')+' м лески');

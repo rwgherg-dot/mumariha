@@ -4,6 +4,7 @@ import * as T from 'three';
 import { mobile } from './66-mobile.js';
 
 const clamp=T.MathUtils.clamp;
+const shadowSlots=mobile?3:6;
 const sandVertex=`
   varying vec3 p;
   varying vec3 n;
@@ -18,8 +19,18 @@ const sandFragment=`
   uniform float seconds, day, lamp, ceiling, murk;
   uniform vec3 waterColor;
   uniform vec3 beamDirection;
+  uniform vec2 shaftSlope;
+  uniform float directSun,amber;
   uniform vec4 fishShadow,logs[3],openings[5];
   uniform vec2 fishAxis;
+  uniform vec4 smallShade[${shadowSlots}];
+  uniform vec2 smallAxis[${shadowSlots}];
+  uniform int shadeCount;
+  float footprint(vec4 shape,vec2 axis){
+    vec2 d=(p.xz-shape.xy)*shape.z;
+    float along=dot(d,axis),across=dot(d,vec2(-axis.y,axis.x));
+    return shape.w*exp(-along*along*5.-across*across*38.);
+  }
   uniform vec2 seed;
   float hash(vec2 q){
     vec3 v=fract(q.xyx*vec3(.1031,.103,.0973));
@@ -36,8 +47,8 @@ const sandFragment=`
     float distanceToEye=length(cameraPosition-p);
     float broad=noise(q*1.6)+.45*noise(q*5.);
     float grit=noise(q*62.);
-    float r=length(p.xz);
-    float lightPool=exp(-r*r*1.2);
+    float depth=max(0.,-p.y);
+    vec2 spread=shaftSlope*depth;
     float cone=dot(normalize(p-cameraPosition),beamDirection);
     float torch=lamp*smoothstep(.86,.99,cone)/(1.+.33*distanceToEye*distanceToEye);
     float waves=sin(q.x*13.+sin(q.y*9.+seconds*.37)*2.+seconds*.25)
@@ -46,9 +57,12 @@ const sandFragment=`
     float shafts=0.;
     for(int k=0;k<5;k++){
       vec4 hole=openings[k];
-      vec2 delta=p.xz-hole.xy;
-      float radius=hole.z+(1.-ceiling)*.58;
-      shafts+=hole.w*(1.-smoothstep(.42*radius,radius,length(delta)));
+      if(hole.w<=0.)continue;
+      vec2 delta=p.xz-hole.xy-spread;
+      float radius=hole.z+depth*mix(.19,.084,directSun);
+      float profile=1.-smoothstep(.12,1.,length(delta)/radius);
+      float area=clamp(hole.z/.09,.64,1.45);
+      shafts+=profile*hole.w*mix(area,1.,ceiling);
     }
     vec3 color;
     if(ceiling>.5){
@@ -60,19 +74,29 @@ const sandFragment=`
     }else{
       color=mix(vec3(.095,.11,.061),vec3(.39,.32,.195),smoothstep(.12,1.35,broad));
       color*=.55+.58*grit+.18*noise(q*22.);
-      color*=.65+.55*max(0.,dot(normalize(n),normalize(vec3(-.55,.9,.3))));
-      color*=vec3(.54,.91,.94)*day*(.54+.5*shafts+.14*caustic)+vec3(.055,.105,.115);
+      vec3 incoming=normalize(vec3(-shaftSlope.x,1.,-shaftSlope.y));
+      float relief=max(0.,dot(normalize(n),incoming));
+      color*=mix(.78+.36*relief,.57+.72*relief,directSun);
+      vec3 cool=vec3(.54,.91,.94);
+      vec3 transmitted=mix(cool,vec3(1.,.72,.38),amber);
+      float caustics=directSun*(.035+.13*min(1.,shafts))*caustic;
+      float pools=shafts*(.26+.85*directSun)/(1.+.076*depth*depth);
+      color*=day*(cool*.55+transmitted*(pools+caustics))+vec3(.047,.094,.108);
       color+=vec3(.45,.44,.28)*torch*(.49+.43*grit);
       for(int i=0;i<3;i++){
         vec2 root=p.xz-logs[i].xy,stem=logs[i].zw-logs[i].xy;
-        float u=clamp(dot(root,stem)/dot(stem,stem),0.,1.);
+        float u=clamp(dot(root,stem)/max(.00001,dot(stem,stem)),0.,1.);
         vec2 gap=root-stem*u;
         color*=1.-(.57-.24*u)*exp(-dot(gap,gap)*(11.+13.*u));
       }
-      vec2 d=(p.xz-fishShadow.xy)*fishShadow.z;
-      float longAxis=dot(d,fishAxis);
-      float shortAxis=dot(d,vec2(-fishAxis.y,fishAxis.x));
-      color*=1.-fishShadow.w*exp(-longAxis*longAxis*5.-shortAxis*shortAxis*38.);
+      float shade=footprint(fishShadow,fishAxis);
+      if(distanceToEye<5.){
+        for(int i=0;i<${shadowSlots};i++){
+          if(i>=shadeCount)break;
+          shade=max(shade,footprint(smallShade[i],smallAxis[i]));
+        }
+      }
+      color*=1.-shade;
     }
     float visibility=exp(-pow(distanceToEye*murk,2.));
     gl_FragColor=vec4(mix(waterColor,color,visibility),1.);
@@ -83,8 +107,11 @@ const sandFragment=`
 export function createRiverbed(scene,world,waterColor){
   const uniforms={seconds:{value:0},day:{value:1},lamp:{value:0},murk:{value:.3},
     waterColor:{value:waterColor},seed:{value:new T.Vector2()},
+    shaftSlope:{value:new T.Vector2()},directSun:{value:0},amber:{value:0},
     beamDirection:{value:new T.Vector3()},fishShadow:{value:new T.Vector4(0,0,0,0)},
-    fishAxis:{value:new T.Vector2(1,0)}};
+    fishAxis:{value:new T.Vector2(1,0)},shadeCount:{value:0},
+    smallShade:{value:Array.from({length:shadowSlots},()=>new T.Vector4())},
+    smallAxis:{value:Array.from({length:shadowSlots},()=>new T.Vector2())}};
   function surface(ceiling){
     const cuts=ceiling?1:mobile?42:68;
     const geometry=new T.PlaneGeometry(26,26,cuts,cuts);
@@ -141,27 +168,39 @@ export function createRiverbed(scene,world,waterColor){
   const dummy=new T.Object3D(),tint=new T.Color();
   // Scattered light below the opening in the ice. A single tapered volume
   // is depth-tested against the school and the lake bed.
-  const beamGeometry=new T.CylinderGeometry(.078,.74,1,mobile?12:24,1,true);
+  const beamGeometry=new T.CylinderGeometry(.09,.09,1,mobile?12:24,1,true);
   beamGeometry.translate(0,-.5,0);
   const beamMaterial=new T.ShaderMaterial({
-    uniforms:{day:uniforms.day,seconds:uniforms.seconds},
+    uniforms:{day:uniforms.day,seconds:uniforms.seconds,shaftSlope:uniforms.shaftSlope,directSun:uniforms.directSun,amber:uniforms.amber},
     transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.BackSide,
     vertexShader:`
       varying vec2 v;
+      varying float strength;
+      uniform vec2 shaftSlope;
+      uniform float directSun;
       void main(){
         v=uv;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        vec4 pt=modelMatrix*vec4(position,1.);
+        float d=max(0.,-pt.y);
+        float width=length(modelMatrix[0].xyz);
+        // Shear the vertical column along the refracted ray. Its widening
+        // footprint and the light patch on the bed share the same slope.
+        pt.xz+=d*(shaftSlope+normalize(position.xz)*mix(.19,.084,directSun));
+        strength=min(1.,width*width)/(1.+.28*d+.072*d*d);
+        gl_Position=projectionMatrix*viewMatrix*pt;
       }`,
     fragmentShader:`
-      uniform float day,seconds;
+      uniform float day,seconds,directSun,amber;
       varying vec2 v;
+      varying float strength;
       void main(){
         float rays=.8+.13*sin(v.x*56.55+seconds*.4)+.07*sin(v.x*131.95-seconds*.3);
-        float strength=day*rays*mix(.024,.20,v.y*v.y);
-        gl_FragColor=vec4(.59,.91,.94,strength);
+        float alpha=day*rays*strength*(.051+.16*directSun);
+        vec3 glow=mix(vec3(.59,.91,.94),vec3(1.,.74,.44),amber);
+        gl_FragColor=vec4(glow,alpha);
       }`
   });
-  const beam=new T.Mesh(beamGeometry,beamMaterial);scene.add(beam);
+  const beam=new T.Mesh(beamGeometry,beamMaterial);beam.frustumCulled=false;scene.add(beam);
   const rays=[beam];
   for(let i=1;i<5;i++){const m=beam.clone();rays.push(m);scene.add(m);}
   let refreshed=-1,station=null;
@@ -180,7 +219,7 @@ export function createRiverbed(scene,world,waterColor){
       ray.visible=light>.02;
       ray.position.set(x,0,z);
       const width=(radius/.09)**.6*Math.sqrt(light);
-      ray.scale.set(width,.2-height(x,z),width);
+      ray.scale.set(width,1.4-height(x,z),width);
     });
   }
   let seed=1;
@@ -239,13 +278,49 @@ export function createRiverbed(scene,world,waterColor){
     opacity:.32,depthWrite:false,blending:T.AdditiveBlending}));
   scene.add(flecks);
   const silt=createSilt(scene);
-  return {build,height,openings,update(t,day,lamp,murk,camera,actor,bait,dt,pixels){
+  // Share one pass with the existing lake bed. Only near-bottom swimmers
+  // produce a legible shadow through the scattering water.
+  const gaps=new Float32Array(shadowSlots);
+  function clearShades(){uniforms.shadeCount.value=0;}
+  function castShade(model){
+    const {x,y,z}=model.position;
+    if(x*x+z*z>16)return;
+    const length=(model.userData.bodyLength??.27)*model.scale.x;
+    const gap=Math.max(0,y-height(x,z)-length*.115);
+    if(gap>.46)return;
+    let i=uniforms.shadeCount.value;
+    if(i===shadowSlots){
+      i=0;
+      for(let j=1;j<shadowSlots;j++)if(gaps[j]>gaps[i])i=j;
+      if(gap>=gaps[i])return;
+    }else uniforms.shadeCount.value++;
+    gaps[i]=gap;
+    uniforms.smallShade.value[i].set(x,z,1/(length+gap*.74),.43*Math.exp(-gap*6.2));
+    uniforms.smallAxis.value[i].set(Math.cos(model.rotation.y),-Math.sin(model.rotation.y));
+  }
+  // Share the camera hole's existing light footprint with the fish rigs.
+  // Its centre is always the local origin, including after a camera move.
+  const scales={
+    boreAxis:uniforms.shaftSlope,
+    boreStrength:{value:new T.Vector4()},
+  };
+  return {build,height,openings,clearShades,castShade,scales,update(t,day,lamp,murk,camera,actor,bait,dt,pixels,shaft,beamPower,warm){
+    const slope=uniforms.shaftSlope.value.copy(shaft).multiplyScalar(beamPower);
+    for(let i=0;i<uniforms.shadeCount.value;i++){
+      const s=uniforms.smallShade.value[i];
+      s.x+=slope.x*gaps[i];s.y+=slope.y*gaps[i];
+    }
+    const hole=uniforms.openings.value[0];
+    scales.boreStrength.value.set(hole.z,day*hole.w,beamPower,warm);
+    uniforms.directSun.value=beamPower;
+    uniforms.amber.value=warm;
     camera.getWorldDirection(uniforms.beamDirection.value);
     const shade=uniforms.fishShadow.value;
     if(actor){
       const {x,y,z}=actor.group.position;
       const gap=Math.max(0,y-height(x,z)-actor.girth);
-      shade.set(x,z,1/(actor.length+gap*.9),.61*Math.exp(-gap*4.8));
+      const stretch=1/(actor.length+gap*(.96-.42*beamPower));
+      shade.set(x+gap*slope.x,z+gap*slope.y,stretch,(.43+.22*beamPower)*Math.exp(-gap*3.86));
       uniforms.fishAxis.value.set(Math.cos(actor.yaw),-Math.sin(actor.yaw));
     }else shade.w=0;
     silt.update(actor,bait,height,day,lamp,dt,pixels);
@@ -315,7 +390,8 @@ function createSilt(scene){
     if(touch&&!onBed)puff(bait.x,bait.y,bait.z,.61);
     onBed=Boolean(touch);
     if(a&&cooldown<=0){
-      const feeding=a.state==='bottom'&&a.mouth.y-height(a.mouth.x,a.mouth.z)<.037;
+      const feeding=(a.state==='bottom'||(a.gait.sift&&a.gape>.29&&a.state!=='escape'))&&
+        a.mouth.y-height(a.mouth.x,a.mouth.z)<.037;
       const pos=a.group.position;
       const tailX=pos.x-.39*a.length*Math.cos(a.yaw);
       const tailZ=pos.z+.39*a.length*Math.sin(a.yaw);

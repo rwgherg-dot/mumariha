@@ -52,15 +52,20 @@ export function struggle(scene){
 // A shallow layer of mist, with the upper edge slowly breaking up in wind.
 export function lowFog(scene){
   const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
-    uniforms:{clock:{value:0},fogAmount:{value:0},brightness:{value:1}},
+    uniforms:{clock:{value:0},fogAmount:{value:0},brightness:{value:1},mistSun:{value:new T.Vector4(0,1,0,0)}},
     vertexShader:`varying vec3 p;void main(){p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader:`varying vec3 p;uniform float clock,fogAmount,brightness;
+    fragmentShader:`varying vec3 p;uniform float clock,fogAmount,brightness;uniform vec4 mistSun;
     void main(){
       float d=distance(p.xz,cameraPosition.xz);
       vec2 q=p.xz-vec2(clock*.36,clock*.13);
       float drift=.57+.21*sin(q.x*.19+sin(q.y*.32))+.19*cos(q.y*.23+q.x*.12);
       float blend=smoothstep(3.,25.,d)*(1.-smoothstep(68.,115.,d));
-      gl_FragColor=vec4(vec3(.78,.85,.91)*brightness,blend*drift*fogAmount*(1.-smoothstep(.07,1.55,p.y)));
+      float toward=max(0.,dot(normalize(p-cameraPosition),mistSun.xyz));
+      float glow=mistSun.w*toward*toward*toward;
+      vec3 scatter=mix(vec3(.63,.75,.91)*brightness,vec3(1.34,.53,.19),glow);
+      gl_FragColor=vec4(scatter,blend*drift*fogAmount*(1.-smoothstep(.07,1.55,p.y)));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`});
   // The shader is transparent inside 3 m and beyond 115 m. Keep the
   // polygon's outer edges beyond 115 m, including between adjacent vertices.
@@ -70,11 +75,12 @@ export function lowFog(scene){
   for(let i=0;i<6;i++){o.rotation.x=-Math.PI/2;o.position.y=.12+.24*i;o.updateMatrix();mesh.setMatrixAt(i,o.matrix);}
   mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);
   const u=material.uniforms;
-  return (dt,camera,w,light,bank)=>{
+  return (dt,camera,w,light,bank,sky)=>{
     const target=w.mist*(1-smoothstep(bank,-5,12));
     u.fogAmount.value=damp(u.fogAmount.value,target*.22,.15,dt);
     mesh.visible=u.fogAmount.value>.003;
-    u.brightness.value=.09+.86*light;
+    u.brightness.value=.011+.94*light*light;
+    if(sky)u.mistSun.value.set(sky.sun.x,sky.sun.y,sky.sun.z,sky.clear*sky.warm);
     u.clock.value+=dt;mesh.position.set(camera.position.x,0,camera.position.z);
   };
 }

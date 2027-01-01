@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { animateTail, createRemoteFishModel } from './06-fishing.js?v=swim1';
-import { approachPoses, takePose, fightPose } from './93-fish-poses.js?v=swim1';
+import { approachPoses, inspectPose, swimmingStyle, holdPose, fightPose } from './93-fish-poses.js?v=swim1';
 
 const {clamp,smoothstep,damp,lerp}=T.MathUtils;
 const {sin,cos,PI}=Math;
@@ -36,12 +36,12 @@ function swimmer(scene,fish,detail){
     fish,traits,group,rig,length,seed,side:fish.arrival?Math.sign(fish.arrival.x)||1:seed%2?1:-1,pose:new Pose(),
     tail:model.getObjectByName('tail'),girth:length*(highBody.has(fish.id) ? .18:fish.id==='burbot' ? .096 : .13),
     bottom:bottomFeeders.has(fish.id),predator:predators.has(fish.id),
-    tempo:size*(quick.has(fish.id)?1.21:fish.id==='burbot' ? .77:1),
+    gait:swimmingStyle(fish.id),tempo:size*(quick.has(fish.id)?1.21:fish.id==='burbot' ? .77:1),
     state:'',variant:0,rounds:Object.create(null),clock:0,stroke:seed%6,breath:seed%4,
     yaw:0,pitch:0,bank:0,bend:0,effort : .2,gape:0,motion:0,initialized:false,
-    depart:0,surging:false,escapeYaw:0,speed:0,
+    depart:0,surging:false,escapeYaw:0,speed:0,fatigue:0,
     mouth:new T.Vector3(),goal:new T.Vector3(),offset:new T.Vector3(),previousHook:new T.Vector3(),
-    launch:null,
+    launch:null,launchPoint:new T.Vector3(),aim:new T.Vector3(),
   };
 }
 
@@ -72,15 +72,16 @@ function character(a,s,first){
 
 function approach(a,s,dt){
   a.motion=damp(a.motion,clamp(s.motion*3+s.lift*.46,0,1),5,dt);
-  if(!a.state){
+  if(!approachPoses[a.state]){
     const first=character(a,s,true);
-    begin(a,first,(s.approachAge*a.tempo/duration[first])%1);
+    begin(a,first,(s.approachAge*a.tempo*a.gait.pace/duration[first])%1);
   }
-  a.clock+=dt*a.tempo/duration[a.state];
+  a.clock+=dt*a.tempo*a.gait.pace/duration[a.state];
   const respond=a.motion>.62&&a.clock>.33&&a.state!=='chase'&&a.state!=='selective';
   if(a.clock>=1||respond)begin(a,character(a,s,false));
   const p=a.pose;
   approachPoses[a.state][a.variant](p,a.clock);
+  inspectPose(p,a.gait,a.clock,s.bottom-s.lineDepth<.31);
   // Curiosity follows the fish's own rhythm, independent of bite odds.
   const ready=.62*Math.max(0,sin(a.breath*.47+a.seed%11))**4;
   const entry=a.fish.arrival?0:1-smoothstep(s.approachAge,0,1.35);
@@ -102,8 +103,8 @@ function approach(a,s,dt){
 function tap(a,s){
   const p=a.pose,age=s.tapAge;
   const v=(a.seed+a.traits.taps)%3;
-  const hit=1-smoothstep(age,.085,.18);
-  const pull=sin(PI*smoothstep(age,.09,.55));
+  const hit=1-smoothstep(age,.04,.16);
+  const pull=sin(PI*smoothstep(age,.055,.52));
   p.gap=p.gap*(1-hit)+pull*(v===0 ? .105 : .055);
   p.rise=p.rise*(1-hit)+(v===1 ? .051:0)*pull;
   p.look+=v===2 ? .62*pull:0;
@@ -113,19 +114,27 @@ function tap(a,s){
   return hit;
 }
 
-function swim(a,dt,turn){
-  const effort=a.effort;
-  a.stroke+=dt*a.tempo*(2.7+16*effort);
-  a.breath+=dt*(3.3+2.6*effort+3*a.fatigue);
-  a.bend=damp(a.bend,clamp(turn*.083,-.42,.42),14,dt);
+function swim(a,dt,turn,kick=0){
+  const gait=a.gait,effort=a.effort;
+  // Brake with spread pectorals, not a flurry of tail strokes. A burst
+  // accelerates the wave first; the caudal fin then coasts into alignment.
+  const stop=clamp(((a.lastEffort??effort)-effort)/Math.max(.012,dt)*.24,0,1);
+  a.lastEffort=effort;
+  a.brake=Math.max(stop,(a.brake??0)*Math.exp(-5.3*dt));
+  a.rhythm=(a.rhythm??a.breath)+dt*a.tempo*(2.3+3.4*effort);
+  const coast=gait.coast*(1-smoothstep(effort,.22,.69))*smoothstep(sin(a.rhythm),-.6,.45);
+  const thrust=effort*(1-coast);
+  a.stroke+=dt*a.tempo*(1.9+gait.pace*5+13*thrust)*(1-.59*coast);
+  a.breath+=dt*(1.81+.77*gait.pace+1.97*effort+2.6*a.fatigue+.11*cos(a.rhythm));
+  a.bend=damp(a.bend,clamp(turn*.084,-.49,.49),kick?26:14,dt);
   // A turning fish bends towards the inside of the arc, even on a glide.
   const sweep=sin(a.stroke)+.13*sin(2*a.stroke+.6);
-  const still=a.fish.id==='pike'?1-smoothstep(effort,.04,.32):0;
-  const wave=(.016+.54*effort)*sweep*(1-.82*still);
-  const angle=clamp(wave-a.bend,-.74,.74);
+  const still=gait.ambush?1-smoothstep(effort,.04,.32):0;
+  const wave=(.007+.51*thrust)*sweep*(1-.93*still)*(1-.8*Math.abs(kick));
+  const angle=clamp(wave-a.bend+kick*.68,-.74,.74);
   animateTail(a.tail,angle);
-  a.rig.breathe(a.breath,a.gape,effort,a.bend/.42,a.fatigue,a.stroke);
-  a.group.rotation.set(a.bank,a.yaw-.092*wave,a.pitch+.008*sin(a.breath),'YZX');
+  a.rig.breathe(a.breath,a.gape,thrust,a.bend/.49,a.fatigue,a.stroke,a.brake,kick);
+  a.group.rotation.set(a.bank,a.yaw-.067*wave,a.pitch+.005*sin(a.breath),'YZX');
 }
 
 // Residents and background schools use the same swimming rig as the
@@ -135,10 +144,12 @@ export function createPatrol(scene,detail,fish,seed){
   const rig=detail(model,fish.id);
   scene.add(model);
   const length=fish.lengthCm ? fish.lengthCm*.01 : Math.max(.09,rig.nose*2);
-  const a={group:model,rig,fish,tail:model.getObjectByName('tail'),tempo:clamp((.26/length)**.34,.62,1.34),
+  const previous=new T.Vector3(),lips=new T.Vector3();
+  const a={group:model,rig,fish,gait:swimmingStyle(fish.id),tail:model.getObjectByName('tail'),tempo:clamp((.26/length)**.34,.62,1.34),
     stroke:seed,breath:seed*.63,fatigue:0,bend:0,effort:.09,bank:0,gape:0};
-  function move(dt,x,y,z,yaw,pitch,burst=0,taste=0,lure=null){
-    const pos=model.position,dx=x-pos.x,dy=y-pos.y,dz=z-pos.z;
+  function move(dt,x,y,z,yaw,pitch,burst=0,taste=0,lure=null,hook=null){
+    const pos=model.position,dx=x-previous.x,dy=y-previous.y,dz=z-previous.z;
+    previous.set(x,y,z);
     const first=a.yaw==null||dt<=0||Math.hypot(dx,dy,dz)>.7;
     const speed=first?0:Math.hypot(dx,dy,dz)/dt;
     // For schools use actual displacement including weaving, flight and
@@ -154,11 +165,19 @@ export function createPatrol(scene,detail,fish,seed){
     a.thrust=thrust;
     const glide=.74+.26*sin(a.breath*.77+seed);
     a.effort=damp(a.effort,clamp(.015+thrust*glide+kick*.8+.48*burst+.043*Math.abs(rate),0,1),12,dt);
-    a.gape=damp(a.gape,taste*.66,20,dt);
+    const contact=smoothstep(taste,.67,1);
+    const nip=contact*(1-.72*smoothstep(a.touchTime??0,.03,.13));
+    a.touchTime=taste>.93?(a.touchTime??0)+dt:0;
+    a.gape=damp(a.gape,nip*.8,29,dt);
     a.bank=damp(a.bank,clamp(.072*rate,-.46,.46)+.026*sin(a.stroke)*a.effort,8,dt);
     pos.set(x,y,z);
     swim(a,dt,rate);
-    avoidBait(a,lure,smoothstep(taste,.67,1));
+    if(hook&&contact){
+      rig.mouthPoint(lips).applyQuaternion(model.quaternion);
+      lips.subVectors(hook,lips);
+      pos.lerp(lips,contact);
+    }
+    avoidBait(a,lure,contact);
   }
   function remove(){model.removeFromParent();rig.release();}
   return {model,move,remove};
@@ -180,19 +199,18 @@ function follow(a,s,bait,bed,dt){
     bite=1;open=.29+.21*Math.abs(sin(s.phaseTime*9));
   }else if(s.taking){
     if(a.state!=='take')begin(a,'take');
-    takePose(p,s.style,a.variant,s.phaseTime);
-    bite=1;open=.29+.68*Math.exp(-s.phaseTime*6);
-    if(s.style===2)open+=.27*sin(13*s.phaseTime)**2;
-    open=open*(1-s.swallow)+.46*sin(PI*s.swallow);
+    bite=1;
+    open=holdPose(p,a.gait,s.phaseTime,s.biteWindow??1,a.variant,s.style);
+    open=open*(1-s.swallow)+.22*sin(PI*s.swallow);
     p.pitch+=.08*s.swallow;
   }else{
     approach(a,s,dt);
-    if(s.tapAge<.55){bite=tap(a,s);open=bite*.75;}
+    if(s.tapAge<.55){bite=tap(a,s);open=bite*(.13+.73*Math.exp(-s.tapAge*24));}
     else open=0;
   }
   const snap=a.initialized?dt:1;
   a.fatigue=1-s.energy;
-  a.gape=damp(a.gape,open,open>a.gape?42:15,snap);
+  a.gape=damp(a.gape,open,open>a.gape?42:a.gait.suction?31:21,snap);
   const rate=s.run?12:s.taking?16:6+a.tempo*2;
   const heading=(a.side===1?PI:0)+a.side*p.arc;
   let yaw=heading+a.side*p.look;
@@ -211,12 +229,19 @@ function follow(a,s,bait,bed,dt){
     const dx=bait.x-a.previousHook.x,dz=bait.z-a.previousHook.z;
     if(a.initialized&&Math.hypot(dx,dz)>dt*.04)a.course=Math.atan2(-dz,dx);
     yaw=(a.course??a.yaw)+p.look*(a.surging ? .43 : .7);
+  }else if(s.taking&&a.launch){
+    // Keep the side of the prey actually hit, even on a crossing strike.
+    // A clamped pike may pivot, but does not instantly reverse its bearing.
+    const transition=smoothstep(s.phaseTime,0,a.gait.ambush?.26:.17);
+    yaw=a.impactYaw+a.side*(p.arc+p.look)*transition;
+    travelPitch=lerp(a.impactPitch,p.pitch,transition);
+    p.effort=lerp(.83,p.effort,transition);
   }else if(!s.taking&&a.initialized&&bite<.3){
     const centre=a.group.position;
     const dx=a.goal.x-nose*cos(yaw)-centre.x,dz=a.goal.z+nose*sin(yaw)-centre.z;
     const distance=Math.hypot(dx,dz);
     // Steer on the approach. At close range the fish can scull backwards.
-    const steer=smoothstep(distance,.06,.22)*(1-bite)*(1-joining);
+    const steer=smoothstep(distance,.074,.29)*(1-bite)*(1-joining);
     yaw+=angleDiff(Math.atan2(-dz,dx),yaw)*steer;
     travelPitch=lerp(p.pitch,clamp(Math.atan2(a.goal.y-a.mouth.y,distance+.04),-.52,.52),steer);
   }
@@ -225,12 +250,6 @@ function follow(a,s,bait,bed,dt){
   const rotation=a.initialized?clamp(delta*(1-Math.exp(-rate*dt)),-dt*7.7,dt*7.7):delta;
   a.yaw+=rotation;
   a.bank=damp(a.bank,a.side*p.bank+clamp(delta*.16,-.21,.21),rate,snap);
-  if(a.launch&&s.taking){
-    // Retain the strike heading through contact, ease into the tug.
-    const transition=smoothstep(s.phaseTime,0,.36);
-    a.yaw+=angleDiff(a.impactYaw,a.yaw)*(1-transition);
-    p.effort=lerp(.86,p.effort,transition);
-  }
   if(s.swallow){
     const reach=clamp(a.length*.096,.009,.061)*s.swallow;
     a.goal.x+=reach*cos(a.yaw);a.goal.z-=reach*sin(a.yaw);
@@ -245,7 +264,12 @@ function follow(a,s,bait,bed,dt){
   a.speed=damp(a.speed,demand,5,snap);
   const boost=s.run||s.taking||!a.initialized?0 : .46*acceleration+.15*a.speed;
   a.effort=damp(a.effort,clamp(p.effort+boost,0,1),12,snap);
-  a.mouth.lerp(a.goal,lerp(1-Math.exp(-snap*lag),1,bite));
+  // Keep the mouth independent of a fast lure lift. An inspection ends
+  // with a fin-braked coast, rather than a backwards slide at jig speed.
+  const entry=1-smoothstep(s.approachAge,.4,1.52);
+  const maxStep=dt*(.20+1.6*a.length+entry*1.35+.44*p.effort);
+  const drift=Math.min(1-Math.exp(-snap*lag),maxStep/Math.max(.0001,distance));
+  a.mouth.lerp(a.goal,a.initialized?lerp(drift,1,bite):1);
   // Lower the head, not the belly, to feed on the substrate.
   const cx=a.mouth.x-nose*cos(a.yaw),cz=a.mouth.z+nose*sin(a.yaw);
   const low=bed.height(cx,cz)+a.girth;
@@ -254,7 +278,7 @@ function follow(a,s,bait,bed,dt){
   const iceLimit=Math.asin(clamp((a.mouth.y-high-a.rig.lip)/nose,-.85,.85));
   a.pitch=clamp(damp(a.pitch,travelPitch,rate,snap),iceLimit,bottomLimit);
   swim(a,dt,a.initialized?rotation/Math.max(.001,dt):0);
-  a.offset.set(a.rig.nose,a.rig.lip-a.gape*.008*a.length,0).applyQuaternion(a.group.quaternion);
+  a.rig.mouthPoint(a.offset).applyQuaternion(a.group.quaternion);
   a.group.position.subVectors(a.mouth,a.offset);
   a.initialized=true;
 }
@@ -268,22 +292,22 @@ function leave(a,s,bed,dt){
     a.swallowed=s.swallowed===a.fish;
     a.departYaw=a.yaw;
     const direction=cos(a.yaw)>=0?1:-1;
-    a.escapeYaw=a.swallowed?a.yaw+direction*PI*170/180:
-      (a.side===1?0:PI)+a.side*(a.variant===1?1.18 : .63);
-    a.turnTime=clamp(.24+.18*a.length,.27,.43);
+    a.escapeYaw=a.yaw+direction*PI*(a.swallowed?170:114+14*a.variant)/180;
+    a.turnTime=clamp(.128+.18*a.length,.16,.34)+(a.swallowed?.059:0);
+  }
+  const miss=!a.swallowed&&s.tapAge<.12;
+  if(miss){
+    a.gape=damp(a.gape,.15,26,dt);swim(a,dt,0);
+    return;
   }
   a.depart+=dt;
   const t=a.depart,peel=smoothstep(t,0,.47);
-  const miss=!a.swallowed&&s.tapAge<.12;
-  if(miss){
-    a.gape=.65;swim(a,dt,0);
-    return;
-  }
   const v=a.variant;
   const lastYaw=a.yaw;
-  const pivot=a.swallowed&&t<a.turnTime+.13;
+  const pause=a.swallowed?.045:0;
+  const pivot=t<a.turnTime+pause;
   if(pivot){
-    a.yaw=lerp(a.departYaw,a.escapeYaw,smoothstep(t,.045,a.turnTime+.045));
+    a.yaw=lerp(a.departYaw,a.escapeYaw,smoothstep(t,pause,a.turnTime+pause));
   }else{
     const course=a.escapeYaw+(a.swallowed ? .12*sin((t-a.turnTime)*3) :
       v===0 ? .61*sin(t*3)*Math.exp(-t):v===1 ? .18*sin(t*5) : .53*sin(t*6));
@@ -294,12 +318,11 @@ function leave(a,s,bed,dt){
   a.pitch=damp(a.pitch,v===0 ? .35*(1-peel):v===1?-.22 : .25*sin(t*5),7,dt);
   a.gape=damp(a.gape,0,a.swallowed?32:13,dt);
   a.effort=damp(a.effort,v===2 ? .57+.34*cos(t*7) : .47+.52*Math.exp(-t),10,dt);
-  const speed=a.swallowed?
-    (.085+smoothstep(t,a.turnTime*.62,a.turnTime+.15)*clamp(.83+2.2*a.length,1.1,2.38)):
-    (.24+peel*(v===2?1.38+.51*sin(t*7):1.72))*(1-.23*a.fatigue);
+  const launch=smoothstep(t-pause,a.turnTime*.44,a.turnTime+.09);
+  const speed=(.06+launch*clamp(.91+2.28*a.length,1.1,2.48))*(1-.23*a.fatigue);
   pos.x+=dt*speed*cos(a.yaw);pos.z-=dt*speed*sin(a.yaw);
   pos.y=clamp(pos.y+dt*speed*sin(a.pitch),bed.height(pos.x,pos.z)+a.girth,-a.girth);
-  swim(a,dt,turn);
+  swim(a,dt,turn,pivot?-.64*Math.sign(turn)*sin(PI*t/(a.turnTime+pause)):0);
 }
 
 // Nearest points of the moving lure and the fish's body axis. The forward
@@ -329,12 +352,15 @@ function avoidBait(a,lure,contact){
   // When the lure falls onto the back, slide out to the nearer side.
   // Project both capsule radii onto the horizontal flank normal so the
   // belly stays off the substrate even if the spoon is directly overhead.
-  if(normal.y<-.32){
+  if(normal.y<-.32||(normal.y>.32&&pos.y+gap*normal.y>-r)){
     normal.set(-forward.z,0,forward.x).normalize();
     const side=between.dot(normal);
-    if(side<0)normal.negate();
+    // Keep a consistent escape side through small oscillations above
+    // the spine instead of switching flanks on successive camera frames.
+    if(Math.abs(side)>.012||!a.shunt)a.shunt=side<0?-1:1;
+    normal.multiplyScalar(a.shunt);
     const target=r+lure.radius+.008+lure.half*Math.abs(lure.axis.dot(normal));
-    pos.addScaledVector(normal,Math.max(0,target-Math.abs(side))*(1-contact));
+    pos.addScaledVector(normal,Math.max(0,target-side*a.shunt)*(1-contact));
   }else pos.addScaledVector(normal,gap*(1-contact));
 }
 
@@ -362,75 +388,106 @@ function ambush(a,s,bait,dt,bed){
   swim(a,dt,rate);
   const floor=bed.height(hunter.x,hunter.z)+a.girth;
   a.group.position.set(hunter.x,clamp(hunter.y,floor,-a.girth),hunter.z);
-  a.mouth.set(a.rig.nose,a.rig.lip,0).applyQuaternion(a.group.quaternion).add(a.group.position);
+  a.rig.mouthPoint(a.mouth).applyQuaternion(a.group.quaternion).add(a.group.position);
   a.previousHook.copy(bait);
   a.initialized=true;
 }
 
-// A short C-start: flex, accelerate, then close the jaws around the hook.
-// Capture the actual last pose once so wobbling bait never tows the fish.
-function rush(a,s,bait,dt,bed){
+// A feeding S-start in pike begins with the tail loaded while the head
+// remains steady. A close suction take has a shorter, softer terminal nip.
+// The same clock drives contact on the rod, including an unsuccessful try.
+function rush(a,s,bait,dt,bed,t,probe){
   if(!a.launch){
-    a.launch=a.mouth.clone();
+    a.launch=a.launchPoint.copy(a.mouth);
+    a.aim.copy(bait);
     a.launchYaw=a.yaw;a.launchPitch=a.pitch;
+    a.launchBank=a.bank;
   }
-  const t=s.rush,reach=smoothstep(t,.12,1),kick=sin(PI*t);
-  const dx=bait.x-a.launch.x,dz=bait.z-a.launch.z;
-  const turn=angleDiff(Math.atan2(-dz,dx),a.launchYaw);
-  const targetPitch=clamp(Math.atan2(bait.y-a.launch.y,Math.hypot(dx,dz)+.001),-.67,.67);
-  a.yaw=a.launchYaw+turn*smoothstep(t,0,.81);
-  const x=lerp(a.launch.x,bait.x,reach),z=lerp(a.launch.z,bait.z,reach);
+  const pike=a.gait.ambush,close=probe||a.gait.suction;
+  const load=pike?clamp(.028/(s.strikeSeconds||.16),.12,.24):.04;
+  const thrust=smoothstep(t,load,1),reach=pike?thrust*(.55+.45*thrust):thrust;
+  const kick=sin(PI*t);
+  const dx=a.aim.x-a.launch.x,dz=a.aim.z-a.launch.z;
+  const distance=Math.hypot(dx,dz);
+  const turn=clamp(angleDiff(Math.atan2(-dz,dx),a.launchYaw),-1.23,1.23)*smoothstep(distance,.01,.095);
+  const targetPitch=clamp(Math.atan2(a.aim.y-a.launch.y,distance+.025),-.67,.67);
+  a.yaw=a.launchYaw+turn*smoothstep(t,pike?load:0,.88);
+  const bow=a.side*kick*Math.min(.024,distance*.06);
+  const x=lerp(a.launch.x,bait.x,reach)+sin(a.yaw)*bow;
+  const z=lerp(a.launch.z,bait.z,reach)+cos(a.yaw)*bow;
   const y=lerp(a.launch.y,bait.y,reach);
   const nose=Math.max(.02,a.rig.nose);
   const floor=bed.height(x-nose*cos(a.yaw),z+nose*sin(a.yaw))+a.girth;
   const maxPitch=Math.asin(clamp((y-floor-a.rig.lip)/nose,-.85,.85));
   const minPitch=Math.asin(clamp((y+a.girth-a.rig.lip)/nose,-.85,.85));
   a.pitch=clamp(lerp(a.launchPitch,targetPitch,reach),minPitch,maxPitch);
-  a.bank=a.side*.16*kick;
-  a.gape=smoothstep(t,.14,.8);
-  a.effort=.28+.72*kick;
-  a.stroke+=dt*9;
-  swim(a,dt,-a.side*4.8*sin(t*PI*2));
-  a.mouth.lerpVectors(a.launch,bait,reach);
-  a.offset.set(a.rig.nose,a.rig.lip,0).applyQuaternion(a.group.quaternion);
+  a.bank=a.launchBank*(1-reach)+a.side*(close?.08:.17)*kick;
+  a.gape=(probe?.72:1)*smoothstep(t,close?.64:pike?.50:.37,.94);
+  a.effort=close?.22+.39*kick:.33+.67*kick;
+  const snap=a.side*sin(t*PI*2)*(pike?1:close?.30:.67);
+  swim(a,dt,turn*6*kick,snap);
+  a.mouth.set(x,y,z);
+  a.rig.mouthPoint(a.offset).applyQuaternion(a.group.quaternion);
   a.group.position.subVectors(a.mouth,a.offset);
 }
 
 export function createVisitor(scene,bed,detail){
-  let active=null;
+  let active=null,departing=null;
+  function remove(a){
+    if(a){a.group.removeFromParent();a.rig.release();}
+  }
   function reset(){
-    active?.group.removeFromParent();active?.rig.release();active=null;
+    remove(active);remove(departing);active=departing=null;
   }
   function update(s,bait,dt,lure){
     if(s.landed){reset();return null;}
     const hunter=s.neighborhood?.pike;
     const candidate=s.fish??hunter?.fish;
     if(candidate&&active?.fish!==candidate){
-      reset();active=swimmer(scene,candidate,detail);
+      // Allow the previous visitor to finish its turn while a new one
+      // enters. A resident pike returning to patrol already has a model.
+      if(active&&active.fish!==hunter?.fish){
+        remove(departing);departing=active;
+      }else remove(active);
+      active=swimmer(scene,candidate,detail);
+    }
+    if(departing){
+      if(departing.depart>1.8||departing.fish===candidate||departing.fish===hunter?.fish){
+        remove(departing);departing=null;
+      }else{
+        leave(departing,s,bed,dt);
+        avoidBait(departing,lure,0);
+      }
     }
     if(!active)return null;
     if(candidate){
       const a=active;
+      if(a.state==='escape'){a.state='';a.depart=0;}
       const pike=hunter?.fish===candidate&&!s.taking&&!s.run;
-      if(!s.rush&&!s.taking&&!s.run)a.launch=null;
-      if(pike&&(!s.rush||!a.initialized))ambush(a,s,bait,dt,bed);
-      else if(!s.rush||!a.initialized)follow(a,s,bait,bed,dt);
-      if(s.rush){
-        rush(a,s,bait,dt,bed);
-        a.impactYaw=a.yaw;
+      const progress=s.rush||s.tapApproach;
+      if(!progress&&!s.taking&&!s.run)a.launch=null;
+      if(pike&&(!progress||!a.initialized))ambush(a,s,bait,dt,bed);
+      else if(!progress||!a.initialized)follow(a,s,bait,bed,dt);
+      if(progress){
+        rush(a,s,bait,dt,bed,progress,!s.rush);
+        a.impactYaw=a.yaw;a.impactPitch=a.pitch;
       }
       if(!s.taking&&!s.run){
-        const contact=s.rush?smoothstep(s.rush,.63,1):1-smoothstep(s.tapAge,.085,.18);
+        const contact=progress?smoothstep(progress,.73,1):1-smoothstep(s.tapAge,.04,.16);
         avoidBait(a,lure,contact);
-        a.mouth.set(a.rig.nose,a.rig.lip,0).applyQuaternion(a.group.quaternion).add(a.group.position);
+        a.rig.mouthPoint(a.mouth).applyQuaternion(a.group.quaternion).add(a.group.position);
       }
     }
     else if(active.depart<3.6){
+      // On a slow monitor the final frame of a failed grab can fall
+      // between samples. Show lip contact before starting the retreat.
+      const missed=active.launch&&s.tapAge<.12;
+      if(missed&&active.state!=='escape')rush(active,s,bait,dt,bed,1,false);
       leave(active,s,bed,dt);
-      avoidBait(active,lure,0);
+      avoidBait(active,lure,missed?1:0);
     }
     else reset();
     return active;
   }
-  return {update,reset};
+  return {update,reset,get heading(){return active?.yaw;}};
 }
