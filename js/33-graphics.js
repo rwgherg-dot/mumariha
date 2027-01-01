@@ -52,8 +52,8 @@ presets.auto={...presets.medium,adaptive:1,targetFPS:0,scale:mobile?80:95,
   woods:mobile?300:500,trees:mobile?60:75,snow:40,tracks:750,villageLights:1,
   npcRange:120,npcHz:20,shadowHz:20,litSnow:1};
 const forestPresets=['high','max','extreme','super'];
-if(!mobile)for(const key of forestPresets)presets[key].nearTrees=2;
-else presets.auto.nearTrees=presets.medium.nearTrees=0;
+for(const key of forestPresets)presets[key].nearTrees=2;
+if(mobile)presets.auto.nearTrees=presets.medium.nearTrees=0;
 const defaults = { ...presets[mobile ? 'auto' : 'max'], brightness: 105, fov: 52, limit: 0, counter: 1 };
 const toggle = [[0, 'Выкл.'], [1, 'Вкл.']];
 const rate=[[0,'Каждый кадр'],[10,'10 Гц'],[15,'15 Гц'],[20,'20 Гц'],[30,'30 Гц']];
@@ -149,8 +149,9 @@ export function createGraphics(onChange) {
     if(legacy)for(const key in extra)if(saved[key]===undefined)saved[key]=legacy[key];
   }
   // Keep old custom choices. Only migrate unmodified named presets.
-  if(saved?.nearTrees===1 && !saved.forestVersion && !saved.manualMode){
-    const previous=(mobile?['medium','auto']:forestPresets).find(key=>
+  if(saved?.nearTrees===1 && (saved.forestVersion||0)<2 && !saved.manualMode){
+    const candidates=mobile&&!saved.forestVersion?['medium','auto',...forestPresets]:forestPresets;
+    const previous=candidates.find(key=>
       Object.entries(presets[key]).every(([k,v])=>k==='nearTrees'||saved[k]===v));
     if(previous)saved.nearTrees=presets[previous].nearTrees;
   }
@@ -331,7 +332,7 @@ export function createGraphics(onChange) {
     if (settings.snowQuality === 3 && settings.snow > 0) status.textContent += ' Снег «Экстрим» повышает нагрузку на GPU.';
   }
   function commit(counterOnly=false) {
-    try { localStorage.setItem(storageKey, JSON.stringify({...settings,manualMode,fpsHudVersion:1,forestVersion:1,beforeAuto:manual})); persistent = true; }
+    try { localStorage.setItem(storageKey, JSON.stringify({...settings,manualMode,fpsHudVersion:1,forestVersion:2,beforeAuto:manual})); persistent = true; }
     catch { persistent = false; }
     if(counterOnly){refresh();return;}
     budget.reset();

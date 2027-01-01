@@ -1,4 +1,3 @@
-import {branchlets} from './108-branchlets.js';
 import * as THREE from 'three';
 
 // These bands overlap. Use complementary sample coverage so the incoming
@@ -9,12 +8,62 @@ const bands={
   far:'vec2(1.-smoothstep(86.,115.,rangeToTree),1.)'
 };
 
+const barkRelief=`
+  // Millimetre scale bark relief from the ridges of the bark atlas.
+  // Leave the actual twig and snow contours in charge at grazing angles.
+  vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
+  vec3 tx=cross(dy,normal),ty=cross(normal,dx);
+  float jac=dot(dx,tx);
+  float relief=.008*sqrt(max(diffuseColor.g,0.))*(1.-step(.25,woodMeta.g));
+  vec3 slope=dFdx(relief)*tx+dFdy(relief)*ty;
+  normal=normalize(normal-slope*sign(jac)/max(abs(jac),.00001));
+`;
+
+const solidSurface=`
+  // Opaque wood, needles, curled leaves and settled snow have their
+  // own cross sections. Only the horizon still has cutout coverage.
+  vec3 albedo=diffuseColor.rgb;
+  float snowLoad=standColor.g;
+  float wood=1.-step(.25,woodMeta.g);
+  float cap=step(.25,woodMeta.g)-step(.62,woodMeta.g);
+  float needles=step(.62,woodMeta.g)-step(.8,woodMeta.g);
+  float leaf=step(.8,woodMeta.g)-step(.97,woodMeta.g);
+  float upLight=clamp(dot(normal,viewMatrix[1].xyz),0.,1.);
+  float birch=step(.24,standColor.b)-step(.76,standColor.b);
+  float face=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+  // Bent foliage picks up light on its thin edges. Keep this in
+  // albedo so even a backlit grove still darkens with the night.
+  albedo*=1.+(1.-face)*(needles*.24+leaf*.33);
+  vec3 fleck=mix(vec3(.40,.52,.62),vec3(.83,.9,.98),upLight);
+  float frost=wood*mix(.055,.34,birch)*smoothstep(.41,.95,snowLoad)*upLight*upLight;
+  frost+=needles*pow(upLight,3.)*snowLoad*(.09+.39*woodMeta.b);
+  frost+=leaf*.072*upLight*snowLoad;
+  albedo=mix(albedo,fleck,frost);
+  vec3 crust=mix(vec3(.44,.55,.69),vec3(.98,.99,1.),clamp(albedo.b*.62+.6*upLight,0.,1.));
+  float settled=clamp(.65+.38*snowLoad+.1*upLight,0.,1.);
+  albedo=mix(albedo,crust*settled,cap);
+  diffuseColor.rgb=albedo*standColor.r*woodMeta.r;
+  roughnessFactor=.964-.17*cap-.10*needles-.045*leaf;
+`;
+
+const distantSurface=`
+  // The two skyline projections include the same boughs and snow as
+  // the close mesh. Undo coverage averaging on the edge mip levels.
+  vec3 albedo=min(vec3(1.),diffuseColor.rgb/max(.32,diffuseColor.a));
+  normal=normalize(limbDirection);
+  float upLight=clamp(dot(normal,viewMatrix[1].xyz),0.,1.);
+  float snowy=smoothstep(.19,.52,albedo.b);
+  float load=clamp(.57+.55*standColor.g+.13*upLight,0.,1.);
+  albedo=mix(albedo,albedo*vec3(.93,.98,1.)*load,snowy);
+  diffuseColor.rgb=albedo*standColor.r*woodMeta.r;
+`;
+
 function shadeTree(material,level,eye,wind,depth=false){
   const distant=level==='far';
   material.vertexColors=true;
-  material.side=THREE.DoubleSide;
-  material.alphaTest=distant?.31:level==='mid'?.15:.16;
-  material.customProgramCacheKey=()=> 'boreal-v1-'+level+(depth?'-depth':'');
+  material.side=distant?THREE.DoubleSide:THREE.FrontSide;
+  material.alphaTest=distant?.31:0;
+  material.customProgramCacheKey=()=> 'boreal-solid-v2-'+level+(depth?'-depth':'');
   material.onBeforeCompile=shader=>{
     shader.uniforms.groveEye=eye;
     shader.uniforms.groveWind=wind;
@@ -29,10 +78,10 @@ function shadeTree(material,level,eye,wind,depth=false){
         standColor=instanceColor;
         vec3 radial=vec3(position.x,.04+.09*position.y,position.z);
         limbDirection=mat3(modelViewMatrix)*mat3(instanceMatrix)*radial;
-        // A shared bend runs from the roots into the crown. Shoots also
-        // move a little independently, especially at the ends of the sprays.
+        // All pieces of the same twig share a continuous displacement
+        // field, including the snow, in both colour and shadow passes.
         float crownHeight=max(position.y,0.);
-        // A fixed growth habit per tree, identical at every distance.
+        float reach=length(position.xz);
         vec2 habit=fract(foot*vec2(.1567,.0781))-.5;
         transformed.xz*=1.+.26*habit.x*(crownHeight-.36);
         transformed.y+=.14*dot(habit,position.xz);
@@ -40,9 +89,16 @@ function shadeTree(material,level,eye,wind,depth=false){
         float phase=groveWind.z+dot(foot,vec2(.124,.087));
         float bend=crownHeight*crownHeight*(.024+.012*sin(phase)+.006*sin(1.71*phase)+.002*crownHeight*sin(3.2*phase));
         ${distant?'':`
-          float snowPad=step(.25,woodMeta.g)-step(.62,woodMeta.g);
-          transformed.y-=snowPad*(woodMeta.b-.5)*(1.-standColor.g)/24.;
-          bend+=.0019*(1.-snowPad)*woodMeta.b*sin(3.1*phase+dot(position,vec3(19.,23.,13.)));`}
+          float load=standColor.g;
+          float cap=step(.25,woodMeta.g)-step(.62,woodMeta.g);
+          transformed.y-=cap*.036*woodMeta.b*(1.-load);
+          float outer=smoothstep(.013,.24,reach)*smoothstep(.015,.13,crownHeight);
+          float ripple=sin(3.1*phase+dot(position,vec3(19.,23.,13.)));
+          float spring=sin(1.7*phase+dot(position,vec3(5.,16.,31.)));
+          float motion=outer*(1.15-.38*load);
+          bend+=motion*(.0028*ripple+.004*spring);
+          transformed.y+=motion*groveWind.w*(.0021*spring+.0009*ripple);
+          transformed.y-=outer*.009*(load-.42);`}
         vec2 flow=vec2(dot(normalize(instanceMatrix[0].xz),groveWind.xy),
                        dot(normalize(instanceMatrix[2].xz),groveWind.xy));
         transformed.xz+=flow*bend*groveWind.w;
@@ -61,46 +117,33 @@ function shadeTree(material,level,eye,wind,depth=false){
         }
       `);
     if(depth)return;
-    // The packed channels are AO, surface type and flex/snow depth. Instance
-    // colours describe tone, snow load and species, never a tint multiplier.
+    // Vertex channels store occlusion, surface type and snow depth or
+    // distance to the bud. Instance colours carry tone, load and species.
     shader.fragmentShader=shader.fragmentShader
-       .replace('#include <map_fragment>',level==='near'?'vec4 sampledDiffuseColor=texture2D(map,vMapUv,-.55);diffuseColor*=sampledDiffuseColor;':'#include <map_fragment>')
+      .replace('#include <map_fragment>',level==='near'?'diffuseColor*=texture2D(map,vMapUv,-.4);':'#include <map_fragment>')
       .replace('#include <color_fragment>','')
       .replace('#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>
-        // Recover fine branches averaged into transparent mip texels.
-        vec3 albedo=min(vec3(1.),diffuseColor.rgb/max(.32,diffuseColor.a));
-        float snowLoad=standColor.g;
-        float foliage=step(.8,woodMeta.g);
-        float needleTip=step(.62,woodMeta.g)-foliage;
-        float cap=step(.25,woodMeta.g)-foliage-needleTip;
-        float crystal=max(cap,foliage*smoothstep(.15,.43,albedo.b));
-        vec3 roundCrown=normalize(limbDirection);
-        normal=normalize(mix(normal,roundCrown,foliage*${distant?'1.':'.34'}));
-        float sunward=clamp(inverseTransformDirection(normal,viewMatrix).y,0.,1.);
-        ${level==='near'?`
-          // A shallow relief from the bark itself, in view-space metres.
-          vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
-          vec3 tx=cross(dy,normal), ty=cross(normal,dx);
-          float jac=dot(dx,tx);
-          float relief=.006*sqrt(max(albedo.g,0.));
-          vec3 slope=dFdx(relief)*tx+dFdy(relief)*ty;
-          float wood=1.-step(.25,woodMeta.g);
-          normal=normalize(normal-wood*slope*sign(jac)/max(abs(jac),.00001));`:''}
-        // Keep the undersides of boughs dark and the upper snow cool,
-        // with more exposed needles on the windy ridges.
-        vec3 snowy=mix(vec3(.30,.40,.52),vec3(.93,.97,1.),clamp(albedo.b+.14*sunward,0.,1.));
-        vec3 bed=mix(vec3(.038,.076,.061),albedo,step(.24,standColor.b));
-        float mantle=clamp((snowLoad-.32)*1.34+.78*cap+.18*sunward,0.,1.);
-        albedo=mix(albedo,mix(bed,snowy,mantle),crystal);
-        float frost=foliage*(1.-crystal)*snowLoad*sunward;
-        albedo=mix(albedo,vec3(.71,.81,.9),frost*(.06+.19*step(.30,standColor.b)));
-        vec3 needleColor=mix(vec3(.026,.066,.049),vec3(.11,.18,.113),sunward);
-        needleColor=mix(needleColor,vec3(.63,.75,.84),smoothstep(.59,.98,snowLoad*sunward));
-        diffuseColor.rgb=mix(albedo,needleColor,needleTip)*standColor.r*woodMeta.r;
+        ${level==='near'?barkRelief:''}
+        ${distant?distantSurface:solidSurface}
       `);
   };
   return material;
+}
+
+// Keep both decoders local to the game. Some mobile web views disable
+// WebAssembly even when the browser on the same device supports it.
+async function treeDecoder(){
+  try{
+    const {MeshoptDecoder}=await import('../assets/vendor/meshopt_decoder.module.js');
+    if(MeshoptDecoder.supported){
+      await MeshoptDecoder.ready;
+      return MeshoptDecoder;
+    }
+  }catch{
+    // Use the portable JavaScript implementation below.
+  }
+  return (await import('../assets/vendor/meshopt_decoder_reference.js')).MeshoptDecoder;
 }
 
 export function createBorealForest(scene,loader,cells,poseAt){
@@ -110,10 +153,13 @@ export function createBorealForest(scene,loader,cells,poseAt){
   const batches=new Map();
   let assets=null,loading=false,settings={},enabled=false,dirty=true;
   let scanX=Infinity,scanZ=Infinity;
-  function load(){
+  async function load(){
     if(assets||loading)return;
     loading=true;
-    loader.load(new URL('../assets/models/boreal-winter.glb?v=1',import.meta.url).href,gltf=>{
+    try{
+      loader.setMeshoptDecoder(await treeDecoder());
+      const url=new URL('../assets/models/boreal-winter.glb?v=timber1',import.meta.url);
+      const gltf=await loader.loadAsync(url.href);
       const models=new Map();
       gltf.scene.traverse(o=>{if(o.isMesh)models.set(o.name,o);});
       const data={near:[],mid:[],far:[]};
@@ -123,11 +169,7 @@ export function createBorealForest(scene,loader,cells,poseAt){
         for(let i=0;i<(distant?3:6);i++){
           const name='boreal'+(distant?i:Math.floor(i/2)+'_'+(i%2))+'_'+level;
           const source=models.get(name);
-          if(!source?.material.map){
-            loading=false;
-            console.warn('Winter tree asset incomplete:',name);
-            return;
-          }
+          if(!source?.material.map)throw new Error('Missing tree mesh or atlas for '+name);
           if(!material){
             material=shadeTree(source.material.clone(),level,eye,wind);
             material.envMapIntensity=.19;
@@ -135,16 +177,17 @@ export function createBorealForest(scene,loader,cells,poseAt){
               depthPacking:THREE.RGBADepthPacking,map:material.map
             }),level,eye,wind,true);
           }
-          data[level].push({geometry:level==="near"?branchlets(source.geometry,Math.floor(i/2)):source.geometry,material,shadow});
+          data[level].push({geometry:source.geometry,material,shadow});
         }
       }
       assets=data;
-      loading=false;
-      configure(settings);
-    },undefined,err=>{
-      loading=false;
+    }catch(err){
       console.warn('Detailed woodland unavailable, retaining standard trees.',err);
-    });
+      return;
+    }finally{
+      loading=false;
+    }
+    configure(settings);
   }
 
   function setCell(cell){
@@ -158,11 +201,11 @@ export function createBorealForest(scene,loader,cells,poseAt){
         // Keep both sets of silhouettes inside the bounds after switching.
         const min=mesh.boundingBox.min,max=mesh.boundingBox.max;
         for(const p of trees){
-          const r=p.width*p.height*.54+p.height*.05;
+          const r=p.width*p.height*.66+p.height*.08;
           min.x=Math.min(min.x,p.x-r);min.z=Math.min(min.z,p.z-r);
           min.y=Math.min(min.y,p.y-p.height*.05);
           max.x=Math.max(max.x,p.x+r);max.z=Math.max(max.z,p.z+r);
-          max.y=Math.max(max.y,p.y+p.height*1.2);
+          max.y=Math.max(max.y,p.y+p.height*1.29);
         }
         mesh.boundingBox.getBoundingSphere(mesh.boundingSphere);
         mesh.userData.borealBounds=true;
@@ -247,7 +290,8 @@ export function createBorealForest(scene,loader,cells,poseAt){
     // Removing only a suffix changes the draw count and bounds, not the data.
     if(firstChange<trees.length)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
     mesh.computeBoundingSphere();
-    mesh.boundingSphere.radius+=.7;
+    // Allow the top of a tall tree to sway outside its rest bounds.
+    mesh.boundingSphere.radius+=2.35;
   }
   function position(camera){
     if(!enabled)return;
