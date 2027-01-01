@@ -87,10 +87,15 @@ export function createFlurries(scene,forest,height){
   let next=0,glint=0;
   function shed(camera){
     let chosen,count=0;
+    const {x,z}=camera.position;
     for(const c of forest.cells){
-      const {x,z}=camera.position;
-      if(c.minX>x+25||c.maxX<x-25||c.minZ>z+25||c.maxZ<z-25)continue;
-      for(const tree of c.trees)if(Math.hypot(x-tree.x,z-tree.z)<25&&Math.random()<1/++count)chosen=tree;
+      if(!c.mesh?.count||c.minX>x+25||c.maxX<x-25||c.minZ>z+25||c.maxZ<z-25)continue;
+      // Include both the solid and atlas versions once, and never shed
+      // snow from a tree hidden by the player's density setting.
+      for(let i=0;i<c.mesh.count;i++){
+        const tree=c.trees[i];
+        if((x-tree.x)**2+(z-tree.z)**2<625&&Math.random()<1/++count)chosen=tree;
+      }
     }
     if(!chosen)return;
     const h=chosen.y+chosen.height*(.4+Math.random()*.37);

@@ -1,8 +1,12 @@
 # Forest models
 
-The realistic forest uses original procedural spruce, silver birch and oak meshes. Run [the exporter](../../scripts/build-boreal.mjs) with `node scripts/build-boreal.mjs` from the repository root to regenerate all three species packs. Supply a file name as the last argument to export just one of `boreal-winter.glb`, `boreal-birch.glb` or `boreal-oak.glb`.
+Every graphics preset uses the same original silver birch and spruce stands. Birch follows the shore and surrounds the lodge. Spruce grows on inland slopes. The older oak pack is outside the active species list.
 
-Each species contains four growth forms with two solid meshes, branch bend data, bark and foliage, baked skylight and a grid of 25 upper-hemisphere views per form. The exporter uses the high-poly master only to bake occlusion and coverage-weighted colour. The game loads compact meshes and one view atlas per species. All species share the same bark atlas on the GPU. The medium mesh doubles as the shadow caster for nearby trees.
+Run [the exporter](../../scripts/build-boreal.mjs) with `node scripts/build-boreal.mjs` at the repository root. To regenerate one species, append `boreal-winter.glb` or `boreal-birch.glb`. Each export produces a base file and a companion `-detail.glb`.
+
+Each base file contains four growth forms with medium geometry, branch motion, reduced bark textures and 25 upper-hemisphere views per form. The high-poly master is used offline for occlusion and coverage-weighted colour. Only the realistic renderer requests the separate close meshes and full-resolution bark. The two species share bark textures at each level. Nearby medium meshes double as shadow casters.
+
+The renderer keeps the tallest tree in each occupied 16 m patch on the skyline. A second 8 m layer and understory fade with distance. The tree order is stable within each 128 m sector, so changing density or distance adjusts a draw count. Rotation never changes the selection of solid meshes. Distant trees use a wider silhouette to retain canopy coverage as the smaller trees fade, with a single baked view for the smallest projected crowns.
 
 The exporter and loader use [meshoptimizer 0.24.0](https://github.com/zeux/meshoptimizer/tree/v0.24) by Arseny Kapoulkine (MIT license included in the vendored modules).
 
@@ -12,7 +16,7 @@ The exporter and loader use [meshoptimizer 0.24.0](https://github.com/zeux/mesho
 - Guerrilla on [density-based placement in Horizon Zero Dawn](https://www.guerrilla-games.com/read/gpu-based-procedural-placement-in-horizon-zero-dawn).
 - SpeedTree on [wind hierarchy](https://docs.speedtree.com/doku.php?id=advancewind).
 
-## Lightweight and standard presets
+## Fallback models for unavailable base packs
 
 - **Low Poly Winter Tree Pack** — [99.Miles](https://sketchfab.com/3d-models/low-poly-winter-tree-pack-824b124215fe4e459b895c9a5ff6f5a5), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Extracted individual tree meshes, removed the demonstration ground, normalized and grouped models, resized/atlased color textures, converted to alpha cutouts.
 - **Realistic HD Norway spruce (17/43)** — [PlantCatalog](https://sketchfab.com/3d-models/realistic-hd-norway-spruce-1743-652321a0e80c4bb3a36dbe6c9542e3cb), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Optimized geometry and textures, added frost tint, created three-plane distance LOD from rendered source model.

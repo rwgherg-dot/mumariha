@@ -175,20 +175,20 @@ export const iceLight = `
 
 // Static, diffuse contact shadows under the trees, including those outside
 // the directional light's 70 m shadow camera. Repaint only on density changes.
-function paintShade(forest,density,texture) {
+function beginShade(forest,density,texture) {
   const size=2048;
   const pixels=texture?.image.data ?? new Uint8Array(size*size);
   pixels.fill(0);
-  // Use the same shuffled prefix as the render batches, including trees
+  // The same nested canopy as the render batches, including trees
   // outside the streaming radius and those swapped to detailed models.
-  for(const {trees,lodgeLandscape} of forest) {
-    const count=lodgeLandscape?trees.length:Math.round(trees.length*density/100);
+  function paint(cell) {
+    const trees=cell.trees,count=cell.countAt(density);
     for(let i=0;i<count;i++) {
       const tree=trees[i], x=tree.x+1024, y=tree.z+1152;
       // A dense evergreen screens more skylight than the leafless
       // canopy. Keep the trunk contact centred on the physical tree.
       const evergreen=tree.foliage===0;
-      const r=.82+tree.height*tree.width*(evergreen?.285:tree.foliage===1?.39:.35);
+      const r=.82+tree.height*tree.width*(evergreen?.255:.29);
       const rx=r*(tree.form===1?.86:1),rz=r*(tree.form===3?.73:.91);
       const c=Math.cos(tree.angle),s=Math.sin(tree.angle);
       const screening=(evergreen?.72:.38)+.13*tree.snow;
@@ -207,16 +207,26 @@ function paintShade(forest,density,texture) {
       }
     }
   }
-  if(!texture) texture=new THREE.DataTexture(pixels,size,size,THREE.RedFormat);
-  texture.magFilter=THREE.LinearFilter;
-  texture.minFilter=THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps=texture.needsUpdate=true;
-  return texture;
+  // A dense map contains millions of shadow samples. Keep the previous
+  // GPU image visible and publish just once after the final cell is ready.
+  let cursor=0;
+  return function advance(){
+    const deadline=performance.now()+.75;
+    while(cursor<forest.length){
+      paint(forest[cursor++]);
+      if(performance.now()>=deadline)return null;
+    }
+    if(!texture)texture=new THREE.DataTexture(pixels,size,size,THREE.RedFormat);
+    texture.magFilter=THREE.LinearFilter;
+    texture.minFilter=THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps=texture.needsUpdate=true;
+    return texture;
+  };
 }
 
 export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   const uniforms = {
-    forestShade:{value:null}, winterField:{value:null}, winterFractures:{value:null},
+    forestShade:{value:null}, forestFade:{value:new THREE.Vector2()}, winterField:{value:null}, winterFractures:{value:null},
     winterSun:{value:new THREE.Vector3()}, winterWind:{value:new THREE.Vector2()},
     solarBank:{value:0}, winterDay:{value:1}, winterWarm:{value:0}, winterClear:{value:1},
   };
@@ -224,14 +234,16 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   const moon = new THREE.Vector3(-46,26,-36).normalize();
   const dir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const postLight = { sun:new THREE.Vector3(-.63,.39,-.62).normalize(), day:1, clear:1, warm:0 };
-  let active=false,shadeActive=false,density=-1;
+  let active=false,shadeActive=false,density=-1,shadeJob=null;
 
   function apply(options,materials) {
     const shade=Boolean(options.extreme)||options.nearTrees===2;
-    if(shade && (!shadeActive||options.trees!==density)) {
+    const end=options.woods?Math.min(options.distance,options.woods):10000;
+    uniforms.forestFade.value.set((end-Math.min(65,end*.16))**2,end**2);
+    if(shade&&(!shadeActive||options.trees!==density)){
       density=options.trees;
-      uniforms.forestShade.value=paintShade(forest,density,uniforms.forestShade.value);
-    }
+      if(forest.length)shadeJob=beginShade(forest,density,uniforms.forestShade.value);
+    }else if(!shade)shadeJob=null;
     if(active===Boolean(options.extreme)&&shadeActive===shade)return;
     shadeActive=shade;
     active=Boolean(options.extreme);
@@ -249,9 +261,16 @@ export function createExtreme(scene,sky,daylight,ambient,forest,random) {
   }
 
   function refreshForest(){
-    if(shadeActive)uniforms.forestShade.value=paintShade(forest,density,uniforms.forestShade.value);
+    if(shadeActive)shadeJob=beginShade(forest,density,uniforms.forestShade.value);
   }
   function update(elapsed,light,camera,beam,bank,warm,overcast) {
+    if(shadeJob){
+      const texture=shadeJob();
+      if(texture){
+        uniforms.forestShade.value=texture;
+        shadeJob=null;
+      }
+    }
     const sun=uniforms.winterSun.value;
     postLight.day=light;
     postLight.clear=beam*(1-.86*bank);

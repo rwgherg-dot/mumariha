@@ -1,7 +1,21 @@
 // Shared by the tree exporter and the renderer. Each species atlas is a
 // 2 by 2 set of profiles. Each profile is a 5 by 5 hemi-octahedral grid.
 export const PROFILES=4, GRID=5, TILES=2*GRID, TILE_SIZE=144;
-export const PIVOT=.54, HALF_SPAN=.67;
+export const PIVOT=.54, HALF_SPAN=.67, MAX_ZOOM_GAIN=1.2;
+
+// Four form codes per species leave half of each 1/16 step spare. Store
+// the thinning distance there (0 = permanent skyline), with no additional
+// instance attribute. All finite cutoffs are below 1024 metres.
+export function encodeCrown(p){
+  return p.foliage+p.form/16+(Number.isFinite(p.end)?p.end/32768:0);
+}
+export const limitCrown=`
+  float cutoff=fract(instanceColor.b*16.)*2048.;
+  float groveDistance=length(foot-groveEye.xz);
+  float reach=cutoff<1.?groveSight.x:min(groveSight.x,cutoff*groveSight.y);
+  canopyBand.y=1.-smoothstep(reach-min(65.,reach*.16),reach,groveDistance);
+`;
+
 
 export const profileSeed=(kind,form)=>97512+form*175+kind*8417;
 // First draw in the exporter's seeded growth sequence (local azimuth).
@@ -13,7 +27,8 @@ export const leaderAngle=(kind,form)=>
 // light loop is needed for the thousands of trees on the opposite shore.
 export const viewVaryings=`
   varying vec2 uvA,uvB,uvC;
-  varying vec3 viewBlend,groveTint;
+  varying vec3 viewBlend;
+  varying vec4 groveTint;
 `;
 export const frameProjection=`
   uniform vec3 groveSky,groveSun,groveSunDir;
@@ -44,11 +59,17 @@ export const orientCrown=`
   float aerial=smoothstep(.08,.38,ray.y);
   float row=1.-uv.y;
   float fir=1.-step(.25,instanceColor.b);
-  float span=mix(.596,.37-.21*row*row,fir);
+  // Leave the open space beside the lower trunk out of the geometry.
+  float broad=mix(.24,.548,smoothstep(.0,.33,row))-.14*smoothstep(.67,1.,row);
+  float span=mix(broad,.37-.21*row*row,fir);
   float width=mix(span,.613,aerial);
   vec3 r=crownRight(ray),u=cross(ray,r);
   vec3 panelPoint=(2.*uv.x-1.)*width*r+(row-.5)*1.194*u;
-  transformed=panelPoint+vec3(0.,${PIVOT},0.);
+  // Recover some projected area as the lower storeys leave the picture.
+  // Widen the visible outline without changing the collision footprint.
+  vec3 outline=panelPoint;
+  outline.xz*=1.+.17*smoothstep(165.,565.,groveDistance/groveSight.y);
+  transformed=outline+vec3(0.,${PIVOT},0.);
   // Snap small changes of elevation to the rim. Only two neighbours on
   // that rim have nonzero weights. Higher views use the interior triangles.
   vec3 direction=vec3(ray.x,ray.y*aerial,ray.z);
@@ -60,20 +81,32 @@ export const orientCrown=`
   vec2 f=(gridPos-c)*advance;
   vec2 middle=(f.x>f.y?vec2(advance.x,0.):vec2(0.,advance.y));
   viewBlend=vec3(1.-max(f.x,f.y),abs(f.x-f.y),min(f.x,f.y));
-  float profile=floor(fract(instanceColor.b*2.)*8.+.5);
+  float profile=floor(fract(instanceColor.b*2.)*8.+.001);
   vec2 block=vec2(mod(profile,2.),floor(profile*.5))*${GRID.toFixed(1)};
-  uvA=frameUV(c,panelPoint,ray,block);
-  uvB=frameUV(c+middle,panelPoint,ray,block);
-  uvC=frameUV(c+advance,panelPoint,ray,block);
+  // When the whole tree occupies about one percent of the screen,
+  // sample one frame. Blend back to adjacent views as the player zooms.
+  float screenHeight=.5*treeHeight*projectionMatrix[1][1]/max(1.,length(toEye));
+  float detail=smoothstep(.012,.023,screenHeight);
+  vec3 closest=viewBlend.x>=max(viewBlend.y,viewBlend.z)?vec3(1.,0.,0.)
+    :(viewBlend.y>=viewBlend.z?vec3(0.,1.,0.):vec3(0.,0.,1.));
+  viewBlend=mix(closest,viewBlend,detail);
+  uvA=viewBlend.x>.001?frameUV(c,panelPoint,ray,block):vec2(0.);
+  uvB=viewBlend.y>.001?frameUV(c+middle,panelPoint,ray,block):vec2(0.);
+  uvC=viewBlend.z>.001?frameUV(c+advance,panelPoint,ray,block):vec2(0.);
   vec3 roundN=normalize(vec3(panelPoint.x,.14+.42*row,panelPoint.z));
   roundN=normalize(mat3(instanceMatrix)*roundN);
   float illumination=.11+.71*max(0.,dot(roundN,groveSunDir));
-  groveTint=(groveSky+groveSun*illumination)*instanceColor.r*(.82+.24*row);
+  float rime=mix(.85,.97,1.-fir)+.16*row;
+  // Mip filtering lowers the coverage of fine twigs and trunks first.
+  float coverage=mix(.145,.225,smoothstep(.009,.042,screenHeight));
+  groveTint=vec4((groveSky+groveSun*illumination)*instanceColor.r*rime,coverage);
 `;
 export const sampleCrown=`
-  vec4 tint=texture2D(map,uvA,-.25)*viewBlend.x+texture2D(map,uvB,-.25)*viewBlend.y;
+  vec4 tint=vec4(0.);
+  if(viewBlend.x>.001)tint+=texture2D(map,uvA,-.25)*viewBlend.x;
+  if(viewBlend.y>.001)tint+=texture2D(map,uvB,-.25)*viewBlend.y;
   if(viewBlend.z>.001)tint+=texture2D(map,uvC,-.25)*viewBlend.z;
-  if(tint.a<.225)discard;
-  diffuseColor.rgb=groveTint*min(vec3(1.),tint.rgb/tint.a);
+  if(tint.a<groveTint.a)discard;
+  diffuseColor.rgb=groveTint.rgb*min(vec3(1.),tint.rgb/tint.a);
 `;
 

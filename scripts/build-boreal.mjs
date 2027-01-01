@@ -1,5 +1,6 @@
 // Run node scripts/build-boreal.mjs from the repository root. The game loads
-// only the three species GLBs. No tree growth or baking on the client.
+// the base meshes and baked views first. Only the realistic preset needs
+// the separate detail packs. No growth or baking runs on the client.
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { MeshoptEncoder } from './vendor/meshopt_encoder.mjs';
@@ -20,7 +21,7 @@ const rng=random(673211);
 const N=512,W=N*4,H=N*2,pixels=Buffer.alloc(W*H);
 const ramps=[
   [[26,19,17],[164,129,96]],      // bark
-  [[32,32,31],[229,225,209]],     // birch
+  [[31,32,34],[242,241,233]],     // birch
   [[13,30,27],[106,137,99]],      // needles
   [[19,33,27],[149,153,95]],
   [[111,135,156],[255,255,255]],  // snow
@@ -352,7 +353,7 @@ function growTree(kind,variant,level){
       const thickness=clamp(.032*l,.00065,.0027);
       const shade=ao*(.76+.24*t)*shape(.88,1.12);
       const tips=Math.floor(clamp(l*66+2.7,3,8));
-      const covered=shape()<(snowy?.72:.26);
+      const covered=shape()<(snowy?.81:.34);
       if(master)tube(spray,[thickness,thickness*.86,thickness*.66,thickness*.25],3,green,shade);
       else if(close){
         cluster(p,spray[1],spray[3],l*.17,l*.125,green,shade,NEEDLES);
@@ -389,7 +390,7 @@ function growTree(kind,variant,level){
           needles(start,end,clamp(.14*length,.002,.0049),shade*.91,4);
         }
       }
-      if(covered&&close)mantle(spray,.025,.9,l*.154,l*.103,thickness*.86,shade,!close||l<.034);
+      if(covered&&close)mantle(spray,.025,.9,l*.174,l*.126,thickness*.86,shade,!close||l<.034);
     }
     sprout=null;
     // Several contiguous shoots terminate the leader rather than a bare end.
@@ -458,14 +459,14 @@ function growTree(kind,variant,level){
       const twig=[0,.37,.69,1].map(t=>add(base,radial(dir+curl*t+turn*sin(t*5),
         len*(oak?t:1.55*t-.81*t*t),rise*t-drop*t*t)));
       const r=clamp(len*.026,.00048,.00113);
-      const laden=frost&&shape()<(oak?.41:.87);
+      const laden=frost&&shape()<(oak?.41:.95);
       const retain=leaves&&shape()<.56;
       if(!master){
         if(!close||k%2===1)continue;
         // A whole sub-fork per solid taper. Keep the inflection at the
         // drooping ends and the last leaves on the exposed outer twigs.
         const tileId=laden?3:0,part=laden?SNOW:WOOD;
-        const radius=r*(laden?2.36:1.61);
+        const radius=r*(laden?(oak?2.36:2.94):1.61);
         if(k===0)cluster(base,twig[2],twig[3],radius,radius,tileId,ao,part);
         else point(base,twig[3],radius,tileId,ao,part);
         if(retain){
@@ -475,7 +476,12 @@ function growTree(kind,variant,level){
         continue;
       }
       tube(twig,[r,r*.75,r*.46,r*.14],3,0,ao);
-      if(laden)mantle(twig,.03,.95,r*1.78,r*1.7,r*.33,ao,true);
+      if(laden){
+        // Frost builds a sheath around exposed silver birch twigs. Preserve
+        // the dark joint and the taper instead of tinting the entire tree.
+        const rim=r*(oak?1.78:2.32);
+        mantle(twig,.03,.95,rim,rim*.94,r*.33,ao,true);
+      }
       if(retain){
         const n=Math.floor(detail(2,5));
         for(let i=0;i<n;i++){
@@ -490,9 +496,9 @@ function growTree(kind,variant,level){
         const phi=dir+(j%2?1:-1)*detail(.34,1.29),size=len*detail(.23,.68);
         const end=add(p,radial(phi,size,oak?size*detail(-.3,1.36):size*detail(-2.2,.56)));
         const mid=shift(mix(p,end,.47),radial(phi+.8,1,.75),size*detail(-.17,.23));
-        const ice=laden&&detail()<.77;
+        const ice=laden&&detail()<(oak?.77:.91);
         tube([p,mid,end],[r*.54,r*.41,r*.13],3,ice?3:0,ao);
-        if(ice)point(mid,end,r*.79,3,ao,SNOW);
+        if(ice)point(mid,end,r*(oak?.79:1.19),3,ao,SNOW);
         if(oak&&detail()<.46){
           point(end,add(end,radial(phi,.0017,.002)),.00076,6,ao,LEAF);
         }else if(!oak&&detail()<.062){
@@ -529,7 +535,7 @@ function growTree(kind,variant,level){
       const fork=[0,.29,.67,1].map((v,k)=>add(b,radial(phi+hook*v+sin(k*3.9)*.13,
         len*v,height*v-.11*len*sin(v*Math.PI))));
       const thickness=r*(.54-.25*t);
-      const frost=shape()>(oak?.63:.085);
+      const frost=shape()>(oak?.63:.045);
       const leaves=oak&&shape()<[.57,.29,.78,.13][variant];
       if(close)tube(fork,[thickness,thickness*.78,thickness*.44,thickness*.13],master?6:4,bark,ao);
       else cluster(b,fork[1],fork[3],thickness*1.55,thickness*1.55,frost?3:bark,ao,frost?SNOW:WOOD);
@@ -546,15 +552,16 @@ function growTree(kind,variant,level){
           rise*f-droop*f*f-.077*size*sin(Math.PI*f))));
         const s=clamp(.029*size,.00085,.002);
         const shade=ao*shape(.84,1.16);
-        const hoar=frost||shape()<(oak?.14:.44);
+        const hoar=frost||shape()<(oak?.14:.58);
+        const coat=s*(hoar&&!oak?2.04:1.6);
         if(master){
           tube(sprig,[s,s*.73,s*.42,s*.14],3,0,shade);
-          if(hoar)mantle(sprig,.03,.87,s*1.6,s*1.55,s*.48,shade,true);
+          if(hoar)mantle(sprig,.03,.87,coat,coat*.97,s*.48,shade,true);
         }else if(close){
-          cluster(origin,sprig[1],sprig[3],s*1.6,s*1.48,hoar?3:0,shade,hoar?SNOW:WOOD);
+          cluster(origin,sprig[1],sprig[3],coat,coat*.93,hoar?3:0,shade,hoar?SNOW:WOOD);
         }else{
           const leaf=leaves&&k%2===0;
-          const radius=leaf?.014:hoar?.0075:.0036;
+          const radius=leaf?.014:hoar?.0086:.0036;
           const tip=add(sprig[3],radial(angle,.016,oak?.014:-.021));
           point(origin,tip,radius,leaf?6:hoar?3:0,shade,leaf?LEAF:hoar?SNOW:WOOD,k);
         }
@@ -620,7 +627,7 @@ function growTree(kind,variant,level){
         const length=(.02+.211*(1-y)**.79)*shape(.73,1.14)*span*(gap?.33:1);
         const pitch=shape(-.32,-.035)+.53*y*y+(young?.235:exposed?-.043:0);
         const light=shape(.78,1)*(.78+.22*y);
-        const snow=shape()<(exposed?.49+.27*lee:spire?.7:.84);
+        const snow=shape()<(exposed?.65+.22*lee:spire?.78:.9);
         bough(trunk(h),a,length,pitch,light,snow);
       }
     }
@@ -783,7 +790,10 @@ function projectTree({pos,uv,idx,color,norm},variant){
       const ao=(w*color[3*a]+u*color[3*b]+v*color[3*c])/255;
       const i=3*(j*n+k);
       const ny=(w*norm[3*a+1]+u*norm[3*b+1]+v*norm[3*c+1])/127;
-      const light=ao*(.94+.16*ny+.19*h);
+      // Keep the diffuse fill of snow in the baked view. Small branches
+      // lose their lit upper face first when reduced to a few texels.
+      const snow=color[3*a+1]===SNOW;
+      const light=(snow?.22+.82*ao:ao)*(.94+.16*ny+.19*h);
       for(let m=0;m<3;m++)sample[i+m]=ink[m]*light;
     });
     const ox=((variant%2)*GRID+col)*TILE_SIZE,oy=(floor(variant/2)*GRID+row)*TILE_SIZE;
@@ -830,10 +840,19 @@ function horizonMesh(){
 }
 
 
-// Embedded texture atlases and indexed meshes for all three levels.
+// The middle meshes use a smaller copy of the bark tile set. Every 4x4
+// block is in one palette ramp, so averaging the indices preserves hue.
+function reducedBark(){
+  const w=W/4,h=H/4,small=Buffer.alloc(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    let sum=0;
+    for(let j=0;j<4;j++)for(let i=0;i<4;i++)sum+=pixels[(4*y+j)*W+4*x+i];
+    small[y*w+x]=Math.round(sum/16);
+  }
+  return atlas(small,w,h);
+}
 const extensions=['KHR_mesh_quantization','EXT_meshopt_compression'];
-function buildSpecies(kind,file){
-  horizon.fill(0);
+function writePack(file,kind,level,models){
   const glb={
     extensionsUsed:extensions,extensionsRequired:extensions,
     asset:{version:'2.0',generator:'Mumariha winter forest'},
@@ -897,22 +916,17 @@ function buildSpecies(kind,file){
     const mesh=glb.meshes.push({name,primitives:[{attributes,indices,material}]})-1;
     glb.scenes[0].nodes.push(glb.nodes.push({mesh,name})-1);
   }
-  for(let variant=0;variant<PROFILES;variant++){
-    const master=growTree(kind,variant,'bake');
-    const near=growTree(kind,variant,'near'),mid=growTree(kind,variant,'mid');
-    bakeSkylight(master,near,mid);
-    projectTree(master,variant);
-    addMesh('boreal'+kind+'_'+variant+'_near',near,0);
-    addMesh('boreal'+kind+'_'+variant+'_mid',mid,0);
-    console.log(file,variant+1,'triangles in near/mid:',near.idx.length/3,mid.idx.length/3);
+  for(const [variant,mesh] of models.entries())addMesh('boreal'+kind+'_'+variant+'_'+level,mesh,0);
+  const base=level==='mid';
+  glb.images.push({mimeType:'image/png',bufferView:imageView(base?reducedBark():atlas(pixels,W,H))});
+  if(base){
+    addMesh('boreal'+kind+'_far',horizonMesh(),1);
+    glb.materials.push({...glb.materials[0],name:'Horizon',alphaMode:'MASK',alphaCutoff:.22,doubleSided:true,
+      pbrMetallicRoughness:{...glb.materials[0].pbrMetallicRoughness,
+        baseColorTexture:{index:1}}});
+    glb.textures.push({source:1});
+    glb.images.push({mimeType:'image/png',bufferView:imageView(rgbaPng(horizon))});
   }
-  addMesh('boreal'+kind+'_far',horizonMesh(),1);
-  glb.materials.push({...glb.materials[0],name:'Horizon',alphaMode:'MASK',alphaCutoff:.22,doubleSided:true,
-    pbrMetallicRoughness:{...glb.materials[0].pbrMetallicRoughness,
-      baseColorTexture:{index:1}}});
-  glb.textures.push({source:1});
-  glb.images.push({mimeType:'image/png',bufferView:imageView(atlas(pixels,W,H))},
-    {mimeType:'image/png',bufferView:imageView(rgbaPng(horizon))});
   const json=Buffer.from(JSON.stringify(glb));
   const padded=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);
   const le32=v=>{const b=Buffer.alloc(4);b.writeUInt32LE(v);return b;};
@@ -925,7 +939,22 @@ function buildSpecies(kind,file){
   console.log(file,'written, '+(asset.length/1048576).toFixed(1)+' MiB.');
 }
 
-const files=['boreal-winter.glb','boreal-birch.glb','boreal-oak.glb'];
+function buildSpecies(kind,file){
+  horizon.fill(0);
+  const near=[],mid=[];
+  for(let variant=0;variant<PROFILES;variant++){
+    const master=growTree(kind,variant,'bake');
+    near.push(growTree(kind,variant,'near'));
+    mid.push(growTree(kind,variant,'mid'));
+    bakeSkylight(master,near[variant],mid[variant]);
+    projectTree(master,variant);
+    console.log(file,variant+1,'triangles in near/mid:',near[variant].idx.length/3,mid[variant].idx.length/3);
+  }
+  writePack(file,kind,'mid',mid);
+  writePack(file.replace('.glb','-detail.glb'),kind,'near',near);
+}
+
+const files=['boreal-winter.glb','boreal-birch.glb'];
 for(const [kind,file] of files.entries()){
   if(!process.argv[2]||process.argv[2]===file)buildSpecies(kind,file);
 }

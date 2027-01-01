@@ -74,7 +74,7 @@ const groups = [
   ]],
   ['Обзор и лес', [
     ['distance', 'Дальность обзора', { min: 200, max: 2000, step: 100, unit: ' м' }],
-    ['woods','Дальность леса',[[0,'По обзору'],[150,'150 м'],[300,'300 м'],[500,'500 м'],[800,'800 м']]],
+    ['woods','Дальность леса',[[0,'По обзору'],...[150,300,500,800,1000,1200,1500,2000].map(m=>[m,m+' м'])]],
     ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
     ['nearTrees','Модели деревьев',[[0,'Лёгкие'],[1,'Обычные'],[2,'Реалистичные']]],
   ]],
@@ -134,6 +134,7 @@ export function createGraphics(onChange) {
   const nativeButton = find('graphics-native');
   const settings = { ...defaults };
   const fields = [];
+  let extendedView=false;
   const filmCamera = createFilmCamera();
   let saved, persistent = true;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); }
@@ -230,6 +231,10 @@ export function createGraphics(onChange) {
       }
       input.addEventListener('change', () => {
         settings[key] = Number(input.value);
+        // The camera far plane and distance haze must actually reach the
+        // forest. Only an explicit change here can extend the player's view.
+        extendedView=key==='woods' && settings.woods>settings.distance;
+        if(extendedView)settings.distance=settings.woods;
         if(key==='adaptive')manualMode=!settings.adaptive;
         if (key==='cinematic' && settings.cinematic) {
           settings.extreme=1;
@@ -335,6 +340,8 @@ export function createGraphics(onChange) {
       : 'Изменения сохраняются на этом устройстве.';
     if(persistent && initialAA===settings.aa && preset.value==='auto')status.textContent='Приоритет FPS · до '+(settings.limit||120)+' кадров/с. Игра подстраивает разрешение и дальние эффекты под нагрузку.';
     if(persistent && initialAA===settings.aa && preset.value==='phone')status.textContent='Экономный режим · цель 30 FPS. Дальний берег загружается постепенно.';
+    if(settings.woods>settings.distance)status.textContent+=' Лес виден в пределах обзора до '+settings.distance+' м.';
+    else if(extendedView&&settings.woods===settings.distance)status.textContent+=' Для леса дальность обзора увеличена до '+settings.distance+' м.';
     if (mobile && settings.nearTrees === 2) status.textContent += ' Реалистичные деревья повышают нагрузку. Для большего FPS снизь густоту леса.';
     if (settings.snowQuality === 3 && settings.snow > 0) status.textContent += ' Снег «Экстрим» повышает нагрузку на GPU.';
   }
@@ -350,6 +357,7 @@ export function createGraphics(onChange) {
     onChange();
   }
   preset.addEventListener('change', () => {
+    extendedView=false;
     if(preset.value==='auto' && Object.entries(presets.auto).some(([k,v])=>settings[k]!==v)){
       manual=Object.fromEntries(Object.keys(presets.auto).map(k=>[k,settings[k]]));
     }

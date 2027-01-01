@@ -265,7 +265,7 @@ function makeMatteSnow(material,layers,winter) {
     `);
     shader.fragmentShader=`
       ${surfaceLight}
-      uniform sampler2D forestShade; varying float terrainCloud;
+      uniform sampler2D forestShade; uniform vec2 forestFade; varying float terrainCloud;
       varying vec2 snowWorld;
       varying vec2 snowMasks;
       uniform sampler2D freshColor,packedColor,bankColor;
@@ -432,12 +432,14 @@ function makeMatteSnow(material,layers,winter) {
         #endif
         #ifdef GROVE_OCCLUSION
           float canopy=texture2D(forestShade,(snowWorld+vec2(1024.,1152.))/2048.).r;
+          vec2 toGrove=snowWorld-cameraPosition.xz;
+          canopy*=1.-smoothstep(forestFade.x,forestFade.y,dot(toGrove,toGrove));
           outgoingLight*=mix(vec3(1.),vec3(.39,.48,.61),canopy);
         #endif
         #include <opaque_fragment>
       `);
   };
-  material.customProgramCacheKey=()=>'snow-traffic-relief-v16';
+  material.customProgramCacheKey=()=>'snow-traffic-relief-v17';
   return material;
 }
 
