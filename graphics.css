@@ -51,6 +51,12 @@
   color:var(--ink);
   text-align:left;
 }
+#game #overlay #graphics-screen .graphics-row.tree-detail {
+  grid-template-columns:minmax(0,1fr);
+  gap:2px;
+  padding:10px 0;
+}
+#graphics-tree-detail-hint {font-size:13px;line-height:1.35;color:#bbb;text-align:left}
 #graphics-screen output {font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 #game #overlay #graphics-screen .graphics-row[hidden] {display:none}
 #game #graphics-screen .resolution-bar {

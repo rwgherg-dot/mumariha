@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {PROFILES,MAX_ZOOM_GAIN,limitCrown,viewVaryings,frameProjection,orientCrown,sampleCrown}
-  from './112-forest-views.js?v=snowGrove1';
+import {PROFILES,MAX_ZOOM_GAIN,TREE_DETAIL_MAX,TREE_BLEND_START,limitCrown,viewVaryings,frameProjection,orientCrown,sampleCrown}
+  from './112-forest-views.js?v=treeRange1';
 
 // Complementary coverage across the two overlapping handoffs.
 const bands={
@@ -85,7 +85,7 @@ function shadeTree(material,level,uniforms,depth=false){
   material.vertexColors=!distant;
   material.side=THREE.FrontSide;
   material.alphaTest=0;
-  material.customProgramCacheKey=()=> 'snow-grove-1-'+level+(depth?'-depth':'');
+  material.customProgramCacheKey=()=> 'tree-range-1-'+level+(depth?'-depth':'');
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     const varying='varying vec2 canopyBand;\n'+(distant?viewVaryings:'varying vec3 woodMeta, standColor;\n');
@@ -97,9 +97,16 @@ function shadeTree(material,level,uniforms,depth=false){
         vec2 foot=instanceMatrix[3].xz;
         float treeHeight=length(instanceMatrix[1].xyz);
         vec3 centre=instanceMatrix[3].xyz+vec3(0.,treeHeight*.5,0.);
-        float rangeToTree=length(centre-groveEye)/clamp(treeHeight/12.,.76,1.3);
-        float nearWeight=1.-smoothstep(groveRanges.x,groveRanges.y,rangeToTree);
-        float midWeight=1.-smoothstep(groveRanges.z,groveRanges.w,rangeToTree);
+        // In metres, measure to the closest point on the trunk. Automatic
+        // mode also considers height, so tall trees stay detailed longer.
+        vec3 offsetToTree=centre-groveEye;
+        offsetToTree.y=max(0.,abs(offsetToTree.y)-treeHeight*.5*groveRanges.w);
+        float sizeBias=mix(clamp(treeHeight/12.,.76,1.3),1.,groveRanges.w);
+        float rangeToTree=length(offsetToTree)/sizeBias;
+        float closeEnd=mix(groveRanges.x,groveRanges.y,step(.25,instanceColor.b));
+        const float blendStart=${TREE_BLEND_START.toFixed(3)};
+        float nearWeight=closeEnd>0.?1.-smoothstep(closeEnd*blendStart,closeEnd,rangeToTree):0.;
+        float midWeight=1.-smoothstep(groveRanges.z*blendStart,groveRanges.z,rangeToTree);
         canopyBand=${depth?'vec2(0.,midWeight)':bands[level]};
         ${distant?limitCrown:''}
         // Reject fully covered levels before evaluating motion, wind or
@@ -162,8 +169,11 @@ async function treeDecoder(){
 export function createBorealForest(scene,loader,cells,poseAt,mobile){
   const eye={value:new THREE.Vector3()};
   const wind={value:new THREE.Vector4(1,0,0,0)};
+  // Close radii for spruce and birch, solid crown radius, manual distance mix.
+  // Both solid passes and the skyline read exactly the same moving edges.
+  const ranges=new THREE.Vector4(0,0,.05,0),target=ranges.clone();
   const uniforms={
-    groveEye:eye,groveWind:wind,groveRanges:{value:new THREE.Vector4(8,12,25,32)},
+    groveEye:eye,groveWind:wind,groveRanges:{value:ranges},
     groveSight:{value:new THREE.Vector2(500,1)},groveMist:{value:0},groveSky:{value:new THREE.Color(.55,.55,.55)},
     groveSun:{value:new THREE.Color(0)},groveSunDir:{value:new THREE.Vector3(0,1,0)}
   };
@@ -253,7 +263,7 @@ export function createBorealForest(scene,loader,cells,poseAt,mobile){
   }
   function configure(options){
     settings=options;
-    if(!settings.adaptive)setPressure(0);
+    if(!settings.adaptive||settings.treeDetailDistance)setPressure(0);
     filterBark();
     loadDetails();
     for(const batch of batches.values()){
@@ -262,10 +272,11 @@ export function createBorealForest(scene,loader,cells,poseAt,mobile){
     dirty=true;
   }
 
-  // The solid population is bounded, so one draw per species/form and
-  // level is enough. Never allocate new sectors on a camera turn.
-  function queue(p,level,id){
-    const key=(level==='near'?0:species.length*PROFILES)+id;
+  // The outer ring of a large manual radius can have hundreds of trees.
+  // Group it into octants so Three can cull it without having to rescan or
+  // upload instances when the player turns. The centre stays in one group.
+  function queue(p,level,id,sector=0){
+    const key=(sector*2+Number(level==='mid'))*species.length*PROFILES+id;
     let batch=batches.get(key);
     if(!batch){
       const asset=assets[Math.floor(id/PROFILES)][level][id%PROFILES];
@@ -318,75 +329,119 @@ export function createBorealForest(scene,loader,cells,poseAt,mobile){
     // Allow the top of a tall tree to sway outside its rest bounds.
     mesh.boundingSphere.radius+=2.35;
   }
-  // A bounded set of solids, selected by apparent size. The limits are
-  // world-space annuli common to both shaders and the CPU. Rotation never
-  // changes membership and a zoom cannot promote the whole opposite bank.
   const scanStep=1.4,guard=2; // > scanStep / minimum height scale (.76)
   const nearBudget=mobile?4:8,nearRadius=mobile?12:18;
   const midBudgets=mobile?[4,10,24]:[7,22,60];
   const midRadii=mobile?[14,23,32]:[18,32,52];
   const candidates=[],distances=[];
-  let pressure=0;
+  let pressure=0,lastFrame=0;
+
   function setPressure(value){
-    const next=settings.adaptive?THREE.MathUtils.clamp(value,0,5):0;
+    const next=settings.adaptive&&!settings.treeDetailDistance?THREE.MathUtils.clamp(value,0,5):0;
     if(next!==pressure){pressure=next;dirty=true;}
   }
   function boundary(maximum,limit){
-    // Strict inequality at the next unselected tree handles equal distances.
     const edge=distances.length>limit?Math.sqrt(distances[limit])-guard-.001:maximum;
     return Math.max(.05,Math.min(maximum,edge));
+  }
+  function advanceRanges(){
+    const now=performance.now();
+    const dt=Math.min(.1,(now-lastFrame)*.001);
+    lastFrame=now;
+    if(ranges.equals(target))return;
+    // Smooth pressure, zoom, model downloads and slider changes even while
+    // stationary. Only a uniform changes between scans, independent of FPS.
+    ranges.lerp(target,1-Math.exp(-4.5*dt));
+    if(Math.abs(ranges.z-target.z)<.03&&Math.abs(ranges.x-target.x)<.03&&
+       Math.abs(ranges.y-target.y)<.03&&Math.abs(ranges.w-target.w)<.001){
+      ranges.copy(target);
+      dirty=true; // release old instances only once the fade is complete
+    }
   }
   function position(camera,radius){
     eye.value.copy(camera.position);
     uniforms.groveMist.value=scene.fog?.density||0;
     const lens=THREE.MathUtils.clamp(.9+.0488*(camera.projectionMatrix?.elements[5]||2.05),1,MAX_ZOOM_GAIN);
     uniforms.groveSight.value.set(radius,lens);
-    if(!dirty&&scan.distanceToSquared(camera.position)<scanStep**2&&Math.abs(scanLens-lens)<.026)return;
+    if(!cells.length)return;
+    advanceRanges();
+    const fixed=Math.min(TREE_DETAIL_MAX,settings.treeDetailDistance||0);
+    if(!dirty&&scan.distanceToSquared(camera.position)<scanStep**2&&
+       (fixed||Math.abs(scanLens-lens)<.026))return;
     scan.copy(camera.position);
     scanLens=lens;
     dirty=false;
     const load=1-pressure*.11;
     const mode=settings.nearTrees===1&&pressure>=3?0:(settings.nearTrees||0);
-    const nearRange=nearRadius*lens*load,midRange=midRadii[mode]*lens*load;
+    const midRange=fixed||midRadii[mode]*lens*load;
     const {x,y,z}=scan;
-    const reach=midRange+guard;
+    // Keep both ends of a transition resident. When switching between
+    // metres and apparent size, bound both the height and scale changes.
+    const manualMix=fixed?1:0,switching=ranges.w!==manualMix;
+    const reach=Math.max(midRange,ranges.z)+guard;
     candidates.length=distances.length=0;
     for(const cell of cells){
-      if(!cell.mesh?.count)continue;
-      if(!cell.baked)continue;
-      const limit=Math.min(1.3,Math.max(.76,cell.tallest/12))*reach;
+      if(!cell.mesh?.count||!cell.baked)continue;
+      const limit=reach*(fixed&&!switching?1:Math.min(1.3,Math.max(1,cell.tallest/12)));
       if(cell.minX>x+limit||cell.maxX<x-limit||cell.minZ>z+limit||cell.maxZ<z-limit)continue;
       for(let i=0;i<cell.mesh.count;i++){
         const p=cell.trees[i];
-        const dx=p.x-x,dz=p.z-z,dy=p.y+p.height*.5-y;
+        const dx=p.x-x,dz=p.z-z,ground2=dx*dx+dz*dz;
+        if(ground2>=limit*limit)continue;
+        const dy=Math.abs(p.y+p.height*.5-y);
         const scale=Math.min(1.3,Math.max(.76,p.height/12));
-        const metric=(dx*dx+dy*dy+dz*dz)/(scale*scale);
+        const heightGap=Math.max(0,dy-p.height*.5);
+        const direct2=ground2+heightGap*heightGap;
+        const automatic2=(ground2+dy*dy)/(scale*scale);
+        const metric=switching?direct2/Math.max(1,scale*scale):fixed?direct2:automatic2;
         if(metric>=reach*reach)continue;
         p.metric=metric;
         candidates.push(p);
-        distances.push(metric);
+        if(!fixed)distances.push(automatic2);
       }
     }
-    // Sort only numbers, so the order of the instance buffers stays stable.
-    distances.sort((a,b)=>a-b);
-    const midEnd=boundary(midRange,Math.max(2,Math.floor(midBudgets[mode]*load)));
-    // Disable the near band completely until every nearby species can
-    // fill it. Negative, ordered edges keep smoothstep well defined.
-    const detailed=mode===2&&candidates.every(p=>assets[Math.round(p.foliage*2)].near.length===PROFILES);
-    const nearEnd=detailed?Math.min(.64*midEnd,boundary(nearRange,Math.floor(nearBudget*load))):-1;
-    const nearStart=detailed?nearEnd*.7:-2;
-    uniforms.groveRanges.value.set(nearStart,nearEnd,midEnd*.76,midEnd);
+    // A selected distance is authoritative, even with auto-resolution on.
+    // Nearest-tree budgets and magnification apply only to the Auto stop.
+    let midEnd=midRange,nearEnd=midRange*.34;
+    if(!fixed){
+      distances.sort((a,b)=>a-b);
+      const midLimit=Math.max(2,Math.floor(midBudgets[mode]*load));
+      const nearLimit=Math.floor(nearBudget*load);
+      midEnd=boundary(midRange,midLimit);
+      nearEnd=Math.min(midEnd*TREE_BLEND_START,boundary(nearRadius*lens*load,nearLimit));
+      // Spawning in a different grove can put hundreds of trees in the
+      // previous radius. Limit transient overlap only on automatic settings.
+      if(!switching){
+        ranges.z=boundary(ranges.z,Math.ceil(midLimit*1.25));
+        const ceiling=Math.min(ranges.z*TREE_BLEND_START,boundary(Infinity,Math.ceil(nearLimit*1.25)));
+        ranges.x=Math.min(ranges.x,ceiling);
+        ranges.y=Math.min(ranges.y,ceiling);
+      }
+    }
+    if(mode!==2)nearEnd=0;
+    target.set(assets[0]?.near.length?nearEnd:0,assets[1]?.near.length?nearEnd:0,midEnd,manualMix);
     for(const batch of batches.values()){
       batch.count=0;
       batch.firstChange=Infinity;
     }
-    const near2=(nearEnd+guard)**2,mid2=(midEnd+guard)**2;
-    // In a shadow pass the medium mesh also stands in for its near twin.
-    const inner2=settings.shadows?0:Math.max(0,nearStart-guard)**2;
+    const mid2=(Math.max(ranges.z,target.z)+guard)**2;
+    const splitOuter=fixed>=50||(switching&&ranges.z>=50);
     for(const p of candidates){
-      const id=Math.round(p.foliage*2)*PROFILES+p.form;
-      if(detailed&&p.metric<near2)queue(p,'near',id);
-      if(p.metric<mid2&&p.metric>=inner2)queue(p,'mid',id);
+      if(p.metric>=mid2)continue;
+      const kind=Math.round(p.foliage*2),id=kind*PROFILES+p.form;
+      const current=kind?ranges.y:ranges.x,next=kind?target.y:target.x;
+      const close=Math.max(current,next);
+      if(close>0&&p.metric<(close+guard)**2)queue(p,'near',id);
+      // The middle mesh also casts the near tree's shadow. Retain it
+      // throughout both handoffs and while the distance metric changes.
+      const inner=settings.shadows||switching?0:Math.max(0,Math.min(current,next)*TREE_BLEND_START-guard);
+      if(p.metric<inner*inner)continue;
+      let sector=0;
+      if(splitOuter&&p.metric>30*30){
+        const dx=p.x-x,dz=p.z-z;
+        sector=1+(dx<0?1:0)+(dz<0?2:0)+(Math.abs(dx)>Math.abs(dz)?4:0);
+      }
+      queue(p,'mid',id,sector);
     }
     for(const batch of batches.values())upload(batch);
   }
@@ -419,7 +474,7 @@ export function createBorealForest(scene,loader,cells,poseAt,mobile){
   function invalidate(cell){
     // Far cells stream independently. Only a change inside the largest
     // possible solid radius can alter the shortlist.
-    const r=1.3*(midRadii[2]*MAX_ZOOM_GAIN+guard)+scanStep;
+    const r=1.3*(Math.max(TREE_DETAIL_MAX,midRadii[2]*MAX_ZOOM_GAIN)+guard)+scanStep;
     if(cell.minX<scan.x+r&&cell.maxX>scan.x-r&&cell.minZ<scan.z+r&&cell.maxZ>scan.z-r)
       dirty=true;
   }

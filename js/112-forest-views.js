@@ -2,6 +2,9 @@
 // 2 by 2 set of profiles. Each profile is a 5 by 5 hemi-octahedral grid.
 export const PROFILES=4, GRID=5, TILES=2*GRID, TILE_SIZE=144;
 export const PIVOT=.54, HALF_SPAN=.67, MAX_ZOOM_GAIN=1.2;
+// The last half of the 3D radius blends into the baked crown. Keep the
+// largest manual radius inside the first understory thinning band.
+export const TREE_DETAIL_MAX=100, TREE_BLEND_START=.5;
 
 // Four form codes per species leave half of each 1/16 step spare. Store
 // the thinning distance there (0 = permanent skyline), with no additional

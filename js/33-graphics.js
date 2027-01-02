@@ -1,4 +1,5 @@
 import { mobile } from './66-mobile.js';
+import { TREE_DETAIL_MAX, TREE_BLEND_START } from './112-forest-views.js?v=treeRange1';
 import { createFrameBudget } from './99-frame-budget.js';
 import { Quaternion, Vector3, MathUtils } from 'three';
 import { createFilmCamera } from './55-cinematic-winter.js?v=mobilePerf2';
@@ -37,7 +38,7 @@ presets.super = {
 // Old manual profiles inherit conservative device defaults for the new controls.
 const extra={
   targetFPS:mobile?0:48, pixels:mobile?1200:0, stream:mobile?3:0, relief:125,
-  textures:1, woods:0, nearTrees:1, distantFlakes:1, litSnow:1, tracks:3500,
+  textures:1, woods:0, nearTrees:1, treeDetailDistance:0, distantFlakes:1, litSnow:1, tracks:3500,
   villageLights:2, npcRange:0, npcHz:0, shadowHz:0, liveSonar:1
 };
 for(const preset of Object.values(presets)) Object.assign(preset,extra);
@@ -75,6 +76,7 @@ const groups = [
   ['Обзор и лес', [
     ['distance', 'Дальность обзора', { min: 200, max: 2000, step: 100, unit: ' м' }],
     ['woods','Дальность леса',[[0,'По обзору'],...[150,300,500,800,1000,1200,1500,2000].map(m=>[m,m+' м'])]],
+    ['treeDetailDistance','Дальность детальных деревьев',{min:0,max:TREE_DETAIL_MAX,step:10,unit:' м'}],
     ['trees', 'Густота леса', { min: 25, max: 100, step: 5, unit: '%' }],
     ['nearTrees','Модели деревьев',[[0,'Лёгкие'],[1,'Обычные'],[2,'Реалистичные']]],
   ]],
@@ -216,7 +218,7 @@ export function createGraphics(onChange) {
       const input = document.createElement(select ? 'select' : 'input');
       input.id = label.htmlFor = 'graphics-' + key;
       const value = saved?.[key];
-      let output;
+      let syncOutput, hint;
       if (select) {
         for (const [number, text] of spec) input.add(new Option(text, number));
         if (spec.some(([number]) => value === number)) settings[key] = value;
@@ -224,10 +226,26 @@ export function createGraphics(onChange) {
         const { min, max, step, unit } = spec;
         Object.assign(input, { type: 'range', min, max, step });
         if (Number.isInteger(value) && value >= min && value <= max && (value - min) % step === 0) settings[key] = value;
-        output = document.createElement('output');
+        const output = document.createElement('output');
         output.setAttribute('for', input.id);
         label.append(output);
-        input.addEventListener('input', () => { output.value = input.value + unit; });
+        if(key==='treeDetailDistance'){
+          row.classList.add('tree-detail');
+          hint=document.createElement('small');
+          hint.id='graphics-tree-detail-hint';
+          input.setAttribute('aria-describedby',hint.id);
+        }
+        syncOutput=()=>{
+          const distance=Number(input.value);
+          output.value=hint&&!distance?'Авто':input.value+unit;
+          if(!hint)return;
+          input.setAttribute('aria-valuetext',output.value);
+          hint.textContent=distance
+            ? 'С '+distance*TREE_BLEND_START+' до '+distance+' м объёмные ветки плавно сменяются упрощённой кроной.'+
+              (distance>=60?' В густом лесу может снизиться FPS.':'')
+            : 'Авто учитывает устройство и густоту леса. Для фиксированной дальности выбери расстояние в метрах.';
+        };
+        input.addEventListener('input',syncOutput);
       }
       input.addEventListener('change', () => {
         settings[key] = Number(input.value);
@@ -254,9 +272,10 @@ export function createGraphics(onChange) {
         if(key==='distantFlakes')input.disabled=!settings.snowQuality||!settings.snow;
         if(key==='litSnow')input.disabled=!settings.snow;
         input.value = settings[key];
-        if (output) output.value = input.value + spec.unit;
+        syncOutput?.();
       });
       row.append(label, input);
+      if(hint)row.append(hint);
       group.append(row);
     }
     controls.append(group);
@@ -279,7 +298,8 @@ export function createGraphics(onChange) {
   // Emergency reductions belong exclusively to automatic mode.
   let rescue=false,slowFrames=0,stableMs=0,rescues=0;
   let drawGap=0,lastFps=0,lastWorst=0,worst=0,lastDraw=0;
-  let manual=saved?.beforeAuto;
+  // Manual profiles stored before the distance slider used automatic LOD.
+  let manual=saved?.beforeAuto?{treeDetailDistance:0,...saved.beforeAuto}:null;
   // Accept only persisted values supported by the current controls.
   if(!manual || !groups.every(([,rows])=>rows.every(([key,,spec])=>{
     if(!Object.hasOwn(presets.auto,key))return true;

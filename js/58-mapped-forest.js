@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {createBorealForest} from './100-boreal.js?v=snowGrove1';
-import {leaderAngle,encodeCrown,MAX_ZOOM_GAIN} from './112-forest-views.js?v=snowGrove1';
+import {createBorealForest} from './100-boreal.js?v=treeRange1';
+import {leaderAngle,encodeCrown,MAX_ZOOM_GAIN,TREE_DETAIL_MAX} from './112-forest-views.js?v=treeRange1';
 import {lodgeOrigin} from './63-lodge-layout.js?v=cafeWalk1';
 import {mobile} from './66-mobile.js';
 import {cameraRadius} from './76-terrain-stream.js?v=mobilePerf2';
@@ -66,7 +66,7 @@ function rankGrove(trees,lodge,random){
   }
   layer(skyline);
   layer(canopy,580,245);
-  layer(understory,245,118);
+  layer(understory,245,120);
 }
 
 export function createMappedForest(scene,baseCamp,height,shoreDistance,area,noise){
@@ -311,13 +311,14 @@ export function createMappedForest(scene,baseCamp,height,shoreDistance,area,nois
     if(!force&&Math.abs(x-lastX)<12&&Math.abs(z-lastZ)<12&&radius===lastRadius)return loadQueued();
     lastX=x;lastZ=z;lastRadius=radius;
     queued.length=cursor=0;
+    const immediate=Math.max(90,Math.min(options.treeDetailDistance||0,TREE_DETAIL_MAX)+3);
     for(const cell of cells){
       const dx=Math.max(0,cell.minX-x,x-cell.maxX),dz=Math.max(0,cell.minZ-z,z-cell.maxZ);
       cell.distance=Math.sqrt(dx*dx+dz*dz);
       const wanted=(cell.lodgeLandscape||options.trees>0)&&cell.distance<=radius+(cell.mesh?76:32);
       if(wanted){
         if(cell.mesh)configure(cell);
-        else if(cell.distance<90)attach(cell);
+        else if(cell.distance<immediate)attach(cell);
         else queued.push(cell);
       }else if(cell.mesh)detach(cell);
     }
